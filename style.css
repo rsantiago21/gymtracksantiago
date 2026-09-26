@@ -643,3 +643,26 @@ select{
   .cardio-row .set-note{grid-area:note}
   .cardio-row.has-note .note-toggle{display:none}
 }
+
+/* Banner de borrador */
+.draft-banner{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  background:rgba(183,255,60,.08);
+  border:1px solid var(--accent);
+  border-radius:10px;
+  padding:12px 14px;
+  margin-bottom:16px;
+  font-size:14px;
+  flex-wrap:wrap;
+}
+.draft-banner > span{flex:1;min-width:0}
+.draft-banner > div{display:flex;gap:8px}
+
+@media(max-width:640px){
+  .draft-banner{flex-direction:column;align-items:stretch}
+  .draft-banner > div{flex-direction:column}
+  .draft-banner button{width:100%}
+}
