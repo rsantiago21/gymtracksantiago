@@ -60,11 +60,15 @@ export async function fetchAll() {
   }));
 
   const workouts = wk.data.map(w => ({
-    id: w.id,
-    name: w.name,
-    date: w.performed_at,
-    ex: []
-  }));
+  id: w.id,
+  name: w.name,
+  date: w.performed_at,
+  type: w.workout_type || 'strength',
+  duration_minutes: w.duration_minutes != null ? +w.duration_minutes : null,
+  distance_km: w.distance_km != null ? +w.distance_km : null,
+  notes: w.notes || '',
+  ex: []
+}));
   const wkById = Object.fromEntries(workouts.map(w => [w.id, w]));
 
   wks.data.forEach(s => {
@@ -152,8 +156,13 @@ export async function deleteRoutine(id) {
 export async function saveWorkout(name, exBlocks, allExercises) {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: workout, error: e1 } = await supabase.from('workouts')
-    .insert({ user_id: user.id, name, performed_at: new Date().toISOString() })
-    .select().single();
+  .insert({
+    user_id: user.id,
+    name,
+    workout_type: 'strength',
+    performed_at: new Date().toISOString()
+  })
+  .select().single();
   if (e1) throw e1;
 
   const rows = [];
@@ -255,4 +264,23 @@ export async function updateRoutine(id, name, exerciseNames, allExercises) {
     const { error: e3 } = await supabase.from('routine_exercises').insert(links);
     if (e3) throw e3;
   }
+}
+
+// ---------- Guardar cardio ----------
+export async function saveCardio(name, durationMinutes, distanceKm, notes) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data, error } = await supabase.from('workouts')
+    .insert({
+      user_id: user.id,
+      name,
+      workout_type: 'cardio',
+      duration_minutes: durationMinutes || null,
+      distance_km: distanceKm || null,
+      notes: notes || null,
+      performed_at: new Date().toISOString()
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
 }
