@@ -619,3 +619,27 @@ select{
   .wt-type{flex:1;text-align:center}
   #cardioBlock{max-width:100%}
 }
+
+/* Filas de cardio */
+.cardio-row{
+  grid-template-columns:28px 1fr 1fr 1fr 36px 36px;
+}
+.cardio-row .distance{min-width:0}
+
+@media(max-width:640px){
+  .cardio-row{
+    grid-template-columns:24px 1fr 1fr;
+    grid-template-areas:
+      "num duration distance"
+      "num rpe    note-toggle"
+      "note note  note";
+  }
+  .cardio-row .set-num{grid-area:num}
+  .cardio-row .duration-min{grid-area:duration}
+  .cardio-row .distance{grid-area:distance}
+  .cardio-row .rpe{grid-area:rpe}
+  .cardio-row .note-toggle{grid-area:note-toggle}
+  .cardio-row .del-set{grid-area:note-toggle;justify-self:end}
+  .cardio-row .set-note{grid-area:note}
+  .cardio-row.has-note .note-toggle{display:none}
+}
