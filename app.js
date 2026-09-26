@@ -15,7 +15,6 @@ let session = null;
 let progressExercise = null;
 let progressMode = '1rm';
 let historyContext = 'dashboard';
-let workoutType = 'strength';
 
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -95,28 +94,11 @@ function buildBottomNav() {
 }
 
 // =========================================================
-// WORKOUT — Toggle Pesas / Cardio
+// Workout UI
 // =========================================================
-$('#quickStart').onclick = () => { nav('workout'); setWorkoutType('strength'); newWorkout(); };
-
-function setWorkoutType(type) {
-  workoutType = type;
-  $$('.wt-type').forEach(b => b.classList.toggle('active', b.dataset.type === type));
-  $('#strengthBlock').classList.toggle('hidden', type !== 'strength');
-  $('#cardioBlock').classList.toggle('hidden', type !== 'cardio');
-  newWorkout();
-}
-$$('.wt-type').forEach(b => b.onclick = () => setWorkoutType(b.dataset.type));
+$('#quickStart').onclick = () => { nav('workout'); newWorkout(); };
 
 function newWorkout() {
-  if (workoutType === 'cardio') {
-    $('#workoutName').value = 'Running ' + fmtDate(new Date());
-    $('#cardioDuration').value = '';
-    $('#cardioDistance').value = '';
-    $('#cardioNotes').value = '';
-    $('#workoutSummary').textContent = 'Cardio · Zona 2';
-    return;
-  }
   $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
   updateWorkoutSummary();
@@ -139,8 +121,8 @@ function addExerciseRow(name = '', opts = {}) {
   box.dataset.type = exercise ? exercise.type : 'weight';
 
   const setsHtml = lastSets
-    ? lastSets.map(s => setRowHtml(s)).join('')
-    : setRowHtml({});
+    ? lastSets.map(s => setRowHtml(s, exercise?.type)).join('')
+    : setRowHtml({}, exercise?.type);
 
   box.innerHTML = `
     <div class="panel-head">
@@ -166,7 +148,8 @@ function addExerciseRow(name = '', opts = {}) {
   $('#exerciseLog').appendChild(box);
 
   box.querySelector('.add-set').onclick = () => {
-    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}));
+    const ex = findExercise(box.dataset.exercise);
+    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}, ex?.type));
     bindSetEvents(box);
     renumberSets(box);
     updateWorkoutSummary();
@@ -181,8 +164,8 @@ function addExerciseRow(name = '', opts = {}) {
     const last = newEx ? SB.lastPerformanceFor(newEx.name, db.workouts) : null;
     const setsContainer = box.querySelector('.sets');
     setsContainer.innerHTML = last
-      ? last.map(s => setRowHtml(s)).join('')
-      : setRowHtml({});
+      ? last.map(s => setRowHtml(s, newEx?.type)).join('')
+      : setRowHtml({}, newEx?.type);
 
     const meta = box.querySelector('.ex-meta');
     meta.innerHTML = `
@@ -200,23 +183,44 @@ function addExerciseRow(name = '', opts = {}) {
 }
 
 function typeLabel(t) {
-  return { weight:'Peso × reps', reps:'Reps', time:'Tiempo' }[t] || t;
+  return {
+    weight:'Peso × reps',
+    reps:'Reps',
+    time:'Tiempo',
+    cardio:'Cardio'
+  }[t] || t;
 }
 
-function setRowHtml(s = {}) {
-  const isTime = s.duration_sec != null && s.duration_sec > 0;
+function setRowHtml(s = {}, exerciseType = 'weight') {
+  const isCardio = exerciseType === 'cardio';
+  const isTime   = exerciseType === 'time';
+
   const reps = s.reps ?? '';
   const weight = s.w ?? '';
   const rpe = s.rpe ?? '';
-  const dur = s.duration_sec ?? '';
+  const durSec = isCardio && s.duration_sec ? Math.round(s.duration_sec / 60) : (s.duration_sec ?? '');
+  const dist = s.distance_km ?? '';
   const note = s.note ?? '';
   const hasNote = !!note;
+
+  if (isCardio) {
+    return `
+      <div class="set-row cardio-row ${hasNote ? 'has-note' : ''}">
+        <span class="set-num"></span>
+        <input class="input duration-min" type="number" inputmode="numeric" enterkeyhint="next" placeholder="min" value="${durSec}">
+        <input class="input distance" type="number" step="0.01" inputmode="decimal" enterkeyhint="next" placeholder="km (opc.)" value="${dist}">
+        <input class="input rpe" type="number" step="0.5" inputmode="decimal" enterkeyhint="done" placeholder="RPE" value="${rpe}">
+        <button class="note-toggle" type="button" aria-label="Añadir nota" title="Nota">${hasNote ? '✎' : '+'}</button>
+        <button class="danger del-set" aria-label="Eliminar serie">×</button>
+        <input class="input set-note ${hasNote ? '' : 'hidden'}" type="text" enterkeyhint="done" placeholder="nota (sensaciones, clima...)" value="${esc(note)}" maxlength="40">
+      </div>`;
+  }
 
   return `
     <div class="set-row ${hasNote ? 'has-note' : ''}">
       <span class="set-num"></span>
       ${isTime
-        ? `<input class="input duration" type="number" inputmode="numeric" enterkeyhint="next" placeholder="seg" value="${dur}">`
+        ? `<input class="input duration" type="number" inputmode="numeric" enterkeyhint="next" placeholder="seg" value="${durSec}">`
         : `<input class="input weight" type="number" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="kg" value="${weight}">`
       }
       <input class="input reps" type="number" inputmode="numeric" enterkeyhint="next" placeholder="reps" value="${reps}">
@@ -320,15 +324,25 @@ $('#saveWorkout').onclick = async () => {
     const sets = [];
     c.querySelectorAll('.set-row').forEach(r => {
       const w = +r.querySelector('.weight')?.value || 0;
-      const dur = +r.querySelector('.duration')?.value || 0;
+      const durSec = +r.querySelector('.duration')?.value || 0;
+      const durMin = +r.querySelector('.duration-min')?.value || 0;
+      const dist = +r.querySelector('.distance')?.value || null;
       const reps = +r.querySelector('.reps')?.value || 0;
       const rpe = +r.querySelector('.rpe')?.value || null;
       const note = r.querySelector('.set-note')?.value.trim() || '';
 
-      if (type === 'time' && dur) {
-        sets.push({ w: 0, reps: 0, rpe, duration_sec: dur, note });
+      if (type === 'cardio') {
+        if (!durMin) return;
+        sets.push({
+          w: 0, reps: 0, rpe,
+          duration_sec: durMin * 60,
+          distance_km: dist,
+          note
+        });
+      } else if (type === 'time' && durSec) {
+        sets.push({ w: 0, reps: 0, rpe, duration_sec: durSec, distance_km: null, note });
       } else if (type !== 'time' && (w || reps)) {
-        sets.push({ w, reps, rpe, duration_sec: null, note });
+        sets.push({ w, reps, rpe, duration_sec: null, distance_km: null, note });
       }
     });
     if (sets.length) blocks.push({ name, sets });
@@ -355,52 +369,30 @@ $('#saveWorkout').onclick = async () => {
   }
 };
 
-$('#saveCardio').onclick = async () => {
-  const duration = +$('#cardioDuration').value || 0;
-  const distance = +$('#cardioDistance').value || null;
-  const notes = $('#cardioNotes').value.trim();
-  const name = $('#workoutName').value || 'Cardio';
-
-  if (!duration) return alert('Ingresa la duración en minutos.');
-
-  try {
-    if (USE_SUPABASE) {
-      await SB.saveCardio(name, duration, distance, notes);
-    } else {
-      db.workouts.unshift({
-        id: Date.now(), name, date: new Date().toISOString(),
-        type: 'cardio', duration_minutes: duration, distance_km: distance,
-        notes, ex: []
-      });
-      saveLocal();
-    }
-    await refresh();
-    openHistoryDrawer('workout');
-  } catch (e) {
-    alert('Error guardando: ' + e.message);
-    console.error(e);
-  }
-};
-
 function updateWorkoutSummary() {
-  if (workoutType === 'cardio') {
-    const el = $('#workoutSummary');
-    if (el) el.textContent = 'Cardio · Zona 2';
-    return;
-  }
-  let totalSets = 0, totalVol = 0;
+  let totalSets = 0, totalVol = 0, cardioMin = 0;
   $$('#exerciseLog .exercise-card').forEach(c => {
+    const type = c.dataset.type;
     const sets = c.querySelectorAll('.set-row');
     totalSets += sets.length;
     sets.forEach(r => {
-      const w = +r.querySelector('.weight')?.value || 0;
-      const reps = +r.querySelector('.reps')?.value || 0;
-      totalVol += w * reps;
+      if (type === 'cardio') {
+        cardioMin += +r.querySelector('.duration-min')?.value || 0;
+      } else {
+        const w = +r.querySelector('.weight')?.value || 0;
+        const reps = +r.querySelector('.reps')?.value || 0;
+        totalVol += w * reps;
+      }
     });
   });
   const el = $('#workoutSummary');
   if (el) {
-    el.textContent = `${$$('#exerciseLog .exercise-card').length} ejercicios · ${totalSets} series · ${Math.round(totalVol).toLocaleString()} kg`;
+    const parts = [];
+    parts.push(`${$$('#exerciseLog .exercise-card').length} ejercicios`);
+    parts.push(`${totalSets} series`);
+    if (totalVol) parts.push(`${Math.round(totalVol).toLocaleString()} kg`);
+    if (cardioMin) parts.push(`${cardioMin} min cardio`);
+    el.textContent = parts.join(' · ');
   }
 }
 document.addEventListener('input', e => {
@@ -436,22 +428,20 @@ function renderDashboard() {
   $('#statPRs').textContent = prs;
 
   $('#recent').innerHTML = ws.slice(0,5).map(w => {
-    if (w.type === 'cardio') {
-      return `<div class="row">
-         <div>
-           <b>🏃 ${esc(w.name)}</b>
-           <div class="statline">
-             ${w.duration_minutes ? `${w.duration_minutes} min` : 'Cardio'}
-             ${w.distance_km ? ` · ${w.distance_km} km` : ''}
-           </div>
-         </div>
-         <span class="date">${fmtDateLong(w.date)}</span>
-       </div>`;
-    }
+    const cardioMin = (w.ex || []).reduce((a,e) =>
+      a + e.sets.reduce((z,s) => z + (s.duration_sec ? Math.round(s.duration_sec / 60) : 0), 0), 0);
+    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
+    const hasCardio = (w.ex || []).some(e => {
+      const ex = findExercise(e.name);
+      return ex?.type === 'cardio';
+    });
+
     return `<div class="row">
        <div>
          <b>${esc(w.name)}</b>
-         <div class="statline">${w.ex.length} ejercicios · ${w.ex.reduce((a,e) => a + e.sets.length, 0)} series</div>
+         <div class="statline">
+           ${w.ex.length} ejercicios · ${totalSets} series${hasCardio ? ` · ${cardioMin} min cardio` : ''}
+         </div>
        </div>
        <span class="date">${fmtDateLong(w.date)}</span>
      </div>`;
@@ -493,9 +483,6 @@ function openHistoryDrawer(context) {
   } else if (historyContext === 'exercises') {
     $('#drawerTitle').textContent = 'Historial';
     $('#drawerSubtitle').textContent = 'Por ejercicio';
-  } else if (historyContext === 'workout') {
-    $('#drawerTitle').textContent = 'Historial';
-    $('#drawerSubtitle').textContent = 'Últimos 20 entrenamientos';
   } else {
     $('#drawerTitle').textContent = 'Historial';
     $('#drawerSubtitle').textContent = 'Últimos 20 entrenamientos';
@@ -552,34 +539,11 @@ function renderDrawerContent() {
 
 function renderHistoryList(workouts) {
   return workouts.map(w => {
-    // Cardio
-    if (w.type === 'cardio') {
-      return `
-        <div class="history-item" data-id="${w.id}">
-          <button class="history-head" type="button">
-            <div class="hh-left">
-              <div class="hh-title">🏃 ${esc(w.name)}</div>
-              <div class="statline">
-                ${fmtDateTime(w.date)}
-                ${w.duration_minutes ? ` · ${w.duration_minutes} min` : ''}
-                ${w.distance_km ? ` · ${w.distance_km} km` : ''}
-              </div>
-            </div>
-            <span class="chev">▸</span>
-          </button>
-          <div class="history-body hidden">
-            ${w.notes ? `<div class="hist-block"><div class="tile-notes">${esc(w.notes)}</div></div>` : ''}
-            <div class="hist-actions">
-              <button class="danger" data-del-workout="${w.id}">Eliminar</button>
-            </div>
-          </div>
-        </div>`;
-    }
-
-    // Pesas
-    const totalVol = w.ex.reduce((a,e) =>
+    const totalVol = (w.ex || []).reduce((a,e) =>
       a + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
-    const totalSets = w.ex.reduce((a,e) => a + e.sets.length, 0);
+    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
+    const cardioMin = (w.ex || []).reduce((a,e) =>
+      a + e.sets.reduce((z,s) => z + (s.duration_sec ? Math.round(s.duration_sec / 60) : 0), 0), 0);
 
     return `
       <div class="history-item" data-id="${w.id}">
@@ -587,32 +551,40 @@ function renderHistoryList(workouts) {
           <div class="hh-left">
             <div class="hh-title">${esc(w.name)}</div>
             <div class="statline">
-              ${fmtDateTime(w.date)} · ${w.ex.length} ej · ${totalSets} series · ${Math.round(totalVol).toLocaleString()} kg
+              ${fmtDateTime(w.date)} · ${w.ex.length} ej · ${totalSets} series
+              ${totalVol ? ` · ${Math.round(totalVol).toLocaleString()} kg` : ''}
+              ${cardioMin ? ` · ${cardioMin} min cardio` : ''}
             </div>
           </div>
           <span class="chev">▸</span>
         </button>
         <div class="history-body hidden">
-          ${w.ex.map(block => `
+          ${w.ex.map(block => {
+            const ex = findExercise(block.name);
+            const isCardio = ex?.type === 'cardio' || block.type === 'cardio';
+            return `
             <div class="hist-block">
               <div class="hist-block-head">
                 <b>${esc(block.name)}</b>
                 ${block.muscle_group ? `<span class="tag">${esc(block.muscle_group)}</span>` : ''}
+                ${isCardio ? '<span class="tag tag-alt">Cardio</span>' : ''}
               </div>
               <div class="hist-sets">
                 ${block.sets.map((s, i) => `
                   <div class="hist-set">
                     <span class="hs-num">${i+1}</span>
-                    ${s.duration_sec
-                      ? `<span class="hs-val">${s.duration_sec}s</span>`
-                      : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
+                    ${isCardio
+                      ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
+                      : s.duration_sec
+                        ? `<span class="hs-val">${s.duration_sec}s</span>`
+                        : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
                     ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
                     ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                   </div>
                 `).join('')}
               </div>
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
           <div class="hist-actions">
             <button class="secondary" data-repeat-workout="${w.id}">Repetir</button>
             <button class="danger" data-del-workout="${w.id}">Eliminar</button>
@@ -630,12 +602,15 @@ function renderHistoryByExercise() {
 
   return sorted.map(name => {
     const sessions = db.workouts.filter(w => (w.ex || []).some(e => e.name === name));
+    const ex = findExercise(name);
+    const isCardio = ex?.type === 'cardio';
+
     return `
       <div class="history-item" data-exercise="${esc(name)}">
         <button class="history-head" type="button">
           <div class="hh-left">
             <div class="hh-title">${esc(name)}</div>
-            <div class="statline">${sessions.length} sesione${sessions.length === 1 ? '' : 's'}</div>
+            <div class="statline">${sessions.length} sesione${sessions.length === 1 ? '' : 's'}${isCardio ? ' · Cardio' : ''}</div>
           </div>
           <span class="chev">▸</span>
         </button>
@@ -653,9 +628,11 @@ function renderHistoryByExercise() {
                   ${block.sets.map((s, i) => `
                     <div class="hist-set">
                       <span class="hs-num">${i+1}</span>
-                      ${s.duration_sec
-                        ? `<span class="hs-val">${s.duration_sec}s</span>`
-                        : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
+                      ${isCardio
+                        ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
+                        : s.duration_sec
+                          ? `<span class="hs-val">${s.duration_sec}s</span>`
+                          : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
                       ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
                       ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                     </div>
@@ -717,15 +694,15 @@ function bindHistoryByExercise(container) {
 }
 
 function loadWorkoutIntoLog(w) {
-  setWorkoutType('strength');
   nav('workout');
   $('#exerciseLog').innerHTML = '';
   $('#workoutName').value = w.name + ' — ' + fmtDate(new Date());
   (w.ex || []).forEach(block => {
     addExerciseRow(block.name, { prefill: false });
     const card = [...$$('#exerciseLog .exercise-card')].pop();
+    const ex = findExercise(block.name);
     const setsContainer = card.querySelector('.sets');
-    setsContainer.innerHTML = block.sets.map(s => setRowHtml(s)).join('');
+    setsContainer.innerHTML = block.sets.map(s => setRowHtml(s, ex?.type)).join('');
     bindSetEvents(card);
     renumberSets(card);
   });
@@ -753,7 +730,6 @@ function renderRoutines() {
   $$('#routineList [data-use-routine]').forEach(b => {
     b.onclick = () => {
       const routine = db.routines[+b.dataset.useRoutine];
-      setWorkoutType('strength');
       nav('workout');
       $('#exerciseLog').innerHTML = '';
       $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
@@ -948,7 +924,9 @@ function renderProgressExercise() {
     const best1RM = Math.max(...block.sets.map(s =>
       (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
     const volume = block.sets.reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
-    sessions.push({ date: w.date, name: w.name, block, best1RM, volume });
+    const totalDuration = block.sets.reduce((a,s) => a + (s.duration_sec || 0), 0);
+    const totalDistance = block.sets.reduce((a,s) => a + (s.distance_km || 0), 0);
+    sessions.push({ date: w.date, name: w.name, block, best1RM, volume, totalDuration, totalDistance });
   });
   sessions.sort((a,b) => new Date(a.date) - new Date(b.date));
 
@@ -957,6 +935,9 @@ function renderProgressExercise() {
     return;
   }
 
+  const ex = findExercise(progressExercise);
+  const isCardio = ex?.type === 'cardio';
+
   const allSets = sessions.flatMap(s => s.block.sets);
   const best1RM = Math.max(...sessions.map(s => s.best1RM));
   const bestSet = allSets.reduce((best, s) =>
@@ -964,19 +945,44 @@ function renderProgressExercise() {
   const totalVol = sessions.reduce((a,s) => a + s.volume, 0);
   const totalSessions = sessions.length;
 
-  $('#progressStats').innerHTML = `
-    <div class="pstat"><span>PR estimado</span><b>${best1RM.toFixed(1)} kg</b></div>
-    <div class="pstat"><span>Mejor serie</span><b>${bestSet.w || 0} kg × ${bestSet.reps || 0}</b></div>
-    <div class="pstat"><span>Volumen total</span><b>${(totalVol/1000).toFixed(1)} t</b></div>
-    <div class="pstat"><span>Sesiones</span><b>${totalSessions}</b></div>
-  `;
+  if (isCardio) {
+    const totalMin = sessions.reduce((a,s) => a + Math.round(s.totalDuration / 60), 0);
+    const totalKm = sessions.reduce((a,s) => a + s.totalDistance, 0);
+    const maxMin = Math.max(...sessions.map(s => Math.round(s.totalDuration / 60)));
+    $('#progressStats').innerHTML = `
+      <div class="pstat"><span>Mejor sesión</span><b>${maxMin} min</b></div>
+      <div class="pstat"><span>Tiempo total</span><b>${totalMin} min</b></div>
+      <div class="pstat"><span>Distancia total</span><b>${totalKm.toFixed(1)} km</b></div>
+      <div class="pstat"><span>Sesiones</span><b>${totalSessions}</b></div>
+    `;
+  } else {
+    $('#progressStats').innerHTML = `
+      <div class="pstat"><span>PR estimado</span><b>${best1RM.toFixed(1)} kg</b></div>
+      <div class="pstat"><span>Mejor serie</span><b>${bestSet.w || 0} kg × ${bestSet.reps || 0}</b></div>
+      <div class="pstat"><span>Volumen total</span><b>${(totalVol/1000).toFixed(1)} t</b></div>
+      <div class="pstat"><span>Sesiones</span><b>${totalSessions}</b></div>
+    `;
+  }
 
   const points = sessions.map(s => ({
     x: s.date,
-    y: progressMode === '1rm' ? s.best1RM : s.volume
+    y: isCardio
+      ? (progressMode === '1rm' ? Math.round(s.totalDuration / 60) : s.totalDistance)
+      : (progressMode === '1rm' ? s.best1RM : s.volume)
   }));
-  const unit = progressMode === '1rm' ? 'kg' : 'kg·rep';
+  const unit = isCardio
+    ? (progressMode === '1rm' ? 'min' : 'km')
+    : (progressMode === '1rm' ? 'kg' : 'kg·rep');
   const color = progressMode === '1rm' ? '#b7ff3c' : '#ff9f4a';
+
+  // Actualizar labels del toggle según tipo
+  const toggleLabels = isCardio
+    ? ['Minutos', 'Distancia']
+    : ['1RM estimado', 'Volumen'];
+  $$('.toggle').forEach((t, i) => {
+    t.textContent = toggleLabels[i];
+    t.dataset.mode = i === 0 ? '1rm' : 'volume';
+  });
 
   $('#progressChart').innerHTML = points.length >= 2
     ? drawLineChart(points, { color, unit, height: 260 })
@@ -984,15 +990,16 @@ function renderProgressExercise() {
 
   const recent = [...sessions].reverse().slice(0,5);
   $('#progressList').innerHTML = recent.map(s => {
-    const sets = s.block.sets.map(x =>
-      x.duration_sec ? `${x.duration_sec}s` : `${x.w || 0}×${x.reps || 0}`
-    ).join(' · ');
-    const isPR = Math.abs(s.best1RM - best1RM) < 0.01;
+    const sets = s.block.sets.map(x => {
+      if (isCardio) return `${Math.round((x.duration_sec || 0) / 60)}min${x.distance_km ? `/${x.distance_km}km` : ''}`;
+      return x.duration_sec ? `${x.duration_sec}s` : `${x.w || 0}×${x.reps || 0}`;
+    }).join(' · ');
+    const isPR = !isCardio && Math.abs(s.best1RM - best1RM) < 0.01;
     return `
       <div class="hist-set">
         <span class="statline">${fmtDate(s.date)}</span>
         <span class="hs-val" style="flex:1">${sets}</span>
-        <span class="hs-rpe">1RM ${s.best1RM.toFixed(1)}</span>
+        ${!isCardio ? `<span class="hs-rpe">1RM ${s.best1RM.toFixed(1)}</span>` : ''}
         ${isPR ? '<span class="tag">PR</span>' : ''}
         <button class="secondary" style="padding:6px 10px;min-height:32px" data-rep-date="${s.date}">↻</button>
       </div>`;
@@ -1270,6 +1277,7 @@ function openExerciseModal(existing = null, index = -1) {
          <option value="weight" ${existing?.type === 'weight' ? 'selected' : ''}>Peso × reps</option>
          <option value="reps"   ${existing?.type === 'reps'   ? 'selected' : ''}>Solo reps</option>
          <option value="time"   ${existing?.type === 'time'   ? 'selected' : ''}>Por tiempo (seg)</option>
+         <option value="cardio" ${existing?.type === 'cardio' ? 'selected' : ''}>Cardio (min + km)</option>
        </select>
 
        <label class="muted">Notas (opcional)</label>
