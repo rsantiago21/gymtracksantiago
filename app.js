@@ -1,43 +1,55 @@
-
 // =========================================================
-// GymTrack — app.js (completo)
+// GymTrack — app.js
 // =========================================================
 import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
 
 const KEY = 'gymtrack_v1';
-const defaults = { exercises: [], routines: [], workouts: [] };
+const defaults = { exercises: [], routines: [], workouts: [], bodyweight: [], userGoals: { target_weight_kg: null, target_body_fat_pct: null } };
 
-let db = { exercises: [], routines: [], workouts: [] };
+let db = structuredClone(defaults);
 let session = null;
+let progressExercise = null;
+let progressMode = '1rm';
+let historyContext = 'dashboard';
 
-// ---------- Utilidades ----------
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, m => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[m]));
+const fmtDate = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit'});
+const fmtDateLong = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'short',year:'numeric'});
+const fmtDateTime = d => new Date(d).toLocaleString('es-CR');
 
-// ---------- Carga local ----------
+// =========================================================
+// Carga
+// =========================================================
 function loadLocal() {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!stored) return structuredClone(defaults);
     return {
-      exercises: Array.isArray(stored.exercises) ? stored.exercises : [],
-      routines:  Array.isArray(stored.routines)  ? stored.routines  : [],
-      workouts:  Array.isArray(stored.workouts)  ? stored.workouts  : []
+      exercises:  Array.isArray(stored.exercises)  ? stored.exercises  : [],
+      routines:   Array.isArray(stored.routines)   ? stored.routines   : [],
+      workouts:   Array.isArray(stored.workouts)   ? stored.workouts   : [],
+      bodyweight: Array.isArray(stored.bodyweight) ? stored.bodyweight : [],
+      userGoals:  stored.userGoals || { target_weight_kg:null, target_body_fat_pct:null }
     };
   } catch { return structuredClone(defaults); }
 }
 function saveLocal() { localStorage.setItem(KEY, JSON.stringify(db)); }
 
-// ---------- Carga remota ----------
 async function loadRemote() {
   const data = await SB.fetchAll();
-  db = { exercises: data.exercises, routines: data.routines, workouts: data.workouts };
+  db = {
+    exercises: data.exercises,
+    routines: data.routines,
+    workouts: data.workouts,
+    bodyweight: data.bodyweight,
+    userGoals: data.userGoals
+  };
 }
-
 async function refresh() {
   if (USE_SUPABASE) await loadRemote();
   else db = loadLocal();
@@ -52,25 +64,21 @@ let nav = function(page) {
   $$('.nav').forEach(x => x.classList.toggle('active', x.dataset.page === page));
   $$('.bottom-nav button').forEach(x => x.classList.toggle('active', x.dataset.page === page));
   $('#title').textContent = {
-    dashboard:'Dashboard', workout:'Entrenamiento', routines:'Rutinas',
-    history:'Historial', exercises:'Ejercicios'
+    dashboard:'Dashboard', workout:'Entrenamiento', progress:'Progreso',
+    routines:'Rutinas', exercises:'Ejercicios'
   }[page] || 'Dashboard';
   window.scrollTo(0,0);
+  if (page === 'progress') renderProgress();
 };
-
 $$('.nav').forEach(b => b.onclick = () => nav(b.dataset.page));
-$$('.textbtn').forEach(b => b.onclick = () => nav(b.dataset.page));
 
-// =========================================================
-// Bottom nav (móvil)
-// =========================================================
 function buildBottomNav() {
   if ($('.bottom-nav')) return;
   const items = [
     { page:'dashboard', ico:'⌂', label:'Inicio' },
     { page:'workout',   ico:'＋', label:'Entrenar' },
+    { page:'progress',  ico:'↗', label:'Progreso' },
     { page:'routines',  ico:'▦', label:'Rutinas' },
-    { page:'history',   ico:'◷', label:'Historial' },
     { page:'exercises', ico:'◇', label:'Ejercicios' }
   ];
   const bnav = document.createElement('nav');
@@ -79,9 +87,7 @@ function buildBottomNav() {
     `<button data-page="${i.page}"><span class="ico">${i.ico}</span>${i.label}</button>`
   ).join('');
   document.body.appendChild(bnav);
-  bnav.querySelectorAll('button').forEach(b => {
-    b.onclick = () => nav(b.dataset.page);
-  });
+  bnav.querySelectorAll('button').forEach(b => b.onclick = () => nav(b.dataset.page));
 }
 
 // =========================================================
@@ -90,54 +96,165 @@ function buildBottomNav() {
 $('#quickStart').onclick = () => { nav('workout'); newWorkout(); };
 
 function newWorkout() {
-  $('#workoutName').value = 'Entrenamiento ' + new Date().toLocaleDateString('es-CR', {day:'2-digit', month:'2-digit'});
+  $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
-  addExerciseRow();
+  updateWorkoutSummary();
 }
 
-function addExerciseRow(name = '') {
+function findExercise(name) {
+  return db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
+}
+
+function addExerciseRow(name = '', opts = {}) {
+  const exercise = findExercise(name);
+  if (!exercise && name) return;
+
+  const prefill = opts.prefill ?? true;
+  const lastSets = exercise && prefill ? SB.lastPerformanceFor(exercise.name, db.workouts) : null;
+
   const box = document.createElement('div');
   box.className = 'exercise-card';
+  box.dataset.exercise = exercise ? exercise.name : '';
+  box.dataset.type = exercise ? exercise.type : 'weight';
+
+  const setsHtml = lastSets
+    ? lastSets.map(s => setRowHtml(s)).join('')
+    : setRowHtml({});
+
   box.innerHTML = `
     <div class="panel-head">
-      <select class="exercise-select">
-        <option value="">Seleccionar ejercicio</option>
-        ${db.exercises.map(e => `<option ${e.name === name ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}
-      </select>
-      <button class="danger remove-ex" aria-label="Eliminar ejercicio">Eliminar</button>
+      <div class="ex-head-info">
+        <select class="exercise-select">
+          <option value="">Seleccionar ejercicio</option>
+          ${db.exercises.map(e =>
+            `<option value="${esc(e.name)}" ${exercise && e.name === exercise.name ? 'selected' : ''}>
+               ${esc(e.name)}${e.muscle_group ? ' · ' + esc(e.muscle_group) : ''}
+             </option>`
+          ).join('')}
+        </select>
+        <div class="ex-meta">
+          ${exercise?.muscle_group ? `<span class="tag">${esc(exercise.muscle_group)}</span>` : ''}
+          ${exercise?.type ? `<span class="tag tag-alt">${typeLabel(exercise.type)}</span>` : ''}
+        </div>
+      </div>
+      <button class="danger remove-ex" aria-label="Eliminar ejercicio">×</button>
     </div>
-    <div class="sets"></div>
+    <div class="sets">${setsHtml}</div>
     <button class="secondary add-set">+ Serie</button>`;
+
   $('#exerciseLog').appendChild(box);
 
-  addSet(box);
-  box.querySelector('.add-set').onclick = () => addSet(box);
-  box.querySelector('.remove-ex').onclick = () => box.remove();
-}
-
-function addSet(box) {
-  const n = box.querySelectorAll('.set-row').length + 1;
-  const row = document.createElement('div');
-  row.className = 'set-row';
-  row.innerHTML = `
-    <span>${n}</span>
-    <input class="input weight" type="number" step="0.5" inputmode="decimal"
-           enterkeyhint="next" placeholder="kg" autocomplete="off">
-    <input class="input reps" type="number" inputmode="numeric"
-           enterkeyhint="next" placeholder="reps" autocomplete="off">
-    <input class="input rpe" type="number" step="0.5" inputmode="decimal"
-           enterkeyhint="done" placeholder="RPE" autocomplete="off">
-    <button class="danger del-set" aria-label="Eliminar serie">×</button>`;
-  box.querySelector('.sets').appendChild(row);
-  row.querySelector('.del-set').onclick = () => {
-    row.remove();
-    box.querySelectorAll('.set-row').forEach((r,i) => r.firstElementChild.textContent = i + 1);
+  box.querySelector('.add-set').onclick = () => {
+    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}));
+    bindSetEvents(box);
+    renumberSets(box);
+    updateWorkoutSummary();
   };
+  box.querySelector('.remove-ex').onclick = () => { box.remove(); updateWorkoutSummary(); };
+  box.querySelector('.exercise-select').onchange = e => {
+    const newName = e.target.value;
+    const newEx = findExercise(newName);
+    box.dataset.exercise = newName;
+    box.dataset.type = newEx?.type || 'weight';
+
+    const last = newEx ? SB.lastPerformanceFor(newEx.name, db.workouts) : null;
+    const setsContainer = box.querySelector('.sets');
+    setsContainer.innerHTML = last
+      ? last.map(s => setRowHtml(s)).join('')
+      : setRowHtml({});
+
+    const meta = box.querySelector('.ex-meta');
+    meta.innerHTML = `
+      ${newEx?.muscle_group ? `<span class="tag">${esc(newEx.muscle_group)}</span>` : ''}
+      ${newEx?.type ? `<span class="tag tag-alt">${typeLabel(newEx.type)}</span>` : ''}`;
+
+    bindSetEvents(box);
+    renumberSets(box);
+    updateWorkoutSummary();
+  };
+
+  bindSetEvents(box);
+  renumberSets(box);
+  updateWorkoutSummary();
 }
 
-$('#addExercise').onclick = () => addExerciseRow();
+function typeLabel(t) {
+  return { weight:'Peso × reps', reps:'Reps', time:'Tiempo' }[t] || t;
+}
 
-// ---------- Cargar rutina ----------
+function setRowHtml(s = {}) {
+  const isTime = s.duration_sec != null && s.duration_sec > 0;
+  const reps = s.reps ?? '';
+  const weight = s.w ?? '';
+  const rpe = s.rpe ?? '';
+  const dur = s.duration_sec ?? '';
+  const note = s.note ?? '';
+  const hasNote = !!note;
+
+  return `
+    <div class="set-row ${hasNote ? 'has-note' : ''}">
+      <span class="set-num"></span>
+      ${isTime
+        ? `<input class="input duration" type="number" inputmode="numeric" enterkeyhint="next" placeholder="seg" value="${dur}">`
+        : `<input class="input weight" type="number" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="kg" value="${weight}">`
+      }
+      <input class="input reps" type="number" inputmode="numeric" enterkeyhint="next" placeholder="reps" value="${reps}">
+      <input class="input rpe" type="number" step="0.5" inputmode="decimal" enterkeyhint="done" placeholder="RPE" value="${rpe}">
+      <button class="note-toggle" type="button" aria-label="Añadir nota" title="Nota">${hasNote ? '✎' : '+'}</button>
+      <button class="danger del-set" aria-label="Eliminar serie">×</button>
+      <input class="input set-note ${hasNote ? '' : 'hidden'}" type="text" enterkeyhint="done" placeholder="nota (fallo, drop set, ...)" value="${esc(note)}" maxlength="40">
+    </div>`;
+}
+
+function bindSetEvents(box) {
+  box.querySelectorAll('.set-row .del-set').forEach(btn => {
+    btn.onclick = () => {
+      btn.closest('.set-row').remove();
+      renumberSets(box);
+      updateWorkoutSummary();
+    };
+  });
+  box.querySelectorAll('.set-row .note-toggle').forEach(btn => {
+    btn.onclick = () => {
+      const row = btn.closest('.set-row');
+      const input = row.querySelector('.set-note');
+      const hidden = input.classList.toggle('hidden');
+      if (!hidden) input.focus();
+      btn.textContent = hidden ? '+' : '✎';
+    };
+  });
+}
+
+function renumberSets(box) {
+  box.querySelectorAll('.set-row').forEach((r, i) => {
+    r.querySelector('.set-num').textContent = i + 1;
+  });
+}
+
+$('#addExercise').onclick = () => {
+  modal(
+    'Añadir ejercicio',
+    `<div class="form">
+       <select id="pickEx" class="input">
+         <option value="">Seleccionar ejercicio</option>
+         ${db.exercises.map(e =>
+           `<option value="${esc(e.name)}">${esc(e.name)}${e.muscle_group ? ' · ' + esc(e.muscle_group) : ''}</option>`
+         ).join('')}
+       </select>
+       <label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>
+       <button class="primary" id="ok">Añadir</button>
+     </div>`,
+    () => {
+      $('#ok').onclick = () => {
+        const name = $('#pickEx').value;
+        if (!name) return;
+        addExerciseRow(name, { prefill: $('#prefillEx').checked });
+        $('#modal').classList.add('hidden');
+      };
+    }
+  );
+};
+
 $('#loadRoutine').onclick = () => {
   if (!db.routines.length) return alert('No tienes rutinas guardadas.');
   modal(
@@ -145,8 +262,11 @@ $('#loadRoutine').onclick = () => {
     `<div class="form">
        <select id="pickRoutine" class="input">
          <option value="">Seleccionar rutina</option>
-         ${db.routines.map((r,i) => `<option value="${i}">${esc(r.name)} — ${r.ex.length} ejercicios</option>`).join('')}
+         ${db.routines.map((r,i) =>
+           `<option value="${i}">${esc(r.name)} — ${r.ex.length} ejercicios</option>`
+         ).join('')}
        </select>
+       <label class="muted"><input type="checkbox" id="prefillRoutine" checked> Usar la última sesión de cada ejercicio</label>
        <label class="muted"><input type="checkbox" id="replaceLog" checked> Reemplazar el log actual</label>
        <button class="primary" id="ok">Cargar</button>
      </div>`,
@@ -155,13 +275,14 @@ $('#loadRoutine').onclick = () => {
         const idx = $('#pickRoutine').value;
         if (idx === '') return;
         const routine = db.routines[+idx];
+        const prefill = $('#prefillRoutine').checked;
         if ($('#replaceLog').checked) {
           $('#exerciseLog').innerHTML = '';
-          $('#workoutName').value = routine.name + ' — ' + new Date().toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit'});
+          $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
         }
-        routine.ex.forEach(name => {
-          const match = db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
-          if (match) addExerciseRow(match.name);
+        routine.ex.forEach(ex => {
+          const name = typeof ex === 'string' ? ex : ex.name;
+          addExerciseRow(name, { prefill });
         });
         $('#modal').classList.add('hidden');
       };
@@ -169,18 +290,25 @@ $('#loadRoutine').onclick = () => {
   );
 };
 
-// ---------- Guardar workout ----------
 $('#saveWorkout').onclick = async () => {
   const blocks = [];
   $$('#exerciseLog .exercise-card').forEach(c => {
-    const name = c.querySelector('.exercise-select').value;
+    const name = c.dataset.exercise;
     if (!name) return;
+    const type = c.dataset.type;
     const sets = [];
     c.querySelectorAll('.set-row').forEach(r => {
-      const w = +r.querySelector('.weight').value || 0;
-      const reps = +r.querySelector('.reps').value || 0;
-      const rpe = +r.querySelector('.rpe').value || null;
-      if (w && reps) sets.push({ w, reps, rpe });
+      const w = +r.querySelector('.weight')?.value || 0;
+      const dur = +r.querySelector('.duration')?.value || 0;
+      const reps = +r.querySelector('.reps')?.value || 0;
+      const rpe = +r.querySelector('.rpe')?.value || null;
+      const note = r.querySelector('.set-note')?.value.trim() || '';
+
+      if (type === 'time' && dur) {
+        sets.push({ w: 0, reps: 0, rpe, duration_sec: dur, note });
+      } else if (type !== 'time' && (w || reps)) {
+        sets.push({ w, reps, rpe, duration_sec: null, note });
+      }
     });
     if (sets.length) blocks.push({ name, sets });
   });
@@ -196,22 +324,42 @@ $('#saveWorkout').onclick = async () => {
       saveLocal();
     }
     await refresh();
-    nav('history');
+    openHistoryDrawer('workout');
   } catch (e) {
     alert('Error guardando: ' + e.message);
     console.error(e);
   }
 };
 
+function updateWorkoutSummary() {
+  let totalSets = 0, totalVol = 0;
+  $$('#exerciseLog .exercise-card').forEach(c => {
+    const sets = c.querySelectorAll('.set-row');
+    totalSets += sets.length;
+    sets.forEach(r => {
+      const w = +r.querySelector('.weight')?.value || 0;
+      const reps = +r.querySelector('.reps')?.value || 0;
+      totalVol += w * reps;
+    });
+  });
+  const el = $('#workoutSummary');
+  if (el) {
+    el.textContent = `${$$('#exerciseLog .exercise-card').length} ejercicios · ${totalSets} series · ${Math.round(totalVol).toLocaleString()} kg`;
+  }
+}
+document.addEventListener('input', e => {
+  if (e.target.closest('#exerciseLog')) updateWorkoutSummary();
+});
+
 // =========================================================
-// Render
+// Dashboard
 // =========================================================
 function renderDashboard() {
   const ws = db.workouts;
   $('#statWorkouts').textContent = ws.length;
 
   const vol = ws.reduce((a,w) => a + w.ex.reduce((x,e) =>
-    x + e.sets.reduce((z,s) => z + s.w * s.reps, 0), 0), 0);
+    x + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0), 0);
   $('#statVolume').textContent = Math.round(vol).toLocaleString() + ' kg';
   $('#statExercises').textContent = new Set(ws.flatMap(w => w.ex.map(e => e.name))).size;
 
@@ -220,7 +368,7 @@ function renderDashboard() {
     let best = 0;
     ws.flatMap(w => w.ex.filter(e => e.name === ex.name)).forEach(e =>
       e.sets.forEach(s => {
-        const est = s.w * (1 + s.reps / 30);
+        const est = (s.w || 0) * (1 + (s.reps || 0) / 30);
         if (est > best) best = est;
       })
     );
@@ -234,7 +382,7 @@ function renderDashboard() {
          <b>${esc(w.name)}</b>
          <div class="statline">${w.ex.length} ejercicios · ${w.ex.reduce((a,e) => a + e.sets.length, 0)} series</div>
        </div>
-       <span class="date">${new Date(w.date).toLocaleDateString('es-CR')}</span>
+       <span class="date">${fmtDateLong(w.date)}</span>
      </div>`
   ).join('') || '<div class="empty">Todavía no hay entrenamientos.</div>';
 
@@ -253,19 +401,202 @@ function renderDashboard() {
   ).join('');
 }
 
-function renderHistory() {
-  $('#historyList').innerHTML = db.workouts.map(w =>
-    `<div class="row">
-       <div>
-         <b>${esc(w.name)}</b>
-         <div class="statline">${new Date(w.date).toLocaleString('es-CR')} · ${w.ex.map(e => esc(e.name)).join(', ')}</div>
-       </div>
-       <button class="danger" data-del-workout="${w.id}">Eliminar</button>
-     </div>`
-  ).join('') || '<div class="empty">No hay sesiones registradas.</div>';
+// =========================================================
+// Historial (drawer)
+// =========================================================
+$('#openHistory').onclick = () => openHistoryDrawer(currentPage());
 
-  $$('#historyList [data-del-workout]').forEach(b => {
+function currentPage() {
+  const active = $('.page.active');
+  return active ? active.id : 'dashboard';
+}
+
+function openHistoryDrawer(context) {
+  historyContext = context || currentPage();
+  $('#historyDrawer').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+
+  if (historyContext === 'progress') {
+    $('#drawerTitle').textContent = 'Historial';
+    $('#drawerSubtitle').textContent = progressExercise ? `Sesiones de ${progressExercise}` : 'Sesiones por ejercicio';
+  } else if (historyContext === 'exercises') {
+    $('#drawerTitle').textContent = 'Historial';
+    $('#drawerSubtitle').textContent = 'Por ejercicio';
+  } else if (historyContext === 'workout') {
+    $('#drawerTitle').textContent = 'Historial';
+    $('#drawerSubtitle').textContent = 'Últimos 20 entrenamientos';
+  } else {
+    $('#drawerTitle').textContent = 'Historial';
+    $('#drawerSubtitle').textContent = 'Últimos 20 entrenamientos';
+  }
+
+  renderDrawerContent();
+}
+
+function closeHistoryDrawer() {
+  $('#historyDrawer').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+$('#drawerClose').onclick = closeHistoryDrawer;
+$('#drawerOverlay').onclick = closeHistoryDrawer;
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#historyDrawer').classList.contains('hidden')) closeHistoryDrawer();
+});
+
+function renderDrawerContent() {
+  const body = $('#drawerBody');
+  const foot = $('#drawerFoot');
+  foot.classList.add('hidden');
+
+  // Ejercicios → agrupado por ejercicio
+  if (historyContext === 'exercises') {
+    body.innerHTML = renderHistoryByExercise();
+    bindHistoryByExercise(body);
+    return;
+  }
+
+  let workouts = db.workouts;
+
+  if (historyContext === 'progress' && progressExercise) {
+    workouts = workouts.filter(w => w.ex.some(e => e.name === progressExercise));
+  } else {
+    // últimos 20 + botón ver todos
+    if (db.workouts.length > 20) {
+      workouts = db.workouts.slice(0, 20);
+      foot.classList.remove('hidden');
+      $('#drawerShowAll').onclick = () => {
+        foot.classList.add('hidden');
+        body.innerHTML = renderHistoryList(db.workouts);
+        bindHistoryList(body);
+      };
+    }
+  }
+
+  if (!workouts.length) {
+    body.innerHTML = '<div class="empty">No hay sesiones registradas.</div>';
+    return;
+  }
+
+  body.innerHTML = renderHistoryList(workouts);
+  bindHistoryList(body);
+}
+
+function renderHistoryList(workouts) {
+  return workouts.map(w => {
+    const totalVol = w.ex.reduce((a,e) =>
+      a + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
+    const totalSets = w.ex.reduce((a,e) => a + e.sets.length, 0);
+
+    return `
+      <div class="history-item" data-id="${w.id}">
+        <button class="history-head" type="button">
+          <div class="hh-left">
+            <div class="hh-title">${esc(w.name)}</div>
+            <div class="statline">
+              ${fmtDateTime(w.date)} · ${w.ex.length} ej · ${totalSets} series · ${Math.round(totalVol).toLocaleString()} kg
+            </div>
+          </div>
+          <span class="chev">▸</span>
+        </button>
+        <div class="history-body hidden">
+          ${w.ex.map(block => `
+            <div class="hist-block">
+              <div class="hist-block-head">
+                <b>${esc(block.name)}</b>
+                ${block.muscle_group ? `<span class="tag">${esc(block.muscle_group)}</span>` : ''}
+              </div>
+              <div class="hist-sets">
+                ${block.sets.map((s, i) => `
+                  <div class="hist-set">
+                    <span class="hs-num">${i+1}</span>
+                    ${s.duration_sec
+                      ? `<span class="hs-val">${s.duration_sec}s</span>`
+                      : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
+                    ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
+                    ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+          <div class="hist-actions">
+            <button class="secondary" data-repeat-workout="${w.id}">Repetir</button>
+            <button class="danger" data-del-workout="${w.id}">Eliminar</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderHistoryByExercise() {
+  // Agrupa workouts por ejercicio
+  const usedNames = new Set(db.workouts.flatMap(w => w.ex.map(e => e.name)));
+  const sorted = [...usedNames].sort();
+
+  if (!sorted.length) return '<div class="empty">Sin datos.</div>';
+
+  return sorted.map(name => {
+    const sessions = db.workouts.filter(w => w.ex.some(e => e.name === name));
+    return `
+      <div class="history-item" data-exercise="${esc(name)}">
+        <button class="history-head" type="button">
+          <div class="hh-left">
+            <div class="hh-title">${esc(name)}</div>
+            <div class="statline">${sessions.length} sesione${sessions.length === 1 ? '' : 's'}</div>
+          </div>
+          <span class="chev">▸</span>
+        </button>
+        <div class="history-body hidden">
+          ${sessions.map(w => {
+            const block = w.ex.find(e => e.name === name);
+            if (!block) return '';
+            return `
+              <div class="hist-block">
+                <div class="hist-block-head">
+                  <b>${esc(w.name)}</b>
+                  <span class="statline">${fmtDateTime(w.date)}</span>
+                </div>
+                <div class="hist-sets">
+                  ${block.sets.map((s, i) => `
+                    <div class="hist-set">
+                      <span class="hs-num">${i+1}</span>
+                      ${s.duration_sec
+                        ? `<span class="hs-val">${s.duration_sec}s</span>`
+                        : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
+                      ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
+                      ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function bindHistoryList(container) {
+  container.querySelectorAll('.history-head').forEach(btn => {
+    btn.onclick = () => {
+      const item = btn.closest('.history-item');
+      const body = item.querySelector('.history-body');
+      const chev = item.querySelector('.chev');
+      const open = !body.classList.toggle('hidden');
+      chev.textContent = open ? '▾' : '▸';
+    };
+  });
+  container.querySelectorAll('[data-repeat-workout]').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.repeatWorkout;
+      const w = db.workouts.find(x => String(x.id) === String(id));
+      if (!w) return;
+      loadWorkoutIntoLog(w);
+      closeHistoryDrawer();
+    };
+  });
+  container.querySelectorAll('[data-del-workout]').forEach(b => {
     b.onclick = async () => {
+      if (!confirm('¿Eliminar este entrenamiento?')) return;
       const id = b.dataset.delWorkout;
       try {
         if (USE_SUPABASE) await SB.deleteWorkout(id);
@@ -274,17 +605,48 @@ function renderHistory() {
           saveLocal();
         }
         await refresh();
+        renderDrawerContent();
       } catch (e) { alert('Error: ' + e.message); }
     };
   });
 }
 
+function bindHistoryByExercise(container) {
+  container.querySelectorAll('.history-head').forEach(btn => {
+    btn.onclick = () => {
+      const item = btn.closest('.history-item');
+      const body = item.querySelector('.history-body');
+      const chev = item.querySelector('.chev');
+      const open = !body.classList.toggle('hidden');
+      chev.textContent = open ? '▾' : '▸';
+    };
+  });
+}
+
+function loadWorkoutIntoLog(w) {
+  nav('workout');
+  $('#exerciseLog').innerHTML = '';
+  $('#workoutName').value = w.name + ' — ' + fmtDate(new Date());
+  w.ex.forEach(block => {
+    addExerciseRow(block.name, { prefill: false });
+    const card = [...$$('#exerciseLog .exercise-card')].pop();
+    const setsContainer = card.querySelector('.sets');
+    setsContainer.innerHTML = block.sets.map(s => setRowHtml(s)).join('');
+    bindSetEvents(card);
+    renumberSets(card);
+  });
+  updateWorkoutSummary();
+}
+
+// =========================================================
+// Rutinas
+// =========================================================
 function renderRoutines() {
   $('#routineList').innerHTML = db.routines.map((r,i) =>
     `<div class="row">
        <div>
          <b>${esc(r.name)}</b>
-         <div class="routine-ex">${r.ex.map(esc).join(' · ')}</div>
+         <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
        </div>
        <div>
          <button class="secondary" data-use-routine="${i}">Usar</button>
@@ -298,10 +660,10 @@ function renderRoutines() {
       const routine = db.routines[+b.dataset.useRoutine];
       nav('workout');
       $('#exerciseLog').innerHTML = '';
-      $('#workoutName').value = routine.name + ' — ' + new Date().toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit'});
-      routine.ex.forEach(name => {
-        const match = db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
-        if (match) addExerciseRow(match.name);
+      $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
+      routine.ex.forEach(ex => {
+        const name = typeof ex === 'string' ? ex : ex.name;
+        addExerciseRow(name, { prefill: true });
       });
       if (!routine.ex.length) alert('Esa rutina no tiene ejercicios.');
     };
@@ -319,29 +681,314 @@ function renderRoutines() {
   });
 }
 
+// =========================================================
+// Ejercicios
+// =========================================================
 function renderExercises() {
-  $('#exerciseList').innerHTML = db.exercises.map((e,i) =>
-    `<div class="exercise-card">
-       <b>${esc(e.name)}</b>
-       <button class="danger" style="float:right" data-del-ex="${i}">Eliminar</button>
-     </div>`
-  ).join('') || '<div class="empty">No hay ejercicios.</div>';
+  $('#exerciseList').innerHTML = db.exercises.map((e,i) => `
+    <div class="exercise-tile">
+      <div class="tile-head">
+        <b>${esc(e.name)}</b>
+        <div class="tile-tags">
+          ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+          ${e.type ? `<span class="tag tag-alt">${typeLabel(e.type)}</span>` : ''}
+        </div>
+      </div>
+      ${e.notes ? `<div class="tile-notes">${esc(e.notes)}</div>` : ''}
+      <div class="tile-actions">
+        <button class="secondary" data-edit-ex="${i}">Editar</button>
+        <button class="danger" data-del-ex="${i}">Eliminar</button>
+      </div>
+    </div>
+  `).join('') || '<div class="empty">No hay ejercicios.</div>';
+
+  $$('#exerciseList [data-edit-ex]').forEach(b => {
+    b.onclick = () => openExerciseModal(db.exercises[+b.dataset.editEx], +b.dataset.editEx);
+  });
 
   $$('#exerciseList [data-del-ex]').forEach(b => {
     b.onclick = async () => {
       const ex = db.exercises[+b.dataset.delEx];
+      if (!confirm(`¿Eliminar "${ex.name}"? Se quitará también de rutinas y entrenamientos.`)) return;
       try {
         if (USE_SUPABASE) await SB.deleteExercise(ex.id);
         else {
           db.exercises.splice(+b.dataset.delEx, 1);
-          db.routines.forEach(r => r.ex = r.ex.filter(x => x.toLowerCase() !== ex.name.toLowerCase()));
-          db.workouts.forEach(w => w.ex = w.ex.filter(x => x.name.toLowerCase() !== ex.name.toLowerCase()));
+          db.routines.forEach(r => r.ex = r.ex.filter(x =>
+            (typeof x === 'string' ? x : x.name).toLowerCase() !== ex.name.toLowerCase()));
+          db.workouts.forEach(w => w.ex = w.ex.filter(x =>
+            x.name.toLowerCase() !== ex.name.toLowerCase()));
           saveLocal();
         }
         await refresh();
       } catch (e) { alert('Error: ' + e.message); }
     };
   });
+}
+
+// =========================================================
+// PROGRESO
+// =========================================================
+function renderProgress() {
+  renderBodyweightCard();
+  renderProgressExercise();
+}
+
+function renderBodyweightCard() {
+  const logs = [...db.bodyweight].sort((a,b) => a.date.localeCompare(b.date));
+  const last = logs[logs.length - 1];
+  const goal = db.userGoals?.target_weight_kg;
+
+  $('#bwLast').textContent = last ? `${last.weight} kg` : '—';
+  $('#bwDate').textContent = last ? fmtDateLong(last.date) : 'Sin registros';
+
+  if (last && goal) {
+    const diff = (last.weight - goal).toFixed(1);
+    const sign = diff > 0 ? '+' : '';
+    $('#bwDate').textContent += ` · objetivo ${goal} kg (${sign}${diff})`;
+  }
+
+  const today = new Date().toISOString().slice(0,10);
+  $('#bwInput').value = '';
+  $('#bwFatInput').value = '';
+  $('#bwDateInput').value = today;
+  $('#goalWeight').value = goal ?? '';
+  $('#goalFat').value = db.userGoals?.target_body_fat_pct ?? '';
+
+  $('#bwSave').onclick = async () => {
+    const weight = +$('#bwInput').value;
+    const fat = +$('#bwFatInput').value || null;
+    const date = $('#bwDateInput').value || today;
+    if (!weight) return;
+    try {
+      if (USE_SUPABASE) {
+        await SB.upsertBodyweight(weight, date, fat);
+      } else {
+        const existing = db.bodyweight.find(b => b.date === date);
+        if (existing) { existing.weight = weight; existing.body_fat_pct = fat; }
+        else db.bodyweight.push({ id: Date.now(), weight, body_fat_pct: fat, date, note: '' });
+        saveLocal();
+      }
+      await refresh();
+    } catch (e) { alert('Error: ' + e.message); }
+  };
+
+  $('#goalSave').onclick = async () => {
+    const gw = +$('#goalWeight').value || null;
+    const gf = +$('#goalFat').value || null;
+    try {
+      if (USE_SUPABASE) {
+        await SB.upsertGoals(gw, gf);
+      } else {
+        db.userGoals = { target_weight_kg: gw, target_body_fat_pct: gf };
+        saveLocal();
+      }
+      await refresh();
+    } catch (e) { alert('Error: ' + e.message); }
+  };
+
+  $('#bwChart').innerHTML = logs.length >= 2
+    ? drawLineChart(logs.map(l => ({ x: l.date, y: l.weight })), {
+        color:'#7cc4ff',
+        unit:'kg',
+        target: goal,
+        height: 200
+      })
+    : '<div class="empty" style="padding:20px 0">Registra tu peso 2+ veces para ver la tendencia.</div>';
+
+  $('#bwList').innerHTML = [...logs].reverse().slice(0,10).map(l => `
+    <div class="hist-set">
+      <span class="hs-num">⚖</span>
+      <span class="hs-val">${l.weight} kg</span>
+      ${l.body_fat_pct ? `<span class="hs-rpe">${l.body_fat_pct}% grasa</span>` : ''}
+      <span class="statline">${fmtDateLong(l.date)}</span>
+      <button class="danger" data-del-bw="${l.id}" style="margin-left:auto">×</button>
+    </div>
+  `).join('') || '';
+
+  $$('#bwList [data-del-bw]').forEach(b => {
+    b.onclick = async () => {
+      const id = b.dataset.delBw;
+      try {
+        if (USE_SUPABASE) await SB.deleteBodyweight(id);
+        else {
+          db.bodyweight = db.bodyweight.filter(x => String(x.id) !== String(id));
+          saveLocal();
+        }
+        await refresh();
+      } catch (e) { alert('Error: ' + e.message); }
+    };
+  });
+}
+
+function renderProgressExercise() {
+  const selectEl = $('#progressExercise');
+  const usedNames = new Set(db.workouts.flatMap(w => w.ex.map(e => e.name)));
+  const available = db.exercises.filter(e => usedNames.has(e.name));
+
+  if (!available.length) {
+    $('#progressChart').innerHTML = '<div class="empty">Registra entrenamientos para ver tu progreso.</div>';
+    $('#progressStats').innerHTML = '';
+    $('#progressList').innerHTML = '';
+    selectEl.innerHTML = '<option value="">Sin datos aún</option>';
+    return;
+  }
+
+  if (!progressExercise || !available.find(e => e.name === progressExercise)) {
+    progressExercise = available[0].name;
+  }
+
+  selectEl.innerHTML = available.map(e =>
+    `<option value="${esc(e.name)}" ${e.name === progressExercise ? 'selected' : ''}>${esc(e.name)}</option>`
+  ).join('');
+  selectEl.onchange = () => { progressExercise = selectEl.value; renderProgressExercise(); };
+
+  // Sesiones del ejercicio
+  const sessions = [];
+  db.workouts.forEach(w => {
+    const block = w.ex.find(e => e.name === progressExercise);
+    if (!block) return;
+    const best1RM = Math.max(...block.sets.map(s =>
+      (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
+    const volume = block.sets.reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
+    sessions.push({ date: w.date, name: w.name, block, best1RM, volume });
+  });
+  sessions.sort((a,b) => new Date(a.date) - new Date(b.date));
+
+  if (!sessions.length) {
+    $('#progressChart').innerHTML = '<div class="empty">Sin datos para este ejercicio.</div>';
+    return;
+  }
+
+  // Stats
+  const allSets = sessions.flatMap(s => s.block.sets);
+  const best1RM = Math.max(...sessions.map(s => s.best1RM));
+  const bestSet = allSets.reduce((best, s) =>
+    ((s.w || 0) > (best.w || 0) ? s : best), { w:0, reps:0 });
+  const totalVol = sessions.reduce((a,s) => a + s.volume, 0);
+  const totalSessions = sessions.length;
+
+  $('#progressStats').innerHTML = `
+    <div class="pstat"><span>PR estimado</span><b>${best1RM.toFixed(1)} kg</b></div>
+    <div class="pstat"><span>Mejor serie</span><b>${bestSet.w || 0} kg × ${bestSet.reps || 0}</b></div>
+    <div class="pstat"><span>Volumen total</span><b>${(totalVol/1000).toFixed(1)} t</b></div>
+    <div class="pstat"><span>Sesiones</span><b>${totalSessions}</b></div>
+  `;
+
+  // Chart
+  const points = sessions.map(s => ({
+    x: s.date,
+    y: progressMode === '1rm' ? s.best1RM : s.volume
+  }));
+  const unit = progressMode === '1rm' ? 'kg' : 'kg·rep';
+  const color = progressMode === '1rm' ? '#b7ff3c' : '#ff9f4a';
+
+  $('#progressChart').innerHTML = points.length >= 2
+    ? drawLineChart(points, { color, unit, height: 260 })
+    : '<div class="empty" style="padding:20px 0">Necesitas 2+ sesiones para ver la gráfica.</div>';
+
+  // Tabla últimas 5
+  const recent = [...sessions].reverse().slice(0,5);
+  $('#progressList').innerHTML = recent.map(s => {
+    const sets = s.block.sets.map(x =>
+      x.duration_sec ? `${x.duration_sec}s` : `${x.w || 0}×${x.reps || 0}`
+    ).join(' · ');
+    const isPR = Math.abs(s.best1RM - best1RM) < 0.01;
+    return `
+      <div class="hist-set">
+        <span class="statline">${fmtDate(s.date)}</span>
+        <span class="hs-val" style="flex:1">${sets}</span>
+        <span class="hs-rpe">1RM ${s.best1RM.toFixed(1)}</span>
+        ${isPR ? '<span class="tag">PR</span>' : ''}
+        <button class="secondary" data-repeat-id="${s.block.sets ? '' : ''}" style="padding:6px 10px;min-height:32px" data-rep-date="${s.date}">↻</button>
+      </div>`;
+  }).join('');
+
+  $$('#progressList [data-rep-date]').forEach(b => {
+    b.onclick = () => {
+      const date = b.dataset.repDate;
+      const w = db.workouts.find(x => x.date === date);
+      if (!w) return;
+      loadWorkoutIntoLog(w);
+    };
+  });
+
+  // Toggle
+  $$('.toggle').forEach(t => {
+    t.classList.toggle('active', t.dataset.mode === progressMode);
+    t.onclick = () => {
+      progressMode = t.dataset.mode;
+      renderProgressExercise();
+    };
+  });
+}
+
+// =========================================================
+// Gráfica SVG genérica
+// =========================================================
+function drawLineChart(points, opts = {}) {
+  const W = 800, H = opts.height || 220;
+  const padL = 44, padR = 16, padT = 20, padB = 36;
+  const color = opts.color || '#b7ff3c';
+  const unit = opts.unit || '';
+  const target = opts.target;
+
+  if (points.length < 2) return '';
+
+  const xs = points.map(p => new Date(p.x).getTime());
+  const ys = points.map(p => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const rawMinY = Math.min(...ys, target != null ? target : Infinity);
+  const rawMaxY = Math.max(...ys, target != null ? target : -Infinity);
+  const spanY = Math.max(1, rawMaxY - rawMinY);
+  const minY = rawMinY - spanY * 0.1;
+  const maxY = rawMaxY + spanY * 0.1;
+
+  const xScale = t => padL + ((t - minX) / Math.max(1, maxX - minX)) * (W - padL - padR);
+  const yScale = v => padT + (1 - (v - minY) / (maxY - minY)) * (H - padT - padB);
+
+  const gridLines = 4;
+  let grid = '';
+  for (let i = 0; i <= gridLines; i++) {
+    const v = minY + (maxY - minY) * (i / gridLines);
+    const y = yScale(v);
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#272d35" stroke-width="1"/>`;
+    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#89929d" font-size="11">${Math.round(v)}</text>`;
+  }
+
+  const path = points.map((p, i) =>
+    `${i === 0 ? 'M' : 'L'} ${xScale(xs[i])} ${yScale(p.y)}`
+  ).join(' ');
+
+  const area = `${path} L ${xScale(xs[xs.length-1])} ${yScale(minY)} L ${xScale(xs[0])} ${yScale(minY)} Z`;
+
+  const maxIdx = ys.indexOf(rawMaxY);
+  const dots = points.map((p, i) => {
+    const isMax = i === maxIdx;
+    return `<circle cx="${xScale(xs[i])}" cy="${yScale(p.y)}" r="${isMax ? 5 : 3.5}"
+      fill="${isMax ? color : '#0b0d10'}" stroke="${color}" stroke-width="2"/>`;
+  }).join('');
+
+  const targetLine = target != null
+    ? `<line x1="${padL}" y1="${yScale(target)}" x2="${W - padR}" y2="${yScale(target)}"
+        stroke="#7cc4ff" stroke-width="1.5" stroke-dasharray="6 6"/>
+       <text x="${W - padR}" y="${yScale(target) - 6}" text-anchor="end" fill="#7cc4ff" font-size="11">objetivo ${target}${unit}</text>`
+    : '';
+
+  return `
+    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="grad-${color.replace('#','')}" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="${color}" stop-opacity="0.25"/>
+          <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${grid}
+      ${targetLine}
+      <path d="${area}" fill="url(#grad-${color.replace('#','')})"/>
+      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      ${dots}
+    </svg>`;
 }
 
 // =========================================================
@@ -378,26 +1025,59 @@ $('#newRoutine').onclick = () => modal(
   }
 );
 
-$('#newExercise').onclick = () => modal(
-  'Nuevo ejercicio',
-  `<div class="form">
-     <input id="ename" class="input" placeholder="Nombre del ejercicio" autocomplete="off">
-     <button class="primary" id="ok">Guardar</button>
-   </div>`,
-  () => {
-    $('#ok').onclick = async () => {
-      const n = $('#ename').value.trim();
-      if (!n) return;
-      try {
-        if (USE_SUPABASE) await SB.addExercise(n);
-        else if (!db.exercises.some(e => e.name.toLowerCase() === n.toLowerCase()))
-          db.exercises.push({ id: Date.now(), name: n });
-        $('#modal').classList.add('hidden');
-        await refresh();
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-  }
-);
+function openExerciseModal(existing = null, index = -1) {
+  const isEdit = !!existing;
+  const muscles = ['Pecho','Espalda','Hombros','Bíceps','Tríceps','Piernas','Glúteos','Core','Cardio','Otro'];
+
+  modal(
+    isEdit ? 'Editar ejercicio' : 'Nuevo ejercicio',
+    `<div class="form">
+       <label class="muted">Nombre</label>
+       <input id="exName" class="input" placeholder="Ej. Press banca" value="${esc(existing?.name || '')}">
+
+       <label class="muted">Grupo muscular</label>
+       <input id="exMuscle" class="input" list="muscleList" placeholder="Ej. Pecho" value="${esc(existing?.muscle_group || '')}">
+       <datalist id="muscleList">${muscles.map(m => `<option value="${m}">`).join('')}</datalist>
+
+       <label class="muted">Tipo de registro</label>
+       <select id="exType" class="input">
+         <option value="weight" ${existing?.type === 'weight' ? 'selected' : ''}>Peso × reps</option>
+         <option value="reps"   ${existing?.type === 'reps'   ? 'selected' : ''}>Solo reps</option>
+         <option value="time"   ${existing?.type === 'time'   ? 'selected' : ''}>Por tiempo (seg)</option>
+       </select>
+
+       <label class="muted">Notas (opcional)</label>
+       <input id="exNotes" class="input" placeholder="Técnica, tempo, etc." value="${esc(existing?.notes || '')}">
+
+       <button class="primary" id="ok">${isEdit ? 'Guardar cambios' : 'Crear ejercicio'}</button>
+     </div>`,
+    () => {
+      $('#ok').onclick = async () => {
+        const payload = {
+          name: $('#exName').value.trim(),
+          muscle_group: $('#exMuscle').value.trim(),
+          type: $('#exType').value,
+          notes: $('#exNotes').value.trim()
+        };
+        if (!payload.name) return;
+        try {
+          if (USE_SUPABASE) {
+            if (isEdit) await SB.updateExercise(existing.id, payload);
+            else await SB.addExercise(payload);
+          } else {
+            if (isEdit) Object.assign(db.exercises[index], payload);
+            else if (!db.exercises.some(e => e.name.toLowerCase() === payload.name.toLowerCase()))
+              db.exercises.push({ id: Date.now(), ...payload });
+            saveLocal();
+          }
+          $('#modal').classList.add('hidden');
+          await refresh();
+        } catch (e) { alert('Error: ' + e.message); }
+      };
+    }
+  );
+}
+$('#newExercise').onclick = () => openExerciseModal();
 
 // =========================================================
 // Auth UI
@@ -430,13 +1110,11 @@ $('#loginForm').onsubmit = async e => {
     $('#authMsg').textContent = 'Error: ' + e.message;
   }
 };
-
 $('#toggleAuth').onclick = () => {
   const t = $('#authMode');
   t.textContent = t.textContent.includes('Crear') ? 'Iniciar sesión' : 'Crear cuenta';
   $('#authSubmit').textContent = t.textContent;
 };
-
 $('#logoutBtn').onclick = async () => { await SB.signOut(); };
 
 // =========================================================
@@ -444,9 +1122,9 @@ $('#logoutBtn').onclick = async () => { await SB.signOut(); };
 // =========================================================
 function renderAll() {
   renderDashboard();
-  renderHistory();
   renderRoutines();
   renderExercises();
+  if ($('#progress').classList.contains('active')) renderProgress();
 }
 
 (async function init() {
