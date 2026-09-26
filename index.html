@@ -87,11 +87,36 @@
       </div>
       <input id="workoutName" class="input" value="Entrenamiento" placeholder="Nombre">
     </div>
-    <div id="exerciseLog"></div>
-    <div class="actions">
-      <button class="secondary" id="addExercise">+ Añadir ejercicio</button>
-      <button class="secondary" id="loadRoutine">Cargar rutina</button>
-      <button class="primary" id="saveWorkout">Guardar entrenamiento</button>
+
+    <div class="wt-type-toggle">
+      <button class="wt-type active" data-type="strength">🏋 Pesas</button>
+      <button class="wt-type" data-type="cardio">🏃 Cardio</button>
+    </div>
+
+    <!-- Bloque pesas -->
+    <div id="strengthBlock">
+      <div id="exerciseLog"></div>
+      <div class="actions">
+        <button class="secondary" id="addExercise">+ Añadir ejercicio</button>
+        <button class="secondary" id="loadRoutine">Cargar rutina</button>
+        <button class="primary" id="saveWorkout">Guardar entrenamiento</button>
+      </div>
+    </div>
+
+    <!-- Bloque cardio -->
+    <div id="cardioBlock" class="hidden">
+      <div class="form">
+        <label class="muted">Duración (minutos)</label>
+        <input id="cardioDuration" class="input" type="number" inputmode="numeric" placeholder="Ej. 45">
+
+        <label class="muted">Distancia (km, opcional)</label>
+        <input id="cardioDistance" class="input" type="number" step="0.01" inputmode="decimal" placeholder="Ej. 7.5">
+
+        <label class="muted">Notas (opcional)</label>
+        <textarea id="cardioNotes" class="input" rows="3" placeholder="Zona 2, sensaciones, clima..."></textarea>
+
+        <button class="primary" id="saveCardio">Guardar cardio</button>
+      </div>
     </div>
   </div>
 </section>
