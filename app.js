@@ -648,8 +648,9 @@ function renderRoutines() {
          <b>${esc(r.name)}</b>
          <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
        </div>
-       <div>
+       <div class="routine-actions">
          <button class="secondary" data-use-routine="${i}">Usar</button>
+         <button class="secondary" data-edit-routine="${i}">Editar</button>
          <button class="danger" data-del-routine="${i}">Eliminar</button>
        </div>
      </div>`
@@ -669,9 +670,14 @@ function renderRoutines() {
     };
   });
 
+  $$('#routineList [data-edit-routine]').forEach(b => {
+    b.onclick = () => openRoutineModal(db.routines[+b.dataset.editRoutine], +b.dataset.editRoutine);
+  });
+
   $$('#routineList [data-del-routine]').forEach(b => {
     b.onclick = async () => {
       const r = db.routines[+b.dataset.delRoutine];
+      if (!confirm(`¿Eliminar la rutina "${r.name}"?`)) return;
       try {
         if (USE_SUPABASE) await SB.deleteRoutine(r.id);
         else { db.routines.splice(+b.dataset.delRoutine, 1); saveLocal(); }
@@ -1003,27 +1009,158 @@ function modal(title, html, submit) {
 $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); };
 
-$('#newRoutine').onclick = () => modal(
-  'Nueva rutina',
-  `<div class="form">
-     <input id="rname" class="input" placeholder="Nombre (ej. Upper A)" autocomplete="off">
-     <input id="rex" class="input" placeholder="Ejercicios separados por coma" autocomplete="off">
-     <button class="primary" id="ok">Guardar</button>
-   </div>`,
-  () => {
-    $('#ok').onclick = async () => {
-      const n = $('#rname').value.trim();
-      if (!n) return;
-      const names = $('#rex').value.split(',').map(x => x.trim()).filter(Boolean);
-      try {
-        if (USE_SUPABASE) await SB.addRoutine(n, names, db.exercises);
-        else db.routines.push({ name: n, ex: names });
-        $('#modal').classList.add('hidden');
-        await refresh();
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-  }
-);
+$('#newRoutine').onclick = () => openRoutineModal();
+
+// =========================================================
+// Modal de rutina (crear / editar)
+// =========================================================
+function openRoutineModal(existing = null, index = -1) {
+  const isEdit = !!existing;
+  const initialEx = isEdit
+    ? existing.ex.map(e => typeof e === 'string' ? e : e.name)
+    : [];
+
+  modal(
+    isEdit ? 'Editar rutina' : 'Nueva rutina',
+    `<div class="form">
+       <label class="muted">Nombre</label>
+       <input id="rtName" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off">
+
+       <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span></label>
+       <div id="rtList" class="routine-builder"></div>
+
+       <div class="rt-add">
+         <input id="rtSearch" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off">
+         <div id="rtResults" class="rt-results hidden"></div>
+       </div>
+
+       <div class="actions" style="margin-top:6px">
+         <button class="secondary" id="cancelRt" type="button">Cancelar</button>
+         <button class="primary" id="ok" type="button">${isEdit ? 'Guardar cambios' : 'Crear rutina'}</button>
+       </div>
+     </div>`,
+    () => {
+      const state = [...initialEx];
+
+      const renderBuilder = () => {
+        const list = $('#rtList');
+        if (!state.length) {
+          list.innerHTML = '<div class="empty" style="padding:14px 0;font-size:13px">Aún no has añadido ejercicios.</div>';
+        } else {
+          list.innerHTML = state.map((name, i) => {
+            const ex = findExercise(name);
+            return `
+              <div class="rt-item" data-idx="${i}">
+                <span class="rt-num">${i + 1}</span>
+                <span class="rt-name">${esc(name)}</span>
+                ${ex?.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
+                <div class="rt-item-actions">
+                  <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir">▲</button>
+                  <button class="rt-move" data-dir="down" data-idx="${i}" ${i === state.length - 1 ? 'disabled' : ''} title="Bajar">▼</button>
+                  <button class="danger rt-remove" data-idx="${i}" title="Quitar">×</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+        $('#rtCount').textContent = state.length ? `(${state.length})` : '';
+
+        // Bind flechas
+        $$('#rtList .rt-move').forEach(btn => {
+          btn.onclick = () => {
+            const i = +btn.dataset.idx;
+            const dir = btn.dataset.dir;
+            const j = dir === 'up' ? i - 1 : i + 1;
+            if (j < 0 || j >= state.length) return;
+            [state[i], state[j]] = [state[j], state[i]];
+            renderBuilder();
+          };
+        });
+        // Bind eliminar
+        $$('#rtList .rt-remove').forEach(btn => {
+          btn.onclick = () => {
+            state.splice(+btn.dataset.idx, 1);
+            renderBuilder();
+          };
+        });
+      };
+
+      const renderResults = (query) => {
+        const q = query.trim().toLowerCase();
+        const results = $('#rtResults');
+
+        if (!q) {
+          results.classList.add('hidden');
+          results.innerHTML = '';
+          return;
+        }
+
+        const matches = db.exercises
+          .filter(e => e.name.toLowerCase().includes(q))
+          .slice(0, 8);
+
+        if (!matches.length) {
+          results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
+          results.classList.remove('hidden');
+          return;
+        }
+
+        results.innerHTML = matches.map(e => `
+          <button class="rt-result" data-name="${esc(e.name)}" type="button">
+            <span>${esc(e.name)}</span>
+            ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+          </button>
+        `).join('');
+        results.classList.remove('hidden');
+
+        $$('#rtResults .rt-result').forEach(btn => {
+          btn.onclick = () => {
+            const name = btn.dataset.name;
+            if (!state.includes(name)) state.push(name);
+            $('#rtSearch').value = '';
+            renderResults('');
+            renderBuilder();
+            $('#rtSearch').focus();
+          };
+        });
+      };
+
+      $('#rtSearch').oninput = (e) => renderResults(e.target.value);
+      $('#rtSearch').onfocus = (e) => renderResults(e.target.value);
+
+      $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
+
+      $('#ok').onclick = async () => {
+        const name = $('#rtName').value.trim();
+        if (!name) return alert('Ponle un nombre a la rutina.');
+        if (!state.length) return alert('Añade al menos un ejercicio.');
+
+        try {
+          if (USE_SUPABASE) {
+            if (isEdit) {
+              await SB.updateRoutine(existing.id, name, state, db.exercises);
+            } else {
+              await SB.addRoutine(name, state, db.exercises);
+            }
+          } else {
+            if (isEdit) {
+              db.routines[index].name = name;
+              db.routines[index].ex = state;
+            } else {
+              db.routines.push({ name, ex: state });
+            }
+            saveLocal();
+          }
+          $('#modal').classList.add('hidden');
+          await refresh();
+        } catch (e) { alert('Error: ' + e.message); }
+      };
+
+      renderBuilder();
+      setTimeout(() => $('#rtName').focus(), 100);
+    }
+  );
+}
+
 
 function openExerciseModal(existing = null, index = -1) {
   const isEdit = !!existing;
