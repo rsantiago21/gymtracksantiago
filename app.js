@@ -42,7 +42,138 @@ function loadLocal() {
   } catch { return structuredClone(defaults); }
 }
 function saveLocal() { localStorage.setItem(KEY, JSON.stringify(db)); }
+// =========================================================
+// Borrador del workout (auto-save local)
+// =========================================================
+const DRAFT_KEY = 'gymtrack_draft_v1';
 
+function saveDraft() {
+  try {
+    const cards = $$('#exerciseLog .exercise-card');
+    if (!cards.length) {
+      localStorage.removeItem(DRAFT_KEY);
+      return;
+    }
+
+    const blocks = [];
+    cards.forEach(c => {
+      const name = c.dataset.exercise;
+      const type = c.dataset.type;
+      const sets = [];
+      c.querySelectorAll('.set-row').forEach(r => {
+        const w = r.querySelector('.weight')?.value || '';
+        const durSec = r.querySelector('.duration')?.value || '';
+        const durMin = r.querySelector('.duration-min')?.value || '';
+        const dist = r.querySelector('.distance')?.value || '';
+        const reps = r.querySelector('.reps')?.value || '';
+        const rpe = r.querySelector('.rpe')?.value || '';
+        const note = r.querySelector('.set-note')?.value || '';
+        if (w || durSec || durMin || reps) {
+          sets.push({ w, durSec, durMin, dist, reps, rpe, note });
+        }
+      });
+      if (name) blocks.push({ name, type, sets });
+    });
+
+    if (!blocks.length) {
+      localStorage.removeItem(DRAFT_KEY);
+      return;
+    }
+
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      userId: session?.user?.id || null,
+      name: $('#workoutName').value || '',
+      blocks,
+      savedAt: new Date().toISOString()
+    }));
+  } catch (e) {
+    console.warn('saveDraft error', e);
+  }
+}
+
+function clearDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+  hideDraftBanner();
+  // Quita el indicador del nav
+  const wBtn = document.querySelector('.nav[data-page="workout"]');
+  if (wBtn) wBtn.textContent = '＋ Entrenamiento';
+}
+
+function getDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function restoreDraft(draft) {
+  $('#workoutName').value = draft.name || ('Entrenamiento ' + fmtDate(new Date()));
+  $('#exerciseLog').innerHTML = '';
+
+  draft.blocks.forEach(block => {
+    addExerciseRow(block.name, { prefill: false });
+    const card = [...$$('#exerciseLog .exercise-card')].pop();
+    if (!card) return;
+    const ex = findExercise(block.name);
+    const setsContainer = card.querySelector('.sets');
+    setsContainer.innerHTML = block.sets.map(s => setRowHtml({
+      w: s.w !== '' ? +s.w : 0,
+      reps: s.reps !== '' ? +s.reps : 0,
+      rpe: s.rpe !== '' ? +s.rpe : null,
+      duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
+      distance_km: s.dist !== '' ? +s.dist : null,
+      note: s.note || ''
+    }, ex?.type)).join('') || setRowHtml({}, ex?.type);
+
+    bindSetEvents(card);
+    renumberSets(card);
+  });
+
+  updateWorkoutSummary();
+  hideDraftBanner();
+}
+
+// ---------- Banner de borrador ----------
+function showDraftBanner(draft) {
+  hideDraftBanner();
+  const banner = document.createElement('div');
+  banner.id = 'draftBanner';
+  banner.className = 'draft-banner';
+  const ago = Math.round((Date.now() - new Date(draft.savedAt).getTime()) / 60000);
+  const when = ago < 1 ? 'hace unos segundos' : `hace ${ago} min`;
+  banner.innerHTML = `
+    <span>📝 Tienes un borrador sin guardar (${when})</span>
+    <div>
+      <button class="secondary" id="draftDiscard">Descartar</button>
+      <button class="primary" id="draftRestore">Recuperar</button>
+    </div>`;
+  const target = $('#workout .panel');
+  if (target) target.insertBefore(banner, target.firstChild);
+
+  $('#draftRestore').onclick = () => restoreDraft(draft);
+  $('#draftDiscard').onclick = () => {
+    if (confirm('¿Descartar el borrador? Se perderá lo que tenías.')) clearDraft();
+  };
+}
+
+function hideDraftBanner() {
+  const b = $('#draftBanner');
+  if (b) b.remove();
+}
+
+function checkDraftBanner() {
+  const draft = getDraft();
+  if (!draft || !draft.blocks?.length) {
+    hideDraftBanner();
+    return;
+  }
+  // Verificar que sea del usuario actual
+  if (session?.user?.id && draft.userId && draft.userId !== session.user.id) {
+    hideDraftBanner();
+    return;
+  }
+  showDraftBanner(draft);
+}
 async function loadRemote() {
   const data = await SB.fetchAll();
   db = {
