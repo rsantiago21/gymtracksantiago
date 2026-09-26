@@ -87,12 +87,13 @@ export async function fetchAll() {
       w.ex.push(block);
     }
     block.sets.push({
-      w: +s.weight_kg || 0,
-      reps: s.reps || 0,
-      rpe: s.rpe ?? null,
-      duration_sec: s.duration_sec ?? null,
-      note: s.note || ''
-    });
+  w: +s.weight_kg || 0,
+  reps: s.reps || 0,
+  rpe: s.rpe ?? null,
+  duration_sec: s.duration_sec ?? null,
+  distance_km: s.distance_km != null ? +s.distance_km : null,
+  note: s.note || ''
+});
   });
 
   const bodyweight = bw.data.map(b => ({
@@ -170,16 +171,17 @@ export async function saveWorkout(name, exBlocks, allExercises) {
     const ex = allExercises.find(e => e.name.toLowerCase() === block.name.toLowerCase());
     if (!ex) return;
     block.sets.forEach((s, i) => {
-      rows.push({
-        workout_id: workout.id,
-        exercise_id: ex.id,
-        set_number: i + 1,
-        weight_kg: s.w || null,
-        reps: s.reps || null,
-        rpe: s.rpe ?? null,
-        duration_sec: s.duration_sec ?? null,
-        note: s.note || null
-      });
+     rows.push({
+  workout_id: workout.id,
+  exercise_id: ex.id,
+  set_number: i + 1,
+  weight_kg: s.w || null,
+  reps: s.reps || null,
+  rpe: s.rpe ?? null,
+  duration_sec: s.duration_sec ?? null,
+  distance_km: s.distance_km ?? null,
+  note: s.note || null
+});
     });
   });
 
@@ -266,21 +268,4 @@ export async function updateRoutine(id, name, exerciseNames, allExercises) {
   }
 }
 
-// ---------- Guardar cardio ----------
-export async function saveCardio(name, durationMinutes, distanceKm, notes) {
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data, error } = await supabase.from('workouts')
-    .insert({
-      user_id: user.id,
-      name,
-      workout_type: 'cardio',
-      duration_minutes: durationMinutes || null,
-      distance_km: distanceKm || null,
-      notes: notes || null,
-      performed_at: new Date().toISOString()
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
-}
+
