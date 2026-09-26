@@ -1,17 +1,21 @@
 // =========================================================
-// GymTrack — app.js
+// GymTrack — app.js (completo)
 // =========================================================
 import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
 
 const KEY = 'gymtrack_v1';
-const defaults = { exercises: [], routines: [], workouts: [], bodyweight: [], userGoals: { target_weight_kg: null, target_body_fat_pct: null } };
+const defaults = {
+  exercises: [], routines: [], workouts: [], bodyweight: [],
+  userGoals: { target_weight_kg: null, target_body_fat_pct: null }
+};
 
 let db = structuredClone(defaults);
 let session = null;
 let progressExercise = null;
 let progressMode = '1rm';
 let historyContext = 'dashboard';
+let workoutType = 'strength';
 
 const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -91,11 +95,28 @@ function buildBottomNav() {
 }
 
 // =========================================================
-// Workout UI
+// WORKOUT — Toggle Pesas / Cardio
 // =========================================================
-$('#quickStart').onclick = () => { nav('workout'); newWorkout(); };
+$('#quickStart').onclick = () => { nav('workout'); setWorkoutType('strength'); newWorkout(); };
+
+function setWorkoutType(type) {
+  workoutType = type;
+  $$('.wt-type').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+  $('#strengthBlock').classList.toggle('hidden', type !== 'strength');
+  $('#cardioBlock').classList.toggle('hidden', type !== 'cardio');
+  newWorkout();
+}
+$$('.wt-type').forEach(b => b.onclick = () => setWorkoutType(b.dataset.type));
 
 function newWorkout() {
+  if (workoutType === 'cardio') {
+    $('#workoutName').value = 'Running ' + fmtDate(new Date());
+    $('#cardioDuration').value = '';
+    $('#cardioDistance').value = '';
+    $('#cardioNotes').value = '';
+    $('#workoutSummary').textContent = 'Cardio · Zona 2';
+    return;
+  }
   $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
   updateWorkoutSummary();
@@ -320,7 +341,37 @@ $('#saveWorkout').onclick = async () => {
     if (USE_SUPABASE) {
       await SB.saveWorkout(name, blocks, db.exercises);
     } else {
-      db.workouts.unshift({ id: Date.now(), name, date: new Date().toISOString(), ex: blocks });
+      db.workouts.unshift({
+        id: Date.now(), name, date: new Date().toISOString(),
+        type: 'strength', ex: blocks
+      });
+      saveLocal();
+    }
+    await refresh();
+    openHistoryDrawer('workout');
+  } catch (e) {
+    alert('Error guardando: ' + e.message);
+    console.error(e);
+  }
+};
+
+$('#saveCardio').onclick = async () => {
+  const duration = +$('#cardioDuration').value || 0;
+  const distance = +$('#cardioDistance').value || null;
+  const notes = $('#cardioNotes').value.trim();
+  const name = $('#workoutName').value || 'Cardio';
+
+  if (!duration) return alert('Ingresa la duración en minutos.');
+
+  try {
+    if (USE_SUPABASE) {
+      await SB.saveCardio(name, duration, distance, notes);
+    } else {
+      db.workouts.unshift({
+        id: Date.now(), name, date: new Date().toISOString(),
+        type: 'cardio', duration_minutes: duration, distance_km: distance,
+        notes, ex: []
+      });
       saveLocal();
     }
     await refresh();
@@ -332,6 +383,11 @@ $('#saveWorkout').onclick = async () => {
 };
 
 function updateWorkoutSummary() {
+  if (workoutType === 'cardio') {
+    const el = $('#workoutSummary');
+    if (el) el.textContent = 'Cardio · Zona 2';
+    return;
+  }
   let totalSets = 0, totalVol = 0;
   $$('#exerciseLog .exercise-card').forEach(c => {
     const sets = c.querySelectorAll('.set-row');
@@ -358,15 +414,18 @@ function renderDashboard() {
   const ws = db.workouts;
   $('#statWorkouts').textContent = ws.length;
 
-  const vol = ws.reduce((a,w) => a + w.ex.reduce((x,e) =>
+  const vol = ws.reduce((a,w) => a + (w.ex || []).reduce((x,e) =>
     x + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0), 0);
   $('#statVolume').textContent = Math.round(vol).toLocaleString() + ' kg';
-  $('#statExercises').textContent = new Set(ws.flatMap(w => w.ex.map(e => e.name))).size;
+
+  const exSet = new Set();
+  ws.forEach(w => (w.ex || []).forEach(e => exSet.add(e.name)));
+  $('#statExercises').textContent = exSet.size;
 
   let prs = 0;
   for (const ex of db.exercises) {
     let best = 0;
-    ws.flatMap(w => w.ex.filter(e => e.name === ex.name)).forEach(e =>
+    ws.flatMap(w => (w.ex || []).filter(e => e.name === ex.name)).forEach(e =>
       e.sets.forEach(s => {
         const est = (s.w || 0) * (1 + (s.reps || 0) / 30);
         if (est > best) best = est;
@@ -376,15 +435,27 @@ function renderDashboard() {
   }
   $('#statPRs').textContent = prs;
 
-  $('#recent').innerHTML = ws.slice(0,5).map(w =>
-    `<div class="row">
+  $('#recent').innerHTML = ws.slice(0,5).map(w => {
+    if (w.type === 'cardio') {
+      return `<div class="row">
+         <div>
+           <b>🏃 ${esc(w.name)}</b>
+           <div class="statline">
+             ${w.duration_minutes ? `${w.duration_minutes} min` : 'Cardio'}
+             ${w.distance_km ? ` · ${w.distance_km} km` : ''}
+           </div>
+         </div>
+         <span class="date">${fmtDateLong(w.date)}</span>
+       </div>`;
+    }
+    return `<div class="row">
        <div>
          <b>${esc(w.name)}</b>
          <div class="statline">${w.ex.length} ejercicios · ${w.ex.reduce((a,e) => a + e.sets.length, 0)} series</div>
        </div>
        <span class="date">${fmtDateLong(w.date)}</span>
-     </div>`
-  ).join('') || '<div class="empty">Todavía no hay entrenamientos.</div>';
+     </div>`;
+  }).join('') || '<div class="empty">Todavía no hay entrenamientos.</div>';
 
   const now = new Date(), days = [];
   for (let i = 6; i >= 0; i--) {
@@ -448,7 +519,6 @@ function renderDrawerContent() {
   const foot = $('#drawerFoot');
   foot.classList.add('hidden');
 
-  // Ejercicios → agrupado por ejercicio
   if (historyContext === 'exercises') {
     body.innerHTML = renderHistoryByExercise();
     bindHistoryByExercise(body);
@@ -458,9 +528,8 @@ function renderDrawerContent() {
   let workouts = db.workouts;
 
   if (historyContext === 'progress' && progressExercise) {
-    workouts = workouts.filter(w => w.ex.some(e => e.name === progressExercise));
+    workouts = workouts.filter(w => (w.ex || []).some(e => e.name === progressExercise));
   } else {
-    // últimos 20 + botón ver todos
     if (db.workouts.length > 20) {
       workouts = db.workouts.slice(0, 20);
       foot.classList.remove('hidden');
@@ -483,6 +552,31 @@ function renderDrawerContent() {
 
 function renderHistoryList(workouts) {
   return workouts.map(w => {
+    // Cardio
+    if (w.type === 'cardio') {
+      return `
+        <div class="history-item" data-id="${w.id}">
+          <button class="history-head" type="button">
+            <div class="hh-left">
+              <div class="hh-title">🏃 ${esc(w.name)}</div>
+              <div class="statline">
+                ${fmtDateTime(w.date)}
+                ${w.duration_minutes ? ` · ${w.duration_minutes} min` : ''}
+                ${w.distance_km ? ` · ${w.distance_km} km` : ''}
+              </div>
+            </div>
+            <span class="chev">▸</span>
+          </button>
+          <div class="history-body hidden">
+            ${w.notes ? `<div class="hist-block"><div class="tile-notes">${esc(w.notes)}</div></div>` : ''}
+            <div class="hist-actions">
+              <button class="danger" data-del-workout="${w.id}">Eliminar</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Pesas
     const totalVol = w.ex.reduce((a,e) =>
       a + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
     const totalSets = w.ex.reduce((a,e) => a + e.sets.length, 0);
@@ -529,14 +623,13 @@ function renderHistoryList(workouts) {
 }
 
 function renderHistoryByExercise() {
-  // Agrupa workouts por ejercicio
-  const usedNames = new Set(db.workouts.flatMap(w => w.ex.map(e => e.name)));
+  const usedNames = new Set(db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
   const sorted = [...usedNames].sort();
 
   if (!sorted.length) return '<div class="empty">Sin datos.</div>';
 
   return sorted.map(name => {
-    const sessions = db.workouts.filter(w => w.ex.some(e => e.name === name));
+    const sessions = db.workouts.filter(w => (w.ex || []).some(e => e.name === name));
     return `
       <div class="history-item" data-exercise="${esc(name)}">
         <button class="history-head" type="button">
@@ -624,10 +717,11 @@ function bindHistoryByExercise(container) {
 }
 
 function loadWorkoutIntoLog(w) {
+  setWorkoutType('strength');
   nav('workout');
   $('#exerciseLog').innerHTML = '';
   $('#workoutName').value = w.name + ' — ' + fmtDate(new Date());
-  w.ex.forEach(block => {
+  (w.ex || []).forEach(block => {
     addExerciseRow(block.name, { prefill: false });
     const card = [...$$('#exerciseLog .exercise-card')].pop();
     const setsContainer = card.querySelector('.sets');
@@ -659,6 +753,7 @@ function renderRoutines() {
   $$('#routineList [data-use-routine]').forEach(b => {
     b.onclick = () => {
       const routine = db.routines[+b.dataset.useRoutine];
+      setWorkoutType('strength');
       nav('workout');
       $('#exerciseLog').innerHTML = '';
       $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
@@ -722,7 +817,7 @@ function renderExercises() {
           db.exercises.splice(+b.dataset.delEx, 1);
           db.routines.forEach(r => r.ex = r.ex.filter(x =>
             (typeof x === 'string' ? x : x.name).toLowerCase() !== ex.name.toLowerCase()));
-          db.workouts.forEach(w => w.ex = w.ex.filter(x =>
+          db.workouts.forEach(w => w.ex = (w.ex || []).filter(x =>
             x.name.toLowerCase() !== ex.name.toLowerCase()));
           saveLocal();
         }
@@ -795,10 +890,7 @@ function renderBodyweightCard() {
 
   $('#bwChart').innerHTML = logs.length >= 2
     ? drawLineChart(logs.map(l => ({ x: l.date, y: l.weight })), {
-        color:'#7cc4ff',
-        unit:'kg',
-        target: goal,
-        height: 200
+        color:'#7cc4ff', unit:'kg', target: goal, height: 200
       })
     : '<div class="empty" style="padding:20px 0">Registra tu peso 2+ veces para ver la tendencia.</div>';
 
@@ -829,7 +921,7 @@ function renderBodyweightCard() {
 
 function renderProgressExercise() {
   const selectEl = $('#progressExercise');
-  const usedNames = new Set(db.workouts.flatMap(w => w.ex.map(e => e.name)));
+  const usedNames = new Set(db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
   const available = db.exercises.filter(e => usedNames.has(e.name));
 
   if (!available.length) {
@@ -849,10 +941,9 @@ function renderProgressExercise() {
   ).join('');
   selectEl.onchange = () => { progressExercise = selectEl.value; renderProgressExercise(); };
 
-  // Sesiones del ejercicio
   const sessions = [];
   db.workouts.forEach(w => {
-    const block = w.ex.find(e => e.name === progressExercise);
+    const block = (w.ex || []).find(e => e.name === progressExercise);
     if (!block) return;
     const best1RM = Math.max(...block.sets.map(s =>
       (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
@@ -866,7 +957,6 @@ function renderProgressExercise() {
     return;
   }
 
-  // Stats
   const allSets = sessions.flatMap(s => s.block.sets);
   const best1RM = Math.max(...sessions.map(s => s.best1RM));
   const bestSet = allSets.reduce((best, s) =>
@@ -881,7 +971,6 @@ function renderProgressExercise() {
     <div class="pstat"><span>Sesiones</span><b>${totalSessions}</b></div>
   `;
 
-  // Chart
   const points = sessions.map(s => ({
     x: s.date,
     y: progressMode === '1rm' ? s.best1RM : s.volume
@@ -893,7 +982,6 @@ function renderProgressExercise() {
     ? drawLineChart(points, { color, unit, height: 260 })
     : '<div class="empty" style="padding:20px 0">Necesitas 2+ sesiones para ver la gráfica.</div>';
 
-  // Tabla últimas 5
   const recent = [...sessions].reverse().slice(0,5);
   $('#progressList').innerHTML = recent.map(s => {
     const sets = s.block.sets.map(x =>
@@ -906,7 +994,7 @@ function renderProgressExercise() {
         <span class="hs-val" style="flex:1">${sets}</span>
         <span class="hs-rpe">1RM ${s.best1RM.toFixed(1)}</span>
         ${isPR ? '<span class="tag">PR</span>' : ''}
-        <button class="secondary" data-repeat-id="${s.block.sets ? '' : ''}" style="padding:6px 10px;min-height:32px" data-rep-date="${s.date}">↻</button>
+        <button class="secondary" style="padding:6px 10px;min-height:32px" data-rep-date="${s.date}">↻</button>
       </div>`;
   }).join('');
 
@@ -919,7 +1007,6 @@ function renderProgressExercise() {
     };
   });
 
-  // Toggle
   $$('.toggle').forEach(t => {
     t.classList.toggle('active', t.dataset.mode === progressMode);
     t.onclick = () => {
@@ -930,7 +1017,7 @@ function renderProgressExercise() {
 }
 
 // =========================================================
-// Gráfica SVG genérica
+// Gráfica SVG
 // =========================================================
 function drawLineChart(points, opts = {}) {
   const W = 800, H = opts.height || 220;
@@ -981,24 +1068,26 @@ function drawLineChart(points, opts = {}) {
        <text x="${W - padR}" y="${yScale(target) - 6}" text-anchor="end" fill="#7cc4ff" font-size="11">objetivo ${target}${unit}</text>`
     : '';
 
+  const gradId = 'grad-' + color.replace('#','');
+
   return `
     <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="grad-${color.replace('#','')}" x1="0" x2="0" y1="0" y2="1">
+        <linearGradient id="${gradId}" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0%" stop-color="${color}" stop-opacity="0.25"/>
           <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
         </linearGradient>
       </defs>
       ${grid}
       ${targetLine}
-      <path d="${area}" fill="url(#grad-${color.replace('#','')})"/>
+      <path d="${area}" fill="url(#${gradId})"/>
       <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
     </svg>`;
 }
 
 // =========================================================
-// Modal
+// Modal genérico
 // =========================================================
 function modal(title, html, submit) {
   $('#modalTitle').textContent = title;
@@ -1009,11 +1098,11 @@ function modal(title, html, submit) {
 $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); };
 
-$('#newRoutine').onclick = () => openRoutineModal();
-
 // =========================================================
 // Modal de rutina (crear / editar)
 // =========================================================
+$('#newRoutine').onclick = () => openRoutineModal();
+
 function openRoutineModal(existing = null, index = -1) {
   const isEdit = !!existing;
   const initialEx = isEdit
@@ -1064,7 +1153,6 @@ function openRoutineModal(existing = null, index = -1) {
         }
         $('#rtCount').textContent = state.length ? `(${state.length})` : '';
 
-        // Bind flechas
         $$('#rtList .rt-move').forEach(btn => {
           btn.onclick = () => {
             const i = +btn.dataset.idx;
@@ -1075,7 +1163,6 @@ function openRoutineModal(existing = null, index = -1) {
             renderBuilder();
           };
         });
-        // Bind eliminar
         $$('#rtList .rt-remove').forEach(btn => {
           btn.onclick = () => {
             state.splice(+btn.dataset.idx, 1);
@@ -1161,7 +1248,9 @@ function openRoutineModal(existing = null, index = -1) {
   );
 }
 
-
+// =========================================================
+// Modal de ejercicio (crear / editar)
+// =========================================================
 function openExerciseModal(existing = null, index = -1) {
   const isEdit = !!existing;
   const muscles = ['Pecho','Espalda','Hombros','Bíceps','Tríceps','Piernas','Glúteos','Core','Cardio','Otro'];
@@ -1262,6 +1351,7 @@ function renderAll() {
   renderRoutines();
   renderExercises();
   if ($('#progress').classList.contains('active')) renderProgress();
+  if ($('#workout').classList.contains('active')) updateWorkoutSummary();
 }
 
 (async function init() {
