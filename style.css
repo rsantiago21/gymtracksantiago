@@ -582,3 +582,40 @@ select{
   .routine-actions{width:100%}
   .routine-actions button{flex:1}
 }
+
+/* Toggle de tipo de workout */
+.wt-type-toggle{
+  display:inline-flex;
+  gap:0;
+  margin-bottom:16px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:4px;
+}
+.wt-type{
+  border:0;
+  background:none;
+  color:var(--muted);
+  padding:8px 16px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:13px;
+  font-weight:600;
+  min-height:36px;
+}
+.wt-type.active{background:var(--accent);color:#101500}
+
+#cardioBlock{max-width:520px}
+#cardioBlock textarea{
+  font-family:inherit;
+  resize:vertical;
+  min-height:80px;
+}
+#cardioBlock .form{gap:14px}
+
+@media(max-width:640px){
+  .wt-type-toggle{width:100%}
+  .wt-type{flex:1;text-align:center}
+  #cardioBlock{max-width:100%}
+}
