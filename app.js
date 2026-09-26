@@ -227,7 +227,20 @@ function buildBottomNav() {
 // =========================================================
 // Workout UI
 // =========================================================
-$('#quickStart').onclick = () => { nav('workout'); newWorkout(); };
+$('#quickStart').onclick = () => {
+  nav('workout');
+  const draft = getDraft();
+  if (!draft || !draft.blocks?.length) {
+    newWorkout();
+    return;
+  }
+  // Si el borrador es de otro usuario, ignóralo
+  if (session?.user?.id && draft.userId && draft.userId !== session.user.id) {
+    newWorkout();
+    return;
+  }
+  checkDraftBanner();
+};
 
 function newWorkout() {
   $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
@@ -430,6 +443,7 @@ $('#loadRoutine').onclick = () => {
       $('#ok').onclick = () => {
         const idx = $('#pickRoutine').value;
         if (idx === '') return;
+        clearDraft();
         const routine = db.routines[+idx];
         const prefill = $('#prefillRoutine').checked;
         if ($('#replaceLog').checked) {
@@ -483,6 +497,7 @@ $('#saveWorkout').onclick = async () => {
   const name = $('#workoutName').value || 'Entrenamiento';
 
   try {
+    clearDraft();
     if (USE_SUPABASE) {
       await SB.saveWorkout(name, blocks, db.exercises);
     } else {
@@ -1483,6 +1498,24 @@ $('#toggleAuth').onclick = () => {
 $('#logoutBtn').onclick = async () => { await SB.signOut(); };
 
 // =========================================================
+// Auto-guardado del borrador
+// =========================================================
+let draftTimer = null;
+
+document.addEventListener('input', e => {
+  if (!e.target.closest('#exerciseLog')) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => saveDraft(), 800);
+});
+
+const draftObserver = new MutationObserver(() => {
+  if ($('#workout')?.classList.contains('active')) {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => saveDraft(), 800);
+  }
+});
+
+// =========================================================
 // Init
 // =========================================================
 function renderAll() {
@@ -1496,12 +1529,20 @@ function renderAll() {
 (async function init() {
   buildBottomNav();
 
+  // Observer del log
+  const logEl = $('#exerciseLog');
+  if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
+
   if (!USE_SUPABASE) {
     db = loadLocal();
     hideAuthScreen();
     updateUserBadge();
     renderAll();
     nav('dashboard');
+    if (getDraft()?.blocks?.length) {
+      const wBtn = document.querySelector('.nav[data-page="workout"]');
+      if (wBtn) wBtn.textContent = '＋ Entrenamiento 📝';
+    }
     return;
   }
 
@@ -1510,7 +1551,14 @@ function renderAll() {
     updateUserBadge();
     if (s) {
       hideAuthScreen();
-      try { await refresh(); nav('dashboard'); } catch (e) { console.error(e); }
+      try { 
+        await refresh(); 
+        nav('dashboard');
+        if (getDraft()?.blocks?.length) {
+          const wBtn = document.querySelector('.nav[data-page="workout"]');
+          if (wBtn) wBtn.textContent = '＋ Entrenamiento 📝';
+        }
+      } catch (e) { console.error(e); }
     } else {
       showAuthScreen();
     }
@@ -1521,6 +1569,10 @@ function renderAll() {
     hideAuthScreen();
     await refresh();
     nav('dashboard');
+    if (getDraft()?.blocks?.length) {
+      const wBtn = document.querySelector('.nav[data-page="workout"]');
+      if (wBtn) wBtn.textContent = '＋ Entrenamiento 📝';
+    }
   } else {
     showAuthScreen();
   }
