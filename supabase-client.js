@@ -230,3 +230,29 @@ export function lastPerformanceFor(exerciseName, workouts) {
   }
   return null;
 }
+
+// ---------- Actualizar rutina (nombre + ejercicios en orden) ----------
+export async function updateRoutine(id, name, exerciseNames, allExercises) {
+  // 1. Actualizar nombre
+  const { error: e1 } = await supabase.from('routines')
+    .update({ name })
+    .eq('id', id);
+  if (e1) throw e1;
+
+  // 2. Borrar todos los ejercicios actuales de esa rutina
+  const { error: e2 } = await supabase.from('routine_exercises')
+    .delete()
+    .eq('routine_id', id);
+  if (e2) throw e2;
+
+  // 3. Reinsertar con las nuevas posiciones
+  const links = exerciseNames.map((n, i) => {
+    const ex = allExercises.find(e => e.name.toLowerCase() === n.toLowerCase());
+    return ex ? { routine_id: id, exercise_id: ex.id, position: i + 1 } : null;
+  }).filter(Boolean);
+
+  if (links.length) {
+    const { error: e3 } = await supabase.from('routine_exercises').insert(links);
+    if (e3) throw e3;
+  }
+}
