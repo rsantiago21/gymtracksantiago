@@ -260,7 +260,15 @@ function renderMeasurementsChart() {
     .sort((a,b) => a.date.localeCompare(b.date))
     .map(m => ({ x:m.date, y:m[key] }));
 
-  $('#measurementsChart').innerHTML = points.length >= 2
-    ? drawLineChart(points, { color: state.settings.accent, unit: 'cm', height: 220 })
+    $('#measurementsChart').innerHTML = points.length >= 2
+    ? drawLineChart(points, {
+        color: state.settings.accent,
+        height: 280,
+        valueFormat: v => v.toLocaleString('es-CR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        xFormat: d => {
+          const date = new Date(d);
+          return `${date.getDate()}/${date.getMonth() + 1}`;
+        }
+      })
     : '<div class="empty" style="padding:20px 0">Registra la misma medida 2+ veces para ver la evolución.</div>';
 }
