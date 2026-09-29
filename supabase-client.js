@@ -29,17 +29,19 @@ export function onAuthChange(cb) {
 
 // ---------- Fetch maestro ----------
 export async function fetchAll() {
-  const [ex, rt, rte, wk, wks, bw, goals] = await Promise.all([
+  const [ex, rt, rte, wk, wks, bw, goals, settings] = await Promise.all([
     supabase.from('exercises').select('*').order('name'),
     supabase.from('routines').select('*').order('created_at'),
     supabase.from('routine_exercises').select('*').order('position'),
     supabase.from('workouts').select('*').order('performed_at', { ascending: false }),
     supabase.from('workout_sets').select('*').order('set_number'),
     supabase.from('bodyweight_logs').select('*').order('measured_at'),
-    supabase.from('user_goals').select('*').maybeSingle()
+    supabase.from('user_goals').select('*').maybeSingle(),
+    supabase.from('user_settings').select('settings').maybeSingle()
   ]);
   for (const r of [ex, rt, rte, wk, wks, bw]) if (r.error) throw r.error;
   if (goals.error && goals.error.code !== 'PGRST116') throw goals.error;
+  if (settings.error && settings.error.code !== 'PGRST116') throw settings.error;
 
   const exercises = ex.data.map(e => ({
     id: e.id,
@@ -60,15 +62,15 @@ export async function fetchAll() {
   }));
 
   const workouts = wk.data.map(w => ({
-  id: w.id,
-  name: w.name,
-  date: w.performed_at,
-  type: w.workout_type || 'strength',
-  duration_minutes: w.duration_minutes != null ? +w.duration_minutes : null,
-  distance_km: w.distance_km != null ? +w.distance_km : null,
-  notes: w.notes || '',
-  ex: []
-}));
+    id: w.id,
+    name: w.name,
+    date: w.performed_at,
+    type: w.workout_type || 'strength',
+    duration_minutes: w.duration_minutes != null ? +w.duration_minutes : null,
+    distance_km: w.distance_km != null ? +w.distance_km : null,
+    notes: w.notes || '',
+    ex: []
+  }));
   const wkById = Object.fromEntries(workouts.map(w => [w.id, w]));
 
   wks.data.forEach(s => {
@@ -87,13 +89,13 @@ export async function fetchAll() {
       w.ex.push(block);
     }
     block.sets.push({
-  w: +s.weight_kg || 0,
-  reps: s.reps || 0,
-  rpe: s.rpe ?? null,
-  duration_sec: s.duration_sec ?? null,
-  distance_km: s.distance_km != null ? +s.distance_km : null,
-  note: s.note || ''
-});
+      w: +s.weight_kg || 0,
+      reps: s.reps || 0,
+      rpe: s.rpe ?? null,
+      duration_sec: s.duration_sec ?? null,
+      distance_km: s.distance_km != null ? +s.distance_km : null,
+      note: s.note || ''
+    });
   });
 
   const bodyweight = bw.data.map(b => ({
@@ -109,7 +111,20 @@ export async function fetchAll() {
     target_body_fat_pct: goals.data.target_body_fat_pct != null ? +goals.data.target_body_fat_pct : null
   } : { target_weight_kg: null, target_body_fat_pct: null };
 
-  return { exercises, routines, workouts, bodyweight, userGoals };
+  const userSettings = settings.data?.settings || {};
+
+  return { exercises, routines, workouts, bodyweight, userGoals, userSettings };
+}
+
+// ---------- User Settings ----------
+export async function upsertUserSettings(settings) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const { error } = await supabase.from('user_settings').upsert({
+    user_id: user.id,
+    settings,
+    updated_at: new Date().toISOString()
+  });
+  if (error) throw error;
 }
 
 // ---------- Exercises ----------
@@ -157,13 +172,13 @@ export async function deleteRoutine(id) {
 export async function saveWorkout(name, exBlocks, allExercises) {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: workout, error: e1 } = await supabase.from('workouts')
-  .insert({
-    user_id: user.id,
-    name,
-    workout_type: 'strength',
-    performed_at: new Date().toISOString()
-  })
-  .select().single();
+    .insert({
+      user_id: user.id,
+      name,
+      workout_type: 'strength',
+      performed_at: new Date().toISOString()
+    })
+    .select().single();
   if (e1) throw e1;
 
   const rows = [];
@@ -171,17 +186,17 @@ export async function saveWorkout(name, exBlocks, allExercises) {
     const ex = allExercises.find(e => e.name.toLowerCase() === block.name.toLowerCase());
     if (!ex) return;
     block.sets.forEach((s, i) => {
-     rows.push({
-  workout_id: workout.id,
-  exercise_id: ex.id,
-  set_number: i + 1,
-  weight_kg: s.w || null,
-  reps: s.reps || null,
-  rpe: s.rpe ?? null,
-  duration_sec: s.duration_sec ?? null,
-  distance_km: s.distance_km ?? null,
-  note: s.note || null
-});
+      rows.push({
+        workout_id: workout.id,
+        exercise_id: ex.id,
+        set_number: i + 1,
+        weight_kg: s.w || null,
+        reps: s.reps || null,
+        rpe: s.rpe ?? null,
+        duration_sec: s.duration_sec ?? null,
+        distance_km: s.distance_km ?? null,
+        note: s.note || null
+      });
     });
   });
 
@@ -244,19 +259,16 @@ export function lastPerformanceFor(exerciseName, workouts) {
 
 // ---------- Actualizar rutina (nombre + ejercicios en orden) ----------
 export async function updateRoutine(id, name, exerciseNames, allExercises) {
-  // 1. Actualizar nombre
   const { error: e1 } = await supabase.from('routines')
     .update({ name })
     .eq('id', id);
   if (e1) throw e1;
 
-  // 2. Borrar todos los ejercicios actuales de esa rutina
   const { error: e2 } = await supabase.from('routine_exercises')
     .delete()
     .eq('routine_id', id);
   if (e2) throw e2;
 
-  // 3. Reinsertar con las nuevas posiciones
   const links = exerciseNames.map((n, i) => {
     const ex = allExercises.find(e => e.name.toLowerCase() === n.toLowerCase());
     return ex ? { routine_id: id, exercise_id: ex.id, position: i + 1 } : null;
@@ -267,5 +279,3 @@ export async function updateRoutine(id, name, exerciseNames, allExercises) {
     if (e3) throw e3;
   }
 }
-
-
