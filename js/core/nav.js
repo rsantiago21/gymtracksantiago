@@ -9,7 +9,7 @@ import { applyTheme, applyAccent, saveSettings } from './theme.js';
 let _onPageChange = null;
 
 export function initNav({ onPageChange } = {}) {
-  _onPageChange = onPageChange || null;
+  _onPageChange = onPageChange || null;F
 
   buildBottomNav();
 
@@ -181,10 +181,24 @@ function renderSettingsPanel() {
         </div>
       </div>
     </div>
-
+  <div class="settings-section">
+        <h3>Cuenta</h3>
+        <div class="settings-row">
+          <div>
+            <b>Cerrar sesión</b>
+            <small id="settingsEmail">—</small>
+          </div>
+          <button class="danger" id="settingsLogout">Salir</button>
+        </div>
+      </div>
     <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">← Volver</button>
   `;
-
+  $('#settingsEmail').textContent = state.session?.user?.email || '—';
+    $('#settingsLogout').onclick = async () => {
+      const SB = await import('../../supabase-client.js');
+      await SB.signOut();
+    };
+  
   $$('#moreBody [data-theme]').forEach(b => {
     b.onclick = async () => {
       state.settings.theme = b.dataset.theme;
