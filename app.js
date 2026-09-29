@@ -34,6 +34,14 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({
 const fmtDate = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit'});
 const fmtDateLong = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtDateTime = d => new Date(d).toLocaleString('es-CR');
+// Fecha local en formato YYYY-MM-DD (evita desfase UTC)
+function todayLocalISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 const KG_TO_LB = 2.20462;
 
@@ -1338,7 +1346,7 @@ function renderBodyweightCard() {
     $('#bwDate').textContent += ` · objetivo ${kgToDisplay(goal)} ${unit} (${sign}${diff})`;
   }
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = todayLocalISO();
   $('#bwInput').value = '';
   $('#bwFatInput').value = '';
   $('#bwDateInput').value = today;
