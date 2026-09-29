@@ -5,7 +5,7 @@
 import { $, $$, fmtDate } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 
-const DRAFT_KEY = 'gymtrack_draft_v1';
+const DRAFT_KEY = 'gymtrack_draft_v2';
 
 let _addExerciseRow = null;
 let _setRowHtml = null;
@@ -37,6 +37,7 @@ export function saveDraft() {
     cards.forEach(c => {
       const name = c.dataset.exercise;
       const type = c.dataset.type;
+      const notes = c.querySelector('.exercise-notes')?.value || '';
       const sets = [];
       c.querySelectorAll('.set-row').forEach(r => {
         const w = r.querySelector('.weight')?.value || '';
@@ -44,13 +45,12 @@ export function saveDraft() {
         const durMin = r.querySelector('.duration-min')?.value || '';
         const dist = r.querySelector('.distance')?.value || '';
         const reps = r.querySelector('.reps')?.value || '';
-        const rpe = r.querySelector('.rpe')?.value || '';
-        const note = r.querySelector('.set-note')?.value || '';
-        if (w || durSec || durMin || reps) {
-          sets.push({ w, durSec, durMin, dist, reps, rpe, note });
+        const done = r.classList.contains('done');
+        if (w || durSec || durMin || reps || done) {
+          sets.push({ w, durSec, durMin, dist, reps, done });
         }
       });
-      if (name) blocks.push({ name, type, sets });
+      if (name) blocks.push({ name, type, notes, sets });
     });
 
     if (!blocks.length) {
@@ -89,15 +89,23 @@ export function restoreDraft(draft) {
     const card = [...$$('#exerciseLog .exercise-card')].pop();
     if (!card) return;
     const ex = _findExercise(block.name);
+    const notesInput = card.querySelector('.exercise-notes');
+    if (notesInput && block.notes) notesInput.value = block.notes;
+
     const setsContainer = card.querySelector('.sets');
     setsContainer.innerHTML = block.sets.map(s => _setRowHtml({
       w: s.w !== '' ? +s.w : 0,
       reps: s.reps !== '' ? +s.reps : 0,
-      rpe: s.rpe !== '' ? +s.rpe : null,
       duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
       distance_km: s.dist !== '' ? +s.dist : null,
-      note: s.note || ''
+      note: ''
     }, ex?.type)).join('') || _setRowHtml({}, ex?.type);
+
+    // Restaurar estado done
+    const rows = setsContainer.querySelectorAll('.set-row');
+    block.sets.forEach((s, i) => {
+      if (s.done && rows[i]) rows[i].classList.add('done');
+    });
 
     _bindSetEvents(card);
     _renumberSets(card);
@@ -120,7 +128,7 @@ export function showDraftBanner(draft) {
       <button class="secondary" id="draftDiscard">Descartar</button>
       <button class="primary" id="draftRestore">Recuperar</button>
     </div>`;
-  const target = $('#workout .panel');
+  const target = $('#workoutLog') || $('#workout .panel');
   if (target) target.insertBefore(banner, target.firstChild);
 
   $('#draftRestore').onclick = () => restoreDraft(draft);
