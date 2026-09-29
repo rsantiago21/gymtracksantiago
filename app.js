@@ -225,6 +225,7 @@ function hideSplash() {
 })();
 // DEBUG temporal
 // DEBUG temporal — versión compacta
+// DEBUG temporal — versión compacta con safeB
 (function debugHeights(){
   let el = document.getElementById('debugOverlay');
   if (!el) {
@@ -240,6 +241,8 @@ function hideSplash() {
     const navRect = nav?.getBoundingClientRect();
     const isStandalone = window.navigator.standalone === true ||
       window.matchMedia('(display-mode: standalone)').matches;
+    const safeTop = getComputedStyle(document.documentElement).getPropertyValue('--safe-top').trim() || '0';
+    const safeBottom = getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom').trim() || '0';
 
     el.textContent =
       `std:${isStandalone?'Y':'N'} scrH:${screen.height} scrA:${screen.availHeight} ` +
@@ -248,7 +251,8 @@ function hideSplash() {
       `vvH:${vv?.height|0} vvT:${vv?.offsetTop|0} ` +
       `appH:${app?.getBoundingClientRect().height|0} ` +
       `mainH:${main?.getBoundingClientRect().height|0} ` +
-      `navT:${navRect?.top|0} navB:${navRect?.bottom|0} navH:${navRect?.height|0}`;
+      `navT:${navRect?.top|0} navB:${navRect?.bottom|0} navH:${navRect?.height|0} ` +
+      `safeTop:${safeTop} safeBot:${safeBottom}`;
   }
   update();
   setInterval(update, 500);
