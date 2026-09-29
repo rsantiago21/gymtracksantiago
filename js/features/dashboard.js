@@ -1,8 +1,8 @@
 // =========================================================
 // js/features/dashboard.js
-// Dashboard: 4 tarjetas + radar muscular + series por grupo + últimos entrenos.
+// Dashboard: 4 tarjetas principales + radar muscular + 4 tarjetas tipo Hevy + series por grupo + últimos entrenos.
 // =========================================================
-import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween } from '../core/utils.js';
+import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween, startOfWeek } from '../core/utils.js';
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
 
@@ -13,16 +13,146 @@ const RADAR_LABELS = {
 const RADAR_ORDER = ['back','chest','legs','core','arms','shoulders'];
 
 export function renderDashboard() {
-  renderQuickCards();
+  renderTopCards();
   renderRadar();
+  renderStatsCards();
   renderSetsByGroup();
   renderRecent();
 }
 
 // =========================================================
-// 4 tarjetas nuevas
+// 4 tarjetas principales
 // =========================================================
-function renderQuickCards() {
+function renderTopCards() {
+  // Esta semana (últimos 7 días)
+  const { desde, hasta } = lastNDays(7);
+  const weekWorkouts = state.db.workouts.filter(w => inRange(w.date, desde, hasta));
+
+  // Último entreno
+  const last = state.db.workouts[0];
+
+  // Racha: semanas consecutivas con al menos 1 workout
+  let streak = 0;
+  if (state.db.workouts.length) {
+    let cursor = startOfWeek(new Date());
+    // Si esta semana no entrenaste, empezamos desde la semana pasada
+    const hasThisWeek = state.db.workouts.some(w => new Date(w.date) >= cursor);
+    if (!hasThisWeek) cursor.setDate(cursor.getDate() - 7);
+
+    while (true) {
+      const weekEnd = new Date(cursor); weekEnd.setDate(weekEnd.getDate() + 6); weekEnd.setHours(23,59,59,999);
+      const hasWeek = state.db.workouts.some(w => {
+        const t = new Date(w.date);
+        return t >= cursor && t <= weekEnd;
+      });
+      if (!hasWeek) break;
+      streak++;
+      cursor.setDate(cursor.getDate() - 7);
+    }
+  }
+
+  // Meta semanal (rueda SVG): sesiones esta semana calendario / objetivo (default 5)
+  const weekStart = startOfWeek(new Date());
+  const sessionsThisWeek = state.db.workouts.filter(w => new Date(w.date) >= weekStart).length;
+  const goal = state.settings.weeklySessionGoal || 5;
+
+  $('#cardWeekVal').textContent = weekWorkouts.length;
+  $('#cardLastVal').textContent = last
+    ? `${esc(last.name)} · hace ${daysBetween(last.date, new Date())}d`
+    : '—';
+  $('#cardStreakVal').textContent = `${streak} sem.`;
+  $('#cardGoalRing').innerHTML = drawProgressRing(sessionsThisWeek, goal);
+  $('#cardGoalSub').textContent = `${sessionsThisWeek} / ${goal} sesiones`;
+}
+
+// Rueda SVG
+function drawProgressRing(current, goal) {
+  const size = 56, stroke = 6;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.min(1, current / Math.max(1, goal));
+  const dash = pct * c;
+  const color = state.settings.accent;
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="ring-svg">
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"
+              stroke-dasharray="${dash} ${c}" stroke-linecap="round"
+              transform="rotate(-90 ${size/2} ${size/2})"/>
+      <text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle"
+            fill="currentColor" font-size="13" font-weight="700">${current}</text>
+    </svg>`;
+}
+
+// =========================================================
+// Radar
+// =========================================================
+function renderRadar() {
+  const range = state.progressRange || 30;
+  const { desde, hasta } = lastNDays(range);
+  const prevHasta = new Date(desde); prevHasta.setDate(prevHasta.getDate() - 1);
+  const prevDesde = new Date(prevHasta); prevDesde.setDate(prevDesde.getDate() - (range - 1));
+
+  const curSets = setsByGroup(state.db.workouts.filter(w => inRange(w.date, desde, hasta)));
+  const prevSets = setsByGroup(state.db.workouts.filter(w => inRange(w.date, prevDesde, prevHasta)));
+
+  const goals = state.settings.trainingGoals || {};
+  const current = RADAR_ORDER.map(g => {
+    const goal = goals[g] || 10;
+    return Math.min(1, (curSets[g] || 0) / (goal * (range / 7)));
+  });
+  const previous = RADAR_ORDER.map(g => {
+    const goal = goals[g] || 10;
+    return Math.min(1, (prevSets[g] || 0) / (goal * (range / 7)));
+  });
+
+  $('#radarChart').innerHTML = drawRadar({
+    labels: RADAR_ORDER.map(g => RADAR_LABELS[g]),
+    current,
+    previous,
+    color: state.settings.accent,
+    previousColor: 'var(--muted)'
+  });
+
+  const sel = $('#radarRange');
+  if (sel) {
+    sel.value = String(range);
+    sel.onchange = () => {
+      state.progressRange = +sel.value;
+      renderDashboard();
+    };
+  }
+}
+
+function setsByGroup(workouts) {
+  const out = {};
+  workouts.forEach(w => {
+    (w.ex || []).forEach(b => {
+      const ex = state.db.exercises.find(e => e.name === b.name);
+      const rg = ex?.radar_group || autoRadarFromMuscle(ex?.muscle_group);
+      if (!rg) return;
+      out[rg] = (out[rg] || 0) + b.sets.length;
+    });
+  });
+  return out;
+}
+
+function autoRadarFromMuscle(mg) {
+  if (!mg) return null;
+  const k = mg.toLowerCase();
+  if (k === 'pecho') return 'chest';
+  if (k === 'espalda') return 'back';
+  if (k === 'hombros') return 'shoulders';
+  if (k === 'bíceps' || k === 'biceps' || k === 'tríceps' || k === 'triceps') return 'arms';
+  if (k === 'piernas' || k === 'glúteos' || k === 'gluteos') return 'legs';
+  if (k === 'core') return 'core';
+  return null;
+}
+
+// =========================================================
+// 4 tarjetas tipo Hevy (debajo del radar)
+// =========================================================
+function renderStatsCards() {
   const range = state.progressRange || 30;
   const { desde, hasta } = lastNDays(range);
   const prevHasta = new Date(desde); prevHasta.setDate(prevHasta.getDate() - 1);
@@ -66,7 +196,6 @@ function computeStats(workouts) {
       });
     });
   });
-  // PRs: comparar contra histórico anterior (simplificado: cuenta si superó el mejor previo)
   Object.entries(bestByExercise).forEach(([name, best]) => {
     const prevBest = state.db.workouts
       .filter(w => !workouts.includes(w))
@@ -76,72 +205,6 @@ function computeStats(workouts) {
     if (best > prevBest) prs++;
   });
   return { count: workouts.length, volume, sets, prs };
-}
-
-// =========================================================
-// Radar
-// =========================================================
-function renderRadar() {
-  const range = state.progressRange || 30;
-  const { desde, hasta } = lastNDays(range);
-  const prevHasta = new Date(desde); prevHasta.setDate(prevHasta.getDate() - 1);
-  const prevDesde = new Date(prevHasta); prevDesde.setDate(prevDesde.getDate() - (range - 1));
-
-  const curSets = setsByGroup(state.db.workouts.filter(w => inRange(w.date, desde, hasta)));
-  const prevSets = setsByGroup(state.db.workouts.filter(w => inRange(w.date, prevDesde, prevHasta)));
-
-  const goals = state.settings.trainingGoals || {};
-  const current = RADAR_ORDER.map(g => {
-    const goal = goals[g] || 10;
-    return Math.min(1, (curSets[g] || 0) / (goal * (range / 7)));
-  });
-  const previous = RADAR_ORDER.map(g => {
-    const goal = goals[g] || 10;
-    return Math.min(1, (prevSets[g] || 0) / (goal * (range / 7)));
-  });
-
-  $('#radarChart').innerHTML = drawRadar({
-    labels: RADAR_ORDER.map(g => RADAR_LABELS[g]),
-    current,
-    previous,
-    color: state.settings.accent,
-    previousColor: 'var(--muted)'
-  });
-
-  // Selector de rango
-  const sel = $('#radarRange');
-  if (sel) {
-    sel.value = String(range);
-    sel.onchange = () => {
-      state.progressRange = +sel.value;
-      renderDashboard();
-    };
-  }
-}
-
-function setsByGroup(workouts) {
-  const out = {};
-  workouts.forEach(w => {
-    (w.ex || []).forEach(b => {
-      const ex = state.db.exercises.find(e => e.name === b.name);
-      const rg = ex?.radar_group || autoRadarFromMuscle(ex?.muscle_group);
-      if (!rg) return;
-      out[rg] = (out[rg] || 0) + b.sets.length;
-    });
-  });
-  return out;
-}
-
-function autoRadarFromMuscle(mg) {
-  if (!mg) return null;
-  const k = mg.toLowerCase();
-  if (k === 'pecho') return 'chest';
-  if (k === 'espalda') return 'back';
-  if (k === 'hombros') return 'shoulders';
-  if (k === 'bíceps' || k === 'biceps' || k === 'tríceps' || k === 'triceps') return 'arms';
-  if (k === 'piernas' || k === 'glúteos' || k === 'gluteos') return 'legs';
-  if (k === 'core') return 'core';
-  return null;
 }
 
 // =========================================================
