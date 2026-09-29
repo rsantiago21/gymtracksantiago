@@ -1,5 +1,5 @@
 // =========================================================
-// GymTrack — app.js (Fase 6: orquestación final)
+// GymTrack — app.js (v2: orquestación con radar, medidas y perfil)
 // =========================================================
 import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
@@ -14,7 +14,7 @@ import { initCalculator } from './js/features/calculator.js';
 import {
   initWorkout, renderWorkout, newWorkout, getDraft,
   checkWorkoutDraft, hideWorkoutDraft,
-  loadWorkoutIntoLog, addExerciseRow
+  loadWorkoutIntoLog, addExerciseRow, showHome
 } from './js/features/workout/index.js';
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
@@ -35,6 +35,8 @@ async function loadRemote() {
     routines: data.routines,
     workouts: data.workouts,
     bodyweight: data.bodyweight,
+    body_measurements: data.bodyMeasurements,
+    userProfile: data.userProfile,
     userGoals: data.userGoals
   };
   if (data.userSettings && Object.keys(data.userSettings).length) {
@@ -96,8 +98,8 @@ function hideSplash() {
     initWorkout({
       onSaved: async () => {
         await refresh();
-        openHistoryDrawer('workout');
-      }
+      },
+      onRequestHistory: () => openHistoryDrawer('workout')
     });
 
     initHistory({
@@ -111,12 +113,29 @@ function hideSplash() {
       onDataChanged: refresh,
       onUseRoutine: (routine) => {
         nav('workout');
-        newWorkout();
+        showHome();
+        // Después de nav, cargamos directo el log con la rutina
+        setTimeout(() => {
+          import('./js/features/workout/index.js').then(m => {
+            // Show log + cargar
+            const ev = new CustomEvent('loadRoutineIntoLog', { detail: routine });
+            document.dispatchEvent(ev);
+          });
+        }, 0);
+      }
+    });
+
+    // Listener para cargar rutina desde Routines page
+    document.addEventListener('loadRoutineIntoLog', (e) => {
+      const routine = e.detail;
+      import('./js/features/workout/index.js').then(m => {
+        m.showLog?.();
+        m.newWorkout?.();
         routine.ex.forEach(ex => {
           const name = typeof ex === 'string' ? ex : ex.name;
           addExerciseRow(name, { prefill: true });
         });
-      }
+      });
     });
 
     initProgress({
@@ -127,7 +146,9 @@ function hideSplash() {
     $('#quickStart').onclick = () => {
       nav('workout');
       const draft = getDraft();
-      if (!draft || !draft.blocks?.length) newWorkout();
+      if (!draft || !draft.blocks?.length) {
+        showHome();
+      }
     };
 
     if (!USE_SUPABASE) {
