@@ -534,7 +534,7 @@ function bindSetEvents(box) {
     if (row.classList.contains('done')) return;
     const checkBtn = row.querySelector('.check-btn');
     if (!checkBtn) return;
-    const updateBtnState = () => {
+        const updateBtnState = () => {
       const type = box.dataset.type;
       const hasPrev = row.dataset.prev && row.dataset.prev !== '""' && row.dataset.prev !== '';
       let anyValue = false;
@@ -543,7 +543,9 @@ function bindSetEvents(box) {
       } else if (type === 'time') {
         anyValue = !!row.querySelector('.duration')?.value;
       } else {
-        anyValue = !!row.querySelector('.weight')?.value || !!row.querySelector('.reps')?.value;
+        const hasWeight = !!row.querySelector('.weight')?.value;
+        const hasReps = !!row.querySelector('.reps')?.value;
+        anyValue = hasWeight && hasReps;
       }
       checkBtn.disabled = !anyValue && !hasPrev;
     };
