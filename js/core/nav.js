@@ -31,6 +31,10 @@ export function nav(page) {
     routines:'Rutinas', exercises:'Ejercicios'
   }[page] || 'Dashboard';
 
+  // Ocultar botón "Registrar entrenamiento" del header excepto en Dashboard
+  const quickStart = $('#quickStart');
+  if (quickStart) quickStart.style.display = (page === 'dashboard') ? '' : 'none';
+
   // Scroll al tope del contenedor scrolleable (main)
   const main = document.querySelector('main');
   if (main) main.scrollTo({ top: 0, behavior: 'auto' });
@@ -84,6 +88,11 @@ function renderMoreMenu() {
   $('#moreTitle').textContent = 'Más';
   $('#moreBody').innerHTML = `
     <div class="sheet-nav">
+      <button class="sheet-item" data-more-action="history">
+        <span class="si-ico">◷</span>
+        <span class="si-label">Historial</span>
+        <span class="si-chev">›</span>
+      </button>
       <button class="sheet-item" data-more-action="exercises">
         <span class="si-ico">◇</span>
         <span class="si-label">Ejercicios</span>
@@ -104,7 +113,11 @@ function renderMoreMenu() {
   $$('#moreBody [data-more-action]').forEach(b => {
     b.onclick = () => {
       const action = b.dataset.moreAction;
-      if (action === 'exercises') {
+      if (action === 'history') {
+        closeMoreSheet();
+        // Lazy import para evitar dependencia circular
+        import('../features/history.js').then(m => m.openHistoryDrawer('dashboard'));
+      } else if (action === 'exercises') {
         closeMoreSheet();
         $$('.nav, .bottom-nav button').forEach(x => x.classList.remove('active'));
         nav('exercises');
