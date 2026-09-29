@@ -81,6 +81,10 @@ export function openProfileModal() {
           ).join('')}
         </select>
 
+                <div class="profile-section-title">Meta de sesiones semanales</div>
+        <label class="muted">Sesiones por semana</label>
+        <input id="pfWeeklySessions" class="input" type="number" min="1" step="1" value="${state.settings.weeklySessionGoal || 5}">
+
         <div class="profile-section-title">Metas semanales por grupo (series)</div>
         ${Object.keys(MUSCLE_LABELS).map(k => `
           <label class="muted">${MUSCLE_LABELS[k]}</label>
@@ -118,6 +122,10 @@ export function openProfileModal() {
       if (!isNaN(v) && v >= 0) newGoals[inp.dataset.group] = v;
     });
     state.settings.trainingGoals = newGoals;
+    const weeklyGoal = +modal.querySelector('#pfWeeklySessions').value;
+    if (!isNaN(weeklyGoal) && weeklyGoal > 0) {
+      state.settings.weeklySessionGoal = weeklyGoal;
+    }
 
     try {
       if (USE_SUPABASE) {
