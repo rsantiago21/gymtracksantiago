@@ -63,12 +63,14 @@ export function openProfileModal() {
         <label class="muted">Altura (cm)</label>
         <input id="pfHeight" class="input" type="number" step="0.1" inputmode="decimal" value="${p.height_cm ?? ''}">
 
-        <label class="muted">Nivel de actividad</label>
+                <label class="muted">Nivel de actividad</label>
         <select id="pfActivity" class="input">
           <option value="">—</option>
-          ${Object.entries(ACTIVITY_LABELS).map(([k,v]) =>
-            `<option value="${k}" ${p.activity_level === k ? 'selected' : ''}>${v}</option>`
-          ).join('')}
+          <option value="sedentary"    ${p.activity_level === 'sedentary'    ? 'selected' : ''}>Sedentario (0 días/sem)</option>
+          <option value="light"        ${p.activity_level === 'light'        ? 'selected' : ''}>Ligero (1-3 días/sem)</option>
+          <option value="moderate"     ${p.activity_level === 'moderate'     ? 'selected' : ''}>Moderado (3-5 días/sem)</option>
+          <option value="active"       ${p.activity_level === 'active'       ? 'selected' : ''}>Activo (6-7 días/sem)</option>
+          <option value="very_active"  ${p.activity_level === 'very_active'  ? 'selected' : ''}>Muy activo (2x día)</option>
         </select>
 
         <label class="muted">Objetivo principal</label>
