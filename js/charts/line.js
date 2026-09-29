@@ -8,12 +8,12 @@ import { state } from '../core/state.js';
 export function drawLineChart(points, opts = {}) {
   if (!points || points.length < 2) return '';
 
-  const W = 800;
+  const W = 400;
   const H = opts.height || 280;
-  const padL = 16;
-  const padR = 16;
-  const padT = 32;
-  const padB = 34;
+  const padL = 20;
+  const padR = 20;
+  const padT = 36;
+  const padB = 40;
   const color = opts.color || state.settings.accent;
   const target = opts.target;
   const valueFormat = opts.valueFormat || (v => String(Math.round(v)));
@@ -43,11 +43,10 @@ export function drawLineChart(points, opts = {}) {
   ).join(' ');
 
   // ---------- Puntos ----------
-  const dots = points.map((p, i) =>
-    `<circle cx="${xScale(xs[i]).toFixed(1)}" cy="${yScale(p.y).toFixed(1)}" r="5"
+    const dots = points.map((p, i) =>
+    `<circle cx="${xScale(xs[i]).toFixed(1)}" cy="${yScale(p.y).toFixed(1)}" r="6"
       fill="${color}" stroke="${color}" stroke-width="2"/>`
   ).join('');
-
   // ---------- Línea objetivo ----------
   let targetLine = '';
   if (target != null) {
@@ -73,8 +72,8 @@ export function drawLineChart(points, opts = {}) {
     if (!showValue[i]) return '';
     const x = xScale(xs[i]);
     const y = yScale(p.y) - 12;
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
-      text-anchor="middle" fill="currentColor" font-size="12" font-weight="600">${valueFormat(p.y)}</text>`;
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
+      text-anchor="middle" fill="currentColor" font-size="15" font-weight="700">${valueFormat(p.y)}</text>`;
   }).join('');
 
   // ---------- Fechas abajo ----------
@@ -91,15 +90,15 @@ export function drawLineChart(points, opts = {}) {
   const xLabels = [...xLabelIdx].sort((a, b) => a - b).map(i => {
     const x = xScale(xs[i]);
     const y = H - 12;
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
-      text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11">${xFormat(points[i].x)}</text>`;
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
+      text-anchor="middle" fill="currentColor" fill-opacity="0.75" font-size="14">${xFormat(points[i].x)}</text>`;
   }).join('');
 
   return `
     <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"
          xmlns="http://www.w3.org/2000/svg" style="color:var(--text);width:100%;height:auto;display:block">
       ${targetLine}
-      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5"
+           <path d="${path}" fill="none" stroke="${color}" stroke-width="3"
             stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
       ${valueLabels}
