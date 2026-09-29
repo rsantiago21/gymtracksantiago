@@ -35,3 +35,34 @@ export function displayToKg(val) {
   return state.settings.units === 'lb' ? +(val / KG_TO_LB).toFixed(2) : +val;
 }
 export function unitLabel() { return state.settings.units; }
+
+// ---------- Fechas ----------
+export function daysBetween(a, b) {
+  const ms = new Date(b).getTime() - new Date(a).getTime();
+  return Math.floor(ms / (1000 * 60 * 60 * 24));
+}
+
+// Devuelve el lunes de la semana (calendario) de una fecha dada.
+export function startOfWeek(date = new Date()) {
+  const d = new Date(date);
+  const day = d.getDay();               // 0=domingo, 1=lunes...
+  const diff = (day === 0 ? -6 : 1 - day);
+  d.setDate(d.getDate() + diff);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+// Rango [desde, hasta) de los últimos N días.
+export function lastNDays(n) {
+  const hasta = new Date();
+  hasta.setHours(23,59,59,999);
+  const desde = new Date(hasta);
+  desde.setDate(desde.getDate() - (n - 1));
+  desde.setHours(0,0,0,0);
+  return { desde, hasta };
+}
+
+export function inRange(date, desde, hasta) {
+  const t = new Date(date).getTime();
+  return t >= desde.getTime() && t <= hasta.getTime();
+}
