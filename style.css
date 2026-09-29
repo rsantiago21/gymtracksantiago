@@ -134,28 +134,6 @@ p{margin:7px 0}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
 /* Rows */
-/* Rutinas: layout consistente */
-#routineList .row{
-  align-items:flex-start;
-  flex-wrap:wrap;
-}
-#routineList .row > div:first-child{
-  flex:1 1 200px;
-  min-width:0;
-}
-#routineList .routine-actions{
-  display:flex;
-  gap:6px;
-  flex-wrap:wrap;
-  flex:0 0 auto;
-  align-items:flex-start;
-}
-#routineList .routine-actions button{
-  font-size:13px;
-  padding:10px 14px;
-  min-height:40px;
-  white-space:nowrap;
-}
 .row{
   display:flex;align-items:center;justify-content:space-between;
   border-top:1px solid var(--line);padding:15px 0;gap:12px;
@@ -437,6 +415,29 @@ select{
 .routine-actions{display:flex;gap:6px;flex-wrap:wrap}
 .routine-actions button{font-size:12px;padding:8px 10px;min-height:36px}
 
+/* Rutinas: layout consistente */
+#routineList .row{
+  align-items:flex-start;
+  flex-wrap:wrap;
+}
+#routineList .row > div:first-child{
+  flex:1 1 200px;
+  min-width:0;
+}
+#routineList .routine-actions{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  flex:0 0 auto;
+  align-items:flex-start;
+}
+#routineList .routine-actions button{
+  font-size:13px;
+  padding:10px 14px;
+  min-height:40px;
+  white-space:nowrap;
+}
+
 .routine-builder{
   display:flex;flex-direction:column;gap:6px;
   max-height:260px;overflow-y:auto;
@@ -677,6 +678,7 @@ select{
 .calc-fab:hover{transform:scale(1.05)}
 .calc-fab:active{transform:scale(.95)}
 .calc-fab.visible{display:flex}
+.calc-fab svg{display:block}
 
 @media(min-width:641px){
   .calc-fab{bottom:20px;right:20px}
@@ -915,6 +917,25 @@ select{
   .routine-actions{width:100%}
   .routine-actions button{flex:1}
 
+  /* Rutinas: layout vertical en móvil */
+  #routineList .row{
+    flex-direction:column;
+    align-items:stretch;
+    gap:10px;
+  }
+  #routineList .row > div:first-child{
+    flex:1 1 auto;
+  }
+  #routineList .routine-actions{
+    width:100%;
+    flex-wrap:nowrap;
+  }
+  #routineList .routine-actions button{
+    flex:1;
+    min-height:42px;
+    padding:10px 8px;
+  }
+
   .cardio-row{
     grid-template-columns:24px 1fr 1fr;
     grid-template-areas:
@@ -934,25 +955,6 @@ select{
   .draft-banner{flex-direction:column;align-items:stretch}
   .draft-banner > div{flex-direction:column}
   .draft-banner button{width:100%}
-
-  /* Sheet Más en desktop: modal centrado */
-   #routineList .row{
-  flex-direction:column;
-  align-items:stretch;
-  gap:10px;
-}
-#routineList .row > div:first-child{
-  flex:1 1 auto;
-}
-#routineList .routine-actions{
-  width:100%;
-  flex-wrap:nowrap;
-}
-#routineList .routine-actions button{
-  flex:1;
-  min-height:42px;
-  padding:10px 8px;
-}
 }
 
 @media(min-width:641px){
