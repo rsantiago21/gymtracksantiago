@@ -205,32 +205,21 @@ function hideSplash() {
     if (s) s.remove();
   }
 })();
-// DEBUG temporal
-(function debugHeights(){
-  const el = document.createElement('div');
-  el.id = 'debugOverlay';
-  document.body.appendChild(el);
+// Fix PWA: recalcular altura real cuando corre como app instalada
+(function fixStandaloneHeight(){
   function update(){
-    const vv = window.visualViewport;
-    const nav = document.querySelector('.bottom-nav');
-    const main = document.querySelector('main');
-    const html = document.documentElement;
-    const body = document.body;
-    const navRect = nav?.getBoundingClientRect();
-    el.textContent =
-      `win.innerH:      ${window.innerHeight}\n` +
-      `doc.clientH:     ${html.clientHeight}\n` +
-      `body.clientH:    ${body.clientHeight}\n` +
-      `vv.height:       ${vv?.height}\n` +
-      `vv.offsetTop:    ${vv?.offsetTop}\n` +
-      `nav.top:         ${navRect?.top}\n` +
-      `nav.bottom:      ${navRect?.bottom}\n` +
-      `nav.height:      ${navRect?.height}\n` +
-      `main.height:     ${main?.getBoundingClientRect().height}\n` +
-      `main.scrollTop:  ${main?.scrollTop}`;
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    if (isStandalone) {
+      document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
+    }
   }
   update();
-  setInterval(update, 500);
-  window.visualViewport?.addEventListener('resize', update);
-  window.visualViewport?.addEventListener('scroll', update);
+  window.addEventListener('resize', update);
+  window.addEventListener('orientationchange', update);
+  setTimeout(update, 100);
+  setTimeout(update, 500);
+  setTimeout(update, 1500);
 })();
