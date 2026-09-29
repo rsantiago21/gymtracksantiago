@@ -30,7 +30,11 @@ export function nav(page) {
     dashboard:'Dashboard', workout:'Entrenamiento', progress:'Progreso',
     routines:'Rutinas', exercises:'Ejercicios'
   }[page] || 'Dashboard';
-  window.scrollTo(0,0);
+
+  // Scroll al tope del contenedor scrolleable (main)
+  const main = document.querySelector('main');
+  if (main) main.scrollTo({ top: 0, behavior: 'auto' });
+
   if (_onPageChange) _onPageChange(page);
   updateCalcFab();
 }
@@ -146,9 +150,7 @@ function renderSettingsPanel() {
         </div>
       </div>
       <div class="settings-row">
-        <div>
-          <b>Hex actual</b>
-        </div>
+        <div><b>Hex actual</b></div>
         <span class="hex" id="accentHex">${state.settings.accent}</span>
       </div>
     </div>
@@ -193,7 +195,6 @@ function renderSettingsPanel() {
       state.settings.units = b.dataset.units;
       await saveSettings();
       $$('#moreBody [data-units]').forEach(x => x.classList.toggle('active', x.dataset.units === state.settings.units));
-      // Notificar al orquestador para que re-renderice todo
       if (_onPageChange) _onPageChange(currentPage(), { rerenderAll: true });
     };
   });
@@ -208,7 +209,7 @@ function renderAboutPanel() {
       <div class="about-logo">GYM<span>TRACK</span></div>
       <p class="muted" style="text-align:center">Control de entrenamiento personal</p>
       <div class="about-meta">
-        <div><span>Versión</span><span>1.0.0</span></div>
+        <div><span>Versión</span><span>2.0.0</span></div>
         <div><span>Santiago Rojas Doza</span><span>rojasdozasantiago@gmail.com </span></div>
         <div><span>Deploy</span><span>Vercel</span></div>
       </div>
