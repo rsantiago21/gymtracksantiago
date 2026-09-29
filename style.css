@@ -994,3 +994,7 @@ select{
     max-height:calc(100dvh - 40px - var(--safe-top));
   }
 }
+.card-goal{display:flex;flex-direction:column;align-items:center;gap:4px}
+.card-goal #cardGoalRing{display:grid;place-items:center;margin:4px 0}
+.card-goal .ring-svg{display:block}
+.cards-stats{margin-top:14px}
