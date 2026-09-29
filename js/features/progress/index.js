@@ -121,8 +121,20 @@ function renderProgressExercise() {
     t.dataset.mode = i === 0 ? '1rm' : 'volume';
   });
 
+    const valueFormatter = state.progressMode === '1rm'
+    ? (v => v.toLocaleString('es-CR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }))
+    : (v => Math.round(v).toLocaleString('es-CR'));
+
   $('#progressChart').innerHTML = points.length >= 2
-    ? drawLineChart(points, { color, unit: chartUnit, height: 260 })
+    ? drawLineChart(points, {
+        color,
+        height: 280,
+        valueFormat: valueFormatter,
+        xFormat: d => {
+          const date = new Date(d);
+          return `${date.getDate()}/${date.getMonth() + 1}`;
+        }
+      })
     : '<div class="empty" style="padding:20px 0">Necesitas 2+ sesiones para ver la gráfica.</div>';
 
   const recent = [...sessions].reverse().slice(0,5);
