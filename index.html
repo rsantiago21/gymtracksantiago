@@ -12,6 +12,14 @@
 </head>
 <body>
 
+<!-- ===== Splash ===== -->
+<div id="splash">
+  <div class="splash-inner">
+    <div class="splash-logo">GYM<span>TRACK</span></div>
+    <div class="splash-line"></div>
+  </div>
+</div>
+
 <!-- ===== Auth ===== -->
 <div id="auth" class="hidden">
   <div class="auth-box">
@@ -38,7 +46,7 @@
     <button class="nav" data-page="workout">＋ Entrenamiento</button>
     <button class="nav" data-page="progress">↗ Progreso</button>
     <button class="nav" data-page="routines">▦ Rutinas</button>
-    <button class="nav" data-page="exercises">◇ Ejercicios</button>
+    <button class="nav" data-page="more">⋯ Más</button>
   </nav>
   <div class="side-foot">
     <div id="userEmail" class="muted" style="margin-bottom:8px"></div>
@@ -175,6 +183,9 @@
 </main>
 </div>
 
+<!-- ===== Botón flotante calculadora ===== -->
+<button class="calc-fab" id="calcFab" aria-label="Calculadora">🧮</button>
+
 <!-- ===== Modal genérico ===== -->
 <div id="modal" class="modal hidden">
   <div class="modal-box">
@@ -197,6 +208,67 @@
     <div class="drawer-body" id="drawerBody"></div>
     <div class="drawer-foot hidden" id="drawerFoot">
       <button class="secondary" id="drawerShowAll">Ver todos</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Sheet Más ===== -->
+<div id="moreSheet" class="sheet hidden">
+  <div class="sheet-overlay" data-close-sheet></div>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h2 id="moreTitle">Más</h2>
+      <button class="close" data-close-sheet>×</button>
+    </div>
+    <div class="sheet-body" id="moreBody"></div>
+  </div>
+</div>
+
+<!-- ===== Sheet Calculadora ===== -->
+<div id="calcSheet" class="sheet hidden">
+  <div class="sheet-overlay" data-close-calc></div>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h2>Calculadora</h2>
+      <button class="close" data-close-calc>×</button>
+    </div>
+    <div class="sheet-body">
+      <div class="calc-tabs">
+        <button class="calc-tab active" data-calc-tab="conv">Conversión</button>
+        <button class="calc-tab" data-calc-tab="plates">Discos</button>
+      </div>
+
+      <!-- Panel: Conversión -->
+      <div class="calc-panel active" id="calcPanelConv">
+        <div class="conv-row">
+          <input id="convKg" class="input" type="number" step="0.5" inputmode="decimal" placeholder="0">
+          <span class="unit-lbl">kg</span>
+        </div>
+        <div class="conv-arrow">⇅</div>
+        <div class="conv-row">
+          <input id="convLb" class="input" type="number" step="0.5" inputmode="decimal" placeholder="0">
+          <span class="unit-lbl">lb</span>
+        </div>
+      </div>
+
+      <!-- Panel: Discos -->
+      <div class="calc-panel" id="calcPanelPlates">
+        <div class="plate-mode-toggle">
+          <button class="active" data-plate-mode="bar">Barra</button>
+          <button data-plate-mode="machine">Máquina</button>
+        </div>
+        <div class="plate-subtoggle">
+          <button class="active" data-plate-sub="how-much">¿Cuánto peso?</button>
+          <button data-plate-sub="which">¿Qué discos?</button>
+        </div>
+
+        <div id="plateInputs"></div>
+
+        <div class="plate-result" id="plateResult">
+          <span class="big">—</span>
+          <span class="hint">Introduce valores para ver el resultado</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
