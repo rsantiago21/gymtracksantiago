@@ -9,7 +9,7 @@ import { applyTheme, applyAccent, saveSettings } from './theme.js';
 let _onPageChange = null;
 
 export function initNav({ onPageChange } = {}) {
-  _onPageChange = onPageChange || null;F
+  _onPageChange = onPageChange || null;
 
   buildBottomNav();
 
