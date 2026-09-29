@@ -223,43 +223,7 @@ function hideSplash() {
   setTimeout(update, 500);
   setTimeout(update, 1500);
 })();
-// DEBUG temporal
-// DEBUG temporal — versión compacta
-// DEBUG temporal — versión compacta con safeB
-(function debugHeights(){
-  let el = document.getElementById('debugOverlay');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'debugOverlay';
-    document.body.appendChild(el);
-  }
-  function update(){
-    const vv = window.visualViewport;
-    const nav = document.querySelector('.bottom-nav');
-    const main = document.querySelector('main');
-    const app = document.querySelector('.app');
-    const navRect = nav?.getBoundingClientRect();
-    const isStandalone = window.navigator.standalone === true ||
-      window.matchMedia('(display-mode: standalone)').matches;
-    const safeTop = getComputedStyle(document.documentElement).getPropertyValue('--safe-top').trim() || '0';
-    const safeBottom = getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom').trim() || '0';
 
-    el.textContent =
-      `std:${isStandalone?'Y':'N'} scrH:${screen.height} scrA:${screen.availHeight} ` +
-      `inH:${window.innerHeight} outH:${window.outerHeight} ` +
-      `docH:${document.documentElement.clientHeight} ` +
-      `vvH:${vv?.height|0} vvT:${vv?.offsetTop|0} ` +
-      `appH:${app?.getBoundingClientRect().height|0} ` +
-      `mainH:${main?.getBoundingClientRect().height|0} ` +
-      `navT:${navRect?.top|0} navB:${navRect?.bottom|0} navH:${navRect?.height|0} ` +
-      `safeTop:${safeTop} safeBot:${safeBottom}`;
-  }
-  update();
-  setInterval(update, 500);
-  window.visualViewport?.addEventListener('resize', update);
-  window.visualViewport?.addEventListener('scroll', update);
-  window.addEventListener('resize', update);
-})();
 // Fix PWA iOS: forzar altura real del viewport en modo standalone
 (function fixStandaloneHeight(){
   function update(){
