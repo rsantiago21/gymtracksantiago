@@ -560,13 +560,17 @@ select{
 .body-spot:hover{fill:var(--accent);r:9}
 .measure-modal{
   position:fixed;inset:0;background:#000b;
-  display:grid;place-items:center;padding:20px;z-index:150;
+  display:grid;
+  place-items:center;
+  padding:calc(20px + var(--safe-top)) 20px calc(20px + var(--safe-bottom));
+  z-index:150;
   backdrop-filter:blur(4px);
 }
 .measure-modal-box{
   background:var(--panel);border:1px solid var(--line);
   border-radius:13px;width:min(440px,100%);
-  padding:20px;max-height:calc(100dvh - 40px);
+  padding:20px;
+  max-height:calc(var(--app-height, 100dvh) - 40px - var(--safe-top) - var(--safe-bottom));
   overflow-y:auto;
 }
 .profile-section-title{
@@ -1087,5 +1091,8 @@ select{
     }
   }
 }
-
+/* Semáforo de riesgo por cintura */
+.metric-risk.low{color:var(--green)}
+.metric-risk.moderate{color:var(--orange)}
+.metric-risk.high{color:var(--danger)}
 
