@@ -48,12 +48,21 @@ export function drawLineChart(points, opts = {}) {
       fill="${color}" stroke="${color}" stroke-width="2"/>`
   ).join('');
   // ---------- Línea objetivo ----------
-  let targetLine = '';
+    let targetLine = '';
   if (target != null) {
     const yT = yScale(target);
+    const labelText = `Objetivo ${valueFormat(target)}`;
+    // Medir aproximado del texto para el fondo
+    const labelW = labelText.length * 6.5;
+    const labelX = W - padR - labelW - 6;
+    const labelY = yT - 8;
+
     targetLine = `
       <line x1="${padL}" y1="${yT.toFixed(1)}" x2="${W - padR}" y2="${yT.toFixed(1)}"
-        stroke="${color}" stroke-width="1.5" stroke-dasharray="6 6" stroke-opacity="0.5"/>`;
+        stroke="${color}" stroke-width="1.5" stroke-dasharray="6 6" stroke-opacity="0.5"/>
+      <rect x="${labelX}" y="${labelY - 11}" width="${labelW}" height="16"
+        rx="4" fill="var(--panel2)" opacity="0.9"/>
+      <text x="${labelX + 4}" y="${labelY}" fill="${color}" font-size="12" font-weight="600">${labelText}</text>`;
   }
 
   // ---------- Valores sobre puntos (opción D) ----------
