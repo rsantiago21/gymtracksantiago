@@ -252,13 +252,16 @@ p{margin:7px 0}
 }
 .set-row .check-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .set-row .check-btn:disabled{opacity:.35;cursor:not-allowed}
-.set-row.done .check-btn{
+.set-row.done .check-btn,
+.set-row.done .check-btn:active,
+.set-row.done .check-btn:focus,
+.set-row.done .check-btn:hover{
   background:var(--accent);
-  color:#ffffff;
+  color:var(--accent-contrast);
   border-color:var(--accent);
   font-weight:900;
+  -webkit-text-fill-color:var(--accent-contrast);
 }
-.set-row.done .check-btn:hover{background:var(--accent);filter:brightness(1.05)}
 .set-row.done .input{
   border-color:var(--accent);
   background:var(--panel);
