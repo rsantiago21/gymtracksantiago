@@ -16,6 +16,9 @@ import {
   applyTheme, applyAccent, applyAllSettings,
   loadLocalSettings, saveLocalSettings, saveSettings
 } from './js/core/theme.js';
+import { initNav, nav, currentPage, updateCalcFab } from './js/core/nav.js';
+import { initCalculator } from './js/features/calculator.js';
+import { drawLineChart } from './js/charts/line.js';
 
 const KEY = 'gymtrack_v1';
 
@@ -179,334 +182,12 @@ async function refresh() {
   renderAll();
 }
 
-// =========================================================
-// Navegación
-// =========================================================
-let nav = function(page) {
-  if (page === 'more') {
-    openMoreSheet();
-    return;
-  }
-  $$('.page').forEach(x => x.classList.toggle('active', x.id === page));
-  $$('.nav').forEach(x => x.classList.toggle('active', x.dataset.page === page));
-  $$('.bottom-nav button').forEach(x => x.classList.toggle('active', x.dataset.page === page));
-  $('#title').textContent = {
-    dashboard:'Dashboard', workout:'Entrenamiento', progress:'Progreso',
-    routines:'Rutinas', exercises:'Ejercicios'
-  }[page] || 'Dashboard';
-  window.scrollTo(0,0);
-  if (page === 'progress') renderProgress();
-  if (page === 'workout') checkDraftBanner();
-  else hideDraftBanner();
-  updateCalcFab();
-};
-$$('.nav').forEach(b => b.onclick = () => nav(b.dataset.page));
 
-function buildBottomNav() {
-  if ($('.bottom-nav')) return;
-  const items = [
-    { page:'dashboard', ico:'⌂', label:'Inicio' },
-    { page:'workout',   ico:'＋', label:'Entrenar' },
-    { page:'progress', ico:'↗', label:'Progreso' },
-    { page:'routines', ico:'▦', label:'Rutinas' },
-    { page:'more',     ico:'⋯', label:'Más' }
-  ];
-  const bnav = document.createElement('nav');
-  bnav.className = 'bottom-nav';
-  bnav.innerHTML = items.map(i =>
-    `<button data-page="${i.page}"><span class="ico">${i.ico}</span>${i.label}</button>`
-  ).join('');
-  document.body.appendChild(bnav);
-  bnav.querySelectorAll('button').forEach(b => b.onclick = () => nav(b.dataset.page));
-}
 
-function updateCalcFab() {
-  const fab = $('#calcFab');
-  if (!fab) return;
-  const onWorkout = $('#workout').classList.contains('active');
-  fab.classList.toggle('visible', onWorkout);
-}
 
-// =========================================================
-// Sheet "Más"
-// =========================================================
-function openMoreSheet() {
-  const sheet = $('#moreSheet');
-  sheet.classList.remove('hidden');
-  renderMoreMenu();
-}
-function closeMoreSheet() {
-  $('#moreSheet').classList.add('hidden');
-}
-function renderMoreMenu() {
-  $('#moreTitle').textContent = 'Más';
-  $('#moreBody').innerHTML = `
-    <div class="sheet-nav">
-      <button class="sheet-item" data-more-action="exercises">
-        <span class="si-ico">◇</span>
-        <span class="si-label">Ejercicios</span>
-        <span class="si-chev">›</span>
-      </button>
-      <button class="sheet-item" data-more-action="settings">
-        <span class="si-ico">⚙</span>
-        <span class="si-label">Ajustes</span>
-        <span class="si-chev">›</span>
-      </button>
-      <button class="sheet-item" data-more-action="about">
-        <span class="si-ico">ℹ</span>
-        <span class="si-label">Acerca de</span>
-        <span class="si-chev">›</span>
-      </button>
-    </div>`;
 
-  $$('#moreBody [data-more-action]').forEach(b => {
-    b.onclick = () => {
-      const action = b.dataset.moreAction;
-      if (action === 'exercises') {
-        closeMoreSheet();
-        // Desactivar botón "Más" visualmente
-        $$('.nav, .bottom-nav button').forEach(x => x.classList.remove('active'));
-        nav('exercises');
-      } else if (action === 'settings') {
-        renderSettingsPanel();
-      } else if (action === 'about') {
-        renderAboutPanel();
-      }
-    };
-  });
-}
-$$('#moreSheet [data-close-sheet]').forEach(el => el.onclick = closeMoreSheet);
 
-function renderSettingsPanel() {
-  $('#moreTitle').textContent = 'Ajustes';
-  $('#moreBody').innerHTML = `
-    <div class="settings-section">
-      <h3>Tema</h3>
-      <div class="theme-options">
-        <button class="theme-opt ${state.settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">
-          <span class="swatch"></span> Oscuro
-        </button>
-        <button class="theme-opt ${state.settings.theme === 'light' ? 'active' : ''}" data-theme="light">
-          <span class="swatch"></span> Claro
-        </button>
-        <button class="theme-opt ${state.settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">
-          <span class="swatch"></span> Auto
-        </button>
-        <button class="theme-opt ${state.settings.theme === 'black' ? 'active' : ''}" data-theme="black">
-          <span class="swatch"></span> Full black
-        </button>
-      </div>
-    </div>
 
-    <div class="settings-section">
-      <h3>Color de acento</h3>
-      <div class="settings-row">
-        <div>
-          <b>Color</b>
-          <small>Elige el color principal de la app</small>
-        </div>
-        <div class="color-picker-row">
-          <input type="color" id="accentPicker" value="${state.settings.accent}">
-        </div>
-      </div>
-      <div class="settings-row">
-        <div>
-          <b>Hex actual</b>
-        </div>
-        <span class="hex" id="accentHex">${state.settings.accent}</span>
-      </div>
-    </div>
-
-    <div class="settings-section">
-      <h3>Unidades</h3>
-      <div class="settings-row">
-        <div>
-          <b>Sistema</b>
-          <small>Los datos se guardan siempre en kg</small>
-        </div>
-        <div class="units-toggle">
-          <button class="${state.settings.units === 'kg' ? 'active' : ''}" data-units="kg">kg</button>
-          <button class="${state.settings.units === 'lb' ? 'active' : ''}" data-units="lb">lb</button>
-        </div>
-      </div>
-    </div>
-
-    <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">← Volver</button>
-  `;
-
-  $$('#moreBody [data-theme]').forEach(b => {
-    b.onclick = async () => {
-      state.settings.theme = b.dataset.theme;
-      applyTheme(state.settings.theme);
-      await saveSettings();
-      $$('#moreBody [data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === state.settings.theme));
-    };
-  });
-
-  const picker = $('#accentPicker');
-  const hexLbl = $('#accentHex');
-  picker.oninput = () => {
-    state.settings.accent = picker.value;
-    hexLbl.textContent = picker.value;
-    applyAccent(picker.value);
-  };
-  picker.onchange = async () => { await saveSettings(); };
-
-  $$('#moreBody [data-units]').forEach(b => {
-    b.onclick = async () => {
-      state.settings.units = b.dataset.units;
-      await saveSettings();
-      $$('#moreBody [data-units]').forEach(x => x.classList.toggle('active', x.dataset.units === state.settings.units));
-      renderAll();
-      if ($('#progress').classList.contains('active')) renderProgress();
-    };
-  });
-
-  $('#settingsBack').onclick = renderMoreMenu;
-}
-
-function renderAboutPanel() {
-  $('#moreTitle').textContent = 'Acerca de';
-  $('#moreBody').innerHTML = `
-    <div class="about">
-      <div class="about-logo">GYM<span>TRACK</span></div>
-      <p class="muted" style="text-align:center">Control de entrenamiento personal</p>
-      <div class="about-meta">
-        <div><span>Versión</span><span>1.0.0</span></div>
-        <div><span>Santiago Rojas Doza</span><span>rojasdozasantiago@gmail.com </span></div>
-        <div><span>Deploy</span><span>Vercel</span></div>
-      </div>
-      <p class="muted" style="margin-top:20px;font-size:12px;text-align:center">
-        Hecho para uso personal :)
-      </p>
-      <button class="secondary" id="aboutBack" style="width:100%;margin-top:16px">← Volver</button>
-    </div>
-  `;
-  $('#aboutBack').onclick = renderMoreMenu;
-}
-
-// =========================================================
-// Calculadora
-// =========================================================
-function openCalcSheet() {
-  $('#calcSheet').classList.remove('hidden');
-  renderCalcPlates();
-}
-function closeCalcSheet() {
-  $('#calcSheet').classList.add('hidden');
-}
-$$('#calcSheet [data-close-calc]').forEach(el => el.onclick = closeCalcSheet);
-
-$('#calcFab').onclick = openCalcSheet;
-
-// Tabs
-$$('#calcSheet .calc-tab').forEach(t => {
-  t.onclick = () => {
-    $$('#calcSheet .calc-tab').forEach(x => x.classList.toggle('active', x === t));
-    const tab = t.dataset.calcTab;
-    $('#calcPanelConv').classList.toggle('active', tab === 'conv');
-    $('#calcPanelPlates').classList.toggle('active', tab === 'plates');
-  };
-});
-
-// Conversión
-const convKg = $('#convKg');
-const convLb = $('#convLb');
-convKg.oninput = () => {
-  const v = parseFloat(convKg.value);
-  convLb.value = isNaN(v) ? '' : (v * KG_TO_LB).toFixed(2);
-};
-convLb.oninput = () => {
-  const v = parseFloat(convLb.value);
-  convKg.value = isNaN(v) ? '' : (v / KG_TO_LB).toFixed(2);
-};
-
-// Discos
-$$('#calcSheet [data-plate-mode]').forEach(b => {
-  b.onclick = () => {
-    state.calcPlateMode = b.dataset.plateMode;
-    $$('#calcSheet [data-plate-mode]').forEach(x => x.classList.toggle('active', x === b));
-    renderCalcPlates();
-  };
-});
-$$('#calcSheet [data-plate-sub]').forEach(b => {
-  b.onclick = () => {
-    state.calcPlateSub = b.dataset.plateSub;
-    $$('#calcSheet [data-plate-sub]').forEach(x => x.classList.toggle('active', x === b));
-    renderCalcPlates();
-  };
-});
-
-const DEFAULT_PLATES = [20, 15, 10, 5, 2.5, 1.25];
-
-function renderCalcPlates() {
-  const inputs = $('#plateInputs');
-  const unit = 'kg';
-
-  if (state.calcPlateSub === 'how-much') {
-    inputs.innerHTML = `
-      ${state.calcPlateMode === 'bar' ? `
-        <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
-        <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
-      ` : ''}
-      <label class="muted" style="display:block;margin-bottom:6px">
-        Discos por lado (${state.calcPlateMode === 'machine' ? 'totales' : 'por lado'})
-      </label>
-      <input class="input" id="plateList" type="text" inputmode="decimal" placeholder="ej. 20+10+5" style="margin-bottom:10px">
-      <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
-    `;
-    $('#plateCalc').onclick = () => {
-      const bar = state.calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
-      const parts = ($('#plateList').value || '').split(/[+,\s]+/).map(x => parseFloat(x)).filter(x => !isNaN(x));
-      const sum = parts.reduce((a,b) => a + b, 0);
-      const total = state.calcPlateMode === 'bar' ? bar + sum * 2 : bar + sum;
-      showPlateResult(total, unit, `${parts.length} disco${parts.length === 1 ? '' : 's'} ${state.calcPlateMode === 'bar' ? 'por lado' : 'totales'}`);
-    };
-  } else {
-    inputs.innerHTML = `
-      ${state.calcPlateMode === 'bar' ? `
-        <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
-        <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
-      ` : ''}
-      <label class="muted" style="display:block;margin-bottom:6px">Peso objetivo (kg)</label>
-      <input class="input" id="plateTarget" type="number" step="0.5" inputmode="decimal" placeholder="ej. 100" style="margin-bottom:10px">
-      <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
-    `;
-    $('#plateCalc').onclick = () => {
-      const bar = state.calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
-      const target = parseFloat($('#plateTarget').value) || 0;
-      if (!target) return;
-
-      let remaining = state.calcPlateMode === 'bar' ? (target - bar) / 2 : target;
-      if (remaining < 0) remaining = 0;
-      const plates = [];
-      for (const p of DEFAULT_PLATES) {
-        while (remaining >= p - 0.001) {
-          plates.push(p);
-          remaining -= p;
-        }
-      }
-      const achieved = state.calcPlateMode === 'bar'
-        ? bar + plates.reduce((a,b) => a + b, 0) * 2
-        : plates.reduce((a,b) => a + b, 0);
-
-      const hint = Math.abs(achieved - target) < 0.01
-        ? 'Peso exacto'
-        : `Más cercano: ${achieved} kg (objetivo ${target} kg)`;
-      showPlateResult(achieved, unit, hint, plates);
-    };
-  }
-}
-
-function showPlateResult(total, unit, hint, plates = null) {
-  const result = $('#plateResult');
-  let html = `<span class="big">${total.toFixed(2).replace(/\.00$/, '')} ${unit}</span>`;
-  html += `<span class="hint">${hint}</span>`;
-  if (plates && plates.length) {
-    html += `<div class="plate-list">${plates.map(p => `<span class="plate-pill">${p}</span>`).join('')}</div>`;
-  }
-  result.innerHTML = html;
-}
 
 // =========================================================
 // Workout UI
@@ -1458,75 +1139,7 @@ function renderProgressExercise() {
   });
 }
 
-// =========================================================
-// Gráfica SVG
-// =========================================================
-function drawLineChart(points, opts = {}) {
-  const W = 800, H = opts.height || 220;
-  const padL = 44, padR = 16, padT = 20, padB = 36;
-  const color = opts.color || state.settings.accent;
-  const unit = opts.unit || '';
-  const target = opts.target;
 
-  if (points.length < 2) return '';
-
-  const xs = points.map(p => new Date(p.x).getTime());
-  const ys = points.map(p => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const rawMinY = Math.min(...ys, target != null ? target : Infinity);
-  const rawMaxY = Math.max(...ys, target != null ? target : -Infinity);
-  const spanY = Math.max(1, rawMaxY - rawMinY);
-  const minY = rawMinY - spanY * 0.1;
-  const maxY = rawMaxY + spanY * 0.1;
-
-  const xScale = t => padL + ((t - minX) / Math.max(1, maxX - minX)) * (W - padL - padR);
-  const yScale = v => padT + (1 - (v - minY) / (maxY - minY)) * (H - padT - padB);
-
-  const gridLines = 4;
-  let grid = '';
-  for (let i = 0; i <= gridLines; i++) {
-    const v = minY + (maxY - minY) * (i / gridLines);
-    const y = yScale(v);
-    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`;
-    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="currentColor" fill-opacity="0.5" font-size="11">${Math.round(v)}</text>`;
-  }
-
-  const path = points.map((p, i) =>
-    `${i === 0 ? 'M' : 'L'} ${xScale(xs[i])} ${yScale(p.y)}`
-  ).join(' ');
-
-  const area = `${path} L ${xScale(xs[xs.length-1])} ${yScale(minY)} L ${xScale(xs[0])} ${yScale(minY)} Z`;
-
-  const maxIdx = ys.indexOf(rawMaxY);
-  const dots = points.map((p, i) => {
-    const isMax = i === maxIdx;
-    return `<circle cx="${xScale(xs[i])}" cy="${yScale(p.y)}" r="${isMax ? 5 : 3.5}"
-      fill="${isMax ? color : 'var(--panel2)'}" stroke="${color}" stroke-width="2"/>`;
-  }).join('');
-
-  const targetLine = target != null
-    ? `<line x1="${padL}" y1="${yScale(target)}" x2="${W - padR}" y2="${yScale(target)}"
-        stroke="#7cc4ff" stroke-width="1.5" stroke-dasharray="6 6"/>
-       <text x="${W - padR}" y="${yScale(target) - 6}" text-anchor="end" fill="#7cc4ff" font-size="11">objetivo ${target}${unit}</text>`
-    : '';
-
-  const gradId = 'grad-' + color.replace('#','');
-
-  return `
-    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="color:var(--text)">
-      <defs>
-        <linearGradient id="${gradId}" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stop-color="${color}" stop-opacity="0.25"/>
-          <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      ${grid}
-      ${targetLine}
-      <path d="${area}" fill="url(#${gradId})"/>
-      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      ${dots}
-    </svg>`;
-}
 
 // =========================================================
 // Modal genérico
@@ -1825,7 +1438,19 @@ function hideSplash() {
 }
 
 (async function init() {
-  buildBottomNav();
+  initNav({
+    onPageChange: (page, opts = {}) => {
+      if (page === 'progress') renderProgress();
+      if (page === 'workout') checkDraftBanner();
+      else hideDraftBanner();
+      if (opts.rerenderAll) {
+        renderAll();
+        if (page === 'progress') renderProgress();
+      }
+    }
+  });
+
+  initCalculator();
 
   const logEl = $('#exerciseLog');
   if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
