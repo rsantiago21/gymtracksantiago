@@ -1,0 +1,208 @@
+// =========================================================
+// js/features/routines.js
+// Rutinas + constructor visual + modal crear/editar.
+// =========================================================
+import { $, $$, esc } from '../core/utils.js';
+import { state } from '../core/state.js';
+import { modal } from '../core/ui.js';
+import { saveLocal } from '../core/persistence.js';
+import { USE_SUPABASE } from '../../config.js';
+import * as SB from '../../supabase-client.js';
+
+let _onDataChanged = null;
+let _onUseRoutine = null;
+
+function findExercise(name) {
+  return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
+}
+
+export function initRoutines({ onDataChanged, onUseRoutine } = {}) {
+  _onDataChanged = onDataChanged || null;
+  _onUseRoutine = onUseRoutine || null;
+  $('#newRoutine').onclick = () => openRoutineModal();
+}
+
+export function renderRoutines() {
+  $('#routineList').innerHTML = state.db.routines.map((r,i) =>
+    `<div class="row">
+       <div>
+         <b>${esc(r.name)}</b>
+         <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
+       </div>
+       <div class="routine-actions">
+         <button class="secondary" data-use-routine="${i}">Usar</button>
+         <button class="secondary" data-edit-routine="${i}">Editar</button>
+         <button class="danger" data-del-routine="${i}">Eliminar</button>
+       </div>
+     </div>`
+  ).join('') || '<div class="empty">No hay rutinas.</div>';
+
+  $$('#routineList [data-use-routine]').forEach(b => {
+    b.onclick = () => {
+      const routine = state.db.routines[+b.dataset.useRoutine];
+      if (_onUseRoutine) _onUseRoutine(routine);
+      if (!routine.ex.length) alert('Esa rutina no tiene ejercicios.');
+    };
+  });
+
+  $$('#routineList [data-edit-routine]').forEach(b => {
+    b.onclick = () => openRoutineModal(state.db.routines[+b.dataset.editRoutine], +b.dataset.editRoutine);
+  });
+
+  $$('#routineList [data-del-routine]').forEach(b => {
+    b.onclick = async () => {
+      const r = state.db.routines[+b.dataset.delRoutine];
+      if (!confirm(`¿Eliminar la rutina "${r.name}"?`)) return;
+      try {
+        if (USE_SUPABASE) await SB.deleteRoutine(r.id);
+        else { state.db.routines.splice(+b.dataset.delRoutine, 1); saveLocal(); }
+        if (_onDataChanged) await _onDataChanged();
+      } catch (e) { alert('Error: ' + e.message); }
+    };
+  });
+}
+
+export function openRoutineModal(existing = null, index = -1) {
+  const isEdit = !!existing;
+  const initialEx = isEdit
+    ? existing.ex.map(e => typeof e === 'string' ? e : e.name)
+    : [];
+
+  modal(
+    isEdit ? 'Editar rutina' : 'Nueva rutina',
+    `<div class="form">
+       <label class="muted">Nombre</label>
+       <input id="rtName" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off">
+
+       <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span></label>
+       <div id="rtList" class="routine-builder"></div>
+
+       <div class="rt-add">
+         <input id="rtSearch" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off">
+         <div id="rtResults" class="rt-results hidden"></div>
+       </div>
+
+       <div class="actions" style="margin-top:6px">
+         <button class="secondary" id="cancelRt" type="button">Cancelar</button>
+         <button class="primary" id="ok" type="button">${isEdit ? 'Guardar cambios' : 'Crear rutina'}</button>
+       </div>
+     </div>`,
+    () => {
+      const localState = [...initialEx];
+
+      const renderBuilder = () => {
+        const list = $('#rtList');
+        if (!localState.length) {
+          list.innerHTML = '<div class="empty" style="padding:14px 0;font-size:13px">Aún no has añadido ejercicios.</div>';
+        } else {
+          list.innerHTML = localState.map((name, i) => {
+            const ex = findExercise(name);
+            return `
+              <div class="rt-item" data-idx="${i}">
+                <span class="rt-num">${i + 1}</span>
+                <span class="rt-name">${esc(name)}</span>
+                ${ex?.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
+                <div class="rt-item-actions">
+                  <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir">▲</button>
+                  <button class="rt-move" data-dir="down" data-idx="${i}" ${i === localState.length - 1 ? 'disabled' : ''} title="Bajar">▼</button>
+                  <button class="danger rt-remove" data-idx="${i}" title="Quitar">×</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+        $('#rtCount').textContent = localState.length ? `(${localState.length})` : '';
+
+        $$('#rtList .rt-move').forEach(btn => {
+          btn.onclick = () => {
+            const i = +btn.dataset.idx;
+            const dir = btn.dataset.dir;
+            const j = dir === 'up' ? i - 1 : i + 1;
+            if (j < 0 || j >= localState.length) return;
+            [localState[i], localState[j]] = [localState[j], localState[i]];
+            renderBuilder();
+          };
+        });
+        $$('#rtList .rt-remove').forEach(btn => {
+          btn.onclick = () => {
+            localState.splice(+btn.dataset.idx, 1);
+            renderBuilder();
+          };
+        });
+      };
+
+      const renderResults = (query) => {
+        const q = query.trim().toLowerCase();
+        const results = $('#rtResults');
+
+        if (!q) {
+          results.classList.add('hidden');
+          results.innerHTML = '';
+          return;
+        }
+
+        const matches = state.db.exercises
+          .filter(e => e.name.toLowerCase().includes(q))
+          .slice(0, 8);
+
+        if (!matches.length) {
+          results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
+          results.classList.remove('hidden');
+          return;
+        }
+
+        results.innerHTML = matches.map(e => `
+          <button class="rt-result" data-name="${esc(e.name)}" type="button">
+            <span>${esc(e.name)}</span>
+            ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+          </button>
+        `).join('');
+        results.classList.remove('hidden');
+
+        $$('#rtResults .rt-result').forEach(btn => {
+          btn.onclick = () => {
+            const name = btn.dataset.name;
+            if (!localState.includes(name)) localState.push(name);
+            $('#rtSearch').value = '';
+            renderResults('');
+            renderBuilder();
+            $('#rtSearch').focus();
+          };
+        });
+      };
+
+      $('#rtSearch').oninput = (e) => renderResults(e.target.value);
+      $('#rtSearch').onfocus = (e) => renderResults(e.target.value);
+
+      $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
+
+      $('#ok').onclick = async () => {
+        const name = $('#rtName').value.trim();
+        if (!name) return alert('Ponle un nombre a la rutina.');
+        if (!localState.length) return alert('Añade al menos un ejercicio.');
+
+        try {
+          if (USE_SUPABASE) {
+            if (isEdit) {
+              await SB.updateRoutine(existing.id, name, localState, state.db.exercises);
+            } else {
+              await SB.addRoutine(name, localState, state.db.exercises);
+            }
+          } else {
+            if (isEdit) {
+              state.db.routines[index].name = name;
+              state.db.routines[index].ex = localState;
+            } else {
+              state.db.routines.push({ name, ex: localState });
+            }
+            saveLocal();
+          }
+          $('#modal').classList.add('hidden');
+          if (_onDataChanged) await _onDataChanged();
+        } catch (e) { alert('Error: ' + e.message); }
+      };
+
+      renderBuilder();
+      setTimeout(() => $('#rtName').focus(), 100);
+    }
+  );
+}
