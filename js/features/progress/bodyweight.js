@@ -9,7 +9,10 @@ import { drawLineChart } from '../../charts/line.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import {
-  calcBMI, bmiCategory, calcIdealWeight, calcBMR, calcTDEE, calcNavyBodyFat, ageFromBirthdate
+  calcBMI, bmiCategoryForActivity,
+  calcTMI, tmiCategory,
+  calcBMR, calcTDEE, calcNavyBodyFat, ageFromBirthdate,
+  waistRisk, waistRiskLabel
 } from '../../core/body-metrics.js';
 
 export function renderBodyweightCard(onDataChanged) {
@@ -37,23 +40,31 @@ export function renderBodyweightCard(onDataChanged) {
   $('#goalWeight').placeholder = `${unit} objetivo`;
 
   // ---------- Métricas derivadas ----------
+   // ---------- Métricas derivadas ----------
   const profile = state.db.userProfile || {};
   const age = ageFromBirthdate(profile.birthdate);
 
+  // IMC (con clasificación ajustada por actividad)
   if (last && profile.height_cm) {
     const bmi = calcBMI(last.weight, profile.height_cm);
-    $('#metricBMI').textContent = bmi != null ? `${bmi} (${bmiCategory(bmi)})` : '—';
+    $('#metricBMI').textContent = bmi != null
+      ? `${bmi} (${bmiCategoryForActivity(bmi, profile.activity_level)})`
+      : '—';
   } else {
     $('#metricBMI').textContent = '—';
   }
 
-  if (profile.height_cm && profile.sex) {
-    const ibw = calcIdealWeight(profile.height_cm, profile.sex);
-    $('#metricIBW').textContent = ibw != null ? `${ibw} kg` : '—';
+  // TMI (con clasificación)
+  if (last && profile.height_cm) {
+    const tmi = calcTMI(last.weight, profile.height_cm);
+    $('#metricTMI').textContent = tmi != null
+      ? `${tmi} (${tmiCategory(tmi)})`
+      : '—';
   } else {
-    $('#metricIBW').textContent = '—';
+    $('#metricTMI').textContent = '—';
   }
 
+  // TMB y TDEE
   if (last && profile.height_cm && age != null && profile.sex) {
     const bmr = calcBMR(last.weight, profile.height_cm, age, profile.sex);
     $('#metricBMR').textContent = bmr != null ? `${bmr} kcal` : '—';
@@ -64,7 +75,7 @@ export function renderBodyweightCard(onDataChanged) {
     $('#metricTDEE').textContent = '—';
   }
 
-  // % grasa US Navy (requiere cuello + cintura + cadera si es mujer)
+  // % grasa US Navy
   const measures = [...state.db.body_measurements].sort((a,b) => b.date.localeCompare(a.date))[0];
   if (measures && profile.height_cm && profile.sex) {
     const bf = calcNavyBodyFat({
@@ -79,6 +90,18 @@ export function renderBodyweightCard(onDataChanged) {
     $('#metricBF').textContent = '—';
   }
 
+  // Riesgo por cintura (semáforo)
+  const riskEl = $('#metricWaistRisk');
+  if (riskEl) {
+    if (measures && measures.waist && profile.sex) {
+      const risk = waistRisk(measures.waist, profile.sex);
+      riskEl.textContent = waistRiskLabel(risk);
+      riskEl.className = 'metric-risk ' + (risk || '');
+    } else {
+      riskEl.textContent = '—';
+      riskEl.className = 'metric-risk';
+    }
+  }
   // ---------- Handlers de guardar ----------
   $('#bwSave').onclick = async () => {
     const weightDisplay = +$('#bwInput').value;
@@ -118,9 +141,16 @@ export function renderBodyweightCard(onDataChanged) {
   const displayLogs = logs.map(l => ({ x: l.date, y: kgToDisplay(l.weight) }));
   const displayGoal = goal != null ? kgToDisplay(goal) : null;
 
-  $('#bwChart').innerHTML = logs.length >= 2
+   $('#bwChart').innerHTML = logs.length >= 2
     ? drawLineChart(displayLogs, {
-        color:'#7cc4ff', unit, target: displayGoal, height: 200
+        color: state.settings.accent,
+        target: displayGoal,
+        height: 280,
+        valueFormat: v => v.toLocaleString('es-CR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        xFormat: d => {
+          const date = new Date(d);
+          return `${date.getDate()}/${date.getMonth() + 1}`;
+        }
       })
     : '<div class="empty" style="padding:20px 0">Registra tu peso 2+ veces para ver la tendencia.</div>';
 
