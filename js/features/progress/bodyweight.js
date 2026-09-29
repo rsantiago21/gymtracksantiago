@@ -1,6 +1,6 @@
 // =========================================================
 // js/features/progress/bodyweight.js
-// Tarjeta de peso corporal: registro, objetivo, gráfica, lista.
+// Tarjeta de peso corporal + métricas derivadas (IMC, TMB, TDEE, etc.)
 // =========================================================
 import { $, $$, fmtDateLong, todayLocalISO, kgToDisplay, displayToKg, unitLabel } from '../../core/utils.js';
 import { state } from '../../core/state.js';
@@ -8,6 +8,9 @@ import { saveLocal } from '../../core/persistence.js';
 import { drawLineChart } from '../../charts/line.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
+import {
+  calcBMI, bmiCategory, calcIdealWeight, calcBMR, calcTDEE, calcNavyBodyFat, ageFromBirthdate
+} from '../../core/body-metrics.js';
 
 export function renderBodyweightCard(onDataChanged) {
   const logs = [...state.db.bodyweight].sort((a,b) => a.date.localeCompare(b.date));
@@ -33,6 +36,50 @@ export function renderBodyweightCard(onDataChanged) {
   $('#bwInput').placeholder = unit;
   $('#goalWeight').placeholder = `${unit} objetivo`;
 
+  // ---------- Métricas derivadas ----------
+  const profile = state.db.userProfile || {};
+  const age = ageFromBirthdate(profile.birthdate);
+
+  if (last && profile.height_cm) {
+    const bmi = calcBMI(last.weight, profile.height_cm);
+    $('#metricBMI').textContent = bmi != null ? `${bmi} (${bmiCategory(bmi)})` : '—';
+  } else {
+    $('#metricBMI').textContent = '—';
+  }
+
+  if (profile.height_cm && profile.sex) {
+    const ibw = calcIdealWeight(profile.height_cm, profile.sex);
+    $('#metricIBW').textContent = ibw != null ? `${ibw} kg` : '—';
+  } else {
+    $('#metricIBW').textContent = '—';
+  }
+
+  if (last && profile.height_cm && age != null && profile.sex) {
+    const bmr = calcBMR(last.weight, profile.height_cm, age, profile.sex);
+    $('#metricBMR').textContent = bmr != null ? `${bmr} kcal` : '—';
+    const tdee = calcTDEE(bmr, profile.activity_level);
+    $('#metricTDEE').textContent = tdee != null ? `${tdee} kcal` : '—';
+  } else {
+    $('#metricBMR').textContent = '—';
+    $('#metricTDEE').textContent = '—';
+  }
+
+  // % grasa US Navy (requiere cuello + cintura + cadera si es mujer)
+  const measures = [...state.db.body_measurements].sort((a,b) => b.date.localeCompare(a.date))[0];
+  if (measures && profile.height_cm && profile.sex) {
+    const bf = calcNavyBodyFat({
+      sex: profile.sex,
+      heightCm: profile.height_cm,
+      neck: measures.neck,
+      waist: measures.waist,
+      hips: measures.hips
+    });
+    $('#metricBF').textContent = bf != null ? `${bf}%` : '—';
+  } else {
+    $('#metricBF').textContent = '—';
+  }
+
+  // ---------- Handlers de guardar ----------
   $('#bwSave').onclick = async () => {
     const weightDisplay = +$('#bwInput').value;
     const weight = displayToKg(weightDisplay);
@@ -67,6 +114,7 @@ export function renderBodyweightCard(onDataChanged) {
     } catch (e) { alert('Error: ' + e.message); }
   };
 
+  // ---------- Gráfica ----------
   const displayLogs = logs.map(l => ({ x: l.date, y: kgToDisplay(l.weight) }));
   const displayGoal = goal != null ? kgToDisplay(goal) : null;
 
