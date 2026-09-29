@@ -19,26 +19,18 @@ import {
 import { initNav, nav, currentPage, updateCalcFab } from './js/core/nav.js';
 import { initCalculator } from './js/features/calculator.js';
 import { drawLineChart } from './js/charts/line.js';
+import { loadLocal, saveLocal } from './js/core/persistence.js';
+import { modal, closeModal, initUI } from './js/core/ui.js';
+import { initHistory, openHistoryDrawer, closeHistoryDrawer, renderDrawerContent } from './js/features/history.js';
+import { initExercises, renderExercises, openExerciseModal } from './js/features/exercises.js';
+import { initRoutines, renderRoutines, openRoutineModal } from './js/features/routines.js';
 
 const KEY = 'gymtrack_v1';
 
 // =========================================================
 // Carga (modo local)
 // =========================================================
-function loadLocal() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!stored) return structuredClone(defaults);
-    return {
-      exercises:  Array.isArray(stored.exercises)  ? stored.exercises  : [],
-      routines:   Array.isArray(stored.routines)   ? stored.routines   : [],
-      workouts:   Array.isArray(stored.workouts)   ? stored.workouts   : [],
-      bodyweight: Array.isArray(stored.bodyweight) ? stored.bodyweight : [],
-      userGoals:  stored.userGoals || { target_weight_kg:null, target_body_fat_pct:null }
-    };
-  } catch { return structuredClone(defaults); }
-}
-function saveLocal() { localStorage.setItem(KEY, JSON.stringify(state.db)); }
+
 
 // =========================================================
 // Borrador del workout (auto-save local)
@@ -573,229 +565,7 @@ $('#openHistory').onclick = () => openHistoryDrawer(currentPage());
 
 
 
-function openHistoryDrawer(context) {
-  state.historyContext = context || currentPage();
-  $('#historyDrawer').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
 
-  if (state.historyContext === 'progress') {
-    $('#drawerTitle').textContent = 'Historial';
-    $('#drawerSubtitle').textContent = state.progressExercise ? `Sesiones de ${state.progressExercise}` : 'Sesiones por ejercicio';
-  } else if (state.historyContext === 'exercises') {
-    $('#drawerTitle').textContent = 'Historial';
-    $('#drawerSubtitle').textContent = 'Por ejercicio';
-  } else {
-    $('#drawerTitle').textContent = 'Historial';
-    $('#drawerSubtitle').textContent = 'Últimos 20 entrenamientos';
-  }
-
-  renderDrawerContent();
-}
-
-function closeHistoryDrawer() {
-  $('#historyDrawer').classList.add('hidden');
-  document.body.style.overflow = '';
-}
-$('#drawerClose').onclick = closeHistoryDrawer;
-$('#drawerOverlay').onclick = closeHistoryDrawer;
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#historyDrawer').classList.contains('hidden')) closeHistoryDrawer();
-});
-
-function renderDrawerContent() {
-  const body = $('#drawerBody');
-  const foot = $('#drawerFoot');
-  foot.classList.add('hidden');
-
-  if (state.historyContext === 'exercises') {
-    body.innerHTML = renderHistoryByExercise();
-    bindHistoryByExercise(body);
-    return;
-  }
-
-  let workouts = state.db.workouts;
-
-  if (state.historyContext === 'progress' && state.progressExercise) {
-    workouts = workouts.filter(w => (w.ex || []).some(e => e.name === state.progressExercise));
-  } else {
-    if (state.db.workouts.length > 20) {
-      workouts = state.db.workouts.slice(0, 20);
-      foot.classList.remove('hidden');
-      $('#drawerShowAll').onclick = () => {
-        foot.classList.add('hidden');
-        body.innerHTML = renderHistoryList(state.db.workouts);
-        bindHistoryList(body);
-      };
-    }
-  }
-
-  if (!workouts.length) {
-    body.innerHTML = '<div class="empty">No hay sesiones registradas.</div>';
-    return;
-  }
-
-  body.innerHTML = renderHistoryList(workouts);
-  bindHistoryList(body);
-}
-
-function renderHistoryList(workouts) {
-  const unit = unitLabel();
-  return workouts.map(w => {
-    const totalVol = (w.ex || []).reduce((a,e) =>
-      a + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
-    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
-    const cardioMin = (w.ex || []).reduce((a,e) =>
-      a + e.sets.reduce((z,s) => z + (s.duration_sec ? Math.round(s.duration_sec / 60) : 0), 0), 0);
-
-    return `
-      <div class="history-item" data-id="${w.id}">
-        <button class="history-head" type="button">
-          <div class="hh-left">
-            <div class="hh-title">${esc(w.name)}</div>
-            <div class="statline">
-              ${fmtDateTime(w.date)} · ${w.ex.length} ej · ${totalSets} series
-              ${totalVol ? ` · ${Math.round(kgToDisplay(totalVol)).toLocaleString()} ${unit}` : ''}
-              ${cardioMin ? ` · ${cardioMin} min cardio` : ''}
-            </div>
-          </div>
-          <span class="chev">▸</span>
-        </button>
-        <div class="history-body hidden">
-          ${w.ex.map(block => {
-            const ex = findExercise(block.name);
-            const isCardio = ex?.type === 'cardio' || block.type === 'cardio';
-            return `
-            <div class="hist-block">
-              <div class="hist-block-head">
-                <b>${esc(block.name)}</b>
-                ${block.muscle_group ? `<span class="tag">${esc(block.muscle_group)}</span>` : ''}
-                ${isCardio ? '<span class="tag tag-alt">Cardio</span>' : ''}
-              </div>
-              <div class="hist-sets">
-                ${block.sets.map((s, i) => `
-                  <div class="hist-set">
-                    <span class="hs-num">${i+1}</span>
-                    ${isCardio
-                      ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
-                      : s.duration_sec
-                        ? `<span class="hs-val">${s.duration_sec}s</span>`
-                        : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
-                    ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
-                    ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
-                  </div>
-                `).join('')}
-              </div>
-            </div>`;
-          }).join('')}
-          <div class="hist-actions">
-            <button class="secondary" data-repeat-workout="${w.id}">Repetir</button>
-            <button class="danger" data-del-workout="${w.id}">Eliminar</button>
-          </div>
-        </div>
-      </div>`;
-  }).join('');
-}
-
-function renderHistoryByExercise() {
-  const usedNames = new Set(state.db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
-  const sorted = [...usedNames].sort();
-
-  if (!sorted.length) return '<div class="empty">Sin datos.</div>';
-
-  const unit = unitLabel();
-
-  return sorted.map(name => {
-    const sessions = state.db.workouts.filter(w => (w.ex || []).some(e => e.name === name));
-    const ex = findExercise(name);
-    const isCardio = ex?.type === 'cardio';
-
-    return `
-      <div class="history-item" data-exercise="${esc(name)}">
-        <button class="history-head" type="button">
-          <div class="hh-left">
-            <div class="hh-title">${esc(name)}</div>
-            <div class="statline">${sessions.length} sesione${sessions.length === 1 ? '' : 's'}${isCardio ? ' · Cardio' : ''}</div>
-          </div>
-          <span class="chev">▸</span>
-        </button>
-        <div class="history-body hidden">
-          ${sessions.map(w => {
-            const block = w.ex.find(e => e.name === name);
-            if (!block) return '';
-            return `
-              <div class="hist-block">
-                <div class="hist-block-head">
-                  <b>${esc(w.name)}</b>
-                  <span class="statline">${fmtDateTime(w.date)}</span>
-                </div>
-                <div class="hist-sets">
-                  ${block.sets.map((s, i) => `
-                    <div class="hist-set">
-                      <span class="hs-num">${i+1}</span>
-                      ${isCardio
-                        ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
-                        : s.duration_sec
-                          ? `<span class="hs-val">${s.duration_sec}s</span>`
-                          : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
-                      ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
-                      ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
-                    </div>
-                  `).join('')}
-                </div>
-              </div>`;
-          }).join('')}
-        </div>
-      </div>`;
-  }).join('');
-}
-
-function bindHistoryList(container) {
-  container.querySelectorAll('.history-head').forEach(btn => {
-    btn.onclick = () => {
-      const item = btn.closest('.history-item');
-      const body = item.querySelector('.history-body');
-      const chev = item.querySelector('.chev');
-      const open = !body.classList.toggle('hidden');
-      chev.textContent = open ? '▾' : '▸';
-    };
-  });
-  container.querySelectorAll('[data-repeat-workout]').forEach(b => {
-    b.onclick = () => {
-      const id = b.dataset.repeatWorkout;
-      const w = state.db.workouts.find(x => String(x.id) === String(id));
-      if (!w) return;
-      loadWorkoutIntoLog(w);
-      closeHistoryDrawer();
-    };
-  });
-  container.querySelectorAll('[data-del-workout]').forEach(b => {
-    b.onclick = async () => {
-      if (!confirm('¿Eliminar este entrenamiento?')) return;
-      const id = b.dataset.delWorkout;
-      try {
-        if (USE_SUPABASE) await SB.deleteWorkout(id);
-        else {
-          state.db.workouts = state.db.workouts.filter(w => String(w.id) !== String(id));
-          saveLocal();
-        }
-        await refresh();
-        renderDrawerContent();
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-  });
-}
-
-function bindHistoryByExercise(container) {
-  container.querySelectorAll('.history-head').forEach(btn => {
-    btn.onclick = () => {
-      const item = btn.closest('.history-item');
-      const body = item.querySelector('.history-body');
-      const chev = item.querySelector('.chev');
-      const open = !body.classList.toggle('hidden');
-      chev.textContent = open ? '▾' : '▸';
-    };
-  });
-}
 
 function loadWorkoutIntoLog(w) {
   nav('workout');
@@ -817,96 +587,7 @@ function loadWorkoutIntoLog(w) {
 // =========================================================
 // Rutinas
 // =========================================================
-function renderRoutines() {
-  $('#routineList').innerHTML = state.db.routines.map((r,i) =>
-    `<div class="row">
-       <div>
-         <b>${esc(r.name)}</b>
-         <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
-       </div>
-       <div class="routine-actions">
-         <button class="secondary" data-use-routine="${i}">Usar</button>
-         <button class="secondary" data-edit-routine="${i}">Editar</button>
-         <button class="danger" data-del-routine="${i}">Eliminar</button>
-       </div>
-     </div>`
-  ).join('') || '<div class="empty">No hay rutinas.</div>';
 
-  $$('#routineList [data-use-routine]').forEach(b => {
-    b.onclick = () => {
-      const routine = state.db.routines[+b.dataset.useRoutine];
-      nav('workout');
-      $('#exerciseLog').innerHTML = '';
-      $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
-      routine.ex.forEach(ex => {
-        const name = typeof ex === 'string' ? ex : ex.name;
-        addExerciseRow(name, { prefill: true });
-      });
-      if (!routine.ex.length) alert('Esa rutina no tiene ejercicios.');
-    };
-  });
-
-  $$('#routineList [data-edit-routine]').forEach(b => {
-    b.onclick = () => openRoutineModal(state.db.routines[+b.dataset.editRoutine], +b.dataset.editRoutine);
-  });
-
-  $$('#routineList [data-del-routine]').forEach(b => {
-    b.onclick = async () => {
-      const r = state.db.routines[+b.dataset.delRoutine];
-      if (!confirm(`¿Eliminar la rutina "${r.name}"?`)) return;
-      try {
-        if (USE_SUPABASE) await SB.deleteRoutine(r.id);
-        else { state.db.routines.splice(+b.dataset.delRoutine, 1); saveLocal(); }
-        await refresh();
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-  });
-}
-
-// =========================================================
-// Ejercicios
-// =========================================================
-function renderExercises() {
-  $('#exerciseList').innerHTML = state.db.exercises.map((e,i) => `
-    <div class="exercise-tile">
-      <div class="tile-head">
-        <b>${esc(e.name)}</b>
-        <div class="tile-tags">
-          ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
-          ${e.type ? `<span class="tag tag-alt">${typeLabel(e.type)}</span>` : ''}
-        </div>
-      </div>
-      ${e.notes ? `<div class="tile-notes">${esc(e.notes)}</div>` : ''}
-      <div class="tile-actions">
-        <button class="secondary" data-edit-ex="${i}">Editar</button>
-        <button class="danger" data-del-ex="${i}">Eliminar</button>
-      </div>
-    </div>
-  `).join('') || '<div class="empty">No hay ejercicios.</div>';
-
-  $$('#exerciseList [data-edit-ex]').forEach(b => {
-    b.onclick = () => openExerciseModal(state.db.exercises[+b.dataset.editEx], +b.dataset.editEx);
-  });
-
-  $$('#exerciseList [data-del-ex]').forEach(b => {
-    b.onclick = async () => {
-      const ex = state.db.exercises[+b.dataset.delEx];
-      if (!confirm(`¿Eliminar "${ex.name}"? Se quitará también de rutinas y entrenamientos.`)) return;
-      try {
-        if (USE_SUPABASE) await SB.deleteExercise(ex.id);
-        else {
-          state.db.exercises.splice(+b.dataset.delEx, 1);
-          state.db.routines.forEach(r => r.ex = r.ex.filter(x =>
-            (typeof x === 'string' ? x : x.name).toLowerCase() !== ex.name.toLowerCase()));
-          state.db.workouts.forEach(w => w.ex = (w.ex || []).filter(x =>
-            x.name.toLowerCase() !== ex.name.toLowerCase()));
-          saveLocal();
-        }
-        await refresh();
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-  });
-}
 
 // =========================================================
 // PROGRESO
@@ -1141,14 +822,6 @@ function renderProgressExercise() {
 // =========================================================
 // Modal genérico
 // =========================================================
-function modal(title, html, submit) {
-  $('#modalTitle').textContent = title;
-  $('#modalBody').innerHTML = html;
-  $('#modal').classList.remove('hidden');
-  submit();
-}
-$('#closeModal').onclick = () => $('#modal').classList.add('hidden');
-$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); };
 
 // =========================================================
 // Modal de rutina (crear / editar)
@@ -1435,6 +1108,8 @@ function hideSplash() {
 }
 
 (async function init() {
+  initUI();
+
   initNav({
     onPageChange: (page, opts = {}) => {
       if (page === 'progress') renderProgress();
@@ -1449,18 +1124,37 @@ function hideSplash() {
 
   initCalculator();
 
+  initHistory({
+    onRepeatWorkout: loadWorkoutIntoLog,
+    onDataChanged: refresh
+  });
+
+  initExercises({
+    onDataChanged: refresh
+  });
+
+  initRoutines({
+    onDataChanged: refresh,
+    onUseRoutine: (routine) => {
+      nav('workout');
+      $('#exerciseLog').innerHTML = '';
+      $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
+      routine.ex.forEach(ex => {
+        const name = typeof ex === 'string' ? ex : ex.name;
+        addExerciseRow(name, { prefill: true });
+      });
+    }
+  });
+
   const logEl = $('#exerciseLog');
   if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
 
-  // Aplicar settings ANTES de mostrar nada
   if (!USE_SUPABASE) {
     state.settings = loadLocalSettings();
   }
   applyAllSettings();
 
-  // Splash: al menos 500ms
   const splashStart = Date.now();
-
   const finishInit = () => {
     const elapsed = Date.now() - splashStart;
     const wait = Math.max(0, 500 - elapsed);
