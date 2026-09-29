@@ -5,12 +5,22 @@ import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
 
 const KEY = 'gymtrack_v1';
+const SETTINGS_KEY = 'gymtrack_settings_v1';
+
 const defaults = {
   exercises: [], routines: [], workouts: [], bodyweight: [],
   userGoals: { target_weight_kg: null, target_body_fat_pct: null }
 };
 
+const DEFAULT_SETTINGS = {
+  version: 1,
+  theme: 'dark',
+  accent: '#b7ff3c',
+  units: 'kg'
+};
+
 let db = structuredClone(defaults);
+let settings = { ...DEFAULT_SETTINGS };
 let session = null;
 let progressExercise = null;
 let progressMode = '1rm';
@@ -24,6 +34,53 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({
 const fmtDate = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit'});
 const fmtDateLong = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtDateTime = d => new Date(d).toLocaleString('es-CR');
+
+const KG_TO_LB = 2.20462;
+
+// ---------- Conversión de unidades ----------
+function kgToDisplay(kg) {
+  if (kg == null) return null;
+  return settings.units === 'lb' ? +(kg * KG_TO_LB).toFixed(1) : +(+kg).toFixed(1);
+}
+function displayToKg(val) {
+  if (val == null || val === '') return null;
+  return settings.units === 'lb' ? +(val / KG_TO_LB).toFixed(2) : +val;
+}
+function unitLabel() { return settings.units; }
+
+// =========================================================
+// Aplicar tema + acento
+// =========================================================
+function resolveTheme(theme) {
+  if (theme !== 'auto') return theme;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme(theme) {
+  const resolved = resolveTheme(theme);
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (bg) meta.setAttribute('content', bg);
+  }
+}
+function applyAccent(hex) {
+  document.documentElement.style.setProperty('--accent', hex);
+  // Aproximar contraste (texto oscuro si accent es claro)
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  const luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
+  const contrast = luminance > 0.5 ? '#101500' : '#ffffff';
+  document.documentElement.style.setProperty('--accent-contrast', contrast);
+}
+function applyAllSettings() {
+  applyTheme(settings.theme);
+  applyAccent(settings.accent);
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (settings.theme === 'auto') applyTheme('auto');
+});
 
 // =========================================================
 // Carga
@@ -42,6 +99,25 @@ function loadLocal() {
   } catch { return structuredClone(defaults); }
 }
 function saveLocal() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+function loadLocalSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    return raw ? { ...DEFAULT_SETTINGS, ...raw } : { ...DEFAULT_SETTINGS };
+  } catch { return { ...DEFAULT_SETTINGS }; }
+}
+function saveLocalSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+async function saveSettings() {
+  if (USE_SUPABASE) {
+    try { await SB.upsertUserSettings(settings); }
+    catch (e) { console.warn('No se pudo guardar settings', e); }
+  } else {
+    saveLocalSettings();
+  }
+}
 
 // =========================================================
 // Borrador del workout (auto-save local)
@@ -130,7 +206,6 @@ function restoreDraft(draft) {
   hideDraftBanner();
 }
 
-// ---------- Banner de borrador ----------
 function showDraftBanner(draft) {
   hideDraftBanner();
   const banner = document.createElement('div');
@@ -176,6 +251,9 @@ async function loadRemote() {
     bodyweight: data.bodyweight,
     userGoals: data.userGoals
   };
+  if (data.userSettings && Object.keys(data.userSettings).length) {
+    settings = { ...DEFAULT_SETTINGS, ...data.userSettings };
+  }
 }
 async function refresh() {
   if (USE_SUPABASE) await loadRemote();
@@ -187,6 +265,10 @@ async function refresh() {
 // Navegación
 // =========================================================
 let nav = function(page) {
+  if (page === 'more') {
+    openMoreSheet();
+    return;
+  }
   $$('.page').forEach(x => x.classList.toggle('active', x.id === page));
   $$('.nav').forEach(x => x.classList.toggle('active', x.dataset.page === page));
   $$('.bottom-nav button').forEach(x => x.classList.toggle('active', x.dataset.page === page));
@@ -198,6 +280,7 @@ let nav = function(page) {
   if (page === 'progress') renderProgress();
   if (page === 'workout') checkDraftBanner();
   else hideDraftBanner();
+  updateCalcFab();
 };
 $$('.nav').forEach(b => b.onclick = () => nav(b.dataset.page));
 
@@ -208,7 +291,7 @@ function buildBottomNav() {
     { page:'workout',   ico:'＋', label:'Entrenar' },
     { page:'progress',  ico:'↗', label:'Progreso' },
     { page:'routines',  ico:'▦', label:'Rutinas' },
-    { page:'exercises', ico:'◇', label:'Ejercicios' }
+    { page:'more',      ico:'⋯', label:'Más' }
   ];
   const bnav = document.createElement('nav');
   bnav.className = 'bottom-nav';
@@ -217,6 +300,297 @@ function buildBottomNav() {
   ).join('');
   document.body.appendChild(bnav);
   bnav.querySelectorAll('button').forEach(b => b.onclick = () => nav(b.dataset.page));
+}
+
+function updateCalcFab() {
+  const fab = $('#calcFab');
+  if (!fab) return;
+  const onWorkout = $('#workout').classList.contains('active');
+  fab.classList.toggle('visible', onWorkout);
+}
+
+// =========================================================
+// Sheet "Más"
+// =========================================================
+function openMoreSheet() {
+  const sheet = $('#moreSheet');
+  sheet.classList.remove('hidden');
+  renderMoreMenu();
+}
+function closeMoreSheet() {
+  $('#moreSheet').classList.add('hidden');
+}
+function renderMoreMenu() {
+  $('#moreTitle').textContent = 'Más';
+  $('#moreBody').innerHTML = `
+    <div class="sheet-nav">
+      <button class="sheet-item" data-more-action="exercises">
+        <span class="si-ico">◇</span>
+        <span class="si-label">Ejercicios</span>
+        <span class="si-chev">›</span>
+      </button>
+      <button class="sheet-item" data-more-action="settings">
+        <span class="si-ico">⚙</span>
+        <span class="si-label">Ajustes</span>
+        <span class="si-chev">›</span>
+      </button>
+      <button class="sheet-item" data-more-action="about">
+        <span class="si-ico">ℹ</span>
+        <span class="si-label">Acerca de</span>
+        <span class="si-chev">›</span>
+      </button>
+    </div>`;
+
+  $$('#moreBody [data-more-action]').forEach(b => {
+    b.onclick = () => {
+      const action = b.dataset.moreAction;
+      if (action === 'exercises') {
+        closeMoreSheet();
+        // Desactivar botón "Más" visualmente
+        $$('.nav, .bottom-nav button').forEach(x => x.classList.remove('active'));
+        nav('exercises');
+      } else if (action === 'settings') {
+        renderSettingsPanel();
+      } else if (action === 'about') {
+        renderAboutPanel();
+      }
+    };
+  });
+}
+$$('#moreSheet [data-close-sheet]').forEach(el => el.onclick = closeMoreSheet);
+
+function renderSettingsPanel() {
+  $('#moreTitle').textContent = 'Ajustes';
+  $('#moreBody').innerHTML = `
+    <div class="settings-section">
+      <h3>Tema</h3>
+      <div class="theme-options">
+        <button class="theme-opt ${settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">
+          <span class="swatch"></span> Oscuro
+        </button>
+        <button class="theme-opt ${settings.theme === 'light' ? 'active' : ''}" data-theme="light">
+          <span class="swatch"></span> Claro
+        </button>
+        <button class="theme-opt ${settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">
+          <span class="swatch"></span> Auto
+        </button>
+        <button class="theme-opt ${settings.theme === 'black' ? 'active' : ''}" data-theme="black">
+          <span class="swatch"></span> Full black
+        </button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Color de acento</h3>
+      <div class="settings-row">
+        <div>
+          <b>Color</b>
+          <small>Elige el color principal de la app</small>
+        </div>
+        <div class="color-picker-row">
+          <input type="color" id="accentPicker" value="${settings.accent}">
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <b>Hex actual</b>
+        </div>
+        <span class="hex" id="accentHex">${settings.accent}</span>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Unidades</h3>
+      <div class="settings-row">
+        <div>
+          <b>Sistema</b>
+          <small>Los datos se guardan siempre en kg</small>
+        </div>
+        <div class="units-toggle">
+          <button class="${settings.units === 'kg' ? 'active' : ''}" data-units="kg">kg</button>
+          <button class="${settings.units === 'lb' ? 'active' : ''}" data-units="lb">lb</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">← Volver</button>
+  `;
+
+  $$('#moreBody [data-theme]').forEach(b => {
+    b.onclick = async () => {
+      settings.theme = b.dataset.theme;
+      applyTheme(settings.theme);
+      await saveSettings();
+      $$('#moreBody [data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === settings.theme));
+    };
+  });
+
+  const picker = $('#accentPicker');
+  const hexLbl = $('#accentHex');
+  picker.oninput = () => {
+    settings.accent = picker.value;
+    hexLbl.textContent = picker.value;
+    applyAccent(picker.value);
+  };
+  picker.onchange = async () => { await saveSettings(); };
+
+  $$('#moreBody [data-units]').forEach(b => {
+    b.onclick = async () => {
+      settings.units = b.dataset.units;
+      await saveSettings();
+      $$('#moreBody [data-units]').forEach(x => x.classList.toggle('active', x.dataset.units === settings.units));
+      renderAll();
+      if ($('#progress').classList.contains('active')) renderProgress();
+    };
+  });
+
+  $('#settingsBack').onclick = renderMoreMenu;
+}
+
+function renderAboutPanel() {
+  $('#moreTitle').textContent = 'Acerca de';
+  $('#moreBody').innerHTML = `
+    <div class="about">
+      <div class="about-logo">GYM<span>TRACK</span></div>
+      <p class="muted" style="text-align:center">Control de entrenamiento personal</p>
+      <div class="about-meta">
+        <div><span>Versión</span><span>1.0.0</span></div>
+        <div><span>Stack</span><span>HTML · CSS · JS · Supabase</span></div>
+        <div><span>Deploy</span><span>Vercel</span></div>
+      </div>
+      <p class="muted" style="margin-top:20px;font-size:12px;text-align:center">
+        Hecho para uso personal.
+      </p>
+      <button class="secondary" id="aboutBack" style="width:100%;margin-top:16px">← Volver</button>
+    </div>
+  `;
+  $('#aboutBack').onclick = renderMoreMenu;
+}
+
+// =========================================================
+// Calculadora
+// =========================================================
+let calcPlateMode = 'bar';       // bar | machine
+let calcPlateSub = 'how-much';   // how-much | which
+
+function openCalcSheet() {
+  $('#calcSheet').classList.remove('hidden');
+  renderCalcPlates();
+}
+function closeCalcSheet() {
+  $('#calcSheet').classList.add('hidden');
+}
+$$('#calcSheet [data-close-calc]').forEach(el => el.onclick = closeCalcSheet);
+
+$('#calcFab').onclick = openCalcSheet;
+
+// Tabs
+$$('#calcSheet .calc-tab').forEach(t => {
+  t.onclick = () => {
+    $$('#calcSheet .calc-tab').forEach(x => x.classList.toggle('active', x === t));
+    const tab = t.dataset.calcTab;
+    $('#calcPanelConv').classList.toggle('active', tab === 'conv');
+    $('#calcPanelPlates').classList.toggle('active', tab === 'plates');
+  };
+});
+
+// Conversión
+const convKg = $('#convKg');
+const convLb = $('#convLb');
+convKg.oninput = () => {
+  const v = parseFloat(convKg.value);
+  convLb.value = isNaN(v) ? '' : (v * KG_TO_LB).toFixed(2);
+};
+convLb.oninput = () => {
+  const v = parseFloat(convLb.value);
+  convKg.value = isNaN(v) ? '' : (v / KG_TO_LB).toFixed(2);
+};
+
+// Discos
+$$('#calcSheet [data-plate-mode]').forEach(b => {
+  b.onclick = () => {
+    calcPlateMode = b.dataset.plateMode;
+    $$('#calcSheet [data-plate-mode]').forEach(x => x.classList.toggle('active', x === b));
+    renderCalcPlates();
+  };
+});
+$$('#calcSheet [data-plate-sub]').forEach(b => {
+  b.onclick = () => {
+    calcPlateSub = b.dataset.plateSub;
+    $$('#calcSheet [data-plate-sub]').forEach(x => x.classList.toggle('active', x === b));
+    renderCalcPlates();
+  };
+});
+
+const DEFAULT_PLATES = [20, 15, 10, 5, 2.5, 1.25];
+
+function renderCalcPlates() {
+  const inputs = $('#plateInputs');
+  const unit = 'kg';
+
+  if (calcPlateSub === 'how-much') {
+    inputs.innerHTML = `
+      ${calcPlateMode === 'bar' ? `
+        <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
+        <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
+      ` : ''}
+      <label class="muted" style="display:block;margin-bottom:6px">
+        Discos por lado (${calcPlateMode === 'machine' ? 'totales' : 'por lado'})
+      </label>
+      <input class="input" id="plateList" type="text" inputmode="decimal" placeholder="ej. 20+10+5" style="margin-bottom:10px">
+      <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
+    `;
+    $('#plateCalc').onclick = () => {
+      const bar = calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
+      const parts = ($('#plateList').value || '').split(/[+,\s]+/).map(x => parseFloat(x)).filter(x => !isNaN(x));
+      const sum = parts.reduce((a,b) => a + b, 0);
+      const total = calcPlateMode === 'bar' ? bar + sum * 2 : bar + sum;
+      showPlateResult(total, unit, `${parts.length} disco${parts.length === 1 ? '' : 's'} ${calcPlateMode === 'bar' ? 'por lado' : 'totales'}`);
+    };
+  } else {
+    inputs.innerHTML = `
+      ${calcPlateMode === 'bar' ? `
+        <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
+        <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
+      ` : ''}
+      <label class="muted" style="display:block;margin-bottom:6px">Peso objetivo (kg)</label>
+      <input class="input" id="plateTarget" type="number" step="0.5" inputmode="decimal" placeholder="ej. 100" style="margin-bottom:10px">
+      <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
+    `;
+    $('#plateCalc').onclick = () => {
+      const bar = calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
+      const target = parseFloat($('#plateTarget').value) || 0;
+      if (!target) return;
+
+      let remaining = calcPlateMode === 'bar' ? (target - bar) / 2 : target;
+      if (remaining < 0) remaining = 0;
+      const plates = [];
+      for (const p of DEFAULT_PLATES) {
+        while (remaining >= p - 0.001) {
+          plates.push(p);
+          remaining -= p;
+        }
+      }
+      const achieved = calcPlateMode === 'bar'
+        ? bar + plates.reduce((a,b) => a + b, 0) * 2
+        : plates.reduce((a,b) => a + b, 0);
+
+      const hint = Math.abs(achieved - target) < 0.01
+        ? 'Peso exacto'
+        : `Más cercano: ${achieved} kg (objetivo ${target} kg)`;
+      showPlateResult(achieved, unit, hint, plates);
+    };
+  }
+}
+
+function showPlateResult(total, unit, hint, plates = null) {
+  const result = $('#plateResult');
+  let html = `<span class="big">${total.toFixed(2).replace(/\.00$/, '')} ${unit}</span>`;
+  html += `<span class="hint">${hint}</span>`;
+  if (plates && plates.length) {
+    html += `<div class="plate-list">${plates.map(p => `<span class="plate-pill">${p}</span>`).join('')}</div>`;
+  }
+  result.innerHTML = html;
 }
 
 // =========================================================
@@ -331,7 +705,7 @@ function setRowHtml(s = {}, exerciseType = 'weight') {
   const isTime   = exerciseType === 'time';
 
   const reps = s.reps ?? '';
-  const weight = s.w ?? '';
+  const weight = s.w != null && s.w !== '' ? kgToDisplay(s.w) : '';
   const rpe = s.rpe ?? '';
   const durSec = isCardio && s.duration_sec ? Math.round(s.duration_sec / 60) : (s.duration_sec ?? '');
   const dist = s.distance_km ?? '';
@@ -356,7 +730,7 @@ function setRowHtml(s = {}, exerciseType = 'weight') {
       <span class="set-num"></span>
       ${isTime
         ? `<input class="input duration" type="number" inputmode="numeric" enterkeyhint="next" placeholder="seg" value="${durSec}">`
-        : `<input class="input weight" type="number" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="kg" value="${weight}">`
+        : `<input class="input weight" type="number" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="${unitLabel()}" value="${weight}">`
       }
       <input class="input reps" type="number" inputmode="numeric" enterkeyhint="next" placeholder="reps" value="${reps}">
       <input class="input rpe" type="number" step="0.5" inputmode="decimal" enterkeyhint="done" placeholder="RPE" value="${rpe}">
@@ -459,7 +833,8 @@ $('#saveWorkout').onclick = async () => {
     const type = c.dataset.type;
     const sets = [];
     c.querySelectorAll('.set-row').forEach(r => {
-      const w = +r.querySelector('.weight')?.value || 0;
+      const wRaw = +r.querySelector('.weight')?.value || 0;
+      const w = displayToKg(wRaw) || 0;
       const durSec = +r.querySelector('.duration')?.value || 0;
       const durMin = +r.querySelector('.duration-min')?.value || 0;
       const dist = +r.querySelector('.distance')?.value || null;
@@ -469,12 +844,7 @@ $('#saveWorkout').onclick = async () => {
 
       if (type === 'cardio') {
         if (!durMin) return;
-        sets.push({
-          w: 0, reps: 0, rpe,
-          duration_sec: durMin * 60,
-          distance_km: dist,
-          note
-        });
+        sets.push({ w: 0, reps: 0, rpe, duration_sec: durMin * 60, distance_km: dist, note });
       } else if (type === 'time' && durSec) {
         sets.push({ w: 0, reps: 0, rpe, duration_sec: durSec, distance_km: null, note });
       } else if (type !== 'time' && (w || reps)) {
@@ -516,7 +886,8 @@ function updateWorkoutSummary() {
       if (type === 'cardio') {
         cardioMin += +r.querySelector('.duration-min')?.value || 0;
       } else {
-        const w = +r.querySelector('.weight')?.value || 0;
+        const wRaw = +r.querySelector('.weight')?.value || 0;
+        const w = displayToKg(wRaw) || 0;
         const reps = +r.querySelector('.reps')?.value || 0;
         totalVol += w * reps;
       }
@@ -527,7 +898,7 @@ function updateWorkoutSummary() {
     const parts = [];
     parts.push(`${$$('#exerciseLog .exercise-card').length} ejercicios`);
     parts.push(`${totalSets} series`);
-    if (totalVol) parts.push(`${Math.round(totalVol).toLocaleString()} kg`);
+    if (totalVol) parts.push(`${Math.round(kgToDisplay(totalVol)).toLocaleString()} ${unitLabel()}`);
     if (cardioMin) parts.push(`${cardioMin} min cardio`);
     el.textContent = parts.join(' · ');
   }
@@ -545,7 +916,7 @@ function renderDashboard() {
 
   const vol = ws.reduce((a,w) => a + (w.ex || []).reduce((x,e) =>
     x + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0), 0);
-  $('#statVolume').textContent = Math.round(vol).toLocaleString() + ' kg';
+  $('#statVolume').textContent = Math.round(kgToDisplay(vol)).toLocaleString() + ' ' + unitLabel();
 
   const exSet = new Set();
   ws.forEach(w => (w.ex || []).forEach(e => exSet.add(e.name)));
@@ -675,6 +1046,7 @@ function renderDrawerContent() {
 }
 
 function renderHistoryList(workouts) {
+  const unit = unitLabel();
   return workouts.map(w => {
     const totalVol = (w.ex || []).reduce((a,e) =>
       a + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
@@ -689,7 +1061,7 @@ function renderHistoryList(workouts) {
             <div class="hh-title">${esc(w.name)}</div>
             <div class="statline">
               ${fmtDateTime(w.date)} · ${w.ex.length} ej · ${totalSets} series
-              ${totalVol ? ` · ${Math.round(totalVol).toLocaleString()} kg` : ''}
+              ${totalVol ? ` · ${Math.round(kgToDisplay(totalVol)).toLocaleString()} ${unit}` : ''}
               ${cardioMin ? ` · ${cardioMin} min cardio` : ''}
             </div>
           </div>
@@ -714,7 +1086,7 @@ function renderHistoryList(workouts) {
                       ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
                       : s.duration_sec
                         ? `<span class="hs-val">${s.duration_sec}s</span>`
-                        : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
+                        : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
                     ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
                     ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                   </div>
@@ -736,6 +1108,8 @@ function renderHistoryByExercise() {
   const sorted = [...usedNames].sort();
 
   if (!sorted.length) return '<div class="empty">Sin datos.</div>';
+
+  const unit = unitLabel();
 
   return sorted.map(name => {
     const sessions = db.workouts.filter(w => (w.ex || []).some(e => e.name === name));
@@ -769,7 +1143,7 @@ function renderHistoryByExercise() {
                         ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
                         : s.duration_sec
                           ? `<span class="hs-val">${s.duration_sec}s</span>`
-                          : `<span class="hs-val">${s.w || 0} kg × ${s.reps || 0}</span>`}
+                          : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
                       ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
                       ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                     </div>
@@ -953,25 +1327,29 @@ function renderBodyweightCard() {
   const logs = [...db.bodyweight].sort((a,b) => a.date.localeCompare(b.date));
   const last = logs[logs.length - 1];
   const goal = db.userGoals?.target_weight_kg;
+  const unit = unitLabel();
 
-  $('#bwLast').textContent = last ? `${last.weight} kg` : '—';
+  $('#bwLast').textContent = last ? `${kgToDisplay(last.weight)} ${unit}` : '—';
   $('#bwDate').textContent = last ? fmtDateLong(last.date) : 'Sin registros';
 
   if (last && goal) {
-    const diff = (last.weight - goal).toFixed(1);
+    const diff = kgToDisplay(last.weight - goal);
     const sign = diff > 0 ? '+' : '';
-    $('#bwDate').textContent += ` · objetivo ${goal} kg (${sign}${diff})`;
+    $('#bwDate').textContent += ` · objetivo ${kgToDisplay(goal)} ${unit} (${sign}${diff})`;
   }
 
   const today = new Date().toISOString().slice(0,10);
   $('#bwInput').value = '';
   $('#bwFatInput').value = '';
   $('#bwDateInput').value = today;
-  $('#goalWeight').value = goal ?? '';
+  $('#goalWeight').value = goal != null ? kgToDisplay(goal) : '';
   $('#goalFat').value = db.userGoals?.target_body_fat_pct ?? '';
+  $('#bwInput').placeholder = unit;
+  $('#goalWeight').placeholder = `${unit} objetivo`;
 
   $('#bwSave').onclick = async () => {
-    const weight = +$('#bwInput').value;
+    const weightDisplay = +$('#bwInput').value;
+    const weight = displayToKg(weightDisplay);
     const fat = +$('#bwFatInput').value || null;
     const date = $('#bwDateInput').value || today;
     if (!weight) return;
@@ -989,7 +1367,8 @@ function renderBodyweightCard() {
   };
 
   $('#goalSave').onclick = async () => {
-    const gw = +$('#goalWeight').value || null;
+    const gwDisplay = +$('#goalWeight').value || null;
+    const gw = gwDisplay != null ? displayToKg(gwDisplay) : null;
     const gf = +$('#goalFat').value || null;
     try {
       if (USE_SUPABASE) {
@@ -1002,16 +1381,19 @@ function renderBodyweightCard() {
     } catch (e) { alert('Error: ' + e.message); }
   };
 
+  const displayLogs = logs.map(l => ({ x: l.date, y: kgToDisplay(l.weight) }));
+  const displayGoal = goal != null ? kgToDisplay(goal) : null;
+
   $('#bwChart').innerHTML = logs.length >= 2
-    ? drawLineChart(logs.map(l => ({ x: l.date, y: l.weight })), {
-        color:'#7cc4ff', unit:'kg', target: goal, height: 200
+    ? drawLineChart(displayLogs, {
+        color:'#7cc4ff', unit, target: displayGoal, height: 200
       })
     : '<div class="empty" style="padding:20px 0">Registra tu peso 2+ veces para ver la tendencia.</div>';
 
   $('#bwList').innerHTML = [...logs].reverse().slice(0,10).map(l => `
     <div class="hist-set">
       <span class="hs-num">⚖</span>
-      <span class="hs-val">${l.weight} kg</span>
+      <span class="hs-val">${kgToDisplay(l.weight)} ${unit}</span>
       ${l.body_fat_pct ? `<span class="hs-rpe">${l.body_fat_pct}% grasa</span>` : ''}
       <span class="statline">${fmtDateLong(l.date)}</span>
       <button class="danger" data-del-bw="${l.id}" style="margin-left:auto">×</button>
@@ -1075,6 +1457,7 @@ function renderProgressExercise() {
 
   const ex = findExercise(progressExercise);
   const isCardio = ex?.type === 'cardio';
+  const unit = unitLabel();
 
   const allSets = sessions.flatMap(s => s.block.sets);
   const best1RM = Math.max(...sessions.map(s => s.best1RM));
@@ -1095,9 +1478,9 @@ function renderProgressExercise() {
     `;
   } else {
     $('#progressStats').innerHTML = `
-      <div class="pstat"><span>PR estimado</span><b>${best1RM.toFixed(1)} kg</b></div>
-      <div class="pstat"><span>Mejor serie</span><b>${bestSet.w || 0} kg × ${bestSet.reps || 0}</b></div>
-      <div class="pstat"><span>Volumen total</span><b>${(totalVol/1000).toFixed(1)} t</b></div>
+      <div class="pstat"><span>PR estimado</span><b>${kgToDisplay(best1RM)} ${unit}</b></div>
+      <div class="pstat"><span>Mejor serie</span><b>${kgToDisplay(bestSet.w || 0)} ${unit} × ${bestSet.reps || 0}</b></div>
+      <div class="pstat"><span>Volumen total</span><b>${(kgToDisplay(totalVol)/1000).toFixed(1)} t</b></div>
       <div class="pstat"><span>Sesiones</span><b>${totalSessions}</b></div>
     `;
   }
@@ -1106,12 +1489,12 @@ function renderProgressExercise() {
     x: s.date,
     y: isCardio
       ? (progressMode === '1rm' ? Math.round(s.totalDuration / 60) : s.totalDistance)
-      : (progressMode === '1rm' ? s.best1RM : s.volume)
+      : (progressMode === '1rm' ? kgToDisplay(s.best1RM) : kgToDisplay(s.volume))
   }));
-  const unit = isCardio
+  const chartUnit = isCardio
     ? (progressMode === '1rm' ? 'min' : 'km')
-    : (progressMode === '1rm' ? 'kg' : 'kg·rep');
-  const color = progressMode === '1rm' ? '#b7ff3c' : '#ff9f4a';
+    : (progressMode === '1rm' ? unit : `${unit}·rep`);
+  const color = progressMode === '1rm' ? settings.accent : '#ff9f4a';
 
   const toggleLabels = isCardio
     ? ['Minutos', 'Distancia']
@@ -1122,21 +1505,21 @@ function renderProgressExercise() {
   });
 
   $('#progressChart').innerHTML = points.length >= 2
-    ? drawLineChart(points, { color, unit, height: 260 })
+    ? drawLineChart(points, { color, unit: chartUnit, height: 260 })
     : '<div class="empty" style="padding:20px 0">Necesitas 2+ sesiones para ver la gráfica.</div>';
 
   const recent = [...sessions].reverse().slice(0,5);
   $('#progressList').innerHTML = recent.map(s => {
     const sets = s.block.sets.map(x => {
       if (isCardio) return `${Math.round((x.duration_sec || 0) / 60)}min${x.distance_km ? `/${x.distance_km}km` : ''}`;
-      return x.duration_sec ? `${x.duration_sec}s` : `${x.w || 0}×${x.reps || 0}`;
+      return x.duration_sec ? `${x.duration_sec}s` : `${kgToDisplay(x.w || 0)}×${x.reps || 0}`;
     }).join(' · ');
     const isPR = !isCardio && Math.abs(s.best1RM - best1RM) < 0.01;
     return `
       <div class="hist-set">
         <span class="statline">${fmtDate(s.date)}</span>
         <span class="hs-val" style="flex:1">${sets}</span>
-        ${!isCardio ? `<span class="hs-rpe">1RM ${s.best1RM.toFixed(1)}</span>` : ''}
+        ${!isCardio ? `<span class="hs-rpe">1RM ${kgToDisplay(s.best1RM)}</span>` : ''}
         ${isPR ? '<span class="tag">PR</span>' : ''}
         <button class="secondary" style="padding:6px 10px;min-height:32px" data-rep-date="${s.date}">↻</button>
       </div>`;
@@ -1166,7 +1549,7 @@ function renderProgressExercise() {
 function drawLineChart(points, opts = {}) {
   const W = 800, H = opts.height || 220;
   const padL = 44, padR = 16, padT = 20, padB = 36;
-  const color = opts.color || '#b7ff3c';
+  const color = opts.color || settings.accent;
   const unit = opts.unit || '';
   const target = opts.target;
 
@@ -1189,8 +1572,8 @@ function drawLineChart(points, opts = {}) {
   for (let i = 0; i <= gridLines; i++) {
     const v = minY + (maxY - minY) * (i / gridLines);
     const y = yScale(v);
-    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#272d35" stroke-width="1"/>`;
-    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#89929d" font-size="11">${Math.round(v)}</text>`;
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`;
+    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="currentColor" fill-opacity="0.5" font-size="11">${Math.round(v)}</text>`;
   }
 
   const path = points.map((p, i) =>
@@ -1203,7 +1586,7 @@ function drawLineChart(points, opts = {}) {
   const dots = points.map((p, i) => {
     const isMax = i === maxIdx;
     return `<circle cx="${xScale(xs[i])}" cy="${yScale(p.y)}" r="${isMax ? 5 : 3.5}"
-      fill="${isMax ? color : '#0b0d10'}" stroke="${color}" stroke-width="2"/>`;
+      fill="${isMax ? color : 'var(--panel2)'}" stroke="${color}" stroke-width="2"/>`;
   }).join('');
 
   const targetLine = target != null
@@ -1215,7 +1598,7 @@ function drawLineChart(points, opts = {}) {
   const gradId = 'grad-' + color.replace('#','');
 
   return `
-    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="color:var(--text)">
       <defs>
         <linearGradient id="${gradId}" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0%" stop-color="${color}" stop-opacity="0.25"/>
@@ -1515,6 +1898,15 @@ function renderAll() {
   renderExercises();
   if ($('#progress').classList.contains('active')) renderProgress();
   if ($('#workout').classList.contains('active')) updateWorkoutSummary();
+  updateCalcFab();
+}
+
+function hideSplash() {
+  const s = $('#splash');
+  if (s) {
+    s.classList.add('hidden');
+    setTimeout(() => s.remove(), 400);
+  }
 }
 
 (async function init() {
@@ -1523,12 +1915,28 @@ function renderAll() {
   const logEl = $('#exerciseLog');
   if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
 
+  // Aplicar settings ANTES de mostrar nada
+  if (!USE_SUPABASE) {
+    settings = loadLocalSettings();
+  }
+  applyAllSettings();
+
+  // Splash: al menos 500ms
+  const splashStart = Date.now();
+
+  const finishInit = () => {
+    const elapsed = Date.now() - splashStart;
+    const wait = Math.max(0, 500 - elapsed);
+    setTimeout(hideSplash, wait);
+  };
+
   if (!USE_SUPABASE) {
     db = loadLocal();
     hideAuthScreen();
     updateUserBadge();
     renderAll();
     nav('dashboard');
+    finishInit();
     return;
   }
 
@@ -1539,6 +1947,7 @@ function renderAll() {
       hideAuthScreen();
       try {
         await refresh();
+        applyAllSettings();
         nav('dashboard');
       } catch (e) { console.error(e); }
     } else {
@@ -1550,8 +1959,11 @@ function renderAll() {
   if (session) {
     hideAuthScreen();
     await refresh();
+    applyAllSettings();
     nav('dashboard');
+    finishInit();
   } else {
     showAuthScreen();
+    finishInit();
   }
 })();
