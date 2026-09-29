@@ -1068,3 +1068,10 @@ select{
   white-space:pre-line;
   line-height:1.4;
 }
+   @media all and (display-mode: standalone) {
+  html, body, .app, main {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    min-height: 100vh !important;
+  }
+}
