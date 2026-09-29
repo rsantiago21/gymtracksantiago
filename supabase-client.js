@@ -29,17 +29,20 @@ export function onAuthChange(cb) {
 
 // ---------- Fetch maestro ----------
 export async function fetchAll() {
-  const [ex, rt, rte, wk, wks, bw, goals, settings] = await Promise.all([
+  const [ex, rt, rte, wk, wks, bw, bm, prof, goals, settings] = await Promise.all([
     supabase.from('exercises').select('*').order('name'),
     supabase.from('routines').select('*').order('created_at'),
     supabase.from('routine_exercises').select('*').order('position'),
     supabase.from('workouts').select('*').order('performed_at', { ascending: false }),
     supabase.from('workout_sets').select('*').order('set_number'),
     supabase.from('bodyweight_logs').select('*').order('measured_at'),
+    supabase.from('body_measurements').select('*').order('measured_at'),
+    supabase.from('user_profile').select('*').maybeSingle(),
     supabase.from('user_goals').select('*').maybeSingle(),
     supabase.from('user_settings').select('settings').maybeSingle()
   ]);
-  for (const r of [ex, rt, rte, wk, wks, bw]) if (r.error) throw r.error;
+  for (const r of [ex, rt, rte, wk, wks, bw, bm]) if (r.error) throw r.error;
+  if (prof.error && prof.error.code !== 'PGRST116') throw prof.error;
   if (goals.error && goals.error.code !== 'PGRST116') throw goals.error;
   if (settings.error && settings.error.code !== 'PGRST116') throw settings.error;
 
@@ -47,6 +50,7 @@ export async function fetchAll() {
     id: e.id,
     name: e.name,
     muscle_group: e.muscle_group || '',
+    radar_group: e.radar_group || null,
     type: e.type || 'weight',
     notes: e.notes || ''
   }));
@@ -55,6 +59,7 @@ export async function fetchAll() {
   const routines = rt.data.map(r => ({
     id: r.id,
     name: r.name,
+    scheduled_day: r.scheduled_day || null,
     ex: rte.data.filter(x => x.routine_id === r.id)
                 .sort((a,b) => a.position - b.position)
                 .map(x => exById[x.exercise_id])
@@ -66,8 +71,6 @@ export async function fetchAll() {
     name: w.name,
     date: w.performed_at,
     type: w.workout_type || 'strength',
-    duration_minutes: w.duration_minutes != null ? +w.duration_minutes : null,
-    distance_km: w.distance_km != null ? +w.distance_km : null,
     notes: w.notes || '',
     ex: []
   }));
@@ -83,6 +86,7 @@ export async function fetchAll() {
       block = {
         name: exercise.name,
         muscle_group: exercise.muscle_group,
+        radar_group: exercise.radar_group,
         type: exercise.type,
         sets: []
       };
@@ -91,7 +95,6 @@ export async function fetchAll() {
     block.sets.push({
       w: +s.weight_kg || 0,
       reps: s.reps || 0,
-      rpe: s.rpe ?? null,
       duration_sec: s.duration_sec ?? null,
       distance_km: s.distance_km != null ? +s.distance_km : null,
       note: s.note || ''
@@ -106,6 +109,29 @@ export async function fetchAll() {
     note: b.note || ''
   }));
 
+  const bodyMeasurements = bm.data.map(m => ({
+    id: m.id,
+    date: m.measured_at,
+    neck: numOrNull(m.neck), shoulders: numOrNull(m.shoulders),
+    chest: numOrNull(m.chest), abdomen: numOrNull(m.abdomen),
+    waist: numOrNull(m.waist), hips: numOrNull(m.hips),
+    biceps_l: numOrNull(m.biceps_l), biceps_r: numOrNull(m.biceps_r),
+    forearm_l: numOrNull(m.forearm_l), forearm_r: numOrNull(m.forearm_r),
+    thigh_l: numOrNull(m.thigh_l), thigh_r: numOrNull(m.thigh_r),
+    calf_l: numOrNull(m.calf_l), calf_r: numOrNull(m.calf_r),
+    notes: m.notes || ''
+  }));
+
+  const userProfile = prof.data ? {
+    sex: prof.data.sex || null,
+    birthdate: prof.data.birthdate || null,
+    height_cm: prof.data.height_cm != null ? +prof.data.height_cm : null,
+    activity_level: prof.data.activity_level || null,
+    goal: prof.data.goal || null
+  } : {
+    sex: null, birthdate: null, height_cm: null, activity_level: null, goal: null
+  };
+
   const userGoals = goals.data ? {
     target_weight_kg: goals.data.target_weight_kg != null ? +goals.data.target_weight_kg : null,
     target_body_fat_pct: goals.data.target_body_fat_pct != null ? +goals.data.target_body_fat_pct : null
@@ -113,8 +139,13 @@ export async function fetchAll() {
 
   const userSettings = settings.data?.settings || {};
 
-  return { exercises, routines, workouts, bodyweight, userGoals, userSettings };
+  return {
+    exercises, routines, workouts, bodyweight, bodyMeasurements,
+    userProfile, userGoals, userSettings
+  };
 }
+
+function numOrNull(v) { return v != null ? +v : null; }
 
 // ---------- User Settings ----------
 export async function upsertUserSettings(settings) {
@@ -127,11 +158,26 @@ export async function upsertUserSettings(settings) {
   if (error) throw error;
 }
 
+// ---------- User Profile ----------
+export async function upsertUserProfile(profile) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const { error } = await supabase.from('user_profile').upsert({
+    user_id: user.id,
+    sex: profile.sex,
+    birthdate: profile.birthdate,
+    height_cm: profile.height_cm,
+    activity_level: profile.activity_level,
+    goal: profile.goal,
+    updated_at: new Date().toISOString()
+  });
+  if (error) throw error;
+}
+
 // ---------- Exercises ----------
-export async function addExercise({ name, muscle_group, type, notes }) {
+export async function addExercise({ name, muscle_group, radar_group, type, notes }) {
   const { data: { user } } = await supabase.auth.getUser();
   const { data, error } = await supabase.from('exercises')
-    .insert({ user_id: user.id, name, muscle_group, type, notes })
+    .insert({ user_id: user.id, name, muscle_group, radar_group, type, notes })
     .select().single();
   if (error) throw error;
   return data;
@@ -146,10 +192,11 @@ export async function deleteExercise(id) {
 }
 
 // ---------- Routines ----------
-export async function addRoutine(name, exerciseNames, allExercises) {
+export async function addRoutine(name, exerciseNames, allExercises, scheduledDay = null) {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: routine, error: e1 } = await supabase.from('routines')
-    .insert({ user_id: user.id, name }).select().single();
+    .insert({ user_id: user.id, name, scheduled_day: scheduledDay })
+    .select().single();
   if (e1) throw e1;
 
   const links = exerciseNames.map((n, i) => {
@@ -163,6 +210,29 @@ export async function addRoutine(name, exerciseNames, allExercises) {
   }
   return routine;
 }
+
+export async function updateRoutine(id, name, exerciseNames, allExercises, scheduledDay = null) {
+  const { error: e1 } = await supabase.from('routines')
+    .update({ name, scheduled_day: scheduledDay })
+    .eq('id', id);
+  if (e1) throw e1;
+
+  const { error: e2 } = await supabase.from('routine_exercises')
+    .delete()
+    .eq('routine_id', id);
+  if (e2) throw e2;
+
+  const links = exerciseNames.map((n, i) => {
+    const ex = allExercises.find(e => e.name.toLowerCase() === n.toLowerCase());
+    return ex ? { routine_id: id, exercise_id: ex.id, position: i + 1 } : null;
+  }).filter(Boolean);
+
+  if (links.length) {
+    const { error: e3 } = await supabase.from('routine_exercises').insert(links);
+    if (e3) throw e3;
+  }
+}
+
 export async function deleteRoutine(id) {
   const { error } = await supabase.from('routines').delete().eq('id', id);
   if (error) throw error;
@@ -192,7 +262,6 @@ export async function saveWorkout(name, exBlocks, allExercises) {
         set_number: i + 1,
         weight_kg: s.w || null,
         reps: s.reps || null,
-        rpe: s.rpe ?? null,
         duration_sec: s.duration_sec ?? null,
         distance_km: s.distance_km ?? null,
         note: s.note || null
@@ -217,22 +286,42 @@ export async function upsertBodyweight(weight, date, bodyFatPct = null, note = '
   const { data, error } = await supabase
     .from('bodyweight_logs')
     .upsert(
-      {
-        user_id: user.id,
-        weight_kg: weight,
-        body_fat_pct: bodyFatPct,
-        measured_at: date,
-        note
-      },
+      { user_id: user.id, weight_kg: weight, body_fat_pct: bodyFatPct, measured_at: date, note },
       { onConflict: 'user_id,measured_at' }
     )
-    .select()
-    .single();
+    .select().single();
   if (error) throw error;
   return data;
 }
 export async function deleteBodyweight(id) {
   const { error } = await supabase.from('bodyweight_logs').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------- Body measurements ----------
+export async function upsertMeasurement(date, patch) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const row = {
+    user_id: user.id,
+    measured_at: date,
+    neck: patch.neck, shoulders: patch.shoulders,
+    chest: patch.chest, abdomen: patch.abdomen,
+    waist: patch.waist, hips: patch.hips,
+    biceps_l: patch.biceps_l, biceps_r: patch.biceps_r,
+    forearm_l: patch.forearm_l, forearm_r: patch.forearm_r,
+    thigh_l: patch.thigh_l, thigh_r: patch.thigh_r,
+    calf_l: patch.calf_l, calf_r: patch.calf_r,
+    notes: patch.notes || null
+  };
+  const { data, error } = await supabase
+    .from('body_measurements')
+    .upsert(row, { onConflict: 'user_id,measured_at' })
+    .select().single();
+  if (error) throw error;
+  return data;
+}
+export async function deleteMeasurement(id) {
+  const { error } = await supabase.from('body_measurements').delete().eq('id', id);
   if (error) throw error;
 }
 
@@ -255,27 +344,4 @@ export function lastPerformanceFor(exerciseName, workouts) {
     if (block && block.sets.length) return block.sets;
   }
   return null;
-}
-
-// ---------- Actualizar rutina (nombre + ejercicios en orden) ----------
-export async function updateRoutine(id, name, exerciseNames, allExercises) {
-  const { error: e1 } = await supabase.from('routines')
-    .update({ name })
-    .eq('id', id);
-  if (e1) throw e1;
-
-  const { error: e2 } = await supabase.from('routine_exercises')
-    .delete()
-    .eq('routine_id', id);
-  if (e2) throw e2;
-
-  const links = exerciseNames.map((n, i) => {
-    const ex = allExercises.find(e => e.name.toLowerCase() === n.toLowerCase());
-    return ex ? { routine_id: id, exercise_id: ex.id, position: i + 1 } : null;
-  }).filter(Boolean);
-
-  if (links.length) {
-    const { error: e3 } = await supabase.from('routine_exercises').insert(links);
-    if (e3) throw e3;
-  }
 }
