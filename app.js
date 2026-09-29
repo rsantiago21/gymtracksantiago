@@ -16,7 +16,7 @@ import {
   checkWorkoutDraft, hideWorkoutDraft,
   loadWorkoutIntoLog, addExerciseRow
 } from './js/features/workout/index.js';
-import { initHistory, openHistoryDrawer } from './js/features/history.js';
+import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
 import { renderDashboard } from './js/features/dashboard.js';
@@ -79,6 +79,7 @@ function hideSplash() {
 
     initNav({
       onPageChange: (page, opts = {}) => {
+        syncHistoryButton(page);
         if (page === 'progress') renderProgress();
         if (page === 'workout') checkWorkoutDraft();
         else hideWorkoutDraft();
