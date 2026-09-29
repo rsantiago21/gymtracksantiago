@@ -455,11 +455,11 @@ function renderAboutPanel() {
       <p class="muted" style="text-align:center">Control de entrenamiento personal</p>
       <div class="about-meta">
         <div><span>Versión</span><span>1.0.0</span></div>
-        <div><span>Stack</span><span>HTML · CSS · JS · Supabase</span></div>
+        <div><span>Santiago Rojas Doza</span><span>rojasdozasantiago@gmail.com </span></div>
         <div><span>Deploy</span><span>Vercel</span></div>
       </div>
       <p class="muted" style="margin-top:20px;font-size:12px;text-align:center">
-        Hecho para uso personal.
+        Hecho para uso personal :)
       </p>
       <button class="secondary" id="aboutBack" style="width:100%;margin-top:16px">← Volver</button>
     </div>
