@@ -42,6 +42,7 @@ function loadLocal() {
   } catch { return structuredClone(defaults); }
 }
 function saveLocal() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
 // =========================================================
 // Borrador del workout (auto-save local)
 // =========================================================
@@ -81,7 +82,6 @@ function saveDraft() {
     }
 
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
-      userId: session?.user?.id || null,
       name: $('#workoutName').value || '',
       blocks,
       savedAt: new Date().toISOString()
@@ -94,9 +94,6 @@ function saveDraft() {
 function clearDraft() {
   localStorage.removeItem(DRAFT_KEY);
   hideDraftBanner();
-  // Quita el indicador del nav
-  const wBtn = document.querySelector('.nav[data-page="workout"]');
-  if (wBtn) wBtn.textContent = '＋ Entrenamiento';
 }
 
 function getDraft() {
@@ -167,13 +164,9 @@ function checkDraftBanner() {
     hideDraftBanner();
     return;
   }
-  // Verificar que sea del usuario actual
-  if (session?.user?.id && draft.userId && draft.userId !== session.user.id) {
-    hideDraftBanner();
-    return;
-  }
   showDraftBanner(draft);
 }
+
 async function loadRemote() {
   const data = await SB.fetchAll();
   db = {
@@ -203,6 +196,8 @@ let nav = function(page) {
   }[page] || 'Dashboard';
   window.scrollTo(0,0);
   if (page === 'progress') renderProgress();
+  if (page === 'workout') checkDraftBanner();
+  else hideDraftBanner();
 };
 $$('.nav').forEach(b => b.onclick = () => nav(b.dataset.page));
 
@@ -228,24 +223,20 @@ function buildBottomNav() {
 // Workout UI
 // =========================================================
 $('#quickStart').onclick = () => {
-  nav('workout');
   const draft = getDraft();
   if (!draft || !draft.blocks?.length) {
+    nav('workout');
     newWorkout();
-    return;
+  } else {
+    nav('workout');
   }
-  // Si el borrador es de otro usuario, ignóralo
-  if (session?.user?.id && draft.userId && draft.userId !== session.user.id) {
-    newWorkout();
-    return;
-  }
-  checkDraftBanner();
 };
 
 function newWorkout() {
   $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
   updateWorkoutSummary();
+  hideDraftBanner();
 }
 
 function findExercise(name) {
@@ -853,6 +844,7 @@ function loadWorkoutIntoLog(w) {
     renumberSets(card);
   });
   updateWorkoutSummary();
+  hideDraftBanner();
 }
 
 // =========================================================
@@ -1121,7 +1113,6 @@ function renderProgressExercise() {
     : (progressMode === '1rm' ? 'kg' : 'kg·rep');
   const color = progressMode === '1rm' ? '#b7ff3c' : '#ff9f4a';
 
-  // Actualizar labels del toggle según tipo
   const toggleLabels = isCardio
     ? ['Minutos', 'Distancia']
     : ['1RM estimado', 'Volumen'];
@@ -1529,7 +1520,6 @@ function renderAll() {
 (async function init() {
   buildBottomNav();
 
-  // Observer del log
   const logEl = $('#exerciseLog');
   if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
 
@@ -1539,10 +1529,6 @@ function renderAll() {
     updateUserBadge();
     renderAll();
     nav('dashboard');
-    if (getDraft()?.blocks?.length) {
-      const wBtn = document.querySelector('.nav[data-page="workout"]');
-      if (wBtn) wBtn.textContent = '＋ Entrenamiento 📝';
-    }
     return;
   }
 
@@ -1551,13 +1537,9 @@ function renderAll() {
     updateUserBadge();
     if (s) {
       hideAuthScreen();
-      try { 
-        await refresh(); 
+      try {
+        await refresh();
         nav('dashboard');
-        if (getDraft()?.blocks?.length) {
-          const wBtn = document.querySelector('.nav[data-page="workout"]');
-          if (wBtn) wBtn.textContent = '＋ Entrenamiento 📝';
-        }
       } catch (e) { console.error(e); }
     } else {
       showAuthScreen();
@@ -1569,10 +1551,6 @@ function renderAll() {
     hideAuthScreen();
     await refresh();
     nav('dashboard');
-    if (getDraft()?.blocks?.length) {
-      const wBtn = document.querySelector('.nav[data-page="workout"]');
-      if (wBtn) wBtn.textContent = '＋ Entrenamiento 📝';
-    }
   } else {
     showAuthScreen();
   }
