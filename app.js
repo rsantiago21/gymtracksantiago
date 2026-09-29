@@ -571,10 +571,7 @@ function renderDashboard() {
 // =========================================================
 $('#openHistory').onclick = () => openHistoryDrawer(currentPage());
 
-function currentPage() {
-  const active = $('.page.active');
-  return active ? active.id : 'dashboard';
-}
+
 
 function openHistoryDrawer(context) {
   state.historyContext = context || currentPage();
