@@ -7,7 +7,7 @@ import { state } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import {
-  saveDraft, clearDraft, getDraft, restoreDraft,
+  saveDraft, clearDraft, getDraft,
   showDraftBanner, hideDraftBanner, checkDraftBanner, initDraft
 } from './draft.js';
 import { USE_SUPABASE } from '../../../config.js';
@@ -36,22 +36,53 @@ export function initWorkout({ onSaved } = {}) {
     modal(
       'Añadir ejercicio',
       `<div class="form">
-         <select id="pickEx" class="input">
-           <option value="">Seleccionar ejercicio</option>
-           ${state.db.exercises.map(e =>
-             `<option value="${esc(e.name)}">${esc(e.name)}${e.muscle_group ? ' · ' + esc(e.muscle_group) : ''}</option>`
-           ).join('')}
-         </select>
+         <div class="rt-add">
+           <input id="exSearch" class="input" placeholder="Buscar ejercicio..." autocomplete="off">
+           <div id="exResults" class="rt-results hidden"></div>
+         </div>
          <label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>
-         <button class="primary" id="ok">Añadir</button>
        </div>`,
       () => {
-        $('#ok').onclick = () => {
-          const name = $('#pickEx').value;
-          if (!name) return;
-          addExerciseRow(name, { prefill: $('#prefillEx').checked });
-          $('#modal').classList.add('hidden');
+        const input = $('#exSearch');
+        const results = $('#exResults');
+
+        const renderResults = (query) => {
+          const q = query.trim().toLowerCase();
+          if (!q) {
+            results.classList.add('hidden');
+            results.innerHTML = '';
+            return;
+          }
+
+          const matches = state.db.exercises
+            .filter(e => e.name.toLowerCase().includes(q))
+            .slice(0, 8);
+
+          if (!matches.length) {
+            results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
+            results.classList.remove('hidden');
+            return;
+          }
+
+          results.innerHTML = matches.map(e => `
+            <button class="rt-result" data-name="${esc(e.name)}" type="button">
+              <span>${esc(e.name)}</span>
+              ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+            </button>
+          `).join('');
+          results.classList.remove('hidden');
+
+          results.querySelectorAll('.rt-result').forEach(btn => {
+            btn.onclick = () => {
+              addExerciseRow(btn.dataset.name, { prefill: $('#prefillEx').checked });
+              $('#modal').classList.add('hidden');
+            };
+          });
         };
+
+        input.oninput = (e) => renderResults(e.target.value);
+        input.onfocus = (e) => renderResults(e.target.value);
+        setTimeout(() => input.focus(), 100);
       }
     );
   };
