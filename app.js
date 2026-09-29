@@ -224,31 +224,35 @@ function hideSplash() {
   setTimeout(update, 1500);
 })();
 // DEBUG temporal
+// DEBUG temporal — versión compacta
 (function debugHeights(){
-  const el = document.createElement('div');
-  el.id = 'debugOverlay';
-  document.body.appendChild(el);
+  let el = document.getElementById('debugOverlay');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'debugOverlay';
+    document.body.appendChild(el);
+  }
   function update(){
     const vv = window.visualViewport;
     const nav = document.querySelector('.bottom-nav');
     const main = document.querySelector('main');
-    const html = document.documentElement;
-    const body = document.body;
+    const app = document.querySelector('.app');
     const navRect = nav?.getBoundingClientRect();
+    const isStandalone = window.navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches;
+
     el.textContent =
-      `win.innerH:      ${window.innerHeight}\n` +
-      `doc.clientH:     ${html.clientHeight}\n` +
-      `body.clientH:    ${body.clientHeight}\n` +
-      `vv.height:       ${vv?.height}\n` +
-      `vv.offsetTop:    ${vv?.offsetTop}\n` +
-      `nav.top:         ${navRect?.top}\n` +
-      `nav.bottom:      ${navRect?.bottom}\n` +
-      `nav.height:      ${navRect?.height}\n` +
-      `main.height:     ${main?.getBoundingClientRect().height}\n` +
-      `main.scrollTop:  ${main?.scrollTop}`;
+      `std:${isStandalone?'Y':'N'} scrH:${screen.height} scrA:${screen.availHeight} ` +
+      `inH:${window.innerHeight} outH:${window.outerHeight} ` +
+      `docH:${document.documentElement.clientHeight} ` +
+      `vvH:${vv?.height|0} vvT:${vv?.offsetTop|0} ` +
+      `appH:${app?.getBoundingClientRect().height|0} ` +
+      `mainH:${main?.getBoundingClientRect().height|0} ` +
+      `navT:${navRect?.top|0} navB:${navRect?.bottom|0} navH:${navRect?.height|0}`;
   }
   update();
   setInterval(update, 500);
   window.visualViewport?.addEventListener('resize', update);
   window.visualViewport?.addEventListener('scroll', update);
+  window.addEventListener('resize', update);
 })();
