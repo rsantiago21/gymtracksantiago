@@ -3,7 +3,7 @@
 // Rutinas + constructor visual + modal crear/editar.
 // =========================================================
 import { $, $$, esc } from '../core/utils.js';
-import { state } from '../core/state.js';
+import { state, DAY_KEYS, DAY_LABELS } from '../core/state.js';
 import { modal } from '../core/ui.js';
 import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
@@ -23,10 +23,12 @@ export function initRoutines({ onDataChanged, onUseRoutine } = {}) {
 }
 
 export function renderRoutines() {
-  $('#routineList').innerHTML = state.db.routines.map((r,i) =>
-    `<div class="row">
+  $('#routineList').innerHTML = state.db.routines.map((r,i) => {
+    const dayLabelStr = r.scheduled_day && DAY_LABELS[r.scheduled_day]
+      ? `<span class="tag tag-alt">${DAY_LABELS[r.scheduled_day]}</span>` : '';
+    return `<div class="row">
        <div>
-         <b>${esc(r.name)}</b>
+         <b>${esc(r.name)}</b> ${dayLabelStr}
          <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
        </div>
        <div class="routine-actions">
@@ -34,8 +36,8 @@ export function renderRoutines() {
          <button class="secondary" data-edit-routine="${i}">Editar</button>
          <button class="danger" data-del-routine="${i}">Eliminar</button>
        </div>
-     </div>`
-  ).join('') || '<div class="empty">No hay rutinas.</div>';
+     </div>`;
+  }).join('') || '<div class="empty">No hay rutinas.</div>';
 
   $$('#routineList [data-use-routine]').forEach(b => {
     b.onclick = () => {
@@ -67,12 +69,22 @@ export function openRoutineModal(existing = null, index = -1) {
   const initialEx = isEdit
     ? existing.ex.map(e => typeof e === 'string' ? e : e.name)
     : [];
+  const initialDay = existing?.scheduled_day || '';
+
+  const dayOptions = [
+    `<option value="" ${!initialDay ? 'selected' : ''}>Sin programar</option>`,
+    ...DAY_KEYS.slice(1).concat('sunday').map(k =>
+      `<option value="${k}" ${initialDay === k ? 'selected' : ''}>${DAY_LABELS[k]}</option>`)
+  ].join('');
 
   modal(
     isEdit ? 'Editar rutina' : 'Nueva rutina',
     `<div class="form">
        <label class="muted">Nombre</label>
        <input id="rtName" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off">
+
+       <label class="muted">Día programado</label>
+       <select id="rtDay" class="input">${dayOptions}</select>
 
        <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span></label>
        <div id="rtList" class="routine-builder"></div>
@@ -177,22 +189,21 @@ export function openRoutineModal(existing = null, index = -1) {
 
       $('#ok').onclick = async () => {
         const name = $('#rtName').value.trim();
+        const day = $('#rtDay').value || null;
         if (!name) return alert('Ponle un nombre a la rutina.');
         if (!localState.length) return alert('Añade al menos un ejercicio.');
 
         try {
           if (USE_SUPABASE) {
-            if (isEdit) {
-              await SB.updateRoutine(existing.id, name, localState, state.db.exercises);
-            } else {
-              await SB.addRoutine(name, localState, state.db.exercises);
-            }
+            if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
+            else await SB.addRoutine(name, localState, state.db.exercises, day);
           } else {
             if (isEdit) {
               state.db.routines[index].name = name;
               state.db.routines[index].ex = localState;
+              state.db.routines[index].scheduled_day = day;
             } else {
-              state.db.routines.push({ name, ex: localState });
+              state.db.routines.push({ id: Date.now(), name, ex: localState, scheduled_day: day });
             }
             saveLocal();
           }
