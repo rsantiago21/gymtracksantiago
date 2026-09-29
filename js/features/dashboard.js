@@ -1,70 +1,190 @@
 // =========================================================
 // js/features/dashboard.js
-// Dashboard: 4 tarjetas + últimos entrenos + resumen semanal.
+// Dashboard: 4 tarjetas + radar muscular + series por grupo + últimos entrenos.
 // =========================================================
-import { $, esc, fmtDateLong, kgToDisplay, unitLabel } from '../core/utils.js';
+import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween } from '../core/utils.js';
 import { state } from '../core/state.js';
+import { drawRadar } from '../charts/radar.js';
 
-function findExercise(name) {
-  return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
-}
+const RADAR_LABELS = {
+  chest:'Pecho', back:'Espalda', legs:'Piernas',
+  core:'Core', arms:'Brazos', shoulders:'Hombros'
+};
+const RADAR_ORDER = ['back','chest','legs','core','arms','shoulders'];
 
 export function renderDashboard() {
-  const ws = state.db.workouts;
-  $('#statWorkouts').textContent = ws.length;
+  renderQuickCards();
+  renderRadar();
+  renderSetsByGroup();
+  renderRecent();
+}
 
-  const vol = ws.reduce((a,w) => a + (w.ex || []).reduce((x,e) =>
-    x + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0), 0);
-  $('#statVolume').textContent = Math.round(kgToDisplay(vol)).toLocaleString() + ' ' + unitLabel();
+// =========================================================
+// 4 tarjetas nuevas
+// =========================================================
+function renderQuickCards() {
+  const range = state.progressRange || 30;
+  const { desde, hasta } = lastNDays(range);
+  const prevHasta = new Date(desde); prevHasta.setDate(prevHasta.getDate() - 1);
+  const prevDesde = new Date(prevHasta); prevDesde.setDate(prevDesde.getDate() - (range - 1));
 
-  const exSet = new Set();
-  ws.forEach(w => (w.ex || []).forEach(e => exSet.add(e.name)));
-  $('#statExercises').textContent = exSet.size;
+  const curWorkouts = state.db.workouts.filter(w => inRange(w.date, desde, hasta));
+  const prevWorkouts = state.db.workouts.filter(w => inRange(w.date, prevDesde, prevHasta));
 
-  let prs = 0;
-  for (const ex of state.db.exercises) {
-    let best = 0;
-    ws.flatMap(w => (w.ex || []).filter(e => e.name === ex.name)).forEach(e =>
-      e.sets.forEach(s => {
+  const curStats = computeStats(curWorkouts);
+  const prevStats = computeStats(prevWorkouts);
+
+  const arrow = (cur, prev) => {
+    if (!prev && !cur) return '';
+    const diff = cur - prev;
+    const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
+    const sym = diff > 0 ? '↑' : diff < 0 ? '↓' : '·';
+    return `<span class="delta ${cls}">${sym} ${Math.abs(diff).toLocaleString()}</span>`;
+  };
+
+  $('#statWorkouts').innerHTML = `${curStats.count} ${arrow(curStats.count, prevStats.count)}`;
+  $('#statVolume').innerHTML = `${Math.round(kgToDisplay(curStats.volume)).toLocaleString()} ${unitLabel()} ${arrow(Math.round(curStats.volume), Math.round(prevStats.volume))}`;
+  $('#statSets').innerHTML = `${curStats.sets} ${arrow(curStats.sets, prevStats.sets)}`;
+  $('#statPRs').innerHTML = `${curStats.prs} ${arrow(curStats.prs, prevStats.prs)}`;
+
+  $('#statWorkoutsLabel').textContent = `Workouts (${range}d)`;
+  $('#statVolumeLabel').textContent = `Volume (${range}d)`;
+  $('#statSetsLabel').textContent = `Sets (${range}d)`;
+  $('#statPRsLabel').textContent = `PRs (${range}d)`;
+}
+
+function computeStats(workouts) {
+  let volume = 0, sets = 0, prs = 0;
+  const bestByExercise = {};
+  workouts.forEach(w => {
+    (w.ex || []).forEach(b => {
+      sets += b.sets.length;
+      b.sets.forEach(s => {
+        volume += (s.w || 0) * (s.reps || 0);
         const est = (s.w || 0) * (1 + (s.reps || 0) / 30);
-        if (est > best) best = est;
-      })
-    );
-    if (best) prs++;
-  }
-  $('#statPRs').textContent = prs;
-
-  $('#recent').innerHTML = ws.slice(0,5).map(w => {
-    const cardioMin = (w.ex || []).reduce((a,e) =>
-      a + e.sets.reduce((z,s) => z + (s.duration_sec ? Math.round(s.duration_sec / 60) : 0), 0), 0);
-    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
-    const hasCardio = (w.ex || []).some(e => {
-      const ex = findExercise(e.name);
-      return ex?.type === 'cardio';
+        if (!bestByExercise[b.name] || est > bestByExercise[b.name]) bestByExercise[b.name] = est;
+      });
     });
+  });
+  // PRs: comparar contra histórico anterior (simplificado: cuenta si superó el mejor previo)
+  Object.entries(bestByExercise).forEach(([name, best]) => {
+    const prevBest = state.db.workouts
+      .filter(w => !workouts.includes(w))
+      .flatMap(w => (w.ex || []).filter(e => e.name === name))
+      .flatMap(b => b.sets)
+      .reduce((mx, s) => Math.max(mx, (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
+    if (best > prevBest) prs++;
+  });
+  return { count: workouts.length, volume, sets, prs };
+}
 
+// =========================================================
+// Radar
+// =========================================================
+function renderRadar() {
+  const range = state.progressRange || 30;
+  const { desde, hasta } = lastNDays(range);
+  const prevHasta = new Date(desde); prevHasta.setDate(prevHasta.getDate() - 1);
+  const prevDesde = new Date(prevHasta); prevDesde.setDate(prevDesde.getDate() - (range - 1));
+
+  const curSets = setsByGroup(state.db.workouts.filter(w => inRange(w.date, desde, hasta)));
+  const prevSets = setsByGroup(state.db.workouts.filter(w => inRange(w.date, prevDesde, prevHasta)));
+
+  const goals = state.settings.trainingGoals || {};
+  const current = RADAR_ORDER.map(g => {
+    const goal = goals[g] || 10;
+    return Math.min(1, (curSets[g] || 0) / (goal * (range / 7)));
+  });
+  const previous = RADAR_ORDER.map(g => {
+    const goal = goals[g] || 10;
+    return Math.min(1, (prevSets[g] || 0) / (goal * (range / 7)));
+  });
+
+  $('#radarChart').innerHTML = drawRadar({
+    labels: RADAR_ORDER.map(g => RADAR_LABELS[g]),
+    current,
+    previous,
+    color: state.settings.accent,
+    previousColor: 'var(--muted)'
+  });
+
+  // Selector de rango
+  const sel = $('#radarRange');
+  if (sel) {
+    sel.value = String(range);
+    sel.onchange = () => {
+      state.progressRange = +sel.value;
+      renderDashboard();
+    };
+  }
+}
+
+function setsByGroup(workouts) {
+  const out = {};
+  workouts.forEach(w => {
+    (w.ex || []).forEach(b => {
+      const ex = state.db.exercises.find(e => e.name === b.name);
+      const rg = ex?.radar_group || autoRadarFromMuscle(ex?.muscle_group);
+      if (!rg) return;
+      out[rg] = (out[rg] || 0) + b.sets.length;
+    });
+  });
+  return out;
+}
+
+function autoRadarFromMuscle(mg) {
+  if (!mg) return null;
+  const k = mg.toLowerCase();
+  if (k === 'pecho') return 'chest';
+  if (k === 'espalda') return 'back';
+  if (k === 'hombros') return 'shoulders';
+  if (k === 'bíceps' || k === 'biceps' || k === 'tríceps' || k === 'triceps') return 'arms';
+  if (k === 'piernas' || k === 'glúteos' || k === 'gluteos') return 'legs';
+  if (k === 'core') return 'core';
+  return null;
+}
+
+// =========================================================
+// Series por grupo (barras horizontales)
+// =========================================================
+function renderSetsByGroup() {
+  const range = state.progressRange || 30;
+  const { desde, hasta } = lastNDays(range);
+  const cur = setsByGroup(state.db.workouts.filter(w => inRange(w.date, desde, hasta)));
+  const goals = state.settings.trainingGoals || {};
+
+  const max = Math.max(1, ...RADAR_ORDER.map(g => cur[g] || 0));
+
+  $('#setsByGroup').innerHTML = RADAR_ORDER.map(g => {
+    const v = cur[g] || 0;
+    const goal = (goals[g] || 10) * (range / 7);
+    const w = (v / max) * 100;
+    const gw = Math.min(100, (goal / max) * 100);
+    return `
+      <div class="bar-row">
+        <div class="bar-label">${RADAR_LABELS[g]}</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${w}%"></div>
+          <div class="bar-goal" style="left:${gw}%"></div>
+        </div>
+        <div class="bar-value">${v}</div>
+      </div>`;
+  }).join('');
+}
+
+// =========================================================
+// Últimos entrenos
+// =========================================================
+function renderRecent() {
+  const ws = state.db.workouts.slice(0, 5);
+  $('#recent').innerHTML = ws.map(w => {
+    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
     return `<div class="row">
        <div>
          <b>${esc(w.name)}</b>
-         <div class="statline">
-           ${w.ex.length} ejercicios · ${totalSets} series${hasCardio ? ` · ${cardioMin} min cardio` : ''}
-         </div>
+         <div class="statline">${w.ex.length} ejercicios · ${totalSets} series</div>
        </div>
        <span class="date">${fmtDateLong(w.date)}</span>
      </div>`;
   }).join('') || '<div class="empty">Todavía no hay entrenamientos.</div>';
-
-  const now = new Date(), days = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now); d.setDate(now.getDate() - i);
-    const count = ws.filter(w => new Date(w.date).toDateString() === d.toDateString()).length;
-    days.push({ d, count });
-  }
-  const mx = Math.max(1, ...days.map(x => x.count));
-  $('#week').innerHTML = days.map(x =>
-    `<div class="day">
-       <div class="bar" style="height:${10 + x.count / mx * 105}px"></div>
-       <span>${x.d.toLocaleDateString('es-CR',{weekday:'short'}).slice(0,2)}</span>
-     </div>`
-  ).join('');
 }
