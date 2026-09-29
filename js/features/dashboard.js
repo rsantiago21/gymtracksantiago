@@ -57,9 +57,16 @@ function renderTopCards() {
   const goal = state.settings.weeklySessionGoal || 5;
 
   $('#cardWeekVal').textContent = weekWorkouts.length;
-  $('#cardLastVal').textContent = last
-    ? `${esc(last.name)} · hace ${daysBetween(last.date, new Date())}d`
-    : '—';
+   $('#cardLastVal').textContent = last ? esc(last.name) : '—';
+  const lastSub = $('#cardLastSub');
+  if (lastSub) {
+    if (!last) {
+      lastSub.textContent = 'Sin registros';
+    } else {
+      const d = daysBetween(last.date, new Date());
+      lastSub.textContent = d === 0 ? 'hoy' : (d === 1 ? 'hace 1 día' : `hace ${d} días`);
+    }
+  }
   $('#cardStreakVal').textContent = `${streak} sem.`;
   $('#cardGoalRing').innerHTML = drawProgressRing(sessionsThisWeek, goal);
   $('#cardGoalSub').textContent = `${sessionsThisWeek} / ${goal} sesiones`;
