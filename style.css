@@ -1041,16 +1041,21 @@ select{
     height:100svh;
   }
 
-   #debugOverlay{
-  position:fixed;top:0;left:0;right:0;
-  background:#000;color:#0f0;
-  font-family:monospace;font-size:11px;
-  padding:6px;z-index:9999;
-  pointer-events:none;
-  white-space:pre-line;
-  line-height:1.4;
-}
-  aside{
-    height:100svh;
+ /* PWA standalone: usar toda la altura disponible */
+@media (display-mode: standalone) {
+  html, body {
+    height: 100vh;
+    max-height: 100vh;
   }
+  @supports (height: -webkit-fill-available) {
+    html, body {
+      height: -webkit-fill-available;
+      max-height: -webkit-fill-available;
+    }
+  }
+}
+
+/* Usar var(--app-height) si está definida */
+.app, main {
+  height: var(--app-height, 100dvh);
 }
