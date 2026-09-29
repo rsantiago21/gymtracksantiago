@@ -1,97 +1,26 @@
 // =========================================================
-// GymTrack — app.js (completo)
+// GymTrack — app.js (Fase 1: refactor base)
 // =========================================================
 import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
 
+import { state, defaults } from './js/core/state.js';
+import {
+  $, $$, esc,
+  fmtDate, fmtDateLong, fmtDateTime,
+  todayLocalISO,
+  KG_TO_LB,
+  kgToDisplay, displayToKg, unitLabel
+} from './js/core/utils.js';
+import {
+  applyTheme, applyAccent, applyAllSettings,
+  loadLocalSettings, saveLocalSettings, saveSettings
+} from './js/core/theme.js';
+
 const KEY = 'gymtrack_v1';
-const SETTINGS_KEY = 'gymtrack_settings_v1';
-
-const defaults = {
-  exercises: [], routines: [], workouts: [], bodyweight: [],
-  userGoals: { target_weight_kg: null, target_body_fat_pct: null }
-};
-
-const DEFAULT_SETTINGS = {
-  version: 1,
-  theme: 'dark',
-  accent: '#b7ff3c',
-  units: 'kg'
-};
-
-let db = structuredClone(defaults);
-let settings = { ...DEFAULT_SETTINGS };
-let session = null;
-let progressExercise = null;
-let progressMode = '1rm';
-let historyContext = 'dashboard';
-
-const $  = s => document.querySelector(s);
-const $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s).replace(/[&<>"']/g, m => ({
-  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-}[m]));
-const fmtDate = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit'});
-const fmtDateLong = d => new Date(d).toLocaleDateString('es-CR',{day:'2-digit',month:'short',year:'numeric'});
-const fmtDateTime = d => new Date(d).toLocaleString('es-CR');
-// Fecha local en formato YYYY-MM-DD (evita desfase UTC)
-function todayLocalISO() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-const KG_TO_LB = 2.20462;
-
-// ---------- Conversión de unidades ----------
-function kgToDisplay(kg) {
-  if (kg == null) return null;
-  return settings.units === 'lb' ? +(kg * KG_TO_LB).toFixed(1) : +(+kg).toFixed(1);
-}
-function displayToKg(val) {
-  if (val == null || val === '') return null;
-  return settings.units === 'lb' ? +(val / KG_TO_LB).toFixed(2) : +val;
-}
-function unitLabel() { return settings.units; }
 
 // =========================================================
-// Aplicar tema + acento
-// =========================================================
-function resolveTheme(theme) {
-  if (theme !== 'auto') return theme;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-function applyTheme(theme) {
-  const resolved = resolveTheme(theme);
-  document.documentElement.dataset.theme = resolved;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    if (bg) meta.setAttribute('content', bg);
-  }
-}
-function applyAccent(hex) {
-  document.documentElement.style.setProperty('--accent', hex);
-  // Aproximar contraste (texto oscuro si accent es claro)
-  const r = parseInt(hex.slice(1,3),16);
-  const g = parseInt(hex.slice(3,5),16);
-  const b = parseInt(hex.slice(5,7),16);
-  const luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
-  const contrast = luminance > 0.5 ? '#101500' : '#ffffff';
-  document.documentElement.style.setProperty('--accent-contrast', contrast);
-}
-function applyAllSettings() {
-  applyTheme(settings.theme);
-  applyAccent(settings.accent);
-}
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (settings.theme === 'auto') applyTheme('auto');
-});
-
-// =========================================================
-// Carga
+// Carga (modo local)
 // =========================================================
 function loadLocal() {
   try {
@@ -106,26 +35,7 @@ function loadLocal() {
     };
   } catch { return structuredClone(defaults); }
 }
-function saveLocal() { localStorage.setItem(KEY, JSON.stringify(db)); }
-
-function loadLocalSettings() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    return raw ? { ...DEFAULT_SETTINGS, ...raw } : { ...DEFAULT_SETTINGS };
-  } catch { return { ...DEFAULT_SETTINGS }; }
-}
-function saveLocalSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-}
-
-async function saveSettings() {
-  if (USE_SUPABASE) {
-    try { await SB.upsertUserSettings(settings); }
-    catch (e) { console.warn('No se pudo guardar settings', e); }
-  } else {
-    saveLocalSettings();
-  }
-}
+function saveLocal() { localStorage.setItem(KEY, JSON.stringify(state.db)); }
 
 // =========================================================
 // Borrador del workout (auto-save local)
@@ -252,7 +162,7 @@ function checkDraftBanner() {
 
 async function loadRemote() {
   const data = await SB.fetchAll();
-  db = {
+  state.db = {
     exercises: data.exercises,
     routines: data.routines,
     workouts: data.workouts,
@@ -260,12 +170,12 @@ async function loadRemote() {
     userGoals: data.userGoals
   };
   if (data.userSettings && Object.keys(data.userSettings).length) {
-    settings = { ...DEFAULT_SETTINGS, ...data.userSettings };
+    state.settings = { ...state.settings, ...data.userSettings };
   }
 }
 async function refresh() {
   if (USE_SUPABASE) await loadRemote();
-  else db = loadLocal();
+  else state.db = loadLocal();
   renderAll();
 }
 
@@ -297,9 +207,9 @@ function buildBottomNav() {
   const items = [
     { page:'dashboard', ico:'⌂', label:'Inicio' },
     { page:'workout',   ico:'＋', label:'Entrenar' },
-    { page:'progress',  ico:'↗', label:'Progreso' },
-    { page:'routines',  ico:'▦', label:'Rutinas' },
-    { page:'more',      ico:'⋯', label:'Más' }
+    { page:'progress', ico:'↗', label:'Progreso' },
+    { page:'routines', ico:'▦', label:'Rutinas' },
+    { page:'more',     ico:'⋯', label:'Más' }
   ];
   const bnav = document.createElement('nav');
   bnav.className = 'bottom-nav';
@@ -373,16 +283,16 @@ function renderSettingsPanel() {
     <div class="settings-section">
       <h3>Tema</h3>
       <div class="theme-options">
-        <button class="theme-opt ${settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">
+        <button class="theme-opt ${state.settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">
           <span class="swatch"></span> Oscuro
         </button>
-        <button class="theme-opt ${settings.theme === 'light' ? 'active' : ''}" data-theme="light">
+        <button class="theme-opt ${state.settings.theme === 'light' ? 'active' : ''}" data-theme="light">
           <span class="swatch"></span> Claro
         </button>
-        <button class="theme-opt ${settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">
+        <button class="theme-opt ${state.settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">
           <span class="swatch"></span> Auto
         </button>
-        <button class="theme-opt ${settings.theme === 'black' ? 'active' : ''}" data-theme="black">
+        <button class="theme-opt ${state.settings.theme === 'black' ? 'active' : ''}" data-theme="black">
           <span class="swatch"></span> Full black
         </button>
       </div>
@@ -396,14 +306,14 @@ function renderSettingsPanel() {
           <small>Elige el color principal de la app</small>
         </div>
         <div class="color-picker-row">
-          <input type="color" id="accentPicker" value="${settings.accent}">
+          <input type="color" id="accentPicker" value="${state.settings.accent}">
         </div>
       </div>
       <div class="settings-row">
         <div>
           <b>Hex actual</b>
         </div>
-        <span class="hex" id="accentHex">${settings.accent}</span>
+        <span class="hex" id="accentHex">${state.settings.accent}</span>
       </div>
     </div>
 
@@ -415,8 +325,8 @@ function renderSettingsPanel() {
           <small>Los datos se guardan siempre en kg</small>
         </div>
         <div class="units-toggle">
-          <button class="${settings.units === 'kg' ? 'active' : ''}" data-units="kg">kg</button>
-          <button class="${settings.units === 'lb' ? 'active' : ''}" data-units="lb">lb</button>
+          <button class="${state.settings.units === 'kg' ? 'active' : ''}" data-units="kg">kg</button>
+          <button class="${state.settings.units === 'lb' ? 'active' : ''}" data-units="lb">lb</button>
         </div>
       </div>
     </div>
@@ -426,17 +336,17 @@ function renderSettingsPanel() {
 
   $$('#moreBody [data-theme]').forEach(b => {
     b.onclick = async () => {
-      settings.theme = b.dataset.theme;
-      applyTheme(settings.theme);
+      state.settings.theme = b.dataset.theme;
+      applyTheme(state.settings.theme);
       await saveSettings();
-      $$('#moreBody [data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === settings.theme));
+      $$('#moreBody [data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === state.settings.theme));
     };
   });
 
   const picker = $('#accentPicker');
   const hexLbl = $('#accentHex');
   picker.oninput = () => {
-    settings.accent = picker.value;
+    state.settings.accent = picker.value;
     hexLbl.textContent = picker.value;
     applyAccent(picker.value);
   };
@@ -444,9 +354,9 @@ function renderSettingsPanel() {
 
   $$('#moreBody [data-units]').forEach(b => {
     b.onclick = async () => {
-      settings.units = b.dataset.units;
+      state.settings.units = b.dataset.units;
       await saveSettings();
-      $$('#moreBody [data-units]').forEach(x => x.classList.toggle('active', x.dataset.units === settings.units));
+      $$('#moreBody [data-units]').forEach(x => x.classList.toggle('active', x.dataset.units === state.settings.units));
       renderAll();
       if ($('#progress').classList.contains('active')) renderProgress();
     };
@@ -478,9 +388,6 @@ function renderAboutPanel() {
 // =========================================================
 // Calculadora
 // =========================================================
-let calcPlateMode = 'bar';       // bar | machine
-let calcPlateSub = 'how-much';   // how-much | which
-
 function openCalcSheet() {
   $('#calcSheet').classList.remove('hidden');
   renderCalcPlates();
@@ -517,14 +424,14 @@ convLb.oninput = () => {
 // Discos
 $$('#calcSheet [data-plate-mode]').forEach(b => {
   b.onclick = () => {
-    calcPlateMode = b.dataset.plateMode;
+    state.calcPlateMode = b.dataset.plateMode;
     $$('#calcSheet [data-plate-mode]').forEach(x => x.classList.toggle('active', x === b));
     renderCalcPlates();
   };
 });
 $$('#calcSheet [data-plate-sub]').forEach(b => {
   b.onclick = () => {
-    calcPlateSub = b.dataset.plateSub;
+    state.calcPlateSub = b.dataset.plateSub;
     $$('#calcSheet [data-plate-sub]').forEach(x => x.classList.toggle('active', x === b));
     renderCalcPlates();
   };
@@ -536,28 +443,28 @@ function renderCalcPlates() {
   const inputs = $('#plateInputs');
   const unit = 'kg';
 
-  if (calcPlateSub === 'how-much') {
+  if (state.calcPlateSub === 'how-much') {
     inputs.innerHTML = `
-      ${calcPlateMode === 'bar' ? `
+      ${state.calcPlateMode === 'bar' ? `
         <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
         <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
       ` : ''}
       <label class="muted" style="display:block;margin-bottom:6px">
-        Discos por lado (${calcPlateMode === 'machine' ? 'totales' : 'por lado'})
+        Discos por lado (${state.calcPlateMode === 'machine' ? 'totales' : 'por lado'})
       </label>
       <input class="input" id="plateList" type="text" inputmode="decimal" placeholder="ej. 20+10+5" style="margin-bottom:10px">
       <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
     `;
     $('#plateCalc').onclick = () => {
-      const bar = calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
+      const bar = state.calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
       const parts = ($('#plateList').value || '').split(/[+,\s]+/).map(x => parseFloat(x)).filter(x => !isNaN(x));
       const sum = parts.reduce((a,b) => a + b, 0);
-      const total = calcPlateMode === 'bar' ? bar + sum * 2 : bar + sum;
-      showPlateResult(total, unit, `${parts.length} disco${parts.length === 1 ? '' : 's'} ${calcPlateMode === 'bar' ? 'por lado' : 'totales'}`);
+      const total = state.calcPlateMode === 'bar' ? bar + sum * 2 : bar + sum;
+      showPlateResult(total, unit, `${parts.length} disco${parts.length === 1 ? '' : 's'} ${state.calcPlateMode === 'bar' ? 'por lado' : 'totales'}`);
     };
   } else {
     inputs.innerHTML = `
-      ${calcPlateMode === 'bar' ? `
+      ${state.calcPlateMode === 'bar' ? `
         <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
         <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
       ` : ''}
@@ -566,11 +473,11 @@ function renderCalcPlates() {
       <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
     `;
     $('#plateCalc').onclick = () => {
-      const bar = calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
+      const bar = state.calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
       const target = parseFloat($('#plateTarget').value) || 0;
       if (!target) return;
 
-      let remaining = calcPlateMode === 'bar' ? (target - bar) / 2 : target;
+      let remaining = state.calcPlateMode === 'bar' ? (target - bar) / 2 : target;
       if (remaining < 0) remaining = 0;
       const plates = [];
       for (const p of DEFAULT_PLATES) {
@@ -579,7 +486,7 @@ function renderCalcPlates() {
           remaining -= p;
         }
       }
-      const achieved = calcPlateMode === 'bar'
+      const achieved = state.calcPlateMode === 'bar'
         ? bar + plates.reduce((a,b) => a + b, 0) * 2
         : plates.reduce((a,b) => a + b, 0);
 
@@ -622,7 +529,7 @@ function newWorkout() {
 }
 
 function findExercise(name) {
-  return db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
+  return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
 }
 
 function addExerciseRow(name = '', opts = {}) {
@@ -630,7 +537,7 @@ function addExerciseRow(name = '', opts = {}) {
   if (!exercise && name) return;
 
   const prefill = opts.prefill ?? true;
-  const lastSets = exercise && prefill ? SB.lastPerformanceFor(exercise.name, db.workouts) : null;
+  const lastSets = exercise && prefill ? SB.lastPerformanceFor(exercise.name, state.db.workouts) : null;
 
   const box = document.createElement('div');
   box.className = 'exercise-card';
@@ -646,7 +553,7 @@ function addExerciseRow(name = '', opts = {}) {
       <div class="ex-head-info">
         <select class="exercise-select">
           <option value="">Seleccionar ejercicio</option>
-          ${db.exercises.map(e =>
+          ${state.db.exercises.map(e =>
             `<option value="${esc(e.name)}" ${exercise && e.name === exercise.name ? 'selected' : ''}>
                ${esc(e.name)}${e.muscle_group ? ' · ' + esc(e.muscle_group) : ''}
              </option>`
@@ -678,7 +585,7 @@ function addExerciseRow(name = '', opts = {}) {
     box.dataset.exercise = newName;
     box.dataset.type = newEx?.type || 'weight';
 
-    const last = newEx ? SB.lastPerformanceFor(newEx.name, db.workouts) : null;
+    const last = newEx ? SB.lastPerformanceFor(newEx.name, state.db.workouts) : null;
     const setsContainer = box.querySelector('.sets');
     setsContainer.innerHTML = last
       ? last.map(s => setRowHtml(s, newEx?.type)).join('')
@@ -779,7 +686,7 @@ $('#addExercise').onclick = () => {
     `<div class="form">
        <select id="pickEx" class="input">
          <option value="">Seleccionar ejercicio</option>
-         ${db.exercises.map(e =>
+         ${state.db.exercises.map(e =>
            `<option value="${esc(e.name)}">${esc(e.name)}${e.muscle_group ? ' · ' + esc(e.muscle_group) : ''}</option>`
          ).join('')}
        </select>
@@ -798,13 +705,13 @@ $('#addExercise').onclick = () => {
 };
 
 $('#loadRoutine').onclick = () => {
-  if (!db.routines.length) return alert('No tienes rutinas guardadas.');
+  if (!state.db.routines.length) return alert('No tienes rutinas guardadas.');
   modal(
     'Cargar rutina',
     `<div class="form">
        <select id="pickRoutine" class="input">
          <option value="">Seleccionar rutina</option>
-         ${db.routines.map((r,i) =>
+         ${state.db.routines.map((r,i) =>
            `<option value="${i}">${esc(r.name)} — ${r.ex.length} ejercicios</option>`
          ).join('')}
        </select>
@@ -817,7 +724,7 @@ $('#loadRoutine').onclick = () => {
         const idx = $('#pickRoutine').value;
         if (idx === '') return;
         clearDraft();
-        const routine = db.routines[+idx];
+        const routine = state.db.routines[+idx];
         const prefill = $('#prefillRoutine').checked;
         if ($('#replaceLog').checked) {
           $('#exerciseLog').innerHTML = '';
@@ -868,9 +775,9 @@ $('#saveWorkout').onclick = async () => {
   try {
     clearDraft();
     if (USE_SUPABASE) {
-      await SB.saveWorkout(name, blocks, db.exercises);
+      await SB.saveWorkout(name, blocks, state.db.exercises);
     } else {
-      db.workouts.unshift({
+      state.db.workouts.unshift({
         id: Date.now(), name, date: new Date().toISOString(),
         type: 'strength', ex: blocks
       });
@@ -919,7 +826,7 @@ document.addEventListener('input', e => {
 // Dashboard
 // =========================================================
 function renderDashboard() {
-  const ws = db.workouts;
+  const ws = state.db.workouts;
   $('#statWorkouts').textContent = ws.length;
 
   const vol = ws.reduce((a,w) => a + (w.ex || []).reduce((x,e) =>
@@ -931,7 +838,7 @@ function renderDashboard() {
   $('#statExercises').textContent = exSet.size;
 
   let prs = 0;
-  for (const ex of db.exercises) {
+  for (const ex of state.db.exercises) {
     let best = 0;
     ws.flatMap(w => (w.ex || []).filter(e => e.name === ex.name)).forEach(e =>
       e.sets.forEach(s => {
@@ -989,14 +896,14 @@ function currentPage() {
 }
 
 function openHistoryDrawer(context) {
-  historyContext = context || currentPage();
+  state.historyContext = context || currentPage();
   $('#historyDrawer').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 
-  if (historyContext === 'progress') {
+  if (state.historyContext === 'progress') {
     $('#drawerTitle').textContent = 'Historial';
-    $('#drawerSubtitle').textContent = progressExercise ? `Sesiones de ${progressExercise}` : 'Sesiones por ejercicio';
-  } else if (historyContext === 'exercises') {
+    $('#drawerSubtitle').textContent = state.progressExercise ? `Sesiones de ${state.progressExercise}` : 'Sesiones por ejercicio';
+  } else if (state.historyContext === 'exercises') {
     $('#drawerTitle').textContent = 'Historial';
     $('#drawerSubtitle').textContent = 'Por ejercicio';
   } else {
@@ -1022,23 +929,23 @@ function renderDrawerContent() {
   const foot = $('#drawerFoot');
   foot.classList.add('hidden');
 
-  if (historyContext === 'exercises') {
+  if (state.historyContext === 'exercises') {
     body.innerHTML = renderHistoryByExercise();
     bindHistoryByExercise(body);
     return;
   }
 
-  let workouts = db.workouts;
+  let workouts = state.db.workouts;
 
-  if (historyContext === 'progress' && progressExercise) {
-    workouts = workouts.filter(w => (w.ex || []).some(e => e.name === progressExercise));
+  if (state.historyContext === 'progress' && state.progressExercise) {
+    workouts = workouts.filter(w => (w.ex || []).some(e => e.name === state.progressExercise));
   } else {
-    if (db.workouts.length > 20) {
-      workouts = db.workouts.slice(0, 20);
+    if (state.db.workouts.length > 20) {
+      workouts = state.db.workouts.slice(0, 20);
       foot.classList.remove('hidden');
       $('#drawerShowAll').onclick = () => {
         foot.classList.add('hidden');
-        body.innerHTML = renderHistoryList(db.workouts);
+        body.innerHTML = renderHistoryList(state.db.workouts);
         bindHistoryList(body);
       };
     }
@@ -1112,7 +1019,7 @@ function renderHistoryList(workouts) {
 }
 
 function renderHistoryByExercise() {
-  const usedNames = new Set(db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
+  const usedNames = new Set(state.db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
   const sorted = [...usedNames].sort();
 
   if (!sorted.length) return '<div class="empty">Sin datos.</div>';
@@ -1120,7 +1027,7 @@ function renderHistoryByExercise() {
   const unit = unitLabel();
 
   return sorted.map(name => {
-    const sessions = db.workouts.filter(w => (w.ex || []).some(e => e.name === name));
+    const sessions = state.db.workouts.filter(w => (w.ex || []).some(e => e.name === name));
     const ex = findExercise(name);
     const isCardio = ex?.type === 'cardio';
 
@@ -1177,7 +1084,7 @@ function bindHistoryList(container) {
   container.querySelectorAll('[data-repeat-workout]').forEach(b => {
     b.onclick = () => {
       const id = b.dataset.repeatWorkout;
-      const w = db.workouts.find(x => String(x.id) === String(id));
+      const w = state.db.workouts.find(x => String(x.id) === String(id));
       if (!w) return;
       loadWorkoutIntoLog(w);
       closeHistoryDrawer();
@@ -1190,7 +1097,7 @@ function bindHistoryList(container) {
       try {
         if (USE_SUPABASE) await SB.deleteWorkout(id);
         else {
-          db.workouts = db.workouts.filter(w => String(w.id) !== String(id));
+          state.db.workouts = state.db.workouts.filter(w => String(w.id) !== String(id));
           saveLocal();
         }
         await refresh();
@@ -1233,7 +1140,7 @@ function loadWorkoutIntoLog(w) {
 // Rutinas
 // =========================================================
 function renderRoutines() {
-  $('#routineList').innerHTML = db.routines.map((r,i) =>
+  $('#routineList').innerHTML = state.db.routines.map((r,i) =>
     `<div class="row">
        <div>
          <b>${esc(r.name)}</b>
@@ -1249,7 +1156,7 @@ function renderRoutines() {
 
   $$('#routineList [data-use-routine]').forEach(b => {
     b.onclick = () => {
-      const routine = db.routines[+b.dataset.useRoutine];
+      const routine = state.db.routines[+b.dataset.useRoutine];
       nav('workout');
       $('#exerciseLog').innerHTML = '';
       $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
@@ -1262,16 +1169,16 @@ function renderRoutines() {
   });
 
   $$('#routineList [data-edit-routine]').forEach(b => {
-    b.onclick = () => openRoutineModal(db.routines[+b.dataset.editRoutine], +b.dataset.editRoutine);
+    b.onclick = () => openRoutineModal(state.db.routines[+b.dataset.editRoutine], +b.dataset.editRoutine);
   });
 
   $$('#routineList [data-del-routine]').forEach(b => {
     b.onclick = async () => {
-      const r = db.routines[+b.dataset.delRoutine];
+      const r = state.db.routines[+b.dataset.delRoutine];
       if (!confirm(`¿Eliminar la rutina "${r.name}"?`)) return;
       try {
         if (USE_SUPABASE) await SB.deleteRoutine(r.id);
-        else { db.routines.splice(+b.dataset.delRoutine, 1); saveLocal(); }
+        else { state.db.routines.splice(+b.dataset.delRoutine, 1); saveLocal(); }
         await refresh();
       } catch (e) { alert('Error: ' + e.message); }
     };
@@ -1282,7 +1189,7 @@ function renderRoutines() {
 // Ejercicios
 // =========================================================
 function renderExercises() {
-  $('#exerciseList').innerHTML = db.exercises.map((e,i) => `
+  $('#exerciseList').innerHTML = state.db.exercises.map((e,i) => `
     <div class="exercise-tile">
       <div class="tile-head">
         <b>${esc(e.name)}</b>
@@ -1300,20 +1207,20 @@ function renderExercises() {
   `).join('') || '<div class="empty">No hay ejercicios.</div>';
 
   $$('#exerciseList [data-edit-ex]').forEach(b => {
-    b.onclick = () => openExerciseModal(db.exercises[+b.dataset.editEx], +b.dataset.editEx);
+    b.onclick = () => openExerciseModal(state.db.exercises[+b.dataset.editEx], +b.dataset.editEx);
   });
 
   $$('#exerciseList [data-del-ex]').forEach(b => {
     b.onclick = async () => {
-      const ex = db.exercises[+b.dataset.delEx];
+      const ex = state.db.exercises[+b.dataset.delEx];
       if (!confirm(`¿Eliminar "${ex.name}"? Se quitará también de rutinas y entrenamientos.`)) return;
       try {
         if (USE_SUPABASE) await SB.deleteExercise(ex.id);
         else {
-          db.exercises.splice(+b.dataset.delEx, 1);
-          db.routines.forEach(r => r.ex = r.ex.filter(x =>
+          state.db.exercises.splice(+b.dataset.delEx, 1);
+          state.db.routines.forEach(r => r.ex = r.ex.filter(x =>
             (typeof x === 'string' ? x : x.name).toLowerCase() !== ex.name.toLowerCase()));
-          db.workouts.forEach(w => w.ex = (w.ex || []).filter(x =>
+          state.db.workouts.forEach(w => w.ex = (w.ex || []).filter(x =>
             x.name.toLowerCase() !== ex.name.toLowerCase()));
           saveLocal();
         }
@@ -1332,9 +1239,9 @@ function renderProgress() {
 }
 
 function renderBodyweightCard() {
-  const logs = [...db.bodyweight].sort((a,b) => a.date.localeCompare(b.date));
+  const logs = [...state.db.bodyweight].sort((a,b) => a.date.localeCompare(b.date));
   const last = logs[logs.length - 1];
-  const goal = db.userGoals?.target_weight_kg;
+  const goal = state.db.userGoals?.target_weight_kg;
   const unit = unitLabel();
 
   $('#bwLast').textContent = last ? `${kgToDisplay(last.weight)} ${unit}` : '—';
@@ -1351,7 +1258,7 @@ function renderBodyweightCard() {
   $('#bwFatInput').value = '';
   $('#bwDateInput').value = today;
   $('#goalWeight').value = goal != null ? kgToDisplay(goal) : '';
-  $('#goalFat').value = db.userGoals?.target_body_fat_pct ?? '';
+  $('#goalFat').value = state.db.userGoals?.target_body_fat_pct ?? '';
   $('#bwInput').placeholder = unit;
   $('#goalWeight').placeholder = `${unit} objetivo`;
 
@@ -1365,9 +1272,9 @@ function renderBodyweightCard() {
       if (USE_SUPABASE) {
         await SB.upsertBodyweight(weight, date, fat);
       } else {
-        const existing = db.bodyweight.find(b => b.date === date);
+        const existing = state.db.bodyweight.find(b => b.date === date);
         if (existing) { existing.weight = weight; existing.body_fat_pct = fat; }
-        else db.bodyweight.push({ id: Date.now(), weight, body_fat_pct: fat, date, note: '' });
+        else state.db.bodyweight.push({ id: Date.now(), weight, body_fat_pct: fat, date, note: '' });
         saveLocal();
       }
       await refresh();
@@ -1382,7 +1289,7 @@ function renderBodyweightCard() {
       if (USE_SUPABASE) {
         await SB.upsertGoals(gw, gf);
       } else {
-        db.userGoals = { target_weight_kg: gw, target_body_fat_pct: gf };
+        state.db.userGoals = { target_weight_kg: gw, target_body_fat_pct: gf };
         saveLocal();
       }
       await refresh();
@@ -1414,7 +1321,7 @@ function renderBodyweightCard() {
       try {
         if (USE_SUPABASE) await SB.deleteBodyweight(id);
         else {
-          db.bodyweight = db.bodyweight.filter(x => String(x.id) !== String(id));
+          state.db.bodyweight = state.db.bodyweight.filter(x => String(x.id) !== String(id));
           saveLocal();
         }
         await refresh();
@@ -1425,8 +1332,8 @@ function renderBodyweightCard() {
 
 function renderProgressExercise() {
   const selectEl = $('#progressExercise');
-  const usedNames = new Set(db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
-  const available = db.exercises.filter(e => usedNames.has(e.name));
+  const usedNames = new Set(state.db.workouts.flatMap(w => (w.ex || []).map(e => e.name)));
+  const available = state.db.exercises.filter(e => usedNames.has(e.name));
 
   if (!available.length) {
     $('#progressChart').innerHTML = '<div class="empty">Registra entrenamientos para ver tu progreso.</div>';
@@ -1436,18 +1343,18 @@ function renderProgressExercise() {
     return;
   }
 
-  if (!progressExercise || !available.find(e => e.name === progressExercise)) {
-    progressExercise = available[0].name;
+  if (!state.progressExercise || !available.find(e => e.name === state.progressExercise)) {
+    state.progressExercise = available[0].name;
   }
 
   selectEl.innerHTML = available.map(e =>
-    `<option value="${esc(e.name)}" ${e.name === progressExercise ? 'selected' : ''}>${esc(e.name)}</option>`
+    `<option value="${esc(e.name)}" ${e.name === state.progressExercise ? 'selected' : ''}>${esc(e.name)}</option>`
   ).join('');
-  selectEl.onchange = () => { progressExercise = selectEl.value; renderProgressExercise(); };
+  selectEl.onchange = () => { state.progressExercise = selectEl.value; renderProgressExercise(); };
 
   const sessions = [];
-  db.workouts.forEach(w => {
-    const block = (w.ex || []).find(e => e.name === progressExercise);
+  state.db.workouts.forEach(w => {
+    const block = (w.ex || []).find(e => e.name === state.progressExercise);
     if (!block) return;
     const best1RM = Math.max(...block.sets.map(s =>
       (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
@@ -1463,7 +1370,7 @@ function renderProgressExercise() {
     return;
   }
 
-  const ex = findExercise(progressExercise);
+  const ex = findExercise(state.progressExercise);
   const isCardio = ex?.type === 'cardio';
   const unit = unitLabel();
 
@@ -1496,13 +1403,13 @@ function renderProgressExercise() {
   const points = sessions.map(s => ({
     x: s.date,
     y: isCardio
-      ? (progressMode === '1rm' ? Math.round(s.totalDuration / 60) : s.totalDistance)
-      : (progressMode === '1rm' ? kgToDisplay(s.best1RM) : kgToDisplay(s.volume))
+      ? (state.progressMode === '1rm' ? Math.round(s.totalDuration / 60) : s.totalDistance)
+      : (state.progressMode === '1rm' ? kgToDisplay(s.best1RM) : kgToDisplay(s.volume))
   }));
   const chartUnit = isCardio
-    ? (progressMode === '1rm' ? 'min' : 'km')
-    : (progressMode === '1rm' ? unit : `${unit}·rep`);
-  const color = progressMode === '1rm' ? settings.accent : '#ff9f4a';
+    ? (state.progressMode === '1rm' ? 'min' : 'km')
+    : (state.progressMode === '1rm' ? unit : `${unit}·rep`);
+  const color = state.progressMode === '1rm' ? state.settings.accent : '#ff9f4a';
 
   const toggleLabels = isCardio
     ? ['Minutos', 'Distancia']
@@ -1536,16 +1443,16 @@ function renderProgressExercise() {
   $$('#progressList [data-rep-date]').forEach(b => {
     b.onclick = () => {
       const date = b.dataset.repDate;
-      const w = db.workouts.find(x => x.date === date);
+      const w = state.db.workouts.find(x => x.date === date);
       if (!w) return;
       loadWorkoutIntoLog(w);
     };
   });
 
   $$('.toggle').forEach(t => {
-    t.classList.toggle('active', t.dataset.mode === progressMode);
+    t.classList.toggle('active', t.dataset.mode === state.progressMode);
     t.onclick = () => {
-      progressMode = t.dataset.mode;
+      state.progressMode = t.dataset.mode;
       renderProgressExercise();
     };
   });
@@ -1557,7 +1464,7 @@ function renderProgressExercise() {
 function drawLineChart(points, opts = {}) {
   const W = 800, H = opts.height || 220;
   const padL = 44, padR = 16, padT = 20, padB = 36;
-  const color = opts.color || settings.accent;
+  const color = opts.color || state.settings.accent;
   const unit = opts.unit || '';
   const target = opts.target;
 
@@ -1664,14 +1571,14 @@ function openRoutineModal(existing = null, index = -1) {
        </div>
      </div>`,
     () => {
-      const state = [...initialEx];
+      const localState = [...initialEx];
 
       const renderBuilder = () => {
         const list = $('#rtList');
-        if (!state.length) {
+        if (!localState.length) {
           list.innerHTML = '<div class="empty" style="padding:14px 0;font-size:13px">Aún no has añadido ejercicios.</div>';
         } else {
-          list.innerHTML = state.map((name, i) => {
+          list.innerHTML = localState.map((name, i) => {
             const ex = findExercise(name);
             return `
               <div class="rt-item" data-idx="${i}">
@@ -1680,27 +1587,27 @@ function openRoutineModal(existing = null, index = -1) {
                 ${ex?.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
                 <div class="rt-item-actions">
                   <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir">▲</button>
-                  <button class="rt-move" data-dir="down" data-idx="${i}" ${i === state.length - 1 ? 'disabled' : ''} title="Bajar">▼</button>
+                  <button class="rt-move" data-dir="down" data-idx="${i}" ${i === localState.length - 1 ? 'disabled' : ''} title="Bajar">▼</button>
                   <button class="danger rt-remove" data-idx="${i}" title="Quitar">×</button>
                 </div>
               </div>`;
           }).join('');
         }
-        $('#rtCount').textContent = state.length ? `(${state.length})` : '';
+        $('#rtCount').textContent = localState.length ? `(${localState.length})` : '';
 
         $$('#rtList .rt-move').forEach(btn => {
           btn.onclick = () => {
             const i = +btn.dataset.idx;
             const dir = btn.dataset.dir;
             const j = dir === 'up' ? i - 1 : i + 1;
-            if (j < 0 || j >= state.length) return;
-            [state[i], state[j]] = [state[j], state[i]];
+            if (j < 0 || j >= localState.length) return;
+            [localState[i], localState[j]] = [localState[j], localState[i]];
             renderBuilder();
           };
         });
         $$('#rtList .rt-remove').forEach(btn => {
           btn.onclick = () => {
-            state.splice(+btn.dataset.idx, 1);
+            localState.splice(+btn.dataset.idx, 1);
             renderBuilder();
           };
         });
@@ -1716,7 +1623,7 @@ function openRoutineModal(existing = null, index = -1) {
           return;
         }
 
-        const matches = db.exercises
+        const matches = state.db.exercises
           .filter(e => e.name.toLowerCase().includes(q))
           .slice(0, 8);
 
@@ -1737,7 +1644,7 @@ function openRoutineModal(existing = null, index = -1) {
         $$('#rtResults .rt-result').forEach(btn => {
           btn.onclick = () => {
             const name = btn.dataset.name;
-            if (!state.includes(name)) state.push(name);
+            if (!localState.includes(name)) localState.push(name);
             $('#rtSearch').value = '';
             renderResults('');
             renderBuilder();
@@ -1754,21 +1661,21 @@ function openRoutineModal(existing = null, index = -1) {
       $('#ok').onclick = async () => {
         const name = $('#rtName').value.trim();
         if (!name) return alert('Ponle un nombre a la rutina.');
-        if (!state.length) return alert('Añade al menos un ejercicio.');
+        if (!localState.length) return alert('Añade al menos un ejercicio.');
 
         try {
           if (USE_SUPABASE) {
             if (isEdit) {
-              await SB.updateRoutine(existing.id, name, state, db.exercises);
+              await SB.updateRoutine(existing.id, name, localState, state.db.exercises);
             } else {
-              await SB.addRoutine(name, state, db.exercises);
+              await SB.addRoutine(name, localState, state.db.exercises);
             }
           } else {
             if (isEdit) {
-              db.routines[index].name = name;
-              db.routines[index].ex = state;
+              state.db.routines[index].name = name;
+              state.db.routines[index].ex = localState;
             } else {
-              db.routines.push({ name, ex: state });
+              state.db.routines.push({ name, ex: localState });
             }
             saveLocal();
           }
@@ -1827,9 +1734,9 @@ function openExerciseModal(existing = null, index = -1) {
             if (isEdit) await SB.updateExercise(existing.id, payload);
             else await SB.addExercise(payload);
           } else {
-            if (isEdit) Object.assign(db.exercises[index], payload);
-            else if (!db.exercises.some(e => e.name.toLowerCase() === payload.name.toLowerCase()))
-              db.exercises.push({ id: Date.now(), ...payload });
+            if (isEdit) Object.assign(state.db.exercises[index], payload);
+            else if (!state.db.exercises.some(e => e.name.toLowerCase() === payload.name.toLowerCase()))
+              state.db.exercises.push({ id: Date.now(), ...payload });
             saveLocal();
           }
           $('#modal').classList.add('hidden');
@@ -1853,9 +1760,9 @@ function hideAuthScreen() {
   $('.app').style.display = '';
 }
 function updateUserBadge() {
-  const email = session?.user?.email || '';
+  const email = state.session?.user?.email || '';
   $('#userEmail').textContent = email;
-  $('#logoutBtn').style.display = session ? 'inline-block' : 'none';
+  $('#logoutBtn').style.display = state.session ? 'inline-block' : 'none';
 }
 
 $('#loginForm').onsubmit = async e => {
@@ -1925,7 +1832,7 @@ function hideSplash() {
 
   // Aplicar settings ANTES de mostrar nada
   if (!USE_SUPABASE) {
-    settings = loadLocalSettings();
+    state.settings = loadLocalSettings();
   }
   applyAllSettings();
 
@@ -1939,7 +1846,7 @@ function hideSplash() {
   };
 
   if (!USE_SUPABASE) {
-    db = loadLocal();
+    state.db = loadLocal();
     hideAuthScreen();
     updateUserBadge();
     renderAll();
@@ -1949,7 +1856,7 @@ function hideSplash() {
   }
 
   SB.onAuthChange(async (s) => {
-    session = s;
+    state.session = s;
     updateUserBadge();
     if (s) {
       hideAuthScreen();
@@ -1963,8 +1870,8 @@ function hideSplash() {
     }
   });
 
-  session = await SB.getSession();
-  if (session) {
+  state.session = await SB.getSession();
+  if (state.session) {
     hideAuthScreen();
     await refresh();
     applyAllSettings();
