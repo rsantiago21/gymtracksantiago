@@ -190,19 +190,22 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   };
 
   // Descartar entrenamiento
-  $('#discardWorkout').onclick = () => {
-    const hasContent = $$('#exerciseLog .exercise-card').length > 0;
-    if (!hasContent && !getDraft()) {
-      // Nada que descartar, simplemente volver
+    // Descartar entrenamiento (guard defensivo por si el botón no existe)
+  const discardBtn = $('#discardWorkout');
+  if (discardBtn) {
+    discardBtn.onclick = () => {
+      const hasContent = $$('#exerciseLog .exercise-card').length > 0;
+      if (!hasContent && !getDraft()) {
+        showHome();
+        return;
+      }
+      if (!confirm('¿Descartar entrenamiento? Se perderán los datos sin guardar.')) return;
+      clearDraft();
+      $('#exerciseLog').innerHTML = '';
+      updateWorkoutSummary();
       showHome();
-      return;
-    }
-    if (!confirm('¿Descartar entrenamiento? Se perderán los datos sin guardar.')) return;
-    clearDraft();
-    $('#exerciseLog').innerHTML = '';
-    updateWorkoutSummary();
-    showHome();
-  };
+    };
+  }
 
   // Auto-save draft
   document.addEventListener('input', e => {
