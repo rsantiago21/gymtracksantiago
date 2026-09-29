@@ -85,3 +85,59 @@ export function ageFromBirthdate(birthdate) {
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
   return age;
 }
+
+// =========================================================
+// TMI (Triponderal Mass Index)
+// =========================================================
+export function calcTMI(weightKg, heightCm) {
+  if (!weightKg || !heightCm) return null;
+  const h = heightCm / 100;
+  return +(weightKg / (h * h * h)).toFixed(2);
+}
+
+export function tmiCategory(tmi) {
+  if (tmi == null) return '';
+  if (tmi < 12.5) return 'Bajo';
+  if (tmi < 15.5) return 'Normal';
+  if (tmi < 17.5) return 'Sobrepeso';
+  return 'Obesidad';
+}
+
+// =========================================================
+// IMC ajustado por actividad
+// =========================================================
+export function bmiCategoryForActivity(bmi, activityLevel) {
+  if (bmi == null) return '';
+  const isActive = activityLevel === 'active' || activityLevel === 'very_active';
+  const overweightThreshold = isActive ? 28.2 : 25;
+  const obeseThreshold = isActive ? 33.7 : 30;
+  if (bmi < 18.5) return 'Bajo peso';
+  if (bmi < overweightThreshold) return 'Normal';
+  if (bmi < obeseThreshold) return 'Sobrepeso';
+  if (bmi < 40) return 'Obesidad';
+  return 'Obesidad severa';
+}
+
+// =========================================================
+// Riesgo por cintura (OMS)
+// =========================================================
+export function waistRisk(waistCm, sex) {
+  if (!waistCm || !sex) return null;
+  if (sex === 'm') {
+    if (waistCm >= 102) return 'high';
+    if (waistCm >= 94) return 'moderate';
+    return 'low';
+  } else {
+    if (waistCm >= 88) return 'high';
+    if (waistCm >= 80) return 'moderate';
+    return 'low';
+  }
+}
+
+export function waistRiskLabel(risk) {
+  return {
+    low: 'Sin riesgo',
+    moderate: 'Riesgo aumentado',
+    high: 'Riesgo alto'
+  }[risk] || '';
+}
