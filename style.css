@@ -35,34 +35,30 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 
 /* Scroll iOS: el body no scrollea, el contenedor main sí */
-html,body{
-  height:100%;
-  overflow:hidden;
-  margin:0;
-  background:var(--bg);
-  color:var(--text);
-  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  -webkit-font-smoothing:antialiased;
-  overscroll-behavior:none;
-}
+
 /* Ocultar scrollbar en toda la app */
 *::-webkit-scrollbar{display:none;width:0;height:0}
 *{scrollbar-width:none;-ms-overflow-style:none}
 
 button,input,select,textarea{font-family:inherit;touch-action:manipulation}
-
-/* Layout */
-.app{display:flex;height:100dvh;overflow:hidden}
-aside{
-  width:var(--sidebar-w);
-  border-right:1px solid var(--line);
-  padding:calc(28px + var(--safe-top)) 18px 28px;
-  display:flex;flex-direction:column;
-  position:fixed;inset:0 auto 0 0;
-  background:var(--bg);z-index:10;
-  height:100dvh;
-  overflow-y:auto;
+/* Altura del viewport real (con fallback a 100dvh en navegador normal) */
+html, body {
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
 }
+.app {
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+}
+main {
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+}
+aside {
+  height: var(--app-height, 100dvh);
+}
+
+
 .brand{font-weight:900;letter-spacing:1px;font-size:21px;margin:0 10px 38px}
 .brand span{color:var(--accent)}
 nav{display:grid;gap:7px}
@@ -78,16 +74,7 @@ nav{display:grid;gap:7px}
 .side-foot small{color:#4e5760}
 .side-foot .textbtn{color:var(--danger);padding:6px 0;font-size:12px}
 
-main{
-  margin-left:var(--sidebar-w);
-  width:calc(100% - var(--sidebar-w));
-  height:100dvh;
-  overflow-y:auto;
-  -webkit-overflow-scrolling:touch;
-  overscroll-behavior:contain;
-  padding:38px 5vw 70px;
-  max-width:1450px;
-}
+
 
 header{
   display:flex;justify-content:space-between;
