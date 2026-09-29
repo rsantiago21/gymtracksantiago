@@ -254,11 +254,15 @@ p{margin:7px 0}
 .set-row .check-btn:disabled{opacity:.35;cursor:not-allowed}
 .set-row.done .check-btn{
   background:var(--accent);
-  color:var(--accent-contrast);
+  color:#ffffff;
   border-color:var(--accent);
+  font-weight:900;
 }
+.set-row.done .check-btn:hover{background:var(--accent);filter:brightness(1.05)}
 .set-row.done .input{
   border-color:var(--accent);
+  background:var(--panel);
+  color:var(--text);
 }
 
 .input,select,textarea{
@@ -347,10 +351,14 @@ select{
   left:0;right:0;bottom:0;
   height:calc(var(--bottom-nav-h) + var(--safe-bottom));
   padding-bottom:var(--safe-bottom);
-  background:color-mix(in srgb, var(--bg) 95%, transparent);
+  margin-bottom:0;
+  background:color-mix(in srgb, var(--bg) 96%, transparent);
   backdrop-filter:blur(10px);
   -webkit-backdrop-filter:blur(10px);
-  border-top:1px solid var(--line);z-index:40;
+  border-top:1px solid var(--line);
+  z-index:40;
+  transform:translateZ(0);
+  will-change:transform;
 }
 .bottom-nav button{
   border:0;background:none;color:var(--muted);
@@ -873,21 +881,24 @@ select{
   .exercise-grid{grid-template-columns:1fr}
 
   /* Log Hevy — grid móvil */
+    /* Log Hevy — grid móvil (ANTERIOR visible, inputs compactos) */
   .set-header,
   .set-row{
-    grid-template-columns:32px 1fr 1fr 42px;
+    grid-template-columns:30px 1fr 1fr 1fr 40px;
+    gap:5px;
   }
-  .set-header span:nth-child(2){display:none}   /* ANTERIOR fuera en móvil */
-  .set-row .set-prev{display:none}
-  .set-header,
-  .set-row{gap:6px}
+  .set-header span:nth-child(2){display:block;font-size:10px}
+  .set-row .set-prev{display:block;font-size:11px}
+  .set-num{width:28px;height:28px;font-size:12px}
+  .set-row .input{padding:8px 4px;font-size:15px}
+  .set-row .check-btn{width:40px;height:40px;font-size:18px}
 
   .set-row .input{padding:10px 8px;font-size:16px}
   .set-row .check-btn{width:42px;height:42px}
   .set-num{width:32px;height:32px;font-size:13px}
 
   .set-row.cardio-row{
-    grid-template-columns:32px 1fr 1fr 42px;
+    grid-template-columns:30px 1fr 1fr 1fr 40px;
   }
 
   .actions{flex-direction:column}
@@ -959,4 +970,27 @@ select{
 @media(prefers-reduced-motion:reduce){
   *{animation:none !important;transition:none !important}
   #splash.hidden{opacity:0}
+}
+
+
+/* Modal que aparece desde arriba (solo "Añadir ejercicio") */
+.modal.modal-top{
+  align-items:flex-start;
+  padding-top:calc(40px + var(--safe-top));
+}
+.modal.modal-top .modal-box{
+  animation:modalTopIn .22s ease;
+  max-height:calc(100dvh - 80px - var(--safe-top));
+}
+@keyframes modalTopIn{
+  from{transform:translateY(-20px);opacity:0}
+  to{transform:none;opacity:1}
+}
+@media(max-width:640px){
+  .modal.modal-top{align-items:flex-start;padding:calc(20px + var(--safe-top)) 12px 12px}
+  .modal.modal-top .modal-box{
+    border-radius:16px;
+    padding:18px 16px;
+    max-height:calc(100dvh - 40px - var(--safe-top));
+  }
 }
