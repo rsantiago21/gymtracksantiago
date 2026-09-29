@@ -2,7 +2,7 @@
 // js/features/history.js
 // Drawer contextual de historial.
 // =========================================================
-import { $, $$, esc, fmtDateTime, kgToDisplay, unitLabel } from '../core/utils.js';
+import { $, esc, fmtDateTime, kgToDisplay, unitLabel } from '../core/utils.js';
 import { state } from '../core/state.js';
 import { currentPage } from '../core/nav.js';
 import { saveLocal } from '../core/persistence.js';
@@ -20,13 +20,23 @@ export function initHistory({ onRepeatWorkout, onDataChanged } = {}) {
   _onRepeatWorkout = onRepeatWorkout || null;
   _onDataChanged = onDataChanged || null;
 
-  $('#openHistory').onclick = () => openHistoryDrawer(currentPage());
+  const openBtn = $('#openHistory');
+  if (openBtn) openBtn.onclick = () => openHistoryDrawer(currentPage());
+
   $('#drawerClose').onclick = closeHistoryDrawer;
   $('#drawerOverlay').onclick = closeHistoryDrawer;
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !$('#historyDrawer').classList.contains('hidden')) closeHistoryDrawer();
   });
+}
+
+// Oculta el botón "Historial" del header solo en el dashboard.
+// Lo llama app.js desde onPageChange.
+export function syncHistoryButton(page) {
+  const btn = $('#openHistory');
+  if (!btn) return;
+  btn.style.display = (page === 'dashboard') ? 'none' : '';
 }
 
 export function openHistoryDrawer(context) {
