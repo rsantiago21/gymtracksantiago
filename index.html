@@ -72,7 +72,7 @@
     <!-- 4 tarjetas principales -->
   <div class="cards">
     <div class="card"><span>Esta semana</span><b id="cardWeekVal">0</b><small>entrenamientos (7d)</small></div>
-    <div class="card"><span>Último entreno</span><b id="cardLastVal" style="font-size:16px">—</b><small>hace cuánto</small></div>
+    <div class="card"><span>Último entreno</span><b id="cardLastVal" style="font-size:16px">—</b><small id="cardLastSub">—</small></div>
     <div class="card"><span>Racha</span><b id="cardStreakVal">0 sem.</b><small>semanas seguidas</small></div>
     <div class="card card-goal"><span>Meta semanal</span><div id="cardGoalRing"></div><small id="cardGoalSub">0 / 5 sesiones</small></div>
   </div>
@@ -188,13 +188,35 @@
       </div>
     </div>
 
-       <div class="metrics-grid">
-      <div class="metric"><span>IMC</span><b id="metricBMI">—</b></div>
-      <div class="metric"><span>TMI</span><b id="metricTMI">—</b></div>
-      <div class="metric"><span>TMB</span><b id="metricBMR">—</b></div>
-      <div class="metric"><span>TDEE</span><b id="metricTDEE">—</b></div>
-      <div class="metric"><span>% grasa (US Navy)</span><b id="metricBF">—</b></div>
-      <div class="metric"><span>Riesgo cintura</span><b id="metricWaistRisk" class="metric-risk">—</b></div>
+               <div class="metrics-grid">
+      <div class="metric">
+        <span>IMC</span>
+        <b id="metricBMI">—</b>
+        <small class="metric-hint">Índice de masa corporal</small>
+      </div>
+      <div class="metric">
+        <span>TMI</span>
+        <b id="metricTMI">—</b>
+        <small class="metric-hint">Índice de masa triponderal</small>
+      </div>
+      <div class="metric">
+        <span>TMB</span>
+        <b id="metricBMR">—</b>
+        <small class="metric-hint">kcal en reposo (Mifflin)</small>
+      </div>
+      <div class="metric">
+        <span>TDEE</span>
+        <b id="metricTDEE">—</b>
+        <small class="metric-hint">kcal con actividad</small>
+      </div>
+      <div class="metric">
+        <span>% grasa (US Navy)</span>
+        <b id="metricBF">—</b>
+      </div>
+      <div class="metric">
+        <span>Riesgo cintura</span>
+        <b id="metricWaistRisk" class="metric-risk">—</b>
+      </div>
     </div>
 
     <div id="bwChart" class="chart-wrap"></div>
