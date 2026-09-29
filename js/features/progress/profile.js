@@ -15,7 +15,12 @@ const GOAL_OPTIONS = [
   { key:'maintain',        label:'Mantener' },
   { key:'build_muscle',    label:'Hipertrofia' },
   { key:'gain_strength',   label:'Fuerza' },
-  { key:'general_fitness', label:'Salud general' }
+  { key:'powerbuilding',   label:'Powerbuilding' },
+  { key:'recomp',          label:'Recomposición' },
+  { key:'endurance',       label:'Resistencia' },
+  { key:'general_fitness', label:'Salud general' },
+  { key:'health',          label:'Salud / longevidad' },
+  { key:'mobility',        label:'Movilidad' }
 ];
 
 const DEFAULT_GOALS_BY_OBJ = {
@@ -23,7 +28,12 @@ const DEFAULT_GOALS_BY_OBJ = {
   maintain:        { chest:12, back:12, legs:12, shoulders:6, core:6, arms:4 },
   build_muscle:    { chest:16, back:16, legs:16, shoulders:8, core:8, arms:6 },
   gain_strength:   { chest:10, back:10, legs:10, shoulders:6, core:6, arms:4 },
-  general_fitness: { chest:10, back:10, legs:10, shoulders:6, core:6, arms:4 }
+  powerbuilding:   { chest:12, back:12, legs:12, shoulders:8, core:6, arms:6 },
+  recomp:          { chest:12, back:12, legs:12, shoulders:6, core:6, arms:4 },
+  endurance:       { chest:8,  back:8,  legs:8,  shoulders:4, core:4, arms:2 },
+  general_fitness: { chest:10, back:10, legs:10, shoulders:6, core:6, arms:4 },
+  health:          { chest:8,  back:8,  legs:8,  shoulders:4, core:4, arms:2 },
+  mobility:        { chest:6,  back:6,  legs:6,  shoulders:3, core:3, arms:2 }
 };
 
 const MUSCLE_LABELS = {
