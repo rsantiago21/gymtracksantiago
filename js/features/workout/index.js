@@ -319,7 +319,9 @@ export function addExerciseRow(name = '', opts = {}) {
   box.dataset.type = exercise ? exercise.type : 'weight';
 
   const initialSets = usePrefill ? lastSets : [{}];
-  const setsHtml = initialSets.map(s => setRowHtml(s, exercise?.type, lastSets)).join('');
+  const setsHtml = initialSets.map((s, i) => 
+  setRowHtml(s, exercise?.type, lastSets ? lastSets[i] : null)
+).join('');
 
   box.innerHTML = `
     <div class="panel-head">
