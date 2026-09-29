@@ -36,15 +36,16 @@
 
 /* Scroll iOS: el body no scrollea, el contenedor main sí */
 html,body{
-  height:100dvh;
+  height:100%;
   overflow:hidden;
-  overscroll-behavior:none;
   margin:0;
   background:var(--bg);
   color:var(--text);
   font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
   -webkit-font-smoothing:antialiased;
-  overscroll-behavior-y:none;
+  overscroll-behavior:none;
+  position:fixed;
+  inset:0;
 }
 /* Ocultar scrollbar en toda la app */
 *::-webkit-scrollbar{display:none;width:0;height:0}
@@ -57,11 +58,11 @@ button,input,select,textarea{font-family:inherit;touch-action:manipulation}
 aside{
   width:var(--sidebar-w);
   border-right:1px solid var(--line);
-  padding:calc(28px + var(--safe-top)) 18px 28px;
+  padding:calc(28px + var(--safe-top)) 18px calc(28px + var(--safe-bottom));
   display:flex;flex-direction:column;
   position:fixed;inset:0 auto 0 0;
   background:var(--bg);z-index:10;
-  height:100dvh;overflow-y:auto;
+  height:100%;overflow-y:auto;
 }
 .brand{font-weight:900;letter-spacing:1px;font-size:21px;margin:0 10px 38px}
 .brand span{color:var(--accent)}
@@ -81,11 +82,11 @@ nav{display:grid;gap:7px}
 main{
   margin-left:var(--sidebar-w);
   width:calc(100% - var(--sidebar-w));
-  height:100dvh;
+  height:100%;
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior:contain;
-  padding:38px 5vw 70px;
+  padding:38px 5vw calc(70px + var(--safe-bottom)) 5vw;
   max-width:1450px;
 }
 
@@ -354,7 +355,7 @@ select{
   display:none;position:fixed;
   left:0;right:0;bottom:0;
   height:auto;
-  padding:8px 0 max(8px, var(--safe-bottom));
+  padding:6px 0 calc(6px + var(--safe-bottom));
   margin:0;
   background:color-mix(in srgb, var(--bg) 96%, transparent);
   backdrop-filter:blur(10px);
@@ -855,7 +856,7 @@ select{
    ========================================= */
 @media(max-width:640px){
   aside{display:none}
-  main{
+    main{
     margin-left:0;width:100%;
     padding:calc(20px + var(--safe-top)) 16px
             calc(var(--bottom-nav-h) + var(--safe-bottom) + 24px);
