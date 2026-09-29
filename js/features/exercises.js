@@ -11,6 +11,17 @@ import * as SB from '../../supabase-client.js';
 
 let _onDataChanged = null;
 
+const RADAR_GROUPS = [
+  { key:'',          label:'Auto (desde grupo muscular)' },
+  { key:'chest',     label:'Pecho' },
+  { key:'back',      label:'Espalda' },
+  { key:'legs',      label:'Piernas' },
+  { key:'core',      label:'Core' },
+  { key:'arms',      label:'Brazos' },
+  { key:'shoulders', label:'Hombros' },
+  { key:'none',      label:'Ninguno (fuera del radar)' }
+];
+
 export function initExercises({ onDataChanged } = {}) {
   _onDataChanged = onDataChanged || null;
   $('#newExercise').onclick = () => openExerciseModal();
@@ -71,6 +82,10 @@ export function openExerciseModal(existing = null, index = -1) {
   const isEdit = !!existing;
   const muscles = ['Pecho','Espalda','Hombros','Bíceps','Tríceps','Piernas','Glúteos','Core','Cardio','Otro'];
 
+  const currentRadar = existing?.radar_group == null
+    ? (existing && existing.radar_group === null ? 'none' : '')
+    : (existing.radar_group || '');
+
   modal(
     isEdit ? 'Editar ejercicio' : 'Nuevo ejercicio',
     `<div class="form">
@@ -80,6 +95,11 @@ export function openExerciseModal(existing = null, index = -1) {
        <label class="muted">Grupo muscular</label>
        <input id="exMuscle" class="input" list="muscleList" placeholder="Ej. Pecho" value="${esc(existing?.muscle_group || '')}">
        <datalist id="muscleList">${muscles.map(m => `<option value="${m}">`).join('')}</datalist>
+
+       <label class="muted">Grupo para el radar</label>
+       <select id="exRadar" class="input">
+         ${RADAR_GROUPS.map(g => `<option value="${g.key}" ${g.key === currentRadar ? 'selected' : ''}>${g.label}</option>`).join('')}
+       </select>
 
        <label class="muted">Tipo de registro</label>
        <select id="exType" class="input">
@@ -96,9 +116,11 @@ export function openExerciseModal(existing = null, index = -1) {
      </div>`,
     () => {
       $('#ok').onclick = async () => {
+        const radarVal = $('#exRadar').value;
         const payload = {
           name: $('#exName').value.trim(),
           muscle_group: $('#exMuscle').value.trim(),
+          radar_group: radarVal === '' ? null : (radarVal === 'none' ? null : radarVal),
           type: $('#exType').value,
           notes: $('#exNotes').value.trim()
         };
