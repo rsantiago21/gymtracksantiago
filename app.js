@@ -260,3 +260,33 @@ function hideSplash() {
   window.visualViewport?.addEventListener('scroll', update);
   window.addEventListener('resize', update);
 })();
+// Fix PWA iOS: forzar altura real del viewport en modo standalone
+(function fixStandaloneHeight(){
+  function update(){
+    const isStandalone =
+      window.navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches;
+
+    if (!isStandalone) return;
+
+    // En PWA, iOS reporta innerHeight mal (resta safeTop). outerHeight da la correcta.
+    const realHeight = Math.max(
+      window.outerHeight || 0,
+      window.screen?.height || 0,
+      window.innerHeight || 0
+    );
+
+    if (realHeight > 0) {
+      document.documentElement.style.setProperty('--app-height', realHeight + 'px');
+    }
+  }
+  update();
+  window.addEventListener('resize', update);
+  window.addEventListener('orientationchange', update);
+  // iOS tarda en reportar bien; reintentamos varias veces
+  setTimeout(update, 50);
+  setTimeout(update, 200);
+  setTimeout(update, 500);
+  setTimeout(update, 1000);
+  setTimeout(update, 2000);
+})();
