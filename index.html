@@ -68,50 +68,99 @@
   </div>
 </header>
 
+<!-- ===== Dashboard ===== -->
 <section id="dashboard" class="page active">
   <div class="cards">
-    <div class="card"><span>Entrenamientos</span><b id="statWorkouts">0</b><small>registrados</small></div>
-    <div class="card"><span>Volumen total</span><b id="statVolume">0 kg</b><small>tonelaje acumulado</small></div>
-    <div class="card"><span>Ejercicios</span><b id="statExercises">0</b><small>registrados</small></div>
-    <div class="card"><span>PRs</span><b id="statPRs">0</b><small>marcas personales</small></div>
+    <div class="card"><span id="statWorkoutsLabel">Workouts</span><b id="statWorkouts">0</b><small>últimos 30 días</small></div>
+    <div class="card"><span id="statVolumeLabel">Volume</span><b id="statVolume">0 kg</b><small>tonelaje acumulado</small></div>
+    <div class="card"><span id="statSetsLabel">Sets</span><b id="statSets">0</b><small>series completadas</small></div>
+    <div class="card"><span id="statPRsLabel">PRs</span><b id="statPRs">0</b><small>marcas personales</small></div>
   </div>
+
+  <div class="panel" style="margin-bottom:18px">
+    <div class="panel-head">
+      <h2>Análisis muscular</h2>
+      <select id="radarRange" class="input" style="max-width:160px">
+        <option value="7">Últimos 7 días</option>
+        <option value="30" selected>Últimos 30 días</option>
+        <option value="90">Últimos 90 días</option>
+      </select>
+    </div>
+    <div id="radarChart" class="radar-wrap"></div>
+    <div class="radar-legend">
+      <span class="radar-legend-item"><i class="dot dot-accent"></i> Actual</span>
+      <span class="radar-legend-item"><i class="dot dot-muted"></i> Anterior</span>
+    </div>
+
+    <div class="panel-head" style="margin-top:16px">
+      <h2 style="font-size:15px">Series por grupo muscular</h2>
+    </div>
+    <div id="setsByGroup" class="bars-list"></div>
+  </div>
+
   <div class="grid">
     <div class="panel">
       <div class="panel-head"><h2>Últimos entrenamientos</h2></div>
       <div id="recent"></div>
     </div>
-    <div class="panel">
-      <div class="panel-head"><h2>Resumen semanal</h2></div>
-      <div class="week" id="week"></div>
-    </div>
   </div>
 </section>
 
+<!-- ===== Entrenamiento (home + log) ===== -->
 <section id="workout" class="page">
-  <div class="panel">
-    <div class="panel-head">
-      <div>
-        <h2>Registrar entrenamiento</h2>
-        <p class="muted" id="workoutSummary">0 ejercicios · 0 series · 0 kg</p>
-      </div>
-      <input id="workoutName" class="input" value="Entrenamiento" placeholder="Nombre">
+  <!-- HOME -->
+  <div id="workoutHome">
+    <div id="homeFocus" class="home-focus"></div>
+    <div class="home-cards">
+      <button class="home-card" id="homeHistory">
+        <div class="hc-ico">◷</div>
+        <div class="hc-title">Historial</div>
+        <div class="hc-sub">Ver entrenamientos previos</div>
+      </button>
+      <button class="home-card" id="homeRegister">
+        <div class="hc-ico">＋</div>
+        <div class="hc-title">Registrar entrenamiento</div>
+        <div class="hc-sub">Empezar desde cero</div>
+      </button>
+      <button class="home-card" id="homeLoad">
+        <div class="hc-ico">▦</div>
+        <div class="hc-title">Cargar rutina</div>
+        <div class="hc-sub">Usar una rutina guardada</div>
+      </button>
     </div>
-    <div id="exerciseLog"></div>
-    <div class="actions">
-      <button class="secondary" id="addExercise">+ Añadir ejercicio</button>
-      <button class="secondary" id="loadRoutine">Cargar rutina</button>
-      <button class="primary" id="saveWorkout">Guardar entrenamiento</button>
+  </div>
+
+  <!-- LOG -->
+  <div id="workoutLog" class="hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Registrar entrenamiento</h2>
+          <p class="muted" id="workoutSummary">0 ejercicios · 0 series</p>
+        </div>
+        <input id="workoutName" class="input" value="Entrenamiento" placeholder="Nombre">
+      </div>
+      <div id="exerciseLog"></div>
+      <div class="actions">
+        <button class="secondary" id="addExercise">+ Añadir ejercicio</button>
+        <button class="secondary" id="loadRoutine">Cargar rutina</button>
+        <button class="primary" id="finalizeWorkout">Finalizar entrenamiento</button>
+      </div>
     </div>
   </div>
 </section>
 
+<!-- ===== Progreso ===== -->
 <section id="progress" class="page">
   <div class="panel" style="margin-bottom:18px">
     <div class="panel-head">
       <div><h2>⚖ Peso corporal</h2><p class="muted">Registra tu peso y objetivo</p></div>
-      <div class="bw-last">
-        <b id="bwLast">—</b>
-        <small id="bwDate" class="muted">Sin registros</small>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="bw-last">
+          <b id="bwLast">—</b>
+          <small id="bwDate" class="muted">Sin registros</small>
+        </div>
+        <button class="icon-btn" id="openProfile" title="Perfil">👤</button>
       </div>
     </div>
 
@@ -132,12 +181,43 @@
       </div>
     </div>
 
+    <div class="metrics-grid">
+      <div class="metric"><span>IMC</span><b id="metricBMI">—</b></div>
+      <div class="metric"><span>Peso ideal</span><b id="metricIBW">—</b></div>
+      <div class="metric"><span>TMB</span><b id="metricBMR">—</b></div>
+      <div class="metric"><span>TDEE</span><b id="metricTDEE">—</b></div>
+      <div class="metric"><span>% grasa (US Navy)</span><b id="metricBF">—</b></div>
+    </div>
+
     <div id="bwChart" class="chart-wrap"></div>
 
     <div class="panel-head" style="margin-top:18px">
       <h2 style="font-size:15px">Historial reciente</h2>
     </div>
     <div id="bwList"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:18px">
+    <div class="panel-head">
+      <h2>📐 Medidas corporales</h2>
+      <p class="muted">Toca un punto de la silueta para registrar</p>
+    </div>
+    <div class="measurements-wrap">
+      <div class="body-container">
+        <svg id="bodySvg" viewBox="0 0 200 500" xmlns="http://www.w3.org/2000/svg" class="body-svg"></svg>
+      </div>
+      <div class="measurements-right">
+        <div class="panel-head" style="margin-bottom:8px">
+          <h2 style="font-size:15px">Evolución</h2>
+          <select id="measureSelect" class="input" style="max-width:200px"></select>
+        </div>
+        <div id="measurementsChart" class="chart-wrap"></div>
+      </div>
+    </div>
+    <div class="panel-head" style="margin-top:18px">
+      <h2 style="font-size:15px">Registros recientes</h2>
+    </div>
+    <div id="measurementsList"></div>
   </div>
 
   <div class="panel">
@@ -162,6 +242,7 @@
   </div>
 </section>
 
+<!-- ===== Rutinas ===== -->
 <section id="routines" class="page">
   <div class="panel">
     <div class="panel-head">
@@ -172,6 +253,7 @@
   </div>
 </section>
 
+<!-- ===== Ejercicios ===== -->
 <section id="exercises" class="page">
   <div class="panel">
     <div class="panel-head">
@@ -253,7 +335,6 @@
         <button class="calc-tab" data-calc-tab="plates">Discos</button>
       </div>
 
-      <!-- Panel: Conversión -->
       <div class="calc-panel active" id="calcPanelConv">
         <div class="conv-row">
           <input id="convKg" class="input" type="number" step="0.5" inputmode="decimal" placeholder="0">
@@ -266,7 +347,6 @@
         </div>
       </div>
 
-      <!-- Panel: Discos -->
       <div class="calc-panel" id="calcPanelPlates">
         <div class="plate-mode-toggle">
           <button class="active" data-plate-mode="bar">Barra</button>
@@ -276,9 +356,7 @@
           <button class="active" data-plate-sub="how-much">¿Cuánto peso?</button>
           <button data-plate-sub="which">¿Qué discos?</button>
         </div>
-
         <div id="plateInputs"></div>
-
         <div class="plate-result" id="plateResult">
           <span class="big">—</span>
           <span class="hint">Introduce valores para ver el resultado</span>
