@@ -31,8 +31,6 @@ export function initHistory({ onRepeatWorkout, onDataChanged } = {}) {
   });
 }
 
-// Oculta el botón "Historial" del header solo en el dashboard.
-// Lo llama app.js desde onPageChange.
 export function syncHistoryButton(page) {
   const btn = $('#openHistory');
   if (!btn) return;
@@ -42,7 +40,9 @@ export function syncHistoryButton(page) {
 export function openHistoryDrawer(context) {
   state.historyContext = context || currentPage();
   $('#historyDrawer').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
+  // Bloqueo de scroll del contenedor principal
+  const main = document.querySelector('main');
+  if (main) main.style.overflow = 'hidden';
 
   if (state.historyContext === 'progress') {
     $('#drawerTitle').textContent = 'Historial';
@@ -62,7 +62,8 @@ export function openHistoryDrawer(context) {
 
 export function closeHistoryDrawer() {
   $('#historyDrawer').classList.add('hidden');
-  document.body.style.overflow = '';
+  const main = document.querySelector('main');
+  if (main) main.style.overflow = '';
 }
 
 export function renderDrawerContent() {
@@ -125,8 +126,7 @@ function renderHistoryList(workouts) {
         </button>
         <div class="history-body hidden">
           ${w.ex.map(block => {
-            const ex = findExercise(block.name);
-            const isCardio = ex?.type === 'cardio' || block.type === 'cardio';
+            const isCardio = block.type === 'cardio' || findExercise(block.name)?.type === 'cardio';
             return `
             <div class="hist-block">
               <div class="hist-block-head">
@@ -143,7 +143,6 @@ function renderHistoryList(workouts) {
                       : s.duration_sec
                         ? `<span class="hs-val">${s.duration_sec}s</span>`
                         : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
-                    ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
                     ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                   </div>
                 `).join('')}
@@ -200,7 +199,6 @@ function renderHistoryByExercise() {
                         : s.duration_sec
                           ? `<span class="hs-val">${s.duration_sec}s</span>`
                           : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
-                      ${s.rpe ? `<span class="hs-rpe">RPE ${s.rpe}</span>` : ''}
                       ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                     </div>
                   `).join('')}
