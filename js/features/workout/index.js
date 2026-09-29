@@ -1,9 +1,9 @@
 // =========================================================
 // js/features/workout/index.js
-// Log de entrenamiento: render, añadir ejercicios, guardar.
+// Log de entrenamiento (estilo Hevy) + pantalla home de Entrenar.
 // =========================================================
 import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel } from '../../core/utils.js';
-import { state } from '../../core/state.js';
+import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import {
@@ -14,6 +14,7 @@ import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 
 let _onSaved = null;
+let _onRequestHistory = null;
 
 function findExercise(name) {
   return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
@@ -21,17 +22,27 @@ function findExercise(name) {
 
 export { getDraft };
 
-export function initWorkout({ onSaved } = {}) {
+// =========================================================
+// INIT
+// =========================================================
+export function initWorkout({ onSaved, onRequestHistory } = {}) {
   _onSaved = onSaved || null;
+  _onRequestHistory = onRequestHistory || null;
 
   initDraft({
     addExerciseRow,
     setRowHtml,
     bindSetEvents,
     renumberSets,
-    updateSummary: updateWorkoutSummary
+    updateWorkoutSummary
   });
 
+  // Home: 3 tarjetas
+  $('#homeRegister').onclick = () => { showLog(); newWorkout(); };
+  $('#homeLoad').onclick = () => $('#loadRoutine').click();
+  $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
+
+  // Botón "Añadir ejercicio" del log
   $('#addExercise').onclick = () => {
     modal(
       'Añadir ejercicio',
@@ -82,11 +93,13 @@ export function initWorkout({ onSaved } = {}) {
 
         input.oninput = (e) => renderResults(e.target.value);
         input.onfocus = (e) => renderResults(e.target.value);
-        setTimeout(() => input.focus(), 100);
+        // Foco síncrono para que el teclado se abra en iOS
+        input.focus();
       }
     );
   };
 
+  // Cargar rutina (modal)
   $('#loadRoutine').onclick = () => {
     if (!state.db.routines.length) return alert('No tienes rutinas guardadas.');
     modal(
@@ -95,7 +108,7 @@ export function initWorkout({ onSaved } = {}) {
          <select id="pickRoutine" class="input">
            <option value="">Seleccionar rutina</option>
            ${state.db.routines.map((r,i) =>
-             `<option value="${i}">${esc(r.name)} — ${r.ex.length} ejercicios</option>`
+             `<option value="${i}">${esc(r.name)}${r.scheduled_day ? ' · ' + DAY_LABELS[r.scheduled_day] : ''} — ${r.ex.length} ejercicios</option>`
            ).join('')}
          </select>
          <label class="muted"><input type="checkbox" id="prefillRoutine" checked> Usar la última sesión de cada ejercicio</label>
@@ -109,6 +122,7 @@ export function initWorkout({ onSaved } = {}) {
           clearDraft();
           const routine = state.db.routines[+idx];
           const prefill = $('#prefillRoutine').checked;
+          showLog();
           if ($('#replaceLog').checked) {
             $('#exerciseLog').innerHTML = '';
             $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
@@ -123,35 +137,35 @@ export function initWorkout({ onSaved } = {}) {
     );
   };
 
-  $('#saveWorkout').onclick = async () => {
+  // Finalizar entrenamiento
+  $('#finalizeWorkout').onclick = async () => {
     const blocks = [];
     $$('#exerciseLog .exercise-card').forEach(c => {
       const name = c.dataset.exercise;
       if (!name) return;
       const type = c.dataset.type;
+      const notes = c.querySelector('.exercise-notes')?.value.trim() || '';
       const sets = [];
-      c.querySelectorAll('.set-row').forEach(r => {
+      c.querySelectorAll('.set-row.done').forEach(r => {
         const wRaw = +r.querySelector('.weight')?.value || 0;
         const w = displayToKg(wRaw) || 0;
         const durSec = +r.querySelector('.duration')?.value || 0;
         const durMin = +r.querySelector('.duration-min')?.value || 0;
         const dist = +r.querySelector('.distance')?.value || null;
         const reps = +r.querySelector('.reps')?.value || 0;
-        const rpe = +r.querySelector('.rpe')?.value || null;
-        const note = r.querySelector('.set-note')?.value.trim() || '';
 
         if (type === 'cardio') {
           if (!durMin) return;
-          sets.push({ w: 0, reps: 0, rpe, duration_sec: durMin * 60, distance_km: dist, note });
+          sets.push({ w: 0, reps: 0, duration_sec: durMin * 60, distance_km: dist, note: '' });
         } else if (type === 'time' && durSec) {
-          sets.push({ w: 0, reps: 0, rpe, duration_sec: durSec, distance_km: null, note });
+          sets.push({ w: 0, reps: 0, duration_sec: durSec, distance_km: null, note: '' });
         } else if (type !== 'time' && (w || reps)) {
-          sets.push({ w, reps, rpe, duration_sec: null, distance_km: null, note });
+          sets.push({ w, reps, duration_sec: null, distance_km: null, note: '' });
         }
       });
-      if (sets.length) blocks.push({ name, sets });
+      if (sets.length) blocks.push({ name, notes, sets });
     });
-    if (!blocks.length) return alert('Agrega al menos un ejercicio con una serie válida.');
+    if (!blocks.length) return alert('Marca al menos una serie con ✓ antes de finalizar.');
 
     const name = $('#workoutName').value || 'Entrenamiento';
 
@@ -167,12 +181,14 @@ export function initWorkout({ onSaved } = {}) {
         saveLocal();
       }
       if (_onSaved) await _onSaved();
+      showHome();
     } catch (e) {
       alert('Error guardando: ' + e.message);
       console.error(e);
     }
   };
 
+  // Auto-save draft
   document.addEventListener('input', e => {
     if (e.target.closest('#exerciseLog')) updateWorkoutSummary();
   });
@@ -194,11 +210,67 @@ export function initWorkout({ onSaved } = {}) {
   if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
 }
 
+// =========================================================
+// HOME / LOG — alternancia de vistas
+// =========================================================
+export function showHome() {
+  $('#workoutHome').classList.remove('hidden');
+  $('#workoutLog').classList.add('hidden');
+  renderHome();
+}
+
+export function showLog() {
+  $('#workoutHome').classList.add('hidden');
+  $('#workoutLog').classList.remove('hidden');
+}
+
+function renderHome() {
+  const todayKey = todayDayKey();
+  const todayRoutines = state.db.routines.filter(r => r.scheduled_day === todayKey);
+
+  const focus = $('#homeFocus');
+
+  if (todayRoutines.length) {
+    focus.innerHTML = `
+      <div class="today-card">
+        <div class="today-eyebrow">HOY TOCA</div>
+        <div class="today-name">${esc(todayRoutines.map(r => r.name).join(' + '))}</div>
+        <div class="today-ex muted">${todayRoutines.flatMap(r => r.ex).map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
+        <button class="primary" id="todayStart">Empezar entrenamiento</button>
+      </div>`;
+    $('#todayStart').onclick = () => {
+      clearDraft();
+      showLog();
+      $('#exerciseLog').innerHTML = '';
+      $('#workoutName').value = todayRoutines.map(r => r.name).join(' + ') + ' — ' + fmtDate(new Date());
+      todayRoutines.forEach(r => {
+        r.ex.forEach(ex => {
+          const name = typeof ex === 'string' ? ex : ex.name;
+          addExerciseRow(name, { prefill: true });
+        });
+      });
+    };
+  } else {
+    focus.innerHTML = `
+      <div class="today-card rest-card">
+        <div class="today-eyebrow">HOY</div>
+        <div class="today-name">Día de descanso</div>
+        <div class="today-ex muted">No hay rutina programada para hoy. Puedes registrar un entreno libre o cargar una rutina.</div>
+      </div>`;
+  }
+}
+
 export function renderWorkout() {
+  // Si no hay log activo, mostrar home
+  const hasCards = $$('#exerciseLog .exercise-card').length > 0;
+  if (!hasCards) showHome();
   updateWorkoutSummary();
 }
 
 export function checkWorkoutDraft() {
+  // Mostrar home por defecto, y si hay draft, el banner sale encima
+  const hasCards = $$('#exerciseLog .exercise-card').length > 0;
+  if (!hasCards) showHome();
   checkDraftBanner();
 }
 
@@ -213,21 +285,24 @@ export function newWorkout() {
   hideDraftBanner();
 }
 
+// =========================================================
+// Añadir ejercicio al log
+// =========================================================
 export function addExerciseRow(name = '', opts = {}) {
   const exercise = findExercise(name);
   if (!exercise && name) return;
 
   const prefill = opts.prefill ?? true;
-  const lastSets = exercise && prefill ? SB.lastPerformanceFor(exercise.name, state.db.workouts) : null;
+  const lastSets = exercise ? SB.lastPerformanceFor(exercise.name, state.db.workouts) : null;
+  const usePrefill = prefill && lastSets;
 
   const box = document.createElement('div');
   box.className = 'exercise-card';
   box.dataset.exercise = exercise ? exercise.name : '';
   box.dataset.type = exercise ? exercise.type : 'weight';
 
-  const setsHtml = lastSets
-    ? lastSets.map(s => setRowHtml(s, exercise?.type)).join('')
-    : setRowHtml({}, exercise?.type);
+  const initialSets = usePrefill ? lastSets : [{}];
+  const setsHtml = initialSets.map(s => setRowHtml(s, exercise?.type, lastSets)).join('');
 
   box.innerHTML = `
     <div class="panel-head">
@@ -240,6 +315,7 @@ export function addExerciseRow(name = '', opts = {}) {
              </option>`
           ).join('')}
         </select>
+        <input class="input exercise-notes" type="text" placeholder="Notas" value="" maxlength="80">
         <div class="ex-meta">
           ${exercise?.muscle_group ? `<span class="tag">${esc(exercise.muscle_group)}</span>` : ''}
           ${exercise?.type ? `<span class="tag tag-alt">${typeLabel(exercise.type)}</span>` : ''}
@@ -247,14 +323,24 @@ export function addExerciseRow(name = '', opts = {}) {
       </div>
       <button class="danger remove-ex" aria-label="Eliminar ejercicio">×</button>
     </div>
+    <div class="set-header">
+      <span>SET</span>
+      <span>ANTERIOR</span>
+      <span class="unit-col">${unitLabel().toUpperCase()}</span>
+      <span>REPS</span>
+      <span></span>
+    </div>
     <div class="sets">${setsHtml}</div>
-    <button class="secondary add-set">+ Serie</button>`;
+    <button class="secondary add-set">+ Agregar serie</button>`;
 
   $('#exerciseLog').appendChild(box);
 
   box.querySelector('.add-set').onclick = () => {
     const ex = findExercise(box.dataset.exercise);
-    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}, ex?.type));
+    const last = ex ? SB.lastPerformanceFor(ex.name, state.db.workouts) : null;
+    const idx = box.querySelectorAll('.set-row').length;
+    const lastSetForRow = last && last[idx] ? last[idx] : null;
+    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}, ex?.type, lastSetForRow));
     bindSetEvents(box);
     renumberSets(box);
     updateWorkoutSummary();
@@ -268,9 +354,12 @@ export function addExerciseRow(name = '', opts = {}) {
 
     const last = newEx ? SB.lastPerformanceFor(newEx.name, state.db.workouts) : null;
     const setsContainer = box.querySelector('.sets');
-    setsContainer.innerHTML = last
-      ? last.map(s => setRowHtml(s, newEx?.type)).join('')
-      : setRowHtml({}, newEx?.type);
+    const currentCount = setsContainer.querySelectorAll('.set-row').length || 1;
+    const newSets = [];
+    for (let i = 0; i < currentCount; i++) {
+      newSets.push(setRowHtml({}, newEx?.type, last ? last[i] : null));
+    }
+    setsContainer.innerHTML = newSets.join('');
 
     const meta = box.querySelector('.ex-meta');
     meta.innerHTML = `
@@ -288,6 +377,7 @@ export function addExerciseRow(name = '', opts = {}) {
 }
 
 export function loadWorkoutIntoLog(w) {
+  showLog();
   newWorkout();
   $('#workoutName').value = w.name + ' — ' + fmtDate(new Date());
   (w.ex || []).forEach(block => {
@@ -295,7 +385,9 @@ export function loadWorkoutIntoLog(w) {
     const card = [...$$('#exerciseLog .exercise-card')].pop();
     const ex = findExercise(block.name);
     const setsContainer = card.querySelector('.sets');
-    setsContainer.innerHTML = block.sets.map(s => setRowHtml(s, ex?.type)).join('');
+    setsContainer.innerHTML = block.sets.map(s => setRowHtml(s, ex?.type, null)).join('');
+    // Marcar todas como done al repetir
+    setsContainer.querySelectorAll('.set-row').forEach(r => r.classList.add('done'));
     bindSetEvents(card);
     renumberSets(card);
   });
@@ -312,62 +404,142 @@ function typeLabel(t) {
   }[t] || t;
 }
 
-function setRowHtml(s = {}, exerciseType = 'weight') {
+// =========================================================
+// Fila de serie
+// =========================================================
+function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
   const isCardio = exerciseType === 'cardio';
   const isTime   = exerciseType === 'time';
+  const unit = unitLabel();
 
   const reps = s.reps ?? '';
-  const weight = s.w != null && s.w !== '' ? kgToDisplay(s.w) : '';
-  const rpe = s.rpe ?? '';
+  const weight = s.w != null && s.w !== '' && s.w !== 0 ? kgToDisplay(s.w) : '';
   const durSec = isCardio && s.duration_sec ? Math.round(s.duration_sec / 60) : (s.duration_sec ?? '');
   const dist = s.distance_km ?? '';
-  const note = s.note ?? '';
-  const hasNote = !!note;
+
+  // Referencia "anterior" para esta fila
+  let prevText = '';
+  if (prevSet) {
+    if (isCardio) {
+      const m = prevSet.duration_sec ? Math.round(prevSet.duration_sec / 60) : 0;
+      prevText = `${m}min${prevSet.distance_km ? ` / ${prevSet.distance_km}km` : ''}`;
+    } else if (isTime) {
+      prevText = `${prevSet.duration_sec || 0}s`;
+    } else {
+      prevText = `${kgToDisplay(prevSet.w || 0)} ${unit} × ${prevSet.reps || 0}`;
+    }
+  }
+
+  // Placeholder = valor anterior (mismo set)
+  const phWeight = prevSet && !isCardio && !isTime && prevSet.w ? kgToDisplay(prevSet.w) : unit;
+  const phReps = prevSet && !isCardio ? (prevSet.reps || 'reps') : 'reps';
+  const phDur = prevSet && isTime ? (prevSet.duration_sec || 'seg') : 'seg';
+  const phMin = prevSet && isCardio ? (prevSet.duration_sec ? Math.round(prevSet.duration_sec/60) : 'min') : 'min';
+  const phKm = prevSet && isCardio && prevSet.distance_km ? prevSet.distance_km : 'km';
 
   if (isCardio) {
     return `
-      <div class="set-row cardio-row ${hasNote ? 'has-note' : ''}">
+      <div class="set-row cardio-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
         <span class="set-num"></span>
-        <input class="input duration-min" type="number" inputmode="numeric" enterkeyhint="next" placeholder="min" value="${durSec}">
-        <input class="input distance" type="number" step="0.01" inputmode="decimal" enterkeyhint="next" placeholder="km (opc.)" value="${dist}">
-        <input class="input rpe" type="number" step="0.5" inputmode="decimal" enterkeyhint="done" placeholder="RPE" value="${rpe}">
-        <button class="note-toggle" type="button" aria-label="Añadir nota" title="Nota">${hasNote ? '✎' : '+'}</button>
-        <button class="danger del-set" aria-label="Eliminar serie">×</button>
-        <input class="input set-note ${hasNote ? '' : 'hidden'}" type="text" enterkeyhint="done" placeholder="nota (sensaciones, clima...)" value="${esc(note)}" maxlength="40">
+        <span class="set-prev">${prevText || '—'}</span>
+        <input class="input duration-min" type="number" inputmode="numeric" placeholder="${phMin}" value="${durSec}">
+        <input class="input distance" type="number" step="0.01" inputmode="decimal" placeholder="${phKm}" value="${dist}">
+        <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
+      </div>`;
+  }
+
+  if (isTime) {
+    return `
+      <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
+        <span class="set-num"></span>
+        <span class="set-prev">${prevText || '—'}</span>
+        <input class="input duration" type="number" inputmode="numeric" placeholder="${phDur}" value="${durSec}">
+        <span class="reps-placeholder"></span>
+        <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
       </div>`;
   }
 
   return `
-    <div class="set-row ${hasNote ? 'has-note' : ''}">
+    <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
       <span class="set-num"></span>
-      ${isTime
-        ? `<input class="input duration" type="number" inputmode="numeric" enterkeyhint="next" placeholder="seg" value="${durSec}">`
-        : `<input class="input weight" type="number" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="${unitLabel()}" value="${weight}">`
-      }
-      <input class="input reps" type="number" inputmode="numeric" enterkeyhint="next" placeholder="reps" value="${reps}">
-      <input class="input rpe" type="number" step="0.5" inputmode="decimal" enterkeyhint="done" placeholder="RPE" value="${rpe}">
-      <button class="note-toggle" type="button" aria-label="Añadir nota" title="Nota">${hasNote ? '✎' : '+'}</button>
-      <button class="danger del-set" aria-label="Eliminar serie">×</button>
-      <input class="input set-note ${hasNote ? '' : 'hidden'}" type="text" enterkeyhint="done" placeholder="nota (fallo, drop set, ...)" value="${esc(note)}" maxlength="40">
+      <span class="set-prev">${prevText || '—'}</span>
+      <input class="input weight" type="number" step="0.5" inputmode="decimal" placeholder="${phWeight}" value="${weight}">
+      <input class="input reps" type="number" inputmode="numeric" placeholder="${phReps}" value="${reps}">
+      <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
     </div>`;
 }
 
+// =========================================================
+// Eventos de fila
+// =========================================================
 function bindSetEvents(box) {
-  box.querySelectorAll('.set-row .del-set').forEach(btn => {
-    btn.onclick = () => {
-      btn.closest('.set-row').remove();
-      renumberSets(box);
-      updateWorkoutSummary();
-    };
+  box.querySelectorAll('.set-row').forEach(row => {
+    const checkBtn = row.querySelector('.check-btn');
+    if (checkBtn && !checkBtn.dataset.bound) {
+      checkBtn.dataset.bound = '1';
+      checkBtn.onclick = () => {
+        if (row.classList.contains('done')) {
+          // Desmarcar
+          row.classList.remove('done');
+          checkBtn.textContent = '✓';
+          updateWorkoutSummary();
+          return;
+        }
+
+        // Validar: si no hay valores y no hay prevSet → deshabilitar
+        const type = box.dataset.type;
+        const weightInput = row.querySelector('.weight');
+        const repsInput = row.querySelector('.reps');
+        const durInput = row.querySelector('.duration');
+        const durMinInput = row.querySelector('.duration-min');
+        const distInput = row.querySelector('.distance');
+
+        const hasPrev = row.dataset.prev && row.dataset.prev !== '""' && row.dataset.prev !== '';
+        let prevObj = null;
+        try { prevObj = hasPrev ? JSON.parse(row.dataset.prev) : null; } catch {}
+
+        // Rellenar con prev si vacío
+        if (type === 'cardio') {
+          if (!durMinInput.value && prevObj?.duration_sec) durMinInput.value = Math.round(prevObj.duration_sec / 60);
+          if (!distInput.value && prevObj?.distance_km) distInput.value = prevObj.distance_km;
+          if (!durMinInput.value && !prevObj) return;
+        } else if (type === 'time') {
+          if (!durInput.value && prevObj?.duration_sec) durInput.value = prevObj.duration_sec;
+          if (!durInput.value && !prevObj) return;
+        } else {
+          if (!weightInput.value && prevObj?.w) weightInput.value = kgToDisplay(prevObj.w);
+          if (!repsInput.value && prevObj?.reps) repsInput.value = prevObj.reps;
+          if (!weightInput.value && !repsInput.value) return;
+        }
+
+        row.classList.add('done');
+        updateWorkoutSummary();
+      };
+    }
   });
-  box.querySelectorAll('.set-row .note-toggle').forEach(btn => {
-    btn.onclick = () => {
-      const row = btn.closest('.set-row');
-      const input = row.querySelector('.set-note');
-      const hidden = input.classList.toggle('hidden');
-      if (!hidden) input.focus();
-      btn.textContent = hidden ? '+' : '✎';
+
+  // Estado del check según inputs (deshabilitado visualmente si no hay nada)
+  box.querySelectorAll('.set-row').forEach(row => {
+    if (row.classList.contains('done')) return;
+    const checkBtn = row.querySelector('.check-btn');
+    if (!checkBtn) return;
+    const updateBtnState = () => {
+      const type = box.dataset.type;
+      const hasPrev = row.dataset.prev && row.dataset.prev !== '""' && row.dataset.prev !== '';
+      let anyValue = false;
+      if (type === 'cardio') {
+        anyValue = !!row.querySelector('.duration-min')?.value;
+      } else if (type === 'time') {
+        anyValue = !!row.querySelector('.duration')?.value;
+      } else {
+        anyValue = !!row.querySelector('.weight')?.value || !!row.querySelector('.reps')?.value;
+      }
+      checkBtn.disabled = !anyValue && !hasPrev;
     };
+    updateBtnState();
+    row.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', updateBtnState);
+    });
   });
 }
 
@@ -381,7 +553,7 @@ function updateWorkoutSummary() {
   let totalSets = 0, totalVol = 0, cardioMin = 0;
   $$('#exerciseLog .exercise-card').forEach(c => {
     const type = c.dataset.type;
-    const sets = c.querySelectorAll('.set-row');
+    const sets = c.querySelectorAll('.set-row.done');
     totalSets += sets.length;
     sets.forEach(r => {
       if (type === 'cardio') {
