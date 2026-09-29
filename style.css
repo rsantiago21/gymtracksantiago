@@ -1027,3 +1027,11 @@ select{
 .card-goal #cardGoalRing{display:grid;place-items:center;margin:4px 0}
 .card-goal .ring-svg{display:block}
 .cards-stats{margin-top:14px}
+
+/* DEBUG temporal */
+html{outline:2px solid red}
+body{outline:2px solid blue}
+.app{outline:2px solid green}
+main{outline:2px solid yellow}
+.bottom-nav{outline:2px solid orange}
+aside{outline:2px solid pink}
