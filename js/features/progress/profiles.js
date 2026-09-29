@@ -1,0 +1,132 @@
+// =========================================================
+// js/features/progress/profile.js
+// Modal de perfil (sexo, edad, altura, actividad, objetivo) + metas musculares.
+// =========================================================
+import { $ } from '../../core/utils.js';
+import { state } from '../../core/state.js';
+import { saveLocal } from '../../core/persistence.js';
+import { saveSettings } from '../../core/theme.js';
+import { USE_SUPABASE } from '../../../config.js';
+import * as SB from '../../../supabase-client.js';
+import { ACTIVITY_LABELS } from '../../core/body-metrics.js';
+
+const GOAL_OPTIONS = [
+  { key:'lose_fat',        label:'Perder grasa' },
+  { key:'maintain',        label:'Mantener' },
+  { key:'build_muscle',    label:'Hipertrofia' },
+  { key:'gain_strength',   label:'Fuerza' },
+  { key:'general_fitness', label:'Salud general' }
+];
+
+const DEFAULT_GOALS_BY_OBJ = {
+  lose_fat:        { chest:10, back:10, legs:10, shoulders:6, core:6, arms:4 },
+  maintain:        { chest:12, back:12, legs:12, shoulders:6, core:6, arms:4 },
+  build_muscle:    { chest:16, back:16, legs:16, shoulders:8, core:8, arms:6 },
+  gain_strength:   { chest:10, back:10, legs:10, shoulders:6, core:6, arms:4 },
+  general_fitness: { chest:10, back:10, legs:10, shoulders:6, core:6, arms:4 }
+};
+
+const MUSCLE_LABELS = {
+  chest:'Pecho', back:'Espalda', legs:'Piernas',
+  shoulders:'Hombros', core:'Core', arms:'Brazos'
+};
+
+let _onDataChanged = null;
+
+export function initProfile({ onDataChanged } = {}) {
+  _onDataChanged = onDataChanged || null;
+}
+
+export function openProfileModal() {
+  const p = state.db.userProfile || {};
+  const goals = state.settings.trainingGoals || {};
+
+  const modal = document.createElement('div');
+  modal.className = 'measure-modal';
+  modal.innerHTML = `
+    <div class="measure-modal-box">
+      <div class="panel-head">
+        <h2>Perfil</h2>
+        <button class="close" type="button" data-close>×</button>
+      </div>
+      <div class="form">
+        <label class="muted">Sexo</label>
+        <select id="pfSex" class="input">
+          <option value="">—</option>
+          <option value="m" ${p.sex === 'm' ? 'selected' : ''}>Masculino</option>
+          <option value="f" ${p.sex === 'f' ? 'selected' : ''}>Femenino</option>
+        </select>
+
+        <label class="muted">Fecha de nacimiento</label>
+        <input id="pfBirth" class="input" type="date" value="${p.birthdate || ''}">
+
+        <label class="muted">Altura (cm)</label>
+        <input id="pfHeight" class="input" type="number" step="0.1" inputmode="decimal" value="${p.height_cm ?? ''}">
+
+        <label class="muted">Nivel de actividad</label>
+        <select id="pfActivity" class="input">
+          <option value="">—</option>
+          ${Object.entries(ACTIVITY_LABELS).map(([k,v]) =>
+            `<option value="${k}" ${p.activity_level === k ? 'selected' : ''}>${v}</option>`
+          ).join('')}
+        </select>
+
+        <label class="muted">Objetivo principal</label>
+        <select id="pfGoal" class="input">
+          <option value="">—</option>
+          ${GOAL_OPTIONS.map(g =>
+            `<option value="${g.key}" ${p.goal === g.key ? 'selected' : ''}>${g.label}</option>`
+          ).join('')}
+        </select>
+
+        <div class="profile-section-title">Metas semanales por grupo (series)</div>
+        ${Object.keys(MUSCLE_LABELS).map(k => `
+          <label class="muted">${MUSCLE_LABELS[k]}</label>
+          <input class="input training-goal" data-group="${k}" type="number" min="0" step="1" value="${goals[k] ?? ''}">
+        `).join('')}
+
+        <button class="primary" id="pfSave" type="button">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.querySelector('[data-close]').onclick = () => modal.remove();
+  modal.onclick = e => { if (e.target === modal) modal.remove(); };
+
+  // Al cambiar el objetivo, sugerir metas por defecto
+  modal.querySelector('#pfGoal').onchange = e => {
+    const sug = DEFAULT_GOALS_BY_OBJ[e.target.value];
+    if (!sug) return;
+    modal.querySelectorAll('.training-goal').forEach(inp => {
+      inp.value = sug[inp.dataset.group] ?? '';
+    });
+  };
+
+  modal.querySelector('#pfSave').onclick = async () => {
+    const profile = {
+      sex: modal.querySelector('#pfSex').value || null,
+      birthdate: modal.querySelector('#pfBirth').value || null,
+      height_cm: +modal.querySelector('#pfHeight').value || null,
+      activity_level: modal.querySelector('#pfActivity').value || null,
+      goal: modal.querySelector('#pfGoal').value || null
+    };
+
+    const newGoals = {};
+    modal.querySelectorAll('.training-goal').forEach(inp => {
+      const v = +inp.value;
+      if (!isNaN(v) && v >= 0) newGoals[inp.dataset.group] = v;
+    });
+    state.settings.trainingGoals = newGoals;
+
+    try {
+      if (USE_SUPABASE) {
+        await SB.upsertUserProfile(profile);
+        await saveSettings();
+      } else {
+        state.db.userProfile = profile;
+        saveLocal();
+      }
+      modal.remove();
+      if (_onDataChanged) await _onDataChanged();
+    } catch (e) { alert('Error: ' + e.message); }
+  };
+}
