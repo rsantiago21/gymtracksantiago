@@ -42,7 +42,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
-  // Botón "Añadir ejercicio" del log
+  // Botón "Añadir ejercicio" del log — modal desde ARRIBA
   $('#addExercise').onclick = () => {
     modal(
       'Añadir ejercicio',
@@ -93,13 +93,14 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
         input.oninput = (e) => renderResults(e.target.value);
         input.onfocus = (e) => renderResults(e.target.value);
-        // Foco síncrono para que el teclado se abra en iOS
         input.focus();
       }
     );
+    // Clase especial para que el modal se muestre desde arriba (solo este)
+    $('#modal').classList.add('modal-top');
   };
 
-  // Cargar rutina (modal)
+  // Cargar rutina (modal normal)
   $('#loadRoutine').onclick = () => {
     if (!state.db.routines.length) return alert('No tienes rutinas guardadas.');
     modal(
@@ -188,6 +189,21 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     }
   };
 
+  // Descartar entrenamiento
+  $('#discardWorkout').onclick = () => {
+    const hasContent = $$('#exerciseLog .exercise-card').length > 0;
+    if (!hasContent && !getDraft()) {
+      // Nada que descartar, simplemente volver
+      showHome();
+      return;
+    }
+    if (!confirm('¿Descartar entrenamiento? Se perderán los datos sin guardar.')) return;
+    clearDraft();
+    $('#exerciseLog').innerHTML = '';
+    updateWorkoutSummary();
+    showHome();
+  };
+
   // Auto-save draft
   document.addEventListener('input', e => {
     if (e.target.closest('#exerciseLog')) updateWorkoutSummary();
@@ -261,14 +277,12 @@ function renderHome() {
 }
 
 export function renderWorkout() {
-  // Si no hay log activo, mostrar home
   const hasCards = $$('#exerciseLog .exercise-card').length > 0;
   if (!hasCards) showHome();
   updateWorkoutSummary();
 }
 
 export function checkWorkoutDraft() {
-  // Mostrar home por defecto, y si hay draft, el banner sale encima
   const hasCards = $$('#exerciseLog .exercise-card').length > 0;
   if (!hasCards) showHome();
   checkDraftBanner();
@@ -386,7 +400,6 @@ export function loadWorkoutIntoLog(w) {
     const ex = findExercise(block.name);
     const setsContainer = card.querySelector('.sets');
     setsContainer.innerHTML = block.sets.map(s => setRowHtml(s, ex?.type, null)).join('');
-    // Marcar todas como done al repetir
     setsContainer.querySelectorAll('.set-row').forEach(r => r.classList.add('done'));
     bindSetEvents(card);
     renumberSets(card);
@@ -417,7 +430,6 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
   const durSec = isCardio && s.duration_sec ? Math.round(s.duration_sec / 60) : (s.duration_sec ?? '');
   const dist = s.distance_km ?? '';
 
-  // Referencia "anterior" para esta fila
   let prevText = '';
   if (prevSet) {
     if (isCardio) {
@@ -430,7 +442,6 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
     }
   }
 
-  // Placeholder = valor anterior (mismo set)
   const phWeight = prevSet && !isCardio && !isTime && prevSet.w ? kgToDisplay(prevSet.w) : unit;
   const phReps = prevSet && !isCardio ? (prevSet.reps || 'reps') : 'reps';
   const phDur = prevSet && isTime ? (prevSet.duration_sec || 'seg') : 'seg';
@@ -454,7 +465,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
         <span class="set-num"></span>
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration" type="number" inputmode="numeric" placeholder="${phDur}" value="${durSec}">
-        <span class="reps-placeholder"></span>
+        <input class="input reps-hidden" type="hidden">
         <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
       </div>`;
   }
@@ -479,14 +490,12 @@ function bindSetEvents(box) {
       checkBtn.dataset.bound = '1';
       checkBtn.onclick = () => {
         if (row.classList.contains('done')) {
-          // Desmarcar
           row.classList.remove('done');
           checkBtn.textContent = '✓';
           updateWorkoutSummary();
           return;
         }
 
-        // Validar: si no hay valores y no hay prevSet → deshabilitar
         const type = box.dataset.type;
         const weightInput = row.querySelector('.weight');
         const repsInput = row.querySelector('.reps');
@@ -498,7 +507,6 @@ function bindSetEvents(box) {
         let prevObj = null;
         try { prevObj = hasPrev ? JSON.parse(row.dataset.prev) : null; } catch {}
 
-        // Rellenar con prev si vacío
         if (type === 'cardio') {
           if (!durMinInput.value && prevObj?.duration_sec) durMinInput.value = Math.round(prevObj.duration_sec / 60);
           if (!distInput.value && prevObj?.distance_km) distInput.value = prevObj.distance_km;
@@ -518,7 +526,7 @@ function bindSetEvents(box) {
     }
   });
 
-  // Estado del check según inputs (deshabilitado visualmente si no hay nada)
+  // Estado del botón check según inputs
   box.querySelectorAll('.set-row').forEach(row => {
     if (row.classList.contains('done')) return;
     const checkBtn = row.querySelector('.check-btn');
