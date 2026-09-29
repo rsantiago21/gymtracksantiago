@@ -1,72 +1,108 @@
 // =========================================================
 // js/charts/line.js
 // Gráfica de línea SVG (sin dependencias externas).
+// Estilo: valores sobre los puntos, fechas abajo, sin grid ni eje Y.
 // =========================================================
 import { state } from '../core/state.js';
 
 export function drawLineChart(points, opts = {}) {
-  const W = 800, H = opts.height || 220;
-  const padL = 44, padR = 16, padT = 20, padB = 36;
-  const color = opts.color || state.settings.accent;
-  const unit = opts.unit || '';
-  const target = opts.target;
+  if (!points || points.length < 2) return '';
 
-  if (points.length < 2) return '';
+  const W = 800;
+  const H = opts.height || 280;
+  const padL = 16;
+  const padR = 16;
+  const padT = 32;
+  const padB = 34;
+  const color = opts.color || state.settings.accent;
+  const target = opts.target;
+  const valueFormat = opts.valueFormat || (v => String(Math.round(v)));
+  const xFormat = opts.xFormat || (d => {
+    const date = new Date(d);
+    return `${date.getDate()}/${date.getMonth() + 1}`;
+  });
 
   const xs = points.map(p => new Date(p.x).getTime());
   const ys = points.map(p => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const rawMinY = Math.min(...ys, target != null ? target : Infinity);
   const rawMaxY = Math.max(...ys, target != null ? target : -Infinity);
-  const spanY = Math.max(1, rawMaxY - rawMinY);
-  const minY = rawMinY - spanY * 0.1;
-  const maxY = rawMaxY + spanY * 0.1;
+  const spanY = Math.max(0.001, rawMaxY - rawMinY);
+  const minY = rawMinY - spanY * 0.15;
+  const maxY = rawMaxY + spanY * 0.15;
 
-  const xScale = t => padL + ((t - minX) / Math.max(1, maxX - minX)) * (W - padL - padR);
-  const yScale = v => padT + (1 - (v - minY) / (maxY - minY)) * (H - padT - padB);
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
 
-  const gridLines = 4;
-  let grid = '';
-  for (let i = 0; i <= gridLines; i++) {
-    const v = minY + (maxY - minY) * (i / gridLines);
-    const y = yScale(v);
-    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`;
-    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="currentColor" fill-opacity="0.5" font-size="11">${Math.round(v)}</text>`;
-  }
+  const xScale = t => padL + ((t - minX) / Math.max(1, maxX - minX)) * innerW;
+  const yScale = v => padT + (1 - (v - minY) / (maxY - minY)) * innerH;
 
+  // ---------- Línea ----------
   const path = points.map((p, i) =>
-    `${i === 0 ? 'M' : 'L'} ${xScale(xs[i])} ${yScale(p.y)}`
+    `${i === 0 ? 'M' : 'L'} ${xScale(xs[i]).toFixed(1)} ${yScale(p.y).toFixed(1)}`
   ).join(' ');
 
-  const area = `${path} L ${xScale(xs[xs.length-1])} ${yScale(minY)} L ${xScale(xs[0])} ${yScale(minY)} Z`;
+  // ---------- Puntos ----------
+  const dots = points.map((p, i) =>
+    `<circle cx="${xScale(xs[i]).toFixed(1)}" cy="${yScale(p.y).toFixed(1)}" r="5"
+      fill="${color}" stroke="${color}" stroke-width="2"/>`
+  ).join('');
 
-  const maxIdx = ys.indexOf(rawMaxY);
-  const dots = points.map((p, i) => {
-    const isMax = i === maxIdx;
-    return `<circle cx="${xScale(xs[i])}" cy="${yScale(p.y)}" r="${isMax ? 5 : 3.5}"
-      fill="${isMax ? color : 'var(--panel2)'}" stroke="${color}" stroke-width="2"/>`;
+  // ---------- Línea objetivo ----------
+  let targetLine = '';
+  if (target != null) {
+    const yT = yScale(target);
+    targetLine = `
+      <line x1="${padL}" y1="${yT.toFixed(1)}" x2="${W - padR}" y2="${yT.toFixed(1)}"
+        stroke="${color}" stroke-width="1.5" stroke-dasharray="6 6" stroke-opacity="0.5"/>`;
+  }
+
+  // ---------- Valores sobre puntos (opción D) ----------
+  const minDistPx = 40;
+  const showValue = [];
+  points.forEach((p, i) => {
+    if (points.length === 1) { showValue.push(true); return; }
+    if (i === 0 || i === points.length - 1) { showValue.push(true); return; }
+    const prevShown = showValue.lastIndexOf(true);
+    if (prevShown === -1) { showValue.push(true); return; }
+    const dx = xScale(xs[i]) - xScale(xs[prevShown]);
+    showValue.push(dx >= minDistPx);
+  });
+
+  const valueLabels = points.map((p, i) => {
+    if (!showValue[i]) return '';
+    const x = xScale(xs[i]);
+    const y = yScale(p.y) - 12;
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
+      text-anchor="middle" fill="currentColor" font-size="12" font-weight="600">${valueFormat(p.y)}</text>`;
   }).join('');
 
-  const targetLine = target != null
-    ? `<line x1="${padL}" y1="${yScale(target)}" x2="${W - padR}" y2="${yScale(target)}"
-        stroke="#7cc4ff" stroke-width="1.5" stroke-dasharray="6 6"/>
-       <text x="${W - padR}" y="${yScale(target) - 6}" text-anchor="end" fill="#7cc4ff" font-size="11">objetivo ${target}${unit}</text>`
-    : '';
+  // ---------- Fechas abajo ----------
+  const nPoints = points.length;
+  const xLabelCount = nPoints <= 7 ? nPoints : Math.min(7, nPoints);
+  const step = (nPoints - 1) / Math.max(1, xLabelCount - 1);
+  const xLabelIdx = new Set();
+  for (let i = 0; i < xLabelCount; i++) {
+    xLabelIdx.add(Math.round(i * step));
+  }
+  xLabelIdx.add(0);
+  xLabelIdx.add(nPoints - 1);
 
-  const gradId = 'grad-' + color.replace('#','');
+  const xLabels = [...xLabelIdx].sort((a, b) => a - b).map(i => {
+    const x = xScale(xs[i]);
+    const y = H - 12;
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"
+      text-anchor="middle" fill="currentColor" fill-opacity="0.6" font-size="11">${xFormat(points[i].x)}</text>`;
+  }).join('');
 
   return `
-    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="color:var(--text)">
-      <defs>
-        <linearGradient id="${gradId}" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stop-color="${color}" stop-opacity="0.25"/>
-          <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      ${grid}
+    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"
+         xmlns="http://www.w3.org/2000/svg" style="color:var(--text);width:100%;height:auto;display:block">
       ${targetLine}
-      <path d="${area}" fill="url(#${gradId})"/>
-      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5"
+            stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
+      ${valueLabels}
+      ${xLabels}
     </svg>`;
 }
