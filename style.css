@@ -1059,15 +1059,38 @@ select{
 .app, main {
   height: var(--app-height, 100dvh);
 }
-#debugOverlay{
-  position:fixed;top:0;left:0;right:0;
-  background:#000;color:#0f0;
-  font-family:monospace;font-size:11px;
-  padding:6px;z-index:9999;
-  pointer-events:none;
-  white-space:pre-line;
-  line-height:1.4;
-}
+// DEBUG temporal — versión compacta
+(function debugHeights(){
+  let el = document.getElementById('debugOverlay');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'debugOverlay';
+    document.body.appendChild(el);
+  }
+  function update(){
+    const vv = window.visualViewport;
+    const nav = document.querySelector('.bottom-nav');
+    const main = document.querySelector('main');
+    const app = document.querySelector('.app');
+    const navRect = nav?.getBoundingClientRect();
+    const isStandalone = window.navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches;
+
+    el.textContent =
+      `std:${isStandalone?'Y':'N'} scrH:${screen.height} scrA:${screen.availHeight} ` +
+      `inH:${window.innerHeight} outH:${window.outerHeight} ` +
+      `docH:${document.documentElement.clientHeight} ` +
+      `vvH:${vv?.height|0} vvT:${vv?.offsetTop|0} ` +
+      `appH:${app?.getBoundingClientRect().height|0} ` +
+      `mainH:${main?.getBoundingClientRect().height|0} ` +
+      `navT:${navRect?.top|0} navB:${navRect?.bottom|0} navH:${navRect?.height|0}`;
+  }
+  update();
+  setInterval(update, 500);
+  window.visualViewport?.addEventListener('resize', update);
+  window.visualViewport?.addEventListener('scroll', update);
+  window.addEventListener('resize', update);
+})();
    @media all and (display-mode: standalone) {
   html, body, .app, main {
     height: 100vh !important;
