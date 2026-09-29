@@ -1,11 +1,13 @@
 // =========================================================
 // js/features/progress/index.js
-// Progreso: peso corporal + progreso por ejercicio.
+// Progreso: peso corporal + medidas + progreso por ejercicio.
 // =========================================================
 import { $, $$, esc, fmtDate, kgToDisplay, unitLabel } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { drawLineChart } from '../../charts/line.js';
 import { renderBodyweightCard } from './bodyweight.js';
+import { initMeasurements, renderMeasurementsCard } from './measurements.js';
+import { initProfile, openProfileModal } from './profile.js';
 
 let _onDataChanged = null;
 let _onRepeatWorkout = null;
@@ -17,10 +19,16 @@ function findExercise(name) {
 export function initProgress({ onDataChanged, onRepeatWorkout } = {}) {
   _onDataChanged = onDataChanged || null;
   _onRepeatWorkout = onRepeatWorkout || null;
+
+  initMeasurements({ onDataChanged });
+  initProfile({ onDataChanged });
+
+  $('#openProfile').onclick = () => openProfileModal();
 }
 
 export function renderProgress() {
   renderBodyweightCard(_onDataChanged);
+  renderMeasurementsCard();
   renderProgressExercise();
 }
 
