@@ -92,19 +92,19 @@ export function renderSilhouette(container, options = {}) {
   }
 
   // Click en zonas (solo en picker)
-  if (mode === 'picker' && onZoneTap) {
-    svg.querySelectorAll('.sil-piece[data-zone]').forEach(el => {
-      el.style.pointerEvents = 'auto';
-      el.onclick = (ev) => {
-        ev.stopPropagation();
-        onZoneTap(el.dataset.zone);
-      };
-    });
-  } else {
-    svg.querySelectorAll('.sil-piece').forEach(el => {
-      el.style.pointerEvents = 'none';
-    });
-  }
+ if (onZoneTap) {
+  svg.querySelectorAll('.sil-piece[data-zone]').forEach(el => {
+    el.style.pointerEvents = 'auto';
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      onZoneTap(el.dataset.zone);
+    };
+  });
+} else {
+  svg.querySelectorAll('.sil-piece').forEach(el => {
+    el.style.pointerEvents = 'none';
+  });
+}
 
   // Botón de girar
   let toggleBtn = container.querySelector('.sil-toggle');
