@@ -124,26 +124,38 @@
 <!-- ===== Entrenamiento (home + log) ===== -->
 <section id="workout" class="page">
   <!-- HOME -->
-  <div id="workoutHome">
-    <div id="homeFocus" class="home-focus"></div>
-    <div class="home-cards">
-      <button class="home-card" id="homeHistory">
-        <div class="hc-ico">◷</div>
-        <div class="hc-title">Historial</div>
-        <div class="hc-sub">Ver entrenamientos previos</div>
-      </button>
-      <button class="home-card" id="homeRegister">
-        <div class="hc-ico">＋</div>
-        <div class="hc-title">Registrar entrenamiento</div>
-        <div class="hc-sub">Empezar desde cero</div>
-      </button>
-      <button class="home-card" id="homeLoad">
-        <div class="hc-ico">▦</div>
-        <div class="hc-title">Cargar rutina</div>
-        <div class="hc-sub">Usar una rutina guardada</div>
-      </button>
-    </div>
+ <div id="workoutHome">
+  <div id="homeFocus" class="home-focus"></div>
+
+  <div class="panel sil-panel sil-panel-workout">
+    <div id="workoutHomeSilhouette" class="sil-container"></div>
   </div>
+
+  <div class="home-icons">
+    <button class="home-icon-btn" id="homeHistory" aria-label="Historial">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+    </button>
+    <button class="home-icon-btn" id="homeRegister" aria-label="Registrar entrenamiento">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </button>
+    <button class="home-icon-btn" id="homeLoad" aria-label="Cargar rutina">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="8" y1="6" x2="21" y2="6"/>
+        <line x1="8" y1="12" x2="21" y2="12"/>
+        <line x1="8" y1="18" x2="21" y2="18"/>
+        <line x1="3" y1="6" x2="3.01" y2="6"/>
+        <line x1="3" y1="12" x2="3.01" y2="12"/>
+        <line x1="3" y1="18" x2="3.01" y2="18"/>
+      </svg>
+    </button>
+  </div>
+</div>
 
   <!-- LOG -->
   <div id="workoutLog" class="hidden">
