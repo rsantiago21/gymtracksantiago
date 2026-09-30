@@ -1316,3 +1316,92 @@ select{
 .home-icon-btn svg {
   display: block;
 }
+/* =========================================
+   Muscle picker (silueta interactiva en el log)
+   ========================================= */
+.muscle-picker {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+  animation: fade .18s ease;
+}
+.muscle-picker.hidden { display: none; }
+
+.muscle-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.muscle-picker-head h3 {
+  font-size: 15px;
+  margin: 0 0 2px;
+}
+.muscle-picker-head p {
+  margin: 0;
+  font-size: 12px;
+}
+.muscle-picker .sil-container {
+  max-width: 280px;
+}
+
+/* Lista de ejercicios en el sheet */
+.muscle-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.muscle-ex-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  width: 100%;
+  min-height: 54px;
+  transition: border-color .15s;
+}
+.muscle-ex-item:hover {
+  border-color: var(--accent);
+}
+.muscle-ex-item:active {
+  transform: scale(.98);
+}
+.muscle-ex-info {
+  flex: 1;
+  min-width: 0;
+}
+.muscle-ex-name {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+.muscle-ex-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.muscle-ex-action {
+  font-size: 20px;
+  color: var(--accent);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.muscle-sheet-group-title {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+  margin: 14px 0 8px;
+}
+.muscle-sheet-group-title:first-child { margin-top: 0; }
