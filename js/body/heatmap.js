@@ -2,7 +2,7 @@
 // js/features/body/heatmap.js
 // Heatmap muscular basado en anatomía teórica × volumen real.
 // =========================================================
-import { lastNDays, inRange } from '../../core/utils.js';
+import { lastNDays, inRange } from '../core/utils.js';
 import { LEGACY_GROUP_TO_ZONES } from './muscle-map.js';
 
 export function computeHeat(workouts, anatomy, exercises, { days = 7 } = {}) {
