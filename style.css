@@ -1277,3 +1277,42 @@ select{
   --sil-idle: #2a2a2a;
   --sil-base: #1a1a1a;
 }
+
+/* =========================================
+   Silueta en Entrenar
+   ========================================= */
+.sil-panel-workout {
+  margin-top: 14px;
+  margin-bottom: 14px;
+}
+
+.home-icons {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.home-icon-btn {
+  flex: 1;
+  max-width: 100px;
+  aspect-ratio: 1;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-color .15s, color .15s, transform .1s;
+}
+.home-icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.home-icon-btn:active {
+  transform: scale(.96);
+}
+.home-icon-btn svg {
+  display: block;
+}
