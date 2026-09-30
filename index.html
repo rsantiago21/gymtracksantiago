@@ -192,119 +192,82 @@
 </div>
 </section>
 
+
 <!-- ===== Progreso ===== -->
 <section id="progress" class="page">
-  <div class="panel" style="margin-bottom:18px">
-    <div class="panel-head">
-      <div><h2>⚖ Peso corporal</h2><p class="muted">Registra tu peso y objetivo</p></div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <div class="bw-last">
-          <b id="bwLast">—</b>
-          <small id="bwDate" class="muted">Sin registros</small>
-        </div>
-        <button class="icon-btn" id="openProfile" title="Perfil">👤</button>
-      </div>
-    </div>
-
-    <div class="bw-inputs">
-      <div class="bw-group">
-        <label class="muted">Nuevo registro</label>
-        <input id="bwInput" class="input" type="number" step="0.1" inputmode="decimal" placeholder="kg">
-        <input id="bwFatInput" class="input" type="number" step="0.1" inputmode="decimal" placeholder="% grasa (opcional)">
-        <input id="bwDateInput" class="input" type="date">
-        <button class="primary" id="bwSave">Registrar</button>
-      </div>
-
-      <div class="bw-group">
-        <label class="muted">Objetivo</label>
-        <input id="goalWeight" class="input" type="number" step="0.1" inputmode="decimal" placeholder="kg objetivo">
-        <input id="goalFat" class="input" type="number" step="0.1" inputmode="decimal" placeholder="% grasa objetivo">
-        <button class="secondary" id="goalSave">Guardar objetivo</button>
-      </div>
-    </div>
-
-               <div class="metrics-grid">
-      <div class="metric">
-        <span>IMC</span>
-        <b id="metricBMI">—</b>
-        <small class="metric-hint">Índice de masa corporal</small>
-      </div>
-      <div class="metric">
-        <span>TMI</span>
-        <b id="metricTMI">—</b>
-        <small class="metric-hint">Índice de masa triponderal</small>
-      </div>
-      <div class="metric">
-        <span>TMB</span>
-        <b id="metricBMR">—</b>
-        <small class="metric-hint">kcal en reposo (Mifflin)</small>
-      </div>
-      <div class="metric">
-        <span>TDEE</span>
-        <b id="metricTDEE">—</b>
-        <small class="metric-hint">kcal con actividad</small>
-      </div>
-      <div class="metric">
-        <span>% grasa (US Navy)</span>
-        <b id="metricBF">—</b>
-      </div>
-      <div class="metric">
-        <span>Riesgo cintura</span>
-        <b id="metricWaistRisk" class="metric-risk">—</b>
-      </div>
-    </div>
-
-    <div id="bwChart" class="chart-wrap"></div>
-
-    <div class="panel-head" style="margin-top:18px">
-      <h2 style="font-size:15px">Historial reciente</h2>
-    </div>
-    <div id="bwList"></div>
+  <div class="progress-head">
+    <button class="profile-btn" id="openProfile">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      <span>Perfil</span>
+    </button>
   </div>
 
-  <div class="panel" style="margin-bottom:18px">
-    <div class="panel-head">
-      <h2>📐 Medidas corporales</h2>
-      <p class="muted">Toca un punto de la silueta para registrar</p>
-    </div>
-    <div class="measurements-wrap">
-      <div class="body-container">
-        <svg id="bodySvg" viewBox="0 0 200 500" xmlns="http://www.w3.org/2000/svg" class="body-svg"></svg>
-      </div>
-      <div class="measurements-right">
-        <div class="panel-head" style="margin-bottom:8px">
-          <h2 style="font-size:15px">Evolución</h2>
-          <select id="measureSelect" class="input" style="max-width:200px"></select>
-        </div>
-        <div id="measurementsChart" class="chart-wrap"></div>
-      </div>
-    </div>
-    <div class="panel-head" style="margin-top:18px">
-      <h2 style="font-size:15px">Registros recientes</h2>
-    </div>
-    <div id="measurementsList"></div>
+  <div class="panel sil-panel">
+    <div id="progressSilhouette" class="sil-container"></div>
   </div>
 
-  <div class="panel">
-    <div class="panel-head">
-      <div><h2>📈 Progreso por ejercicio</h2></div>
-      <select id="progressExercise" class="input" style="max-width:260px"></select>
-    </div>
-
-    <div class="progress-stats" id="progressStats"></div>
-
-    <div class="toggle-group">
-      <button class="toggle active" data-mode="1rm">1RM estimado</button>
-      <button class="toggle" data-mode="volume">Volumen</button>
-    </div>
-
-    <div id="progressChart" class="chart-wrap"></div>
-
-    <div class="panel-head" style="margin-top:18px">
-      <h2 style="font-size:15px">Últimas sesiones</h2>
-    </div>
-    <div id="progressList"></div>
+  <div class="progress-actions">
+    <button class="ghost-btn" id="openAddWeight">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      <span>Añadir peso</span>
+    </button>
+    <button class="ghost-btn" id="openGoalWeight">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <circle cx="12" cy="12" r="6"/>
+        <circle cx="12" cy="12" r="2"/>
+      </svg>
+      <span>Peso meta</span>
+    </button>
   </div>
+
+  <div class="metrics-grid">
+    <div class="metric">
+      <span>IMC</span>
+      <b id="metricBMI">—</b>
+      <small class="metric-hint">Índice de masa corporal</small>
+    </div>
+    <div class="metric">
+      <span>TMI</span>
+      <b id="metricTMI">—</b>
+      <small class="metric-hint">Índice de masa triponderal</small>
+    </div>
+    <div class="metric">
+      <span>TMB</span>
+      <b id="metricBMR">—</b>
+      <small class="metric-hint">kcal en reposo (Mifflin)</small>
+    </div>
+    <div class="metric">
+      <span>TDEE</span>
+      <b id="metricTDEE">—</b>
+      <small class="metric-hint">kcal con actividad</small>
+    </div>
+    <div class="metric">
+      <span>% grasa (US Navy)</span>
+      <b id="metricBF">—</b>
+    </div>
+    <div class="metric">
+      <span>Riesgo cintura</span>
+      <b id="metricWaistRisk" class="metric-risk">—</b>
+    </div>
+  </div>
+
+  <div id="bwChart" class="chart-wrap"></div>
+
+  <div class="panel-head" style="margin-top:18px">
+    <h2 style="font-size:15px">Historial de peso</h2>
+    <div class="bw-last">
+      <b id="bwLast">—</b>
+      <small id="bwDate" class="muted">Sin registros</small>
+    </div>
+  </div>
+  <div id="bwList" class="scroll-list"></div>
 </section>
 
 <!-- ===== Rutinas ===== -->
