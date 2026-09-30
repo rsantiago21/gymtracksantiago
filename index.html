@@ -159,23 +159,37 @@
 
   <!-- LOG -->
   <div id="workoutLog" class="hidden">
-    <div class="panel">
-      <div class="panel-head">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Registrar entrenamiento</h2>
+        <p class="muted" id="workoutSummary">0 ejercicios · 0 series</p>
+      </div>
+      <input id="workoutName" class="input" value="Entrenamiento" placeholder="Nombre">
+    </div>
+
+    <!-- Silueta interactiva (oculta por defecto) -->
+    <div id="musclePicker" class="muscle-picker hidden">
+      <div class="muscle-picker-head">
         <div>
-          <h2>Registrar entrenamiento</h2>
-          <p class="muted" id="workoutSummary">0 ejercicios · 0 series</p>
+          <h3>Elige por músculo</h3>
+          <p class="muted">Toca una zona para ver ejercicios</p>
         </div>
-        <input id="workoutName" class="input" value="Entrenamiento" placeholder="Nombre">
+        <button class="close" id="closeMusclePicker" type="button">×</button>
       </div>
-      <div id="exerciseLog"></div>
-      <div class="actions">
-        <button class="secondary" id="addExercise">+ Añadir ejercicio</button>
-        <button class="secondary" id="loadRoutine">Cargar rutina</button>
-        <button class="danger" id="discardWorkout">Descartar</button>
-        <button class="primary" id="finalizeWorkout">Finalizar entrenamiento</button>
-      </div>
+      <div id="workoutLogSilhouette" class="sil-container"></div>
+    </div>
+
+    <div id="exerciseLog"></div>
+    <div class="actions">
+      <button class="secondary" id="toggleMusclePicker">Por músculo</button>
+      <button class="secondary" id="addExercise">Buscar ejercicio</button>
+      <button class="secondary" id="loadRoutine">Cargar rutina</button>
+      <button class="danger" id="discardWorkout">Descartar</button>
+      <button class="primary" id="finalizeWorkout">Finalizar entrenamiento</button>
     </div>
   </div>
+</div>
 </section>
 
 <!-- ===== Progreso ===== -->
@@ -416,7 +430,17 @@
     </div>
   </div>
 </div>
-
+<!-- ===== Sheet selector de ejercicios por zona ===== -->
+<div id="muscleSheet" class="sheet hidden">
+  <div class="sheet-overlay" data-close-muscle-sheet></div>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h2 id="muscleSheetTitle">Ejercicios</h2>
+      <button class="close" data-close-muscle-sheet>×</button>
+    </div>
+    <div class="sheet-body" id="muscleSheetBody"></div>
+  </div>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
