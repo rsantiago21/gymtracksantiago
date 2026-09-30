@@ -6,7 +6,7 @@ import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBe
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
 import { renderSilhouette } from '../body/silhouette.js';
-import { computeHeat, computeHeatFallback } from '../body/heatmap.js';
+import { computeHeat } from '../body/heatmap.js';
 
 const RADAR_LABELS = {
   chest:'Pecho', back:'Espalda', legs:'Piernas',
@@ -32,9 +32,12 @@ function renderDashboardSilhouette() {
   const container = document.getElementById('dashboardSilhouette');
   if (!container) return;
 
-  const heat = state.db.exerciseZones?.length
-    ? computeHeat(state.db.workouts, state.db.exerciseZones, { days: 7 })
-    : computeHeatFallback(state.db.workouts, state.db.exercises, { days: 7 });
+  const heat = computeHeat(
+    state.db.workouts,
+    state.db.exerciseAnatomy,
+    state.db.exercises,
+    { days: 7 }
+  );
 
   renderSilhouette(container, {
     view: dashSilhouetteView,
