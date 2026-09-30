@@ -33,6 +33,7 @@ export function initExercises({ onDataChanged } = {}) {
 export function renderExercises() {
   $('#exerciseList').innerHTML = state.db.exercises.map((e,i) => {
     const anatomyCount = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id === e.id).length;
+    const isGlobal = e.user_id === null || e.user_id === undefined;
     return `
     <div class="exercise-tile">
       <div class="tile-head">
@@ -41,12 +42,15 @@ export function renderExercises() {
           ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
           ${e.type ? `<span class="tag tag-alt">${typeLabel(e.type)}</span>` : ''}
           ${anatomyCount ? `<span class="tag">${anatomyCount} zona${anatomyCount > 1 ? 's' : ''}</span>` : ''}
+          ${isGlobal ? `<span class="tag tag-global">Global</span>` : ''}
         </div>
       </div>
       ${e.notes ? `<div class="tile-notes">${esc(e.notes)}</div>` : ''}
       <div class="tile-actions">
-        <button class="secondary" data-edit-ex="${i}">Editar</button>
-        <button class="danger" data-del-ex="${i}">Eliminar</button>
+        <button class="secondary" data-edit-ex="${i}">${isGlobal ? 'Duplicar y editar' : 'Editar'}</button>
+        ${isGlobal
+          ? `<button class="secondary" disabled title="Los ejercicios globales no se pueden eliminar">Global</button>`
+          : `<button class="danger" data-del-ex="${i}">Eliminar</button>`}
       </div>
     </div>
   `}).join('') || '<div class="empty">No hay ejercicios.</div>';
@@ -91,6 +95,7 @@ function typeLabel(t) {
 // =========================================================
 export function openExerciseModal(existing = null, index = -1) {
   const isEdit = !!existing;
+  const isGlobal = isEdit && (existing.user_id === null || existing.user_id === undefined);
   const exId = existing?.id;
 
   const currentRadar = existing?.radar_group == null
@@ -99,7 +104,6 @@ export function openExerciseModal(existing = null, index = -1) {
 
   const meta = exId ? (state.db.exerciseMeta || []).find(m => m.exercise_id === exId) : null;
 
-  // Anatomía actual
   const currentAnatomy = {};
   if (exId) {
     (state.db.exerciseAnatomy || [])
@@ -107,8 +111,12 @@ export function openExerciseModal(existing = null, index = -1) {
       .forEach(a => { currentAnatomy[a.zone_id] = { pct: a.estimate_percent, role: a.role }; });
   }
 
+  const btnLabel = isGlobal
+    ? 'Duplicar y editar'
+    : (isEdit ? 'Guardar cambios' : 'Crear ejercicio');
+
   modal(
-    isEdit ? 'Editar ejercicio' : 'Nuevo ejercicio',
+    isEdit ? (isGlobal ? 'Duplicar ejercicio global' : 'Editar ejercicio') : 'Nuevo ejercicio',
     `<div class="form">
        <label class="muted">Nombre</label>
        <input id="exName" class="input" placeholder="Ej. Press banca" value="${esc(existing?.name || '')}">
@@ -150,14 +158,13 @@ export function openExerciseModal(existing = null, index = -1) {
        <label class="muted">Notas (opcional)</label>
        <input id="exNotes" class="input" placeholder="Técnica, tempo, etc." value="${esc(existing?.notes || '')}">
 
-       <button class="primary" id="ok">${isEdit ? 'Guardar cambios' : 'Crear ejercicio'}</button>
+       <button class="primary" id="ok">${btnLabel}</button>
      </div>`,
     () => {
       const muscleInput = $('#exMuscle');
       const anatomySection = $('#anatomySection');
       const anatomyRows = $('#anatomyRows');
 
-      // Renderiza una fila de anatomía
       function renderAnatomyRow(zoneId = '', pct = 100, role = 'primary') {
         const row = document.createElement('div');
         row.className = 'anatomy-row';
@@ -171,7 +178,6 @@ export function openExerciseModal(existing = null, index = -1) {
           <button type="button" class="danger anatomy-remove">×</button>`;
         anatomyRows.appendChild(row);
 
-        // Poblar el select de zonas
         const zoneSel = row.querySelector('.anatomy-zone');
         const availableZones = zonesForCurrentMuscle();
         if (availableZones.length) {
@@ -179,7 +185,6 @@ export function openExerciseModal(existing = null, index = -1) {
             `<option value="${z}" ${z === zoneId ? 'selected' : ''}>${ZONES[z]?.label || z}</option>`
           ).join('');
         } else {
-          // Sin grupo muscular elegido → todas las zonas
           zoneSel.innerHTML = Object.keys(ZONES).map(z =>
             `<option value="${z}" ${z === zoneId ? 'selected' : ''}>${ZONES[z].label}</option>`
           ).join('');
@@ -194,7 +199,6 @@ export function openExerciseModal(existing = null, index = -1) {
         return LEGACY_GROUP_TO_ZONES[mg] || [];
       }
 
-      // Actualiza las opciones de todos los selects de zona según el muscle_group
       function refreshAllZoneOptions() {
         const available = zonesForCurrentMuscle();
         if (!available.length) return;
@@ -207,7 +211,6 @@ export function openExerciseModal(existing = null, index = -1) {
         });
       }
 
-      // Al cambiar el muscle_group
       muscleInput.oninput = () => {
         const mg = muscleInput.value.trim();
         const zones = LEGACY_GROUP_TO_ZONES[mg];
@@ -219,28 +222,24 @@ export function openExerciseModal(existing = null, index = -1) {
         }
       };
 
-      // Al pulsar "+ Zona"
       $('#addAnatomyRow').onclick = () => {
         const available = zonesForCurrentMuscle();
         const defaultZone = available[0] || '';
         renderAnatomyRow(defaultZone, 100, 'primary');
       };
 
-      // Cargar anatomía actual si existe
       if (exId && Object.keys(currentAnatomy).length) {
         anatomySection.classList.remove('hidden');
         Object.entries(currentAnatomy).forEach(([zone, data]) => {
           renderAnatomyRow(zone, data.pct, data.role);
         });
       } else {
-        // Al abrir el modal, si ya hay un muscle_group, mostrar la sección
         const mg = muscleInput.value.trim();
         if (LEGACY_GROUP_TO_ZONES[mg]?.length) {
           anatomySection.classList.remove('hidden');
         }
       }
 
-      // Guardar
       $('#ok').onclick = async () => {
         const radarVal = $('#exRadar').value;
         const payload = {
@@ -252,7 +251,6 @@ export function openExerciseModal(existing = null, index = -1) {
         };
         if (!payload.name) return;
 
-        // Recolectar anatomía
         const anatomyRowsData = [];
         anatomyRows.querySelectorAll('.anatomy-row').forEach(row => {
           const zone = row.querySelector('.anatomy-zone').value;
@@ -276,7 +274,11 @@ export function openExerciseModal(existing = null, index = -1) {
 
         try {
           if (USE_SUPABASE) {
-            if (isEdit) {
+            if (isGlobal) {
+              const created = await SB.cloneExerciseFromGlobal(existing.id, payload);
+              await SB.setExerciseAnatomy(created.id, anatomyRowsData);
+              await SB.setExerciseMeta(created.id, metaData);
+            } else if (isEdit) {
               await SB.updateExercise(existing.id, payload);
               await SB.setExerciseAnatomy(existing.id, anatomyRowsData);
               await SB.setExerciseMeta(existing.id, metaData);
@@ -287,13 +289,17 @@ export function openExerciseModal(existing = null, index = -1) {
             }
           } else {
             let id;
-            if (isEdit) {
+            if (isGlobal) {
+              // Duplicar en local
+              id = Date.now();
+              state.db.exercises.push({ id, user_id: 'local', ...payload });
+            } else if (isEdit) {
               Object.assign(state.db.exercises[index], payload);
               id = existing.id;
             } else {
               if (state.db.exercises.some(e => e.name.toLowerCase() === payload.name.toLowerCase())) return;
               id = Date.now();
-              state.db.exercises.push({ id, ...payload });
+              state.db.exercises.push({ id, user_id: 'local', ...payload });
             }
             state.db.exerciseAnatomy = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id !== id);
             anatomyRowsData.forEach(a => state.db.exerciseAnatomy.push({ exercise_id: id, ...a }));
