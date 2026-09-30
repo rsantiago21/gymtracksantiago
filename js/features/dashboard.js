@@ -10,7 +10,7 @@ import { computeHeat, computeHeatFallback } from '../body/heatmap.js';
 
 const RADAR_LABELS = {
   chest:'Pecho', back:'Espalda', legs:'Piernas',
-  core:'Core', arms:'Brazos', shoulders:'Hombros'
+  core:'Core', arms:'Brazos', shoulders:' Hombros'
 };
 const RADAR_ORDER = ['back','chest','legs','core','arms','shoulders'];
 
