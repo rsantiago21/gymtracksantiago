@@ -1,6 +1,5 @@
 // =========================================================
 // js/core/persistence.js
-// Persistencia local del db (modo sin Supabase).
 // =========================================================
 import { state, defaults } from './state.js';
 
