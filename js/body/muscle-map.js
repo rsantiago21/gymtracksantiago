@@ -1,17 +1,11 @@
 // =========================================================
 // js/features/body/muscle-map.js
-// Taxonomía de zonas funcionales + mapeos + helpers.
-// Fuente de verdad del sistema muscular.
 // =========================================================
-
-// ---------------------------------------------------------
-// Zonas funcionales (21)
-// Espejo exacto de la tabla `zones` en Supabase.
-// ---------------------------------------------------------
 export const ZONES = {
   neck:              { label:'Cuello',                 muscle:'neck',       view:'front', measurable:true,  measureKey:'neck' },
   traps:             { label:'Trapecio',               muscle:'traps',      view:'back',  measurable:false, measureKey:null },
   front_delts:       { label:'Deltoides frontal',      muscle:'delts',      view:'front', measurable:true,  measureKey:'shoulders' },
+  side_delts:        { label:'Deltoides lateral',      muscle:'delts',      view:'front', measurable:false, measureKey:null },
   rear_delts:        { label:'Deltoides posterior',    muscle:'delts',      view:'back',  measurable:false, measureKey:null },
   chest:             { label:'Pecho',                  muscle:'chest',      view:'front', measurable:true,  measureKey:'chest' },
   biceps_long:       { label:'Bíceps cabeza larga',    muscle:'biceps',     view:'front', measurable:true,  measureKey:'biceps_l' },
@@ -32,14 +26,11 @@ export const ZONES = {
   calves:            { label:'Gemelos',                muscle:'calves',     view:'back',  measurable:true,  measureKey:'calf_l' }
 };
 
-// ---------------------------------------------------------
-// Mapeo zona funcional → piezas del SVG
-// Espejo exacto de la tabla `zone_pieces` en Supabase.
-// ---------------------------------------------------------
 export const ZONE_TO_PIECES = {
   neck:              ['front-trapezius-left', 'front-trapezius-right'],
   traps:             ['back-trapezius-left', 'back-trapezius-right'],
   front_delts:       ['front-shoulder-left', 'front-shoulder-right'],
+  side_delts:        ['front-shoulder-left', 'front-shoulder-right'],
   rear_delts:        ['back-shoulder-left-gray', 'back-shoulder-right-gray'],
   chest:             ['front-chest-left', 'front-chest-right'],
   biceps_long:       ['front-upper-arm-right-highlight', 'front-upper-arm-left-highlight'],
@@ -68,23 +59,40 @@ export const ZONE_TO_PIECES = {
                       'back-lower-leg-right-inner', 'back-lower-leg-right-outer']
 };
 
-// ---------------------------------------------------------
-// Mapeo inverso: pieza → zona
-// ---------------------------------------------------------
-export const PIECE_TO_ZONE = Object.fromEntries(
-  Object.entries(ZONE_TO_PIECES).flatMap(([zone, pieces]) =>
-    pieces.map(p => [p, zone])
-  )
-);
+export const PIECE_TO_ZONE = (() => {
+  const out = {};
+  Object.entries(ZONE_TO_PIECES).forEach(([zone, pieces]) => {
+    pieces.forEach(p => { if (!out[p]) out[p] = zone; });
+  });
+  return out;
+})();
 
-// ---------------------------------------------------------
-// Piezas decorativas (no asignables, sin heatmap)
-// ---------------------------------------------------------
-export const DECORATIVE_PIECES = ['front-head', 'back-head', 'front-knee-left', 'front-knee-right', 'back-knee-left', 'back-knee-right'];
+export const LEGACY_GROUP_TO_ZONES = {
+  'Pecho':   ['chest'],
+  'Espalda': ['lats', 'lower_back', 'traps'],
+  'Hombros': ['front_delts', 'side_delts', 'rear_delts'],
+  'Bíceps':  ['biceps_long', 'biceps_short', 'forearm_flexors'],
+  'Tríceps': ['triceps_long', 'triceps_lateral'],
+  'Piernas': ['quads', 'hamstrings', 'calves', 'tibialis'],
+  'Glúteos': ['glutes'],
+  'Core':    ['abs', 'obliques'],
+  'Cuello':  ['neck'],
+  'Cardio':  [],
+  'Otro':    []
+};
 
-// ---------------------------------------------------------
-// Intensidades (categorías → valor numérico)
-// ---------------------------------------------------------
+export const LEGACY_GROUP_TO_ZONE = {
+  'Pecho':   'chest',
+  'Espalda': 'lats',
+  'Hombros': 'front_delts',
+  'Bíceps':  'biceps_long',
+  'Tríceps': 'triceps_long',
+  'Piernas': 'quads',
+  'Glúteos': 'glutes',
+  'Core':    'abs',
+  'Cuello':  'neck'
+};
+
 export const INTENSITY = {
   primary:      { label:'Principal',     value:100 },
   secondary:    { label:'Secundario',    value:60  },
@@ -92,59 +100,11 @@ export const INTENSITY = {
   stabilizer:   { label:'Estabilizador', value:10  }
 };
 
-export function intensityLabel(value) {
-  if (value >= 90) return INTENSITY.primary.label;
-  if (value >= 50) return INTENSITY.secondary.label;
-  if (value >= 20) return INTENSITY.assistant.label;
-  return INTENSITY.stabilizer.label;
-}
-
-// ---------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------
-export function zoneLabel(zoneId) {
-  return ZONES[zoneId]?.label || zoneId;
-}
-
-export function zoneMuscle(zoneId) {
-  return ZONES[zoneId]?.muscle || null;
-}
-
-export function zoneView(zoneId) {
-  return ZONES[zoneId]?.view || null;
-}
-
-export function zonesForMuscle(muscle) {
-  return Object.keys(ZONES).filter(z => ZONES[z].muscle === muscle);
-}
-
-export function zonesForView(view) {
-  return Object.keys(ZONES).filter(z => ZONES[z].view === view);
-}
-
-export function piecesForZone(zoneId) {
-  return ZONE_TO_PIECES[zoneId] || [];
-}
-
-export function zoneForPiece(pieceId) {
-  return PIECE_TO_ZONE[pieceId] || null;
-}
-
-export function isDecorative(pieceId) {
-  return DECORATIVE_PIECES.includes(pieceId);
-}
-
-// ---------------------------------------------------------
-// Mapeo legacy muscle_group → zona (para migración)
-// ---------------------------------------------------------
-export const LEGACY_GROUP_TO_ZONE = {
-  'Pecho':    'chest',
-  'Espalda':  'lats',
-  'Hombros':  'front_delts',
-  'Bíceps':   'biceps_long',
-  'Tríceps':  'triceps_long',
-  'Piernas':  'quads',
-  'Glúteos':  'glutes',
-  'Core':     'abs'
-  // Cardio y Otro → sin zona
-};
+export function zoneLabel(zoneId) { return ZONES[zoneId]?.label || zoneId; }
+export function zoneMuscle(zoneId) { return ZONES[zoneId]?.muscle || null; }
+export function zoneView(zoneId) { return ZONES[zoneId]?.view || null; }
+export function zonesForMuscle(muscle) { return Object.keys(ZONES).filter(z => ZONES[z].muscle === muscle); }
+export function zonesForView(view) { return Object.keys(ZONES).filter(z => ZONES[z].view === view); }
+export function piecesForZone(zoneId) { return ZONE_TO_PIECES[zoneId] || []; }
+export function zoneForPiece(pieceId) { return PIECE_TO_ZONE[pieceId] || null; }
+export function zonesForLegacyGroup(group) { return LEGACY_GROUP_TO_ZONES[group] || []; }
