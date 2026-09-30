@@ -50,6 +50,7 @@ export async function fetchAll() {
 
   const exercises = ex.data.map(e => ({
     id: e.id,
+    user_id: e.user_id,
     name: e.name,
     muscle_group: e.muscle_group || '',
     radar_group: e.radar_group || null,
@@ -242,6 +243,65 @@ export async function setExerciseMeta(exerciseId, meta) {
   if (error) throw error;
 }
 
+// ---------- Clonar ejercicio global ----------
+export async function cloneExerciseFromGlobal(globalExerciseId, patch = {}) {
+  const { data: { user } } = await supabase.auth.getUser();
+
+  const { data: src, error: e1 } = await supabase
+    .from('exercises')
+    .select('*')
+    .eq('id', globalExerciseId)
+    .single();
+  if (e1) throw e1;
+
+  const { data: created, error: e2 } = await supabase
+    .from('exercises')
+    .insert({
+      user_id: user.id,
+      name: patch.name ?? src.name,
+      muscle_group: patch.muscle_group ?? src.muscle_group,
+      radar_group: patch.radar_group ?? src.radar_group,
+      type: patch.type ?? src.type,
+      notes: patch.notes ?? src.notes
+    })
+    .select()
+    .single();
+  if (e2) throw e2;
+
+  const { data: anatomy } = await supabase
+    .from('exercise_anatomy')
+    .select('*')
+    .eq('exercise_id', globalExerciseId);
+
+  if (anatomy?.length) {
+    const rows = anatomy.map(a => ({
+      exercise_id: created.id,
+      muscle_text: a.muscle_text,
+      zone_id: a.zone_id,
+      role: a.role,
+      estimate_percent: a.estimate_percent
+    }));
+    await supabase.from('exercise_anatomy').insert(rows);
+  }
+
+  const { data: meta } = await supabase
+    .from('exercise_meta')
+    .select('*')
+    .eq('exercise_id', globalExerciseId)
+    .maybeSingle();
+
+  if (meta) {
+    await supabase.from('exercise_meta').insert({
+      exercise_id: created.id,
+      movement_pattern: meta.movement_pattern,
+      equipment: meta.equipment,
+      focus: meta.focus
+    });
+  }
+
+  return created;
+}
+
 // ---------- Routines ----------
 export async function addRoutine(name, exerciseNames, allExercises, scheduledDay = null) {
   const { data: { user } } = await supabase.auth.getUser();
@@ -395,67 +455,4 @@ export function lastPerformanceFor(exerciseName, workouts) {
     if (block && block.sets.length) return block.sets;
   }
   return null;
-}
-
-// Copia un ejercicio global a la colección del usuario actual
-export async function cloneExerciseFromGlobal(globalExerciseId, patch = {}) {
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // Leer el global
-  const { data: src, error: e1 } = await supabase
-    .from('exercises')
-    .select('*')
-    .eq('id', globalExerciseId)
-    .single();
-  if (e1) throw e1;
-
-  // Crear copia propia
-  const { data: created, error: e2 } = await supabase
-    .from('exercises')
-    .insert({
-      user_id: user.id,
-      name: patch.name ?? src.name,
-      muscle_group: patch.muscle_group ?? src.muscle_group,
-      radar_group: patch.radar_group ?? src.radar_group,
-      type: patch.type ?? src.type,
-      notes: patch.notes ?? src.notes
-    })
-    .select()
-    .single();
-  if (e2) throw e2;
-
-  // Copiar anatomía
-  const { data: anatomy } = await supabase
-    .from('exercise_anatomy')
-    .select('*')
-    .eq('exercise_id', globalExerciseId);
-
-  if (anatomy?.length) {
-    const rows = anatomy.map(a => ({
-      exercise_id: created.id,
-      muscle_text: a.muscle_text,
-      zone_id: a.zone_id,
-      role: a.role,
-      estimate_percent: a.estimate_percent
-    }));
-    await supabase.from('exercise_anatomy').insert(rows);
-  }
-
-  // Copiar meta
-  const { data: meta } = await supabase
-    .from('exercise_meta')
-    .select('*')
-    .eq('exercise_id', globalExerciseId)
-    .maybeSingle();
-
-  if (meta) {
-    await supabase.from('exercise_meta').insert({
-      exercise_id: created.id,
-      movement_pattern: meta.movement_pattern,
-      equipment: meta.equipment,
-      focus: meta.focus
-    });
-  }
-
-  return created;
 }
