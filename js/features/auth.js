@@ -1,12 +1,13 @@
 // =========================================================
 // js/features/auth.js
-// Pantalla de login/signup + badge de sesión.
+// Pantalla de login/signup + badge de sesión + reset password.
 // =========================================================
 import { $ } from '../core/utils.js';
 import { state } from '../core/state.js';
 import * as SB from '../../supabase-client.js';
 
 export function initAuth() {
+  // ---- Submit del formulario (login o signup) ----
   $('#loginForm').onsubmit = async e => {
     e.preventDefault();
     const email = $('#authEmail').value.trim();
@@ -16,18 +17,49 @@ export function initAuth() {
     try {
       if (isSignup) await SB.signUp(email, password, email.split('@')[0]);
       else await SB.signIn(email, password);
-      $('#authMsg').textContent = isSignup ? 'Revisa tu correo si se requiere confirmación.' : '';
+      if (isSignup) {
+        $('#authMsg').textContent = 'Revisa tu correo si se requiere confirmación.';
+      }
     } catch (e) {
       $('#authMsg').textContent = 'Error: ' + e.message;
     }
   };
 
+  // ---- Toggle login / signup ----
   $('#toggleAuth').onclick = () => {
-    const t = $('#authMode');
-    t.textContent = t.textContent.includes('Crear') ? 'Iniciar sesión' : 'Crear cuenta';
-    $('#authSubmit').textContent = t.textContent;
+    const isSignup = $('#authMode').textContent.includes('Crear');
+    const next = !isSignup;
+    $('#authMode').textContent = next ? 'Crear cuenta' : 'Iniciar sesión';
+    $('#authSubmit').textContent = next ? 'Crear cuenta' : 'Iniciar sesión';
+    $('#toggleAuth').textContent = next
+      ? '¿Ya tienes cuenta? Iniciar sesión'
+      : '¿No tienes cuenta? Crear cuenta';
+    $('#authMsg').textContent = '';
   };
 
+  // ---- Botón "Olvidé mi contraseña" ----
+  const forgotBtn = $('#forgotPassword');
+  if (forgotBtn) {
+    forgotBtn.onclick = async () => {
+      const email = $('#authEmail').value.trim();
+      if (!email) {
+        $('#authMsg').textContent = 'Escribe tu correo primero.';
+        return;
+      }
+      $('#authMsg').textContent = '';
+      try {
+        const { error } = await SB.supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + '/reset-password.html'
+        });
+        if (error) throw error;
+        $('#authMsg').textContent = 'Te enviamos un correo para restablecer tu contraseña.';
+      } catch (e) {
+        $('#authMsg').textContent = 'Error: ' + e.message;
+      }
+    };
+  }
+
+  // ---- Logout ----
   $('#logoutBtn').onclick = async () => { await SB.signOut(); };
 }
 
