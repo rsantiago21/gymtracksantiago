@@ -1,5 +1,5 @@
 // =========================================================
-// GymTrack — app.js (v2: orquestación con radar, medidas y perfil)
+// GymTrack — app.js
 // =========================================================
 import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
@@ -24,11 +24,7 @@ import { initProgress, renderProgress } from './js/features/progress/index.js';
 import {
   initAuth, showAuthScreen, hideAuthScreen, updateUserBadge
 } from './js/features/auth.js';
-import { runMigrationOnce } from './js/features/body/migrate.js';
 
-// =========================================================
-// Carga remota (Supabase)
-// =========================================================
 async function loadRemote() {
   const data = await SB.fetchAll();
   state.db = {
@@ -37,14 +33,14 @@ async function loadRemote() {
     workouts: data.workouts,
     bodyweight: data.bodyweight,
     body_measurements: data.bodyMeasurements,
-    exerciseZones: data.exerciseZones,
+    exerciseAnatomy: data.exerciseAnatomy,
+    exerciseMeta: data.exerciseMeta,
     userProfile: data.userProfile,
     userGoals: data.userGoals
   };
   if (data.userSettings && Object.keys(data.userSettings).length) {
     state.settings = { ...state.settings, ...data.userSettings };
   }
-  try { await runMigrationOnce(); } catch (e) { console.warn('Migración falló:', e); }
 }
 
 async function refresh() {
@@ -53,9 +49,6 @@ async function refresh() {
   renderAll();
 }
 
-// =========================================================
-// Render orquestado
-// =========================================================
 function renderAll() {
   renderDashboard();
   renderRoutines();
@@ -64,9 +57,6 @@ function renderAll() {
   if ($('#workout').classList.contains('active')) renderWorkout();
 }
 
-// =========================================================
-// Splash
-// =========================================================
 function hideSplash() {
   const s = $('#splash');
   if (s) {
@@ -75,9 +65,6 @@ function hideSplash() {
   }
 }
 
-// =========================================================
-// Init
-// =========================================================
 (async function init() {
   try {
     initUI();
@@ -99,9 +86,7 @@ function hideSplash() {
     initAuth();
 
     initWorkout({
-      onSaved: async () => {
-        await refresh();
-      },
+      onSaved: async () => { await refresh(); },
       onRequestHistory: () => openHistoryDrawer('workout')
     });
 
@@ -146,9 +131,7 @@ function hideSplash() {
     $('#quickStart').onclick = () => {
       nav('workout');
       const draft = getDraft();
-      if (!draft || !draft.blocks?.length) {
-        showHome();
-      }
+      if (!draft || !draft.blocks?.length) showHome();
     };
 
     if (!USE_SUPABASE) {
@@ -165,7 +148,6 @@ function hideSplash() {
 
     if (!USE_SUPABASE) {
       state.db = loadLocal();
-      try { await runMigrationOnce(); } catch (e) { console.warn('Migración falló:', e); }
       hideAuthScreen();
       updateUserBadge();
       renderAll();
@@ -207,13 +189,11 @@ function hideSplash() {
   }
 })();
 
-// Fix PWA: recalcular altura real cuando corre como app instalada
 (function fixStandaloneHeight(){
   function update(){
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
-
     if (isStandalone) {
       document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
     }
@@ -226,21 +206,17 @@ function hideSplash() {
   setTimeout(update, 1500);
 })();
 
-// Fix PWA iOS: forzar altura real del viewport en modo standalone
 (function fixStandaloneHeight(){
   function update(){
     const isStandalone =
       window.navigator.standalone === true ||
       window.matchMedia('(display-mode: standalone)').matches;
-
     if (!isStandalone) return;
-
     const realHeight = Math.max(
       window.outerHeight || 0,
       window.screen?.height || 0,
       window.innerHeight || 0
     );
-
     if (realHeight > 0) {
       document.documentElement.style.setProperty('--app-height', realHeight + 'px');
     }
