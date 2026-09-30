@@ -7,7 +7,7 @@ import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import { renderSilhouette } from '../body/silhouette.js';
-import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE } from '../body/muscle-map.js';
+import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE, zoneLabel } from '../body/muscle-map.js';
 import {
   saveDraft, clearDraft, getDraft,
   showDraftBanner, hideDraftBanner, checkDraftBanner, initDraft
@@ -44,6 +44,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
+  
   // Botón "Añadir ejercicio" del log — modal desde ARRIBA
   $('#addExercise').onclick = () => {
     modal(
@@ -101,7 +102,24 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     // Clase especial para que el modal se muestre desde arriba (solo este)
     $('#modal').classList.add('modal-top');
   };
+// Toggle del muscle picker
+$('#toggleMusclePicker').onclick = () => {
+  const picker = $('#musclePicker');
+  picker.classList.toggle('hidden');
+  if (!picker.classList.contains('hidden')) {
+    renderLogSilhouette();
+  }
+};
 
+$('#closeMusclePicker').onclick = () => {
+  $('#musclePicker').classList.add('hidden');
+};
+
+// Cerrar sheet de músculo
+document.querySelectorAll('[data-close-muscle-sheet]').forEach(el => {
+  el.onclick = () => $('#muscleSheet').classList.add('hidden');
+});
+  
   // Cargar rutina (modal normal)
   $('#loadRoutine').onclick = () => {
     if (!state.db.routines.length) return alert('No tienes rutinas guardadas.');
@@ -237,6 +255,8 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 export function showHome() {
   $('#workoutHome').classList.remove('hidden');
   $('#workoutLog').classList.add('hidden');
+  const picker = $('#musclePicker');
+  if (picker) picker.classList.add('hidden');
   renderHome();
 }
 
@@ -371,6 +391,8 @@ export function hideWorkoutDraft() {
 export function newWorkout() {
   $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
+  const picker = $('#musclePicker');
+  if (picker) picker.classList.add('hidden');
   updateWorkoutSummary();
   hideDraftBanner();
 }
@@ -663,4 +685,153 @@ function updateWorkoutSummary() {
     if (cardioMin) parts.push(`${cardioMin} min cardio`);
     el.textContent = parts.join(' · ');
   }
+}
+
+// =========================================================
+// Silueta interactiva dentro del log
+// =========================================================
+let logSilhouetteView = 'front';
+
+function renderLogSilhouette() {
+  const container = document.getElementById('workoutLogSilhouette');
+  if (!container) return;
+
+  // Zonas ya trabajadas en el log actual (resaltadas suaves)
+  const activeZones = getActiveZonesFromLog();
+
+  renderSilhouette(container, {
+    view: logSilhouetteView,
+    mode: 'picker',
+    activeZones,
+    onZoneTap: (zoneId) => openMuscleSheet(zoneId),
+    onViewChange: (v) => {
+      logSilhouetteView = v;
+      renderLogSilhouette();
+    }
+  });
+}
+
+// Lee las zonas de los ejercicios que ya están en el log actual
+function getActiveZonesFromLog() {
+  const zones = new Set();
+  const ez = state.db.exerciseZones || [];
+  const exByName = {};
+  state.db.exercises.forEach(e => { exByName[e.name.toLowerCase()] = e; });
+
+  $$('#exerciseLog .exercise-card').forEach(card => {
+    const name = card.dataset.exercise?.toLowerCase();
+    if (!name) return;
+    const ex = exByName[name];
+    if (!ex) return;
+
+    const rows = ez.filter(z => z.exercise_id === ex.id);
+    if (rows.length) rows.forEach(z => zones.add(z.zone_id));
+    else {
+      const legacy = LEGACY_GROUP_TO_ZONE[ex.muscle_group];
+      if (legacy) zones.add(legacy);
+    }
+  });
+
+  return [...zones];
+}
+
+// Abre el sheet con ejercicios de la zona tocada
+function openMuscleSheet(zoneId) {
+  const title = zoneLabel(zoneId);
+  $('#muscleSheetTitle').textContent = title;
+
+  const allEx = state.db.exercises || [];
+  const ez = state.db.exerciseZones || [];
+
+  // Ejercicios que tocan esa zona directamente
+  const direct = allEx.filter(ex => {
+    const rows = ez.filter(z => z.exercise_id === ex.id);
+    if (rows.length) return rows.some(z => z.zone_id === zoneId);
+    // Fallback legacy
+    return LEGACY_GROUP_TO_ZONE[ex.muscle_group] === zoneId;
+  });
+
+  // Si no hay directos, buscar por músculo padre
+  // (por ejemplo, tocas "bíceps cabeza larga" pero el ejercicio solo dice "bíceps_long")
+  // Ya lo cubre el filtro de arriba si la zona coincide exacta.
+
+  // Grupos secundarios: si la zona es una cabeza (biceps_long, biceps_short),
+  // mostrar también los del otro hermano bajo un título "También"
+  const siblings = getSiblingZones(zoneId);
+
+  const body = $('#muscleSheetBody');
+
+  if (!direct.length && !siblings.length) {
+    body.innerHTML = `<div class="empty">No hay ejercicios para esta zona todavía.<br><small class="muted">Crea uno desde Ejercicios o edita los existentes.</small></div>`;
+    $('#muscleSheet').classList.remove('hidden');
+    return;
+  }
+
+  let html = '';
+
+  if (direct.length) {
+    html += `<div class="muscle-ex-list">`;
+    html += direct.map(ex => renderMuscleExItem(ex)).join('');
+    html += `</div>`;
+  }
+
+  if (siblings.length) {
+    html += `<div class="muscle-sheet-group-title">También trabajan esta zona</div>`;
+    html += `<div class="muscle-ex-list">`;
+    html += siblings.map(ex => renderMuscleExItem(ex)).join('');
+    html += `</div>`;
+  }
+
+  body.innerHTML = html;
+
+  // Bind clicks
+  body.querySelectorAll('.muscle-ex-item').forEach(item => {
+    item.onclick = () => {
+      const name = item.dataset.name;
+      addExerciseRow(name, { prefill: true });
+      $('#muscleSheet').classList.add('hidden');
+      // Re-render para reflejar la nueva zona activa
+      renderLogSilhouette();
+    };
+  });
+
+  $('#muscleSheet').classList.remove('hidden');
+}
+
+function renderMuscleExItem(ex) {
+  return `
+    <button class="muscle-ex-item" data-name="${esc(ex.name)}" type="button">
+      <div class="muscle-ex-info">
+        <div class="muscle-ex-name">${esc(ex.name)}</div>
+        <div class="muscle-ex-tags">
+          ${ex.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
+          ${ex.type ? `<span class="tag tag-alt">${typeLabel(ex.type)}</span>` : ''}
+        </div>
+      </div>
+      <span class="muscle-ex-action">＋</span>
+    </button>`;
+}
+
+// Zonas hermanas: si tocas biceps_long, devuelve biceps_short.
+// Útil para mostrar "también" cuando un ejercicio está en la otra cabeza.
+function getSiblingZones(zoneId) {
+  const siblings = {
+    biceps_long: 'biceps_short',
+    biceps_short: 'biceps_long',
+    triceps_long: 'triceps_lateral',
+    triceps_lateral: 'triceps_long',
+    forearm_flexors: 'forearm_extensors',
+    forearm_extensors: 'forearm_flexors'
+  };
+  const sibling = siblings[zoneId];
+  if (!sibling) return [];
+
+  const allEx = state.db.exercises || [];
+  const ez = state.db.exerciseZones || [];
+
+  return allEx.filter(ex => {
+    const rows = ez.filter(z => z.exercise_id === ex.id);
+    if (rows.length) return rows.some(z => z.zone_id === sibling);
+    return LEGACY_GROUP_TO_ZONE[ex.muscle_group] === sibling;
+  });
 }
