@@ -1490,3 +1490,189 @@ select{
   opacity: .35;
   cursor: not-allowed;
 }
+/* =========================================
+   Progreso — layout nuevo
+   ========================================= */
+.progress-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  transition: border-color .15s, color .15s;
+}
+.profile-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.progress-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 14px 0 18px;
+}
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 4px;
+  min-height: 36px;
+  transition: color .15s;
+}
+.ghost-btn:hover {
+  color: var(--accent);
+}
+.ghost-btn svg {
+  display: block;
+  opacity: .8;
+}
+
+.scroll-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* =========================================
+   Modal por zona
+   ========================================= */
+.zone-modal {
+  position: fixed;
+  inset: 0;
+  background: #000b;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 150;
+  backdrop-filter: blur(4px);
+}
+.zone-modal-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  width: min(520px, 100%);
+  max-height: calc(var(--app-height, 100dvh) - 40px);
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.zone-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.zone-stats .pstat {
+  padding: 12px;
+}
+.zone-stats .pstat b {
+  font-size: 16px;
+}
+
+.zone-measures {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.zone-measure-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.zone-measure-item b {
+  font-weight: 700;
+}
+
+.zone-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zone-ex-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  width: 100%;
+  min-height: 54px;
+  transition: border-color .15s;
+}
+.zone-ex-item:hover {
+  border-color: var(--accent);
+}
+.zone-ex-name {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+.zone-ex-sub {
+  font-size: 12px;
+}
+.zone-ex-chev {
+  color: var(--muted);
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.zone-back {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0 8px 0 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.zone-sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zone-session-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel2);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
