@@ -5,6 +5,8 @@
 import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween, startOfWeek } from '../core/utils.js';
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
+import { renderSilhouette } from '../body/silhouette.js';
+import { computeHeat, computeHeatFallback } from '../body/heatmap.js';
 
 const RADAR_LABELS = {
   chest:'Pecho', back:'Espalda', legs:'Piernas',
@@ -13,11 +15,36 @@ const RADAR_LABELS = {
 const RADAR_ORDER = ['back','chest','legs','core','arms','shoulders'];
 
 export function renderDashboard() {
+  renderDashboardSilhouette();   // <-- NUEVO
   renderTopCards();
   renderRadar();
   renderStatsCards();
   renderSetsByGroup();
   renderRecent();
+}
+
+// =========================================================
+// Silueta con heatmap
+// =========================================================
+let dashSilhouetteView = 'front';
+
+function renderDashboardSilhouette() {
+  const container = document.getElementById('dashboardSilhouette');
+  if (!container) return;
+
+  const heat = state.db.exerciseZones?.length
+    ? computeHeat(state.db.workouts, state.db.exerciseZones, { days: 7 })
+    : computeHeatFallback(state.db.workouts, state.db.exercises, { days: 7 });
+
+  renderSilhouette(container, {
+    view: dashSilhouetteView,
+    mode: 'heat',
+    heat,
+    onViewChange: (v) => {
+      dashSilhouetteView = v;
+      renderDashboardSilhouette();
+    }
+  });
 }
 
 // =========================================================
