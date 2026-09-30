@@ -3,7 +3,7 @@
 // Cálculo del heatmap muscular: intensidad por zona
 // en los últimos N días.
 // =========================================================
-import { lastNDays, inRange } from '../../core/utils.js';
+import { lastNDays, inRange } from '../../js/core/utils.js';
 
 // ---------------------------------------------------------
 // Calcula la intensidad semanal por zona.
