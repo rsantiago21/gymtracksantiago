@@ -67,7 +67,6 @@ export const PIECE_TO_ZONE = (() => {
   return out;
 })();
 
-// Mapeo muscle_group legacy → zonas disponibles
 export const LEGACY_GROUP_TO_ZONES = {
   'Pecho':   ['chest'],
   'Espalda': ['lats', 'lower_back', 'traps'],
@@ -82,7 +81,6 @@ export const LEGACY_GROUP_TO_ZONES = {
   'Otro':    []
 };
 
-// Mapeo legacy → zona única (para migración / fallback)
 export const LEGACY_GROUP_TO_ZONE = {
   'Pecho':   'chest',
   'Espalda': 'lats',
