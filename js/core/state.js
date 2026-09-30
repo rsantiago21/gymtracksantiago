@@ -9,9 +9,13 @@ export const defaults = {
   workouts: [],
   bodyweight: [],
   body_measurements: [],
-  exerciseZones: [],   // <-- NUEVO
+  exerciseAnatomy: [],
+  exerciseMeta: [],
   userGoals: { target_weight_kg: null, target_body_fat_pct: null },
-  userProfile: { sex: null, birthdate: null, height_cm: null, activity_level: null, goal: null }
+  userProfile: {
+    sex: null, birthdate: null, height_cm: null,
+    activity_level: null, goal: null
+  }
 };
 
 export const DEFAULT_SETTINGS = {
@@ -38,9 +42,6 @@ export const state = {
   calcPlateSub: 'how-much'
 };
 
-// =========================================================
-// Días de la semana (helpers compartidos)
-// =========================================================
 export const DAY_KEYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 
 export const DAY_LABELS = {
