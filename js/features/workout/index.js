@@ -347,7 +347,7 @@ function renderHomeSilhouette(todayRoutines) {
 // =========================================================
 function collectZonesForRoutines(routines) {
   const zones = new Set();
-  const ez = state.db.exerciseZones || [];
+  const anatomy = state.db.exerciseAnatomy || [];
   const exByName = {};
   state.db.exercises.forEach(e => { exByName[e.name.toLowerCase()] = e; });
 
@@ -357,10 +357,10 @@ function collectZonesForRoutines(routines) {
       const exObj = exByName[name];
       if (!exObj) return;
 
-      // Zonas desde exercise_zones
-      const rows = ez.filter(z => z.exercise_id === exObj.id);
+      // Zonas desde exercise_anatomy
+      const rows = anatomy.filter(a => a.exercise_id === exObj.id);
       if (rows.length) {
-        rows.forEach(z => zones.add(z.zone_id));
+        rows.forEach(a => { if (a.zone_id) zones.add(a.zone_id); });
       } else {
         // Fallback al muscle_group legacy
         const legacy = LEGACY_GROUP_TO_ZONE[exObj.muscle_group];
@@ -714,7 +714,7 @@ function renderLogSilhouette() {
 // Lee las zonas de los ejercicios que ya están en el log actual
 function getActiveZonesFromLog() {
   const zones = new Set();
-  const ez = state.db.exerciseZones || [];
+  const anatomy = state.db.exerciseAnatomy || [];
   const exByName = {};
   state.db.exercises.forEach(e => { exByName[e.name.toLowerCase()] = e; });
 
@@ -724,8 +724,8 @@ function getActiveZonesFromLog() {
     const ex = exByName[name];
     if (!ex) return;
 
-    const rows = ez.filter(z => z.exercise_id === ex.id);
-    if (rows.length) rows.forEach(z => zones.add(z.zone_id));
+    const rows = anatomy.filter(a => a.exercise_id === ex.id);
+    if (rows.length) rows.forEach(a => { if (a.zone_id) zones.add(a.zone_id); });
     else {
       const legacy = LEGACY_GROUP_TO_ZONE[ex.muscle_group];
       if (legacy) zones.add(legacy);
