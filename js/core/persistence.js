@@ -16,6 +16,7 @@ export function loadLocal() {
       workouts:   Array.isArray(stored.workouts)   ? stored.workouts   : [],
       bodyweight: Array.isArray(stored.bodyweight) ? stored.bodyweight : [],
       body_measurements: Array.isArray(stored.body_measurements) ? stored.body_measurements : [],
+      exerciseZones: Array.isArray(stored.exerciseZones) ? stored.exerciseZones : [],
       userGoals:  stored.userGoals || { target_weight_kg:null, target_body_fat_pct:null },
       userProfile: stored.userProfile || {
         sex:null, birthdate:null, height_cm:null, activity_level:null, goal:null
