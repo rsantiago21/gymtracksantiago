@@ -4,13 +4,14 @@
 // =========================================================
 
 export const defaults = {
-  exercises: [], routines: [], workouts: [], bodyweight: [],
+  exercises: [],
+  routines: [],
+  workouts: [],
+  bodyweight: [],
   body_measurements: [],
+  exerciseZones: [],   // <-- NUEVO
   userGoals: { target_weight_kg: null, target_body_fat_pct: null },
-  userProfile: {
-    sex: null, birthdate: null, height_cm: null,
-    activity_level: null, goal: null
-  }
+  userProfile: { sex: null, birthdate: null, height_cm: null, activity_level: null, goal: null }
 };
 
 export const DEFAULT_SETTINGS = {
