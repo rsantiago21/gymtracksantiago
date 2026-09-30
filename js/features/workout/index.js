@@ -6,6 +6,8 @@ import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel } from '../../
 import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
+import { renderSilhouette } from '../body/silhouette.js';
+import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE } from '../body/muscle-map.js';
 import {
   saveDraft, clearDraft, getDraft,
   showDraftBanner, hideDraftBanner, checkDraftBanner, initDraft
@@ -243,6 +245,8 @@ export function showLog() {
   $('#workoutLog').classList.remove('hidden');
 }
 
+let homeSilhouetteView = 'front';
+
 function renderHome() {
   const todayKey = todayDayKey();
   const todayRoutines = state.db.routines.filter(r => r.scheduled_day === todayKey);
@@ -277,6 +281,75 @@ function renderHome() {
         <div class="today-ex muted">No hay rutina programada para hoy. Puedes registrar un entreno libre o cargar una rutina.</div>
       </div>`;
   }
+
+  renderHomeSilhouette(todayRoutines);
+}
+
+// =========================================================
+// Silueta de la home: resalta las zonas de la rutina de hoy
+// =========================================================
+function renderHomeSilhouette(todayRoutines) {
+  const container = document.getElementById('workoutHomeSilhouette');
+  if (!container) return;
+
+  // Recolecta las zonas de todos los ejercicios de hoy
+  const activeZones = collectZonesForRoutines(todayRoutines);
+
+  // Decide vista por defecto según las zonas
+  const hasBackZone = activeZones.some(z => {
+    const pieces = ZONE_TO_PIECES[z] || [];
+    return pieces.some(p => p.startsWith('back-'));
+  });
+  const hasFrontZone = activeZones.some(z => {
+    const pieces = ZONE_TO_PIECES[z] || [];
+    return pieces.some(p => p.startsWith('front-'));
+  });
+
+  // Si solo hay zonas traseras, abre en back; si hay de las dos, abre en front
+  if (homeSilhouetteView === 'front' && hasBackZone && !hasFrontZone) {
+    homeSilhouetteView = 'back';
+  }
+
+  renderSilhouette(container, {
+    view: homeSilhouetteView,
+    mode: 'picker',                // visual aquí, sin click real
+    activeZones,
+    onViewChange: (v) => {
+      homeSilhouetteView = v;
+      renderHomeSilhouette(todayRoutines);
+    },
+    // Sin onZoneTap → no interactiva
+  });
+}
+
+// =========================================================
+// Recolecta las zonas de una lista de rutinas
+// =========================================================
+function collectZonesForRoutines(routines) {
+  const zones = new Set();
+  const ez = state.db.exerciseZones || [];
+  const exByName = {};
+  state.db.exercises.forEach(e => { exByName[e.name.toLowerCase()] = e; });
+
+  routines.forEach(r => {
+    r.ex.forEach(ex => {
+      const name = (typeof ex === 'string' ? ex : ex.name).toLowerCase();
+      const exObj = exByName[name];
+      if (!exObj) return;
+
+      // Zonas desde exercise_zones
+      const rows = ez.filter(z => z.exercise_id === exObj.id);
+      if (rows.length) {
+        rows.forEach(z => zones.add(z.zone_id));
+      } else {
+        // Fallback al muscle_group legacy
+        const legacy = LEGACY_GROUP_TO_ZONE[exObj.muscle_group];
+        if (legacy) zones.add(legacy);
+      }
+    });
+  });
+
+  return [...zones];
 }
 
 export function renderWorkout() {
