@@ -29,7 +29,7 @@ export function onAuthChange(cb) {
 
 // ---------- Fetch maestro ----------
 export async function fetchAll() {
-  const [ex, rt, rte, wk, wks, bw, bm, prof, goals, settings, ez] = await Promise.all([
+  const [ex, rt, rte, wk, wks, bw, bm, prof, goals, settings, an, mt] = await Promise.all([
     supabase.from('exercises').select('*').order('name'),
     supabase.from('routines').select('*').order('created_at'),
     supabase.from('routine_exercises').select('*').order('position'),
@@ -40,9 +40,10 @@ export async function fetchAll() {
     supabase.from('user_profile').select('*').maybeSingle(),
     supabase.from('user_goals').select('*').maybeSingle(),
     supabase.from('user_settings').select('settings').maybeSingle(),
-    supabase.from('exercise_zones').select('*')
+    supabase.from('exercise_anatomy').select('*'),
+    supabase.from('exercise_meta').select('*')
   ]);
-  for (const r of [ex, rt, rte, wk, wks, bw, bm, ez]) if (r.error) throw r.error;
+  for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt]) if (r.error) throw r.error;
   if (prof.error && prof.error.code !== 'PGRST116') throw prof.error;
   if (goals.error && goals.error.code !== 'PGRST116') throw goals.error;
   if (settings.error && settings.error.code !== 'PGRST116') throw settings.error;
@@ -124,10 +125,19 @@ export async function fetchAll() {
     notes: m.notes || ''
   }));
 
-  const exerciseZones = ez.data.map(row => ({
+  const exerciseAnatomy = an.data.map(row => ({
     exercise_id: row.exercise_id,
+    muscle_text: row.muscle_text,
     zone_id: row.zone_id,
-    intensity: row.intensity
+    role: row.role,
+    estimate_percent: +row.estimate_percent
+  }));
+
+  const exerciseMeta = mt.data.map(row => ({
+    exercise_id: row.exercise_id,
+    movement_pattern: row.movement_pattern || '',
+    equipment: row.equipment || '',
+    focus: row.focus || ''
   }));
 
   const userProfile = prof.data ? {
@@ -149,7 +159,7 @@ export async function fetchAll() {
 
   return {
     exercises, routines, workouts, bodyweight, bodyMeasurements,
-    exerciseZones,
+    exerciseAnatomy, exerciseMeta,
     userProfile, userGoals, userSettings
   };
 }
@@ -200,32 +210,36 @@ export async function deleteExercise(id) {
   if (error) throw error;
 }
 
-// ---------- Exercise Zones ----------
-export async function getExerciseZones(exerciseId) {
-  const { data, error } = await supabase
-    .from('exercise_zones')
-    .select('zone_id, intensity')
-    .eq('exercise_id', exerciseId);
-  if (error) throw error;
-  return data;
-}
-
-export async function setExerciseZones(exerciseId, zones) {
+// ---------- Exercise Anatomy ----------
+export async function setExerciseAnatomy(exerciseId, rows) {
   const { error: e1 } = await supabase
-    .from('exercise_zones')
+    .from('exercise_anatomy')
     .delete()
     .eq('exercise_id', exerciseId);
   if (e1) throw e1;
-
-  if (!zones.length) return;
-
-  const rows = zones.map(z => ({
+  if (!rows.length) return;
+  const payload = rows.map(r => ({
     exercise_id: exerciseId,
-    zone_id: z.zone_id,
-    intensity: z.intensity
+    muscle_text: r.muscle_text,
+    zone_id: r.zone_id,
+    role: r.role,
+    estimate_percent: r.estimate_percent
   }));
-  const { error: e2 } = await supabase.from('exercise_zones').insert(rows);
+  const { error: e2 } = await supabase.from('exercise_anatomy').insert(payload);
   if (e2) throw e2;
+}
+
+// ---------- Exercise Meta ----------
+export async function setExerciseMeta(exerciseId, meta) {
+  const { error } = await supabase
+    .from('exercise_meta')
+    .upsert({
+      exercise_id: exerciseId,
+      movement_pattern: meta.movement_pattern || null,
+      equipment: meta.equipment || null,
+      focus: meta.focus || null
+    }, { onConflict: 'exercise_id' });
+  if (error) throw error;
 }
 
 // ---------- Routines ----------
