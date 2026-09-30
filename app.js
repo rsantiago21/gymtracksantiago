@@ -24,6 +24,7 @@ import { initProgress, renderProgress } from './js/features/progress/index.js';
 import {
   initAuth, showAuthScreen, hideAuthScreen, updateUserBadge
 } from './js/features/auth.js';
+import { runMigrationOnce } from './js/features/body/migrate.js';
 
 // =========================================================
 // Carga remota (Supabase)
@@ -36,12 +37,14 @@ async function loadRemote() {
     workouts: data.workouts,
     bodyweight: data.bodyweight,
     body_measurements: data.bodyMeasurements,
+    exerciseZones: data.exerciseZones,
     userProfile: data.userProfile,
     userGoals: data.userGoals
   };
   if (data.userSettings && Object.keys(data.userSettings).length) {
     state.settings = { ...state.settings, ...data.userSettings };
   }
+  try { await runMigrationOnce(); } catch (e) { console.warn('Migración falló:', e); }
 }
 
 async function refresh() {
@@ -114,10 +117,8 @@ function hideSplash() {
       onUseRoutine: (routine) => {
         nav('workout');
         showHome();
-        // Después de nav, cargamos directo el log con la rutina
         setTimeout(() => {
           import('./js/features/workout/index.js').then(m => {
-            // Show log + cargar
             const ev = new CustomEvent('loadRoutineIntoLog', { detail: routine });
             document.dispatchEvent(ev);
           });
@@ -125,7 +126,6 @@ function hideSplash() {
       }
     });
 
-    // Listener para cargar rutina desde Routines page
     document.addEventListener('loadRoutineIntoLog', (e) => {
       const routine = e.detail;
       import('./js/features/workout/index.js').then(m => {
@@ -165,6 +165,7 @@ function hideSplash() {
 
     if (!USE_SUPABASE) {
       state.db = loadLocal();
+      try { await runMigrationOnce(); } catch (e) { console.warn('Migración falló:', e); }
       hideAuthScreen();
       updateUserBadge();
       renderAll();
@@ -205,6 +206,7 @@ function hideSplash() {
     if (s) s.remove();
   }
 })();
+
 // Fix PWA: recalcular altura real cuando corre como app instalada
 (function fixStandaloneHeight(){
   function update(){
@@ -233,7 +235,6 @@ function hideSplash() {
 
     if (!isStandalone) return;
 
-    // En PWA, iOS reporta innerHeight mal (resta safeTop). outerHeight da la correcta.
     const realHeight = Math.max(
       window.outerHeight || 0,
       window.screen?.height || 0,
@@ -247,7 +248,6 @@ function hideSplash() {
   update();
   window.addEventListener('resize', update);
   window.addEventListener('orientationchange', update);
-  // iOS tarda en reportar bien; reintentamos varias veces
   setTimeout(update, 50);
   setTimeout(update, 200);
   setTimeout(update, 500);
