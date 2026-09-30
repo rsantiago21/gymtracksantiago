@@ -1,6 +1,5 @@
 // =========================================================
 // js/core/state.js
-// Estado mutable compartido por todos los módulos.
 // =========================================================
 
 export const defaults = {
