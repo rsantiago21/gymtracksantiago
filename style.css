@@ -1100,3 +1100,93 @@ select{
 .metric-risk.moderate{color:var(--orange)}
 .metric-risk.high{color:var(--danger)}
 
+/* =========================================
+   Silueta (body map)
+   ========================================= */
+.sil-container {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.sil-container svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Piezas base */
+.sil-piece {
+  fill: var(--sil-idle, #3a4048);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition: fill .18s ease, opacity .18s ease;
+}
+
+/* Piezas decorativas (cabeza, rodillas) */
+.sil-piece.sil-decor {
+  fill: var(--sil-base, #2a2f36);
+  pointer-events: none;
+}
+
+/* Modo picker: piezas clicables */
+.sil-piece[data-zone] {
+  cursor: pointer;
+}
+.sil-piece[data-zone]:hover {
+  fill: color-mix(in oklab, var(--accent) 60%, var(--sil-idle));
+}
+.sil-piece.is-active {
+  fill: var(--accent);
+}
+
+/* Modo heat: color proporcional a --heat */
+.sil-piece.is-heat {
+  fill: color-mix(in oklab, var(--accent) calc(var(--heat, 0) * 100%), var(--sil-idle));
+}
+
+/* Vistas */
+.sil-view.hidden {
+  display: none;
+}
+
+/* Botón de girar */
+.sil-toggle {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+  z-index: 2;
+}
+.sil-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sil-toggle:active {
+  transform: scale(.94);
+}
+
+/* Variables de color de la silueta (pueden ir en :root) */
+:root {
+  --sil-idle: #3a4048;
+  --sil-base: #2a2f36;
+}
+[data-theme="light"] {
+  --sil-idle: #c8cdd4;
+  --sil-base: #dfe3e8;
+}
+[data-theme="black"] {
+  --sil-idle: #2a2a2a;
+  --sil-base: #1a1a1a;
+}
