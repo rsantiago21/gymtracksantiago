@@ -350,7 +350,7 @@ select{
 .modal{
   position:fixed;inset:0;background:#000b;
   display:grid;place-items:center;padding:20px;
-  z-index:50;backdrop-filter:blur(4px);
+  z-index:90;backdrop-filter:blur(4px);
 }
 .modal.hidden{display:none}
 .modal-box{
