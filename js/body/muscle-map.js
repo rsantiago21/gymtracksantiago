@@ -99,6 +99,41 @@ export const INTENSITY = {
   assistant:    { label:'Asistente',     value:30  },
   stabilizer:   { label:'Estabilizador', value:10  }
 };
+// ---------------------------------------------------------
+// Labels específicos por pieza del SVG
+// (para piezas que representan un músculo distinto al del grupo)
+// ---------------------------------------------------------
+export const PIECE_LABELS = {
+  // Muslo posterior (grupo hamstrings)
+  'back-hamstring-left': 'Femoral',
+  'back-hamstring-right': 'Femoral',
+  'back-thigh-center-left': 'Semitendinoso',
+  'back-thigh-center-right': 'Semitendinoso',
+  'back-thigh-left-outer': 'Semimembranoso',
+  'back-thigh-right-outer': 'Semimembranoso',
+
+  // Muslo frontal (grupo quads)
+  'front-thigh-left-inner': 'Vasto medial',
+  'front-thigh-right-inner': 'Vasto medial',
+  'front-thigh-left-outer': 'Vasto lateral',
+  'front-thigh-right-outer': 'Vasto lateral',
+
+  // Pierna inferior frontal (grupo tibialis)
+  'front-lower-leg-left-inner': 'Tibial posterior',
+  'front-lower-leg-right-inner': 'Tibial posterior',
+  'front-lower-leg-left-outer': 'Tibial anterior',
+  'front-lower-leg-right-outer': 'Tibial anterior',
+
+  // Pierna inferior trasera (grupo calves)
+  'back-lower-leg-left-inner': 'Gastrocnemio interno',
+  'back-lower-leg-right-inner': 'Gastrocnemio interno',
+  'back-lower-leg-left-outer': 'Gastrocnemio externo',
+  'back-lower-leg-right-outer': 'Gastrocnemio externo'
+};
+
+export function pieceLabel(pieceId) {
+  return PIECE_LABELS[pieceId] || null;
+}
 
 export function zoneLabel(zoneId) { return ZONES[zoneId]?.label || zoneId; }
 export function zoneMuscle(zoneId) { return ZONES[zoneId]?.muscle || null; }
