@@ -19,8 +19,8 @@ export const defaults = {
 
 export const DEFAULT_SETTINGS = {
   version: 2,
-  theme: 'dark',
-  accent: '#93dafe',
+  theme: 'black',
+  accent: '#0ee8e1',
   units: 'kg',
   weeklySessionGoal: 5,
   trainingGoals: {
