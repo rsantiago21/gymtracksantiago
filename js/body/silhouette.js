@@ -5,7 +5,7 @@
 // =========================================================
 import { SILHOUETTE_SVG } from './silhouette-paths.js';
 import {
-  ZONES, ZONE_TO_PIECES, PIECE_TO_ZONE,piecelabel
+  ZONES, ZONE_TO_PIECES, PIECE_TO_ZONE,PIECE_LABELS
 } from './muscle-map.js';
 
 // ---------------------------------------------------------
