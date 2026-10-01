@@ -692,7 +692,7 @@ function renderLogSilhouette() {
     view: logSilhouetteView,
     mode: 'picker',
     activeZones,
-    onZoneTap: (zoneId) => openMuscleSheet(zoneId),
+    onZoneTap: (zoneId, pieceLabel) => openMuscleSheet(zoneId, pieceLabel),
     onViewChange: (v) => {
       logSilhouetteView = v;
       renderLogSilhouette();
@@ -726,8 +726,8 @@ function getActiveZonesFromLog() {
 // =========================================================
 // Sheet de ejercicios por zona
 // =========================================================
-function openMuscleSheet(zoneId) {
-  const title = zoneLabel(zoneId);
+function openMuscleSheet(zoneId, pieceLabel) {
+  const title = pieceLabel || zoneLabel(zoneId);
   $('#muscleSheetTitle').textContent = title;
 
   const allEx = state.db.exercises || [];
