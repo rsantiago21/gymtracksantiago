@@ -3,15 +3,6 @@
 // Radar hexagonal SVG (6 ejes). Sin dependencias externas.
 // =========================================================
 
-/**
- * @param {Object} opts
- * @param {string[]} opts.labels           Nombres de los ejes (6).
- * @param {number[]} opts.current           Valores normalizados 0..1 (actual).
- * @param {number[]} opts.previous          Valores normalizados 0..1 (anterior).
- * @param {string}  opts.color              Color del polígono actual.
- * @param {string}  [opts.previousColor]    Color del polígono anterior.
- * @param {number}  [opts.size]             Tamaño en px (lado del viewBox).
- */
 export function drawRadar({
   labels,
   current,
@@ -22,7 +13,7 @@ export function drawRadar({
 }) {
   const W = size, H = size;
   const cx = W / 2, cy = H / 2;
-  const R = Math.min(W, H) / 2 - 44;   // margen para labels
+  const R = Math.min(W, H) / 2 - 56;   // margen ampliado para labels largos
   const N = labels.length;
   if (N < 3) return '';
 
@@ -40,7 +31,6 @@ export function drawRadar({
     const pts = labels.map((_, i) => pt(i, r).join(',')).join(' ');
     grid += `<polygon points="${pts}" fill="none" stroke="currentColor" stroke-opacity="0.15" stroke-width="1"/>`;
   }
-  // Ejes radiales
   for (let i = 0; i < N; i++) {
     const [x, y] = pt(i, R);
     grid += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-opacity="0.15" stroke-width="1"/>`;
@@ -48,9 +38,9 @@ export function drawRadar({
 
   // Labels
   const labelsHtml = labels.map((label, i) => {
-    const [x, y] = pt(i, R + 22);
+    const [x, y] = pt(i, R + 20);
     const anchor = Math.abs(x - cx) < 4 ? 'middle' : (x > cx ? 'start' : 'end');
-    return `<text x="${x}" y="${y + 4}" text-anchor="${anchor}" fill="currentColor" fill-opacity="0.7" font-size="12">${label}</text>`;
+    return `<text x="${x}" y="${y + 4}" text-anchor="${anchor}" fill="currentColor" fill-opacity="0.7" font-size="11">${label}</text>`;
   }).join('');
 
   const poly = (values, stroke, fill, opacity) => {
@@ -64,7 +54,7 @@ export function drawRadar({
   const currHtml = poly(current, color, color, 0.18);
 
   return `
-    <svg class="radar-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="color:var(--text);width:100%;height:auto;display:block">
+    <svg class="radar-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="color:var(--text);width:100%;height:auto;display:block;overflow:visible">
       ${grid}
       ${labelsHtml}
       ${prevHtml}
