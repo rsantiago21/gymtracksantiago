@@ -6,7 +6,7 @@ import * as SB from './supabase-client.js';
 
 import { state } from './js/core/state.js';
 import { $ } from './js/core/utils.js';
-import { applyAllSettings, loadLocalSettings } from './js/core/theme.js';
+import { applyAllSettings, loadLocalSettings, saveLocalSettings } from './js/core/theme.js';
 import { loadLocal } from './js/core/persistence.js';
 import { initUI } from './js/core/ui.js';
 import { initNav, nav } from './js/core/nav.js';
@@ -28,19 +28,21 @@ import {
 async function loadRemote() {
   const data = await SB.fetchAll();
   state.db = {
-  exercises: data.exercises,
-  routines: data.routines,
-  workouts: data.workouts,
-  bodyweight: data.bodyweight,
-  body_measurements: data.bodyMeasurements,
-  exerciseAnatomy: data.exerciseAnatomy,
-  exerciseMeta: data.exerciseMeta,
-  adminUsers: data.adminUsers,
-  userProfile: data.userProfile,
-  userGoals: data.userGoals
-};
+    exercises: data.exercises,
+    routines: data.routines,
+    workouts: data.workouts,
+    bodyweight: data.bodyweight,
+    body_measurements: data.bodyMeasurements,
+    exerciseAnatomy: data.exerciseAnatomy,
+    exerciseMeta: data.exerciseMeta,
+    adminUsers: data.adminUsers,
+    userProfile: data.userProfile,
+    userGoals: data.userGoals
+  };
   if (data.userSettings && Object.keys(data.userSettings).length) {
     state.settings = { ...state.settings, ...data.userSettings };
+    // Cache local para evitar depender de la red para el tema en el próximo arranque
+    saveLocalSettings();
   }
 }
 
@@ -104,10 +106,8 @@ function hideSplash() {
         nav('workout');
         showHome();
         setTimeout(() => {
-          import('./js/features/workout/index.js').then(m => {
-            const ev = new CustomEvent('loadRoutineIntoLog', { detail: routine });
-            document.dispatchEvent(ev);
-          });
+          const ev = new CustomEvent('loadRoutineIntoLog', { detail: routine });
+          document.dispatchEvent(ev);
         }, 0);
       }
     });
@@ -135,19 +135,23 @@ function hideSplash() {
       if (!draft || !draft.blocks?.length) showHome();
     };
 
-    if (!USE_SUPABASE) {
-      state.settings = loadLocalSettings();
-    }
-    applyAllSettings();
+    // ⚠️ El tema NO se aplica aquí.
+    // El <html> arranca en data-theme="black" (ver index.html) y el splash
+    // siempre se ve negro. El tema real del usuario entra en finishInit().
 
     const splashStart = Date.now();
     const finishInit = () => {
+      // Aplicar tema + acento justo antes de quitar el splash:
+      // cuando el splash se desvanece, la app ya está con el tema correcto.
+      applyAllSettings();
+
       const elapsed = Date.now() - splashStart;
       const wait = Math.max(0, 500 - elapsed);
       setTimeout(hideSplash, wait);
     };
 
     if (!USE_SUPABASE) {
+      state.settings = loadLocalSettings();
       state.db = loadLocal();
       hideAuthScreen();
       updateUserBadge();
@@ -164,6 +168,7 @@ function hideSplash() {
         hideAuthScreen();
         try {
           await refresh();
+          // Aquí sí aplicamos settings: cambio de sesión en vivo, sin splash.
           applyAllSettings();
           nav('dashboard');
         } catch (e) { console.error(e); }
@@ -176,10 +181,13 @@ function hideSplash() {
     if (state.session) {
       hideAuthScreen();
       await refresh();
-      applyAllSettings();
+      // El tema se aplica dentro de finishInit().
       nav('dashboard');
       finishInit();
     } else {
+      // Sin sesión: no hay splash que proteger, aplicamos tema ya
+      // para que el login se vea con el tema guardado del usuario.
+      applyAllSettings();
       showAuthScreen();
       finishInit();
     }
@@ -188,23 +196,6 @@ function hideSplash() {
     const s = document.getElementById('splash');
     if (s) s.remove();
   }
-})();
-
-(function fixStandaloneHeight(){
-  function update(){
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
-    if (isStandalone) {
-      document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
-    }
-  }
-  update();
-  window.addEventListener('resize', update);
-  window.addEventListener('orientationchange', update);
-  setTimeout(update, 100);
-  setTimeout(update, 500);
-  setTimeout(update, 1500);
 })();
 
 (function fixStandaloneHeight(){
