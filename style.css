@@ -1,5 +1,5 @@
 /* =========================================
-   GymTrack — style.css v3
+   GymTrack — style.css v4 (limpio)
    ========================================= */
 :root{
   --bg:#0e1116;
@@ -21,18 +21,30 @@
 
   --safe-top:env(safe-area-inset-top,0px);
   --safe-bottom:env(safe-area-inset-bottom,0px);
+
+  --sil-idle: #3a4048;
+  --sil-base: #2a2f36;
 }
 
 [data-theme="light"]{
   --bg:#f2f4f7; --panel:#ffffff; --panel2:#f7f9fb; --line:#e2e6eb;
   --text:#0b0d10; --muted:#6b7280; --accent-contrast:#101500;
+  --sil-idle: #c8cdd4;
+  --sil-base: #dfe3e8;
 }
 [data-theme="black"]{
   --bg:#000; --panel:#050505; --panel2:#0a0a0a; --line:#151515;
   --text:#f2f4f7; --muted:#89929d;
+  --sil-idle: #2a2a2a;
+  --sil-base: #1a1a1a;
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+*{scrollbar-width:none;-ms-overflow-style:none}
+
+button,input,select,textarea{font-family:inherit;touch-action:manipulation}
+
 /* =========================================
    Prevención de scroll horizontal (PWA iOS)
    ========================================= */
@@ -41,6 +53,8 @@ html, body {
   max-width: 100vw;
   width: 100%;
   position: relative;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
 }
 
 .app {
@@ -49,7 +63,6 @@ html, body {
   width: 100%;
 }
 
-/* Modales, sheets y drawers: evitar desbordamiento */
 .modal-box,
 .sheet-panel,
 .drawer-panel,
@@ -60,7 +73,6 @@ html, body {
   box-sizing: border-box;
 }
 
-/* Listas de ejercicios: forzar wrap */
 .muscle-ex-item,
 .muscle-ex-info,
 .muscle-ex-name,
@@ -71,17 +83,6 @@ html, body {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-
-/* Contenedor de la silueta: nunca más ancho que el padre */
-.sil-container {
-  max-width: 100%;
-  overflow-x: hidden;
-}
-/* Ocultar scrollbar en toda la app */
-*::-webkit-scrollbar{display:none;width:0;height:0}
-*{scrollbar-width:none;-ms-overflow-style:none}
-
-button,input,select,textarea{font-family:inherit;touch-action:manipulation}
 
 /* =========================================
    Layout base
@@ -141,6 +142,7 @@ main{
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior:contain;
+  overflow-x:hidden;
   padding:38px 5vw 70px;
   max-width:1450px;
 }
@@ -230,6 +232,11 @@ p{margin:7px 0}
   padding:5px 8px;border-radius:20px;margin-left:6px;
 }
 .tag-alt{background:var(--panel2);color:var(--blue)}
+.tag-global {
+  background: var(--panel);
+  color: var(--orange);
+  border: 1px solid var(--orange);
+}
 
 /* =========================================
    Workout — HOME
@@ -249,21 +256,35 @@ p{margin:7px 0}
 .today-ex{font-size:13px;line-height:1.5}
 .today-card .primary{align-self:flex-start;margin-top:6px}
 
-.home-cards{
-  display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;
+.home-icons {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 18px;
 }
-.home-card{
-  background:var(--panel);border:1px solid var(--line);
-  border-radius:14px;padding:20px 16px;
-  display:flex;flex-direction:column;gap:6px;
-  cursor:pointer;color:var(--text);text-align:left;
-  transition:transform .1s,border-color .15s;
+.home-icon-btn {
+  flex: 1;
+  max-width: 100px;
+  aspect-ratio: 1;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-color .15s, color .15s, transform .1s;
 }
-.home-card:hover{border-color:var(--accent)}
-.home-card:active{transform:scale(.98)}
-.home-card .hc-ico{font-size:24px;color:var(--accent)}
-.home-card .hc-title{font-weight:700;font-size:15px}
-.home-card .hc-sub{color:var(--muted);font-size:12px}
+.home-icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.home-icon-btn:active {
+  transform: scale(.96);
+}
+.home-icon-btn svg {
+  display: block;
+}
 
 /* =========================================
    Workout — LOG
@@ -271,13 +292,15 @@ p{margin:7px 0}
 .exercise-card{
   border:1px solid var(--line);border-radius:12px;
   padding:14px;background:var(--panel2);margin-bottom:14px;
+  overflow-x:hidden;
+  max-width:100%;
+  box-sizing:border-box;
 }
 .ex-head-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .ex-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .exercise-select{font-size:15px;padding:10px}
 .exercise-notes{font-size:13px;padding:8px 10px}
 
-/* Header de columnas del log */
 .set-header{
   display:grid;
   grid-template-columns:36px 1.4fr 1.2fr 1.2fr 44px;
@@ -342,7 +365,6 @@ p{margin:7px 0}
   color:var(--text);
 }
 
-/* Cardio */
 .set-row.cardio-row{grid-template-columns:36px 1.4fr 1fr 1fr 44px}
 
 .input,select,textarea{
@@ -387,6 +409,13 @@ select{
 
 .empty{color:var(--muted);padding:30px 0;text-align:center}
 
+.exercise-search {
+  margin-bottom: 14px;
+}
+.exercise-search .input {
+  width: 100%;
+}
+
 /* =========================================
    Modal
    ========================================= */
@@ -408,7 +437,6 @@ select{
 }
 .form{display:grid;gap:12px}
 
-/* Modal "Añadir ejercicio" — fullscreen desde arriba */
 .modal.modal-top{align-items:flex-start;padding:0}
 .modal.modal-top .modal-box{
   width:100%;
@@ -564,14 +592,11 @@ select{
 .hist-actions{margin-top:12px;display:flex;justify-content:flex-end;gap:8px}
 
 /* =========================================
-   Progreso — peso
+   Progreso — peso y métricas
    ========================================= */
 .bw-last{text-align:right}
 .bw-last b{font-size:22px;display:block}
 .bw-last small{font-size:11px}
-.bw-inputs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
-.bw-group{display:flex;flex-direction:column;gap:8px}
-.bw-group label{font-size:12px;color:var(--muted);font-weight:600}
 
 .metrics-grid{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
@@ -588,23 +613,236 @@ select{
   margin-top:2px;line-height:1.3;
 }
 
+.metric-risk.low{color:var(--green)}
+.metric-risk.moderate{color:var(--orange)}
+.metric-risk.high{color:var(--danger)}
+
 /* =========================================
-   Medidas corporales
+   Progreso — layout nuevo
    ========================================= */
-.measurements-wrap{
-  display:grid;grid-template-columns:260px 1fr;gap:20px;align-items:start;
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
 }
-.body-container{
+
+.progress-toggle {
+  display: inline-flex;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 2px;
+}
+.progress-toggle button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 8px 18px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background .15s, color .15s;
+}
+.progress-toggle button.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  transition: border-color .15s, color .15s;
+}
+.profile-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.progress-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 14px 0 18px;
+}
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 4px;
+  min-height: 36px;
+  transition: color .15s;
+}
+.ghost-btn:hover {
+  color: var(--accent);
+}
+.ghost-btn svg {
+  display: block;
+  opacity: .8;
+}
+
+.scroll-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* =========================================
+   Modal por zona
+   ========================================= */
+.zone-modal {
+  position: fixed;
+  inset: 0;
+  background: #000b;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 150;
+  backdrop-filter: blur(4px);
+}
+.zone-modal-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  width: min(520px, 100%);
+  max-height: calc(var(--app-height, 100dvh) - 40px);
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.zone-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.zone-stats .pstat {
+  padding: 12px;
+}
+.zone-stats .pstat b {
+  font-size: 16px;
+}
+
+.pstat{
   background:var(--panel2);border:1px solid var(--line);
-  border-radius:12px;padding:14px;
+  border-radius:10px;padding:14px;
 }
-.body-svg{width:100%;height:auto;display:block;max-height:520px}
-.body-shape{fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round}
-.body-spot{
-  fill:var(--panel);stroke:var(--accent);stroke-width:2.5;
-  cursor:pointer;transition:r .15s,fill .15s;
+.pstat span{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+.pstat b{font-size:20px}
+
+.zone-measures {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.body-spot:hover{fill:var(--accent);r:9}
+.zone-measure-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.zone-measure-item b {
+  font-weight: 700;
+}
+
+.zone-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zone-ex-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  width: 100%;
+  min-height: 54px;
+  transition: border-color .15s;
+}
+.zone-ex-item:hover {
+  border-color: var(--accent);
+}
+.zone-ex-name {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+.zone-ex-sub {
+  font-size: 12px;
+}
+.zone-ex-chev {
+  color: var(--muted);
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.zone-back {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0 8px 0 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.zone-sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zone-session-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel2);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* =========================================
+   Medidas corporales (modal)
+   ========================================= */
 .measure-modal{
   position:fixed;inset:0;background:#000b;
   display:grid;
@@ -626,21 +864,7 @@ select{
 }
 
 /* =========================================
-   Progress stats
-   ========================================= */
-.progress-stats{
-  display:grid;grid-template-columns:repeat(4,1fr);
-  gap:12px;margin-bottom:18px;
-}
-.pstat{
-  background:var(--panel2);border:1px solid var(--line);
-  border-radius:10px;padding:14px;
-}
-.pstat span{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
-.pstat b{font-size:20px}
-
-/* =========================================
-   Toggle
+   Toggle (genérico)
    ========================================= */
 .toggle-group{
   display:inline-flex;gap:0;margin-bottom:16px;
@@ -763,6 +987,40 @@ select{
 .rt-result:hover{background:var(--panel2)}
 .rt-noresults{
   padding:14px;text-align:center;color:var(--muted);font-size:13px;
+}
+
+/* =========================================
+   Días multi-selección en rutinas
+   ========================================= */
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.day-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background .15s;
+  min-height: 40px;
+}
+.day-check:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.day-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 /* =========================================
@@ -994,8 +1252,6 @@ select{
   .cards{grid-template-columns:repeat(2,1fr)}
   .grid{grid-template-columns:1fr}
   .exercise-grid{grid-template-columns:1fr 1fr}
-  .progress-stats{grid-template-columns:1fr 1fr}
-  .measurements-wrap{grid-template-columns:1fr}
   .home-cards{grid-template-columns:1fr}
 }
 
@@ -1031,7 +1287,6 @@ select{
   .grid{grid-template-columns:1fr;gap:14px}
   .exercise-grid{grid-template-columns:1fr}
 
-  /* Log Hevy — grid móvil (ANTERIOR visible, inputs compactos) */
   .set-header,
   .set-row{
     grid-template-columns:30px 1fr 1fr 1fr 40px;
@@ -1050,10 +1305,10 @@ select{
   .actions{flex-direction:column}
   .actions .primary,.actions .secondary{width:100%}
 
-  .bw-inputs{grid-template-columns:1fr}
-  .progress-stats{grid-template-columns:1fr 1fr;gap:8px}
-  .pstat{padding:12px}
-  .pstat b{font-size:17px}
+  .progress-actions {
+    flex-direction: row;
+    justify-content: center;
+  }
 
   .toggle-group{width:100%;justify-content:stretch}
   .toggle{flex:1;text-align:center}
@@ -1074,7 +1329,6 @@ select{
     max-height:88dvh;
   }
 
-  /* Modal "Añadir ejercicio" en móvil: fullscreen */
   .modal.modal-top{align-items:flex-start;padding:0}
   .modal.modal-top .modal-box{
     border-radius:0;
@@ -1106,8 +1360,31 @@ select{
   .draft-banner > div{flex-direction:column}
   .draft-banner button{width:100%}
 
-  .home-card{padding:16px 14px}
   .today-name{font-size:18px}
+
+  .progress-head {
+    flex-direction: row;
+    align-items: center;
+  }
+  .progress-toggle button {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+  .profile-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .days-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .anatomy-row {
+    grid-template-columns: 1fr 60px 36px;
+  }
+  .anatomy-row .anatomy-role {
+    display: none;
+  }
 }
 
 @media(min-width:641px){
@@ -1138,101 +1415,7 @@ select{
     }
   }
 }
-/* Semáforo de riesgo por cintura */
-.metric-risk.low{color:var(--green)}
-.metric-risk.moderate{color:var(--orange)}
-.metric-risk.high{color:var(--danger)}
 
-/* =========================================
-   Silueta (body map)
-   ========================================= */
-.sil-container {
-  position: relative;
-  width: 100%;
-  max-width: 340px;
-  margin: 0 auto;
-}
-
-.sil-container svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-/* Piezas base */
-.sil-piece {
-  fill: var(--sil-idle, #3a4048);
-  stroke: var(--bg);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  transition: fill .18s ease, opacity .18s ease;
-}
-
-/* Piezas decorativas (cabeza, rodillas) */
-.sil-piece.sil-decor {
-  fill: var(--sil-base, #2a2f36);
-  pointer-events: none;
-}
-
-/* Modo picker: piezas clicables */
-.sil-piece[data-zone] {
-  cursor: pointer;
-}
-.sil-piece[data-zone]:hover {
-  fill: color-mix(in oklab, var(--accent) 60%, var(--sil-idle));
-}
-.sil-piece.is-active {
-  fill: var(--accent);
-}
-
-/* Modo heat: color proporcional a --heat */
-.sil-piece.is-heat {
-  fill: color-mix(in oklab, var(--accent) calc(var(--heat, 0) * 100%), var(--sil-idle));
-}
-
-/* Vistas */
-.sil-view.hidden {
-  display: none;
-}
-
-/* Botón de girar */
-.sil-toggle {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  color: var(--text);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: border-color .15s, color .15s;
-  z-index: 2;
-}
-.sil-toggle:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.sil-toggle:active {
-  transform: scale(.94);
-}
-
-/* Variables de color de la silueta (pueden ir en :root) */
-:root {
-  --sil-idle: #3a4048;
-  --sil-base: #2a2f36;
-}
-[data-theme="light"] {
-  --sil-idle: #c8cdd4;
-  --sil-base: #dfe3e8;
-}
-[data-theme="black"] {
-  --sil-idle: #2a2a2a;
-  --sil-base: #1a1a1a;
-}
 /* =========================================
    Silueta (body map)
    ========================================= */
@@ -1240,11 +1423,17 @@ select{
   margin-bottom: 18px;
 }
 
+.sil-panel-workout {
+  margin-top: 14px;
+  margin-bottom: 14px;
+}
+
 .sil-container {
   position: relative;
   width: 100%;
   max-width: 340px;
   margin: 0 auto;
+  overflow-x: hidden;
 }
 
 .sil-container svg {
@@ -1275,7 +1464,6 @@ select{
 .sil-piece.is-active {
   fill: var(--accent);
 }
-
 .sil-piece.is-heat {
   fill: color-mix(in oklab, var(--accent) calc(var(--heat, 0) * 100%), var(--sil-idle));
 }
@@ -1308,57 +1496,6 @@ select{
   transform: scale(.94);
 }
 
-:root {
-  --sil-idle: #3a4048;
-  --sil-base: #2a2f36;
-}
-[data-theme="light"] {
-  --sil-idle: #c8cdd4;
-  --sil-base: #dfe3e8;
-}
-[data-theme="black"] {
-  --sil-idle: #2a2a2a;
-  --sil-base: #1a1a1a;
-}
-
-/* =========================================
-   Silueta en Entrenar
-   ========================================= */
-.sil-panel-workout {
-  margin-top: 14px;
-  margin-bottom: 14px;
-}
-
-.home-icons {
-  display: flex;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.home-icon-btn {
-  flex: 1;
-  max-width: 100px;
-  aspect-ratio: 1;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  color: var(--text);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: border-color .15s, color .15s, transform .1s;
-}
-.home-icon-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.home-icon-btn:active {
-  transform: scale(.96);
-}
-.home-icon-btn svg {
-  display: block;
-}
 /* =========================================
    Muscle picker (silueta interactiva en el log)
    ========================================= */
@@ -1391,7 +1528,6 @@ select{
   max-width: 280px;
 }
 
-/* Lista de ejercicios en el sheet */
 .muscle-ex-list {
   display: flex;
   flex-direction: column;
@@ -1450,348 +1586,11 @@ select{
 .muscle-sheet-group-title:first-child { margin-top: 0; }
 
 /* =========================================
-   Editor de ejercicios con zonas
-   ========================================= */
-.zone-section {
-  margin-top: 8px;
-}
-.zone-section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.ghost-btn-sm {
-  background: none;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 12px;
-  cursor: pointer;
-  min-height: 32px;
-  transition: border-color .15s, color .15s;
-}
-.ghost-btn-sm:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.zone-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 10px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.zone-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.zone-group-title {
-  font-size: 11px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  font-weight: 700;
-  margin-top: 6px;
-}
-.zone-group-title:first-child { margin-top: 0; }
-.zone-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 4px;
-}
-.zone-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  font-size: 13px;
-  cursor: pointer;
-  min-height: 32px;
-}
-.zone-check input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-.zone-intensity {
-  max-width: 130px;
-  font-size: 12px;
-  padding: 6px 8px;
-  min-height: 32px;
-}
-.zone-intensity:disabled {
-  opacity: .35;
-  cursor: not-allowed;
-}
-/* =========================================
-   Progreso — layout nuevo
-   ========================================= */
-.progress-head {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-.profile-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  color: var(--text);
-  border-radius: 10px;
-  padding: 10px 16px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 44px;
-  transition: border-color .15s, color .15s;
-}
-.profile-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.progress-actions {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  margin: 14px 0 18px;
-}
-.ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 6px 4px;
-  min-height: 36px;
-  transition: color .15s;
-}
-.ghost-btn:hover {
-  color: var(--accent);
-}
-.ghost-btn svg {
-  display: block;
-  opacity: .8;
-}
-
-.scroll-list {
-  max-height: 320px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-/* =========================================
-   Modal por zona
-   ========================================= */
-.zone-modal {
-  position: fixed;
-  inset: 0;
-  background: #000b;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  z-index: 150;
-  backdrop-filter: blur(4px);
-}
-.zone-modal-box {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  width: min(520px, 100%);
-  max-height: calc(var(--app-height, 100dvh) - 40px);
-  overflow-y: auto;
-  padding: 20px;
-}
-
-.zone-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.zone-stats .pstat {
-  padding: 12px;
-}
-.zone-stats .pstat b {
-  font-size: 16px;
-}
-
-.zone-measures {
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px;
-  margin: 14px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.zone-measure-item {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-.zone-measure-item b {
-  font-weight: 700;
-}
-
-.zone-ex-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.zone-ex-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--text);
-  width: 100%;
-  min-height: 54px;
-  transition: border-color .15s;
-}
-.zone-ex-item:hover {
-  border-color: var(--accent);
-}
-.zone-ex-name {
-  font-weight: 600;
-  font-size: 14px;
-  margin-bottom: 2px;
-}
-.zone-ex-sub {
-  font-size: 12px;
-}
-.zone-ex-chev {
-  color: var(--muted);
-  font-size: 20px;
-  flex-shrink: 0;
-}
-
-.zone-back {
-  background: none;
-  border: 0;
-  color: var(--accent);
-  font-size: 24px;
-  cursor: pointer;
-  padding: 0 8px 0 0;
-  line-height: 1;
-  vertical-align: middle;
-}
-
-.zone-sessions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.zone-session-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--panel2);
-  border-radius: 8px;
-  font-size: 13px;
-}
-
-.form-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* =========================================
    Editor de anatomía
    ========================================= */
 .anatomy-section {
   margin-top: 8px;
 }
-.anatomy-section.hidden { display: none; }
-
-.anatomy-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.anatomy-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 260px;
-  overflow-y: auto;
-  padding: 8px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.anatomy-row {
-  display: grid;
-  grid-template-columns: 1fr 80px 120px 36px;
-  gap: 6px;
-  align-items: center;
-}
-.anatomy-row .input {
-  padding: 8px;
-  font-size: 13px;
-  min-height: 36px;
-}
-.anatomy-row .anatomy-pct {
-  text-align: center;
-}
-.anatomy-row .anatomy-remove {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  font-size: 18px;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.anatomy-row .anatomy-remove:hover {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
-@media (max-width: 640px) {
-  .anatomy-row {
-    grid-template-columns: 1fr 60px 36px;
-  }
-  .anatomy-row .anatomy-role {
-    display: none;
-  }
-}
-
-/* =========================================
-   Editor de anatomía
-   ========================================= */
-.anatomy-section { margin-top: 8px; }
 .anatomy-section.hidden { display: none; }
 
 .anatomy-head {
@@ -1843,155 +1642,18 @@ select{
   border-color: var(--danger);
 }
 
-.tag-global {
-  background: var(--panel);
-  color: var(--orange);
-  border: 1px solid var(--orange);
-}
-
-@media (max-width: 640px) {
-  .anatomy-row {
-    grid-template-columns: 1fr 60px 36px;
-  }
-  .anatomy-row .anatomy-role { display: none; }
-}
-
-
-/* =========================================
-   Progreso — toggle Cuerpo / Ejercicios
-   ========================================= */
-.progress-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-
-.progress-toggle {
-  display: inline-flex;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 4px;
-  gap: 2px;
-}
-.progress-toggle button {
-  border: 0;
+.ghost-btn-sm {
   background: none;
-  color: var(--muted);
-  padding: 8px 18px;
-  border-radius: 7px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 36px;
-  transition: background .15s, color .15s;
-}
-.progress-toggle button.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.progress-search {
-  margin-top: 16px;
-  position: relative;
-}
-
-@media (max-width: 640px) {
-  .progress-head {
-    flex-direction: row;
-    align-items: center;
-  }
-  .progress-toggle button {
-    padding: 8px 14px;
-    font-size: 13px;
-  }
-  .profile-btn {
-    padding: 8px 12px;
-    font-size: 13px;
-  }
-}
-/* =========================================
-   Buscador de ejercicios
-   ========================================= */
-.exercise-search {
-  margin-bottom: 14px;
-}
-.exercise-search .input {
-  width: 100%;
-}
-
-/* =========================================
-   Días multi-selección en rutinas
-   ========================================= */
-.days-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 8px;
-  padding: 10px;
-  background: var(--panel2);
   border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.day-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  color: var(--muted);
   border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
   cursor: pointer;
-  font-size: 13px;
-  transition: background .15s;
-  min-height: 40px;
+  min-height: 32px;
+  transition: border-color .15s, color .15s;
 }
-.day-check:hover {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-.day-check input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-@media (max-width: 640px) {
-  .days-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-/* =========================================
-   Prevención del rubber-band horizontal en iOS
-   ========================================= */
-html, body {
-  overscroll-behavior-x: none;
-  overscroll-behavior-y: contain;
-}
-
-main {
-  overscroll-behavior: contain;
-  overflow-x: hidden;
-}
-
-#exerciseLog,
-.exercise-card,
-.workout-home,
-.home-cards,
-.today-card {
-  overscroll-behavior: contain;
-  overflow-x: hidden;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-/* Cualquier input o select dentro del log no debe permitir scroll horizontal */
-#exerciseLog .input,
-#exerciseLog select,
-#exerciseLog input {
-  max-width: 100%;
-  box-sizing: border-box;
+.ghost-btn-sm:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
