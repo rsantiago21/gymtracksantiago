@@ -28,16 +28,17 @@ import {
 async function loadRemote() {
   const data = await SB.fetchAll();
   state.db = {
-    exercises: data.exercises,
-    routines: data.routines,
-    workouts: data.workouts,
-    bodyweight: data.bodyweight,
-    body_measurements: data.bodyMeasurements,
-    exerciseAnatomy: data.exerciseAnatomy,
-    exerciseMeta: data.exerciseMeta,
-    userProfile: data.userProfile,
-    userGoals: data.userGoals
-  };
+  exercises: data.exercises,
+  routines: data.routines,
+  workouts: data.workouts,
+  bodyweight: data.bodyweight,
+  body_measurements: data.bodyMeasurements,
+  exerciseAnatomy: data.exerciseAnatomy,
+  exerciseMeta: data.exerciseMeta,
+  adminUsers: data.adminUsers,
+  userProfile: data.userProfile,
+  userGoals: data.userGoals
+};
   if (data.userSettings && Object.keys(data.userSettings).length) {
     state.settings = { ...state.settings, ...data.userSettings };
   }
