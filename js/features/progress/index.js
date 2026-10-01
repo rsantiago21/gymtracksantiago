@@ -45,7 +45,7 @@ function renderSilhouetteProgress() {
   renderSilhouette(container, {
     view: progressView,
     mode: 'picker',
-    onZoneTap: (zoneId) => openZoneModal(zoneId),
+    onZoneTap: (zoneId, pieceLabel) => openZoneModal(zoneId, pieceLabel),
     onViewChange: (v) => {
       progressView = v;
       renderSilhouetteProgress();
