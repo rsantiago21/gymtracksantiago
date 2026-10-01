@@ -1963,3 +1963,35 @@ select{
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* =========================================
+   Prevención del rubber-band horizontal en iOS
+   ========================================= */
+html, body {
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: contain;
+}
+
+main {
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+}
+
+#exerciseLog,
+.exercise-card,
+.workout-home,
+.home-cards,
+.today-card {
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Cualquier input o select dentro del log no debe permitir scroll horizontal */
+#exerciseLog .input,
+#exerciseLog select,
+#exerciseLog input {
+  max-width: 100%;
+  box-sizing: border-box;
+}
