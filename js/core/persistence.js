@@ -26,9 +26,7 @@ export function loadLocal() {
   } catch { return structuredClone(defaults); }
 }
 
-export function saveLocal() {
-  localStorage.setItem(KEY, JSON.stringify(state.db));
-}
+
 
 export function saveLocal() {
   localStorage.setItem(KEY, JSON.stringify(state.db));
