@@ -110,9 +110,11 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     }
   };
 
-  $('#closeMusclePicker').onclick = () => {
-    $('#musclePicker').classList.add('hidden');
-  };
+ $('#closeMusclePicker').onclick = () => {
+  $('#musclePicker').classList.add('hidden');
+  const container = document.getElementById('workoutLogSilhouette');
+  if (container) container.innerHTML = '';
+};
 
   document.querySelectorAll('[data-close-muscle-sheet]').forEach(el => {
     el.onclick = () => $('#muscleSheet').classList.add('hidden');
