@@ -33,7 +33,50 @@
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* =========================================
+   Prevención de scroll horizontal (PWA iOS)
+   ========================================= */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+  width: 100%;
+  position: relative;
+}
 
+.app {
+  overflow-x: hidden;
+  max-width: 100vw;
+  width: 100%;
+}
+
+/* Modales, sheets y drawers: evitar desbordamiento */
+.modal-box,
+.sheet-panel,
+.drawer-panel,
+.measure-modal-box,
+.zone-modal-box {
+  max-width: 100vw;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Listas de ejercicios: forzar wrap */
+.muscle-ex-item,
+.muscle-ex-info,
+.muscle-ex-name,
+.exercise-tile,
+.tile-head,
+.tile-notes {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Contenedor de la silueta: nunca más ancho que el padre */
+.sil-container {
+  max-width: 100%;
+  overflow-x: hidden;
+}
 /* Ocultar scrollbar en toda la app */
 *::-webkit-scrollbar{display:none;width:0;height:0}
 *{scrollbar-width:none;-ms-overflow-style:none}
