@@ -2,7 +2,7 @@
 // js/features/progress/index.js
 // Progreso: toggle Cuerpo / Ejercicios.
 // =========================================================
-import { $, $$, esc, todayLocalISO, fmtDate } from '../../core/utils.js';
+import { $, $$, esc, todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { saveLocal } from '../../core/persistence.js';
 import { renderBodyweightCard } from './bodyweight.js';
@@ -49,7 +49,6 @@ export async function renderProgress() {
   if (mode === 'cuerpo') renderCuerpo();
   else renderEjercicios();
 
-  // Ocultar calc FAB al estar en Progreso
   updateCalcFab();
 }
 
@@ -112,8 +111,6 @@ function renderCuerpo() {
   renderSilhouetteCuerpo();
   renderBodyweightCard(_onDataChanged);
 
-  // Bind con delegación (onclick sobre el contenedor)
-  // Se reemplaza cada vez, así no se acumulan listeners.
   container.onclick = (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -189,16 +186,9 @@ function renderEjercicios() {
     <div class="panel sil-panel">
       <div id="progressSilhouette" class="sil-container"></div>
     </div>
-
-    <div class="progress-search">
-      <label class="muted" style="font-size:12px;margin-bottom:6px;display:block">Buscar ejercicio</label>
-      <input id="progressSearch" class="input" placeholder="Ej. Press banca..." autocomplete="off">
-      <div id="progressSearchResults" class="rt-results hidden"></div>
-    </div>
   `;
 
   renderSilhouetteEjercicios();
-  bindProgressSearch();
 }
 
 function renderSilhouetteEjercicios() {
@@ -234,73 +224,6 @@ function renderSilhouetteEjercicios() {
       };
     });
   }, 0);
-}
-
-function bindProgressSearch() {
-  const input = $('#progressSearch');
-  const results = $('#progressSearchResults');
-  if (!input || !results) return;
-
-  const renderResults = (query) => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      results.classList.add('hidden');
-      results.innerHTML = '';
-      return;
-    }
-
-    const matches = state.db.exercises
-      .filter(e => e.name.toLowerCase().includes(q))
-      .slice(0, 10);
-
-    if (!matches.length) {
-      results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
-      results.classList.remove('hidden');
-      return;
-    }
-
-    results.innerHTML = matches.map(e => `
-      <button class="rt-result" data-name="${esc(e.name)}" type="button">
-        <span>${esc(e.name)}</span>
-        ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
-      </button>
-    `).join('');
-    results.classList.remove('hidden');
-
-    results.querySelectorAll('.rt-result').forEach(btn => {
-      btn.onclick = () => {
-        const ex = state.db.exercises.find(e => e.name === btn.dataset.name);
-        if (!ex) return;
-        openExerciseFromSearch(ex);
-        results.classList.add('hidden');
-        input.value = '';
-      };
-    });
-  };
-
-  input.oninput = (e) => renderResults(e.target.value);
-  input.onfocus = (e) => renderResults(e.target.value);
-}
-
-function openExerciseFromSearch(ex) {
-  const anatomy = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id === ex.id);
-  const primaryZone = anatomy.find(a => a.role === 'primary')?.zone_id
-    || anatomy[0]?.zone_id
-    || null;
-
-  if (!primaryZone) {
-    alert('Este ejercicio no tiene zonas asignadas.');
-    return;
-  }
-
-  openZoneModal(primaryZone, ex.name, { mode: 'ejercicios' });
-
-  setTimeout(() => {
-    const modal = document.querySelector('.zone-modal');
-    if (!modal) return;
-    const exBtn = modal.querySelector(`.zone-ex-item[data-ex-id="${ex.id}"]`);
-    if (exBtn) exBtn.click();
-  }, 50);
 }
 
 // =========================================================
