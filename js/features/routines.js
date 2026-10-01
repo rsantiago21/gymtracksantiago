@@ -1,6 +1,6 @@
 // =========================================================
 // js/features/routines.js
-// Rutinas + constructor visual + modal crear/editar.
+// Rutinas + constructor visual + modal crear/editar multi-día.
 // =========================================================
 import { $, $$, esc } from '../core/utils.js';
 import { state, DAY_KEYS, DAY_LABELS } from '../core/state.js';
@@ -16,6 +16,19 @@ function findExercise(name) {
   return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
 }
 
+// Devuelve array de días desde el string guardado
+function parseDays(scheduled_day) {
+  if (!scheduled_day) return [];
+  return String(scheduled_day).split(',').map(s => s.trim()).filter(Boolean);
+}
+
+// Formatea el string de días para mostrar
+function formatDays(scheduled_day) {
+  const days = parseDays(scheduled_day);
+  if (!days.length) return '';
+  return days.map(d => (DAY_LABELS[d] || d).slice(0, 3)).join(' · ');
+}
+
 export function initRoutines({ onDataChanged, onUseRoutine } = {}) {
   _onDataChanged = onDataChanged || null;
   _onUseRoutine = onUseRoutine || null;
@@ -24,8 +37,9 @@ export function initRoutines({ onDataChanged, onUseRoutine } = {}) {
 
 export function renderRoutines() {
   $('#routineList').innerHTML = state.db.routines.map((r,i) => {
-    const dayLabelStr = r.scheduled_day && DAY_LABELS[r.scheduled_day]
-      ? `<span class="tag tag-alt">${DAY_LABELS[r.scheduled_day]}</span>` : '';
+    const dayLabelStr = r.scheduled_day
+      ? `<span class="tag tag-alt">${esc(formatDays(r.scheduled_day))}</span>`
+      : '';
     return `<div class="row">
        <div>
          <b>${esc(r.name)}</b> ${dayLabelStr}
@@ -69,13 +83,17 @@ export function openRoutineModal(existing = null, index = -1) {
   const initialEx = isEdit
     ? existing.ex.map(e => typeof e === 'string' ? e : e.name)
     : [];
-  const initialDay = existing?.scheduled_day || '';
+  const initialDays = isEdit ? parseDays(existing.scheduled_day) : [];
 
-  const dayOptions = [
-    `<option value="" ${!initialDay ? 'selected' : ''}>Sin programar</option>`,
-    ...DAY_KEYS.slice(1).concat('sunday').map(k =>
-      `<option value="${k}" ${initialDay === k ? 'selected' : ''}>${DAY_LABELS[k]}</option>`)
-  ].join('');
+  // Días ordenados: lunes a domingo
+  const orderedDays = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+
+  const dayCheckboxes = orderedDays.map(k => `
+    <label class="day-check">
+      <input type="checkbox" data-day="${k}" ${initialDays.includes(k) ? 'checked' : ''}>
+      <span>${DAY_LABELS[k]}</span>
+    </label>
+  `).join('');
 
   modal(
     isEdit ? 'Editar rutina' : 'Nueva rutina',
@@ -83,8 +101,8 @@ export function openRoutineModal(existing = null, index = -1) {
        <label class="muted">Nombre</label>
        <input id="rtName" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off">
 
-       <label class="muted">Día programado</label>
-       <select id="rtDay" class="input">${dayOptions}</select>
+       <label class="muted">Días programados</label>
+       <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
 
        <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span></label>
        <div id="rtList" class="routine-builder"></div>
@@ -189,7 +207,8 @@ export function openRoutineModal(existing = null, index = -1) {
 
       $('#ok').onclick = async () => {
         const name = $('#rtName').value.trim();
-        const day = $('#rtDay').value || null;
+        const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
+        const day = checkedDays.length ? checkedDays.join(',') : null;
         if (!name) return alert('Ponle un nombre a la rutina.');
         if (!localState.length) return alert('Añade al menos un ejercicio.');
 
