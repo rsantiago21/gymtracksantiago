@@ -1879,3 +1879,44 @@ select{
 .exercise-search .input {
   width: 100%;
 }
+
+/* =========================================
+   Días multi-selección en rutinas
+   ========================================= */
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.day-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background .15s;
+  min-height: 40px;
+}
+.day-check:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.day-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .days-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
