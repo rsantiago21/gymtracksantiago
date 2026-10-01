@@ -78,17 +78,16 @@ function renderGeneralZoneLevel(modal, generalZoneId) {
 
     // Gráfica de evolución de las medidas
     const series = buildMeasuresSeries(zoneDef.measure);
-    chartHtml = series.points.length >= 2
-      ? `<div class="chart-wrap">${drawLineChart(series.points, {
-          color: state.settings.accent,
-          height: 240,
-          valueFormat: v => v.toLocaleString('es-CR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-          xFormat: d => {
-            const date = new Date(d);
-            return `${date.getDate()}/${date.getMonth() + 1}`;
-          }
-        })}</div>`
-      : '<div class="empty" style="padding:20px 0">Registra la medida 2+ veces para ver la evolución.</div>';
+chartHtml = series.length
+  ? `<div class="chart-wrap">${drawLineChart(series, {
+      height: 240,
+      valueFormat: v => v.toLocaleString('es-CR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      xFormat: d => {
+        const date = new Date(d);
+        return `${date.getDate()}/${date.getMonth() + 1}`;
+      }
+    })}</div>`
+  : '<div class="empty" style="padding:20px 0">Registra la medida 2+ veces para ver la evolución.</div>';
   } else {
     measureHtml = `<div class="muted" style="font-size:13px;text-align:center;padding:20px 0">Esta zona no tiene medidas asociadas.</div>`;
   }
@@ -112,43 +111,35 @@ function renderGeneralZoneLevel(modal, generalZoneId) {
 
 // Construye la serie para la gráfica de medidas.
 // Si hay dos medidas (bilaterales), las une por fecha.
+// Construye las series para la gráfica de medidas.
+// Si hay una sola medida, devuelve una serie.
+// Si hay dos medidas bilaterales, devuelve dos series (izq y der).
 function buildMeasuresSeries(measureKeys) {
-  // Recolectar todas las fechas con al menos una medida
-  const byDate = {};
-  state.db.body_measurements.forEach(m => {
-    const hasAny = measureKeys.some(k => m[k] != null);
-    if (!hasAny) return;
-    if (!byDate[m.date]) byDate[m.date] = { date: m.date };
-    measureKeys.forEach(k => {
-      if (m[k] != null) byDate[m.date][k] = m[k];
-    });
-  });
-
-  // Ordenar por fecha
-  const sorted = Object.values(byDate).sort((a,b) => a.date.localeCompare(b.date));
-
-  // Si solo hay una medida, hacemos una serie simple
   if (measureKeys.length === 1) {
     const key = measureKeys[0];
-    const points = sorted
-      .filter(d => d[key] != null)
-      .map(d => ({ x: d.date, y: d[key] }));
-    return { points };
+    const points = state.db.body_measurements
+      .filter(m => m[key] != null)
+      .sort((a,b) => a.date.localeCompare(b.date))
+      .map(m => ({ x: m.date, y: m[key] }));
+    if (points.length < 2) return [];
+    return [{ points, color: state.settings.accent, label: measureLabel(key) }];
   }
 
-  // Para dos medidas, tomamos la primera (para que la gráfica funcione con
-  // drawLineChart que espera una sola serie). El valor mostrado será el
-  // promedio de las medidas disponibles ese día.
-  const points = sorted
-    .map(d => {
-      const vals = measureKeys.map(k => d[k]).filter(v => v != null);
-      if (!vals.length) return null;
-      const avg = vals.reduce((a,b) => a + b, 0) / vals.length;
-      return { x: d.date, y: +avg.toFixed(1) };
-    })
-    .filter(Boolean);
+  // Dos series (bilateral)
+  const colors = ['#b7ff3c', '#7cc4ff']; // accent y azul
+  const series = measureKeys.map((key, idx) => {
+    const points = state.db.body_measurements
+      .filter(m => m[key] != null)
+      .sort((a,b) => a.date.localeCompare(b.date))
+      .map(m => ({ x: m.date, y: m[key] }));
+    return {
+      points,
+      color: colors[idx] || state.settings.accent,
+      label: measureLabel(key)
+    };
+  }).filter(s => s.points.length >= 2);
 
-  return { points };
+  return series;
 }
 
 // =========================================================
