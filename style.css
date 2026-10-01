@@ -907,7 +907,7 @@ select{
    Splash
    ========================================= */
 #splash{
-  position:fixed;inset:0;z-index:200;background:var(--bg);
+  position:fixed;inset:0;z-index:200;background:000000;
   display:grid;place-items:center;transition:opacity .35s ease;
 }
 #splash.hidden{opacity:0;pointer-events:none}
@@ -917,14 +917,14 @@ select{
   opacity:0;transform:translateY(6px);
   animation:splashLogoIn .45s ease forwards;
 }
-.splash-logo span{color:var(--accent)}
+.splash-logo span{color:#0ee8e1;}
 .splash-line{
   width:120px;height:2px;margin:14px auto 0;
   background:var(--line);border-radius:2px;overflow:hidden;
 }
 .splash-line:after{
   content:'';display:block;height:100%;width:0;
-  background:var(--accent);
+  background:#0ee8e1; 
   animation:splashLine 0.45s ease .15s forwards;
 }
 @keyframes splashLogoIn{to{opacity:1;transform:translateY(0)}}
