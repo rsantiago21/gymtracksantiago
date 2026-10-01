@@ -354,6 +354,75 @@
     <div class="sheet-body" id="muscleSheetBody"></div>
   </div>
 </div>
+
+  <!-- ========================================= -->
+<!-- DEBUG: detección de scroll horizontal -->
+<!-- ========================================= -->
+<div id="debugOverflow" style="
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  background: #000;
+  color: #0f0;
+  font: 11px monospace;
+  padding: 6px 8px;
+  z-index: 99999;
+  display: none;
+  white-space: pre-wrap;
+  max-height: 40vh;
+  overflow-y: auto;
+  border-bottom: 2px solid #0f0;
+">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <b>⚠ Overflow detectado</b>
+    <button id="debugOverflowClose" style="background:#333;color:#0f0;border:0;padding:2px 8px;border-radius:4px;font:11px monospace">cerrar</button>
+  </div>
+  <div id="debugOverflowBody"></div>
+</div>
+
+<script>
+(function(){
+  let shown = false;
+  const box = document.getElementById('debugOverflow');
+  const body = document.getElementById('debugOverflowBody');
+
+  document.getElementById('debugOverflowClose').onclick = () => {
+    box.style.display = 'none';
+    shown = false;
+  };
+
+  function check() {
+    if (shown) return;
+    const dw = document.documentElement.clientWidth;
+    const sw = document.documentElement.scrollWidth;
+    if (sw <= dw + 2) return;
+
+    const overflows = [];
+    document.querySelectorAll('*').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.right > dw + 2 || r.left < -2) {
+        const cls = typeof el.className === 'string' ? el.className : '';
+        overflows.push(`${el.tagName}${cls ? '.' + cls.split(' ').slice(0,2).join('.') : ''} → right=${Math.round(r.right)} left=${Math.round(r.left)} w=${Math.round(r.width)}`);
+      }
+    });
+
+    body.textContent =
+      `clientWidth: ${dw}\n` +
+      `scrollWidth: ${sw}\n` +
+      `diff: ${sw - dw}px\n\n` +
+      `Elementos desbordando (${overflows.length}):\n` +
+      overflows.slice(0, 20).join('\n');
+
+    box.style.display = 'block';
+    shown = true;
+  }
+
+  // Revisa cada segundo y al cambiar tamaño/scroll
+  setInterval(check, 1000);
+  window.addEventListener('resize', check);
+  window.addEventListener('orientationchange', check);
+  document.addEventListener('scroll', check, true);
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
