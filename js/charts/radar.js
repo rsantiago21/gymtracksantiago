@@ -9,7 +9,7 @@ export function drawRadar({
   previous,
   color,
   previousColor = 'var(--muted)',
-  size = 400
+  size = 450
 }) {
   const W = size, H = size;
   const cx = W / 2, cy = H / 2;
