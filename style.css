@@ -2,13 +2,13 @@
    GymTrack — style.css v3
    ========================================= */
 :root{
-  --bg:#000000;
-  --panel:#0a0a0a;
-  --panel2:#111111;
-  --line:#1f1f1f;
+  --bg:#0e1116;
+  --panel:#181d24;
+  --panel2:#1f242c;
+  --line:#2e3540;
   --text:#f2f4f7;
   --muted:#89929d;
-  --accent:#0ee8e1;
+  --accent:#b7ff3c;
   --accent-contrast:#101500;
   --danger:#ff6464;
   --blue:#7cc4ff;
@@ -28,7 +28,7 @@
   --text:#0b0d10; --muted:#6b7280; --accent-contrast:#101500;
 }
 [data-theme="black"]{
-  --bg:#000; --panel:#0a0a0a; --panel2:#111; --line:#1f1f1f;
+  --bg:#000; --panel:#050505; --panel2:#0a0a0a; --line:#151515;
   --text:#f2f4f7; --muted:#89929d;
 }
 
