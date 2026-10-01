@@ -1,7 +1,8 @@
 // =========================================================
 // js/features/body/zone-modal.js
 // Modal de progreso por zona.
-// Soporta modo "cuerpo" (zonas generales) y "ejercicios" (zonas musculares).
+// Modo "cuerpo": zonas generales + gráfica de medidas.
+// Modo "ejercicios": zonas musculares + stats + lista de ejercicios.
 // =========================================================
 import { esc, kgToDisplay, unitLabel, fmtDate } from '../../core/utils.js';
 import { state } from '../../core/state.js';
@@ -12,7 +13,6 @@ import { isGeneralZoneMeasurable, openMeasureInput, lastMeasureValue, measureLab
 
 // ---------------------------------------------------------
 // Abre el modal de progreso para una zona
-// zoneId: muscular (modo ejercicios) o general (modo cuerpo)
 // ---------------------------------------------------------
 export function openZoneModal(zoneId, pieceLabel, opts = {}) {
   const mode = opts.mode || 'ejercicios';
@@ -47,44 +47,108 @@ function renderGeneralZoneLevel(modal, generalZoneId) {
   const title = modal.querySelector('#zmTitle');
   title.textContent = generalZoneLabel(generalZoneId);
 
-  const muscles = generalZoneMuscles(generalZoneId);
-  const exercises = exercisesForMuscles(muscles);
+  const zoneDef = GENERAL_ZONES[generalZoneId];
+  if (!zoneDef) {
+    body.innerHTML = '<div class="empty">Zona no encontrada.</div>';
+    return;
+  }
 
-  if (!exercises.length) {
-    body.innerHTML = `
-      <div class="empty" style="padding:30px 0">
-        No hay ejercicios registrados para esta zona todavía.
+  // Bloque de medidas
+  let measureHtml = '';
+  let chartHtml = '';
+
+  if (isGeneralZoneMeasurable(generalZoneId)) {
+    const measures = [];
+    zoneDef.measure.forEach(key => {
+      const v = lastMeasureValue(key);
+      if (v != null) measures.push({ key, label: measureLabel(key), value: v });
+    });
+
+    measureHtml = `
+      <div class="zone-measures">
+        ${measures.length
+          ? measures.map(m => `
+              <div class="zone-measure-item">
+                <span>${esc(m.label)}</span>
+                <b>${m.value} cm</b>
+              </div>`).join('')
+          : '<div class="muted" style="font-size:13px">Sin medidas registradas</div>'}
+        <button class="secondary" id="zmMeasure" type="button">Registrar medida</button>
       </div>`;
-  } else {
-    const stats = aggregateZoneStats(exercises, 30);
-    const points = zoneVolumeSeries(exercises);
-    const chartHtml = points.length >= 2
-      ? drawLineChart(points, {
+
+    // Gráfica de evolución de las medidas
+    const series = buildMeasuresSeries(zoneDef.measure);
+    chartHtml = series.points.length >= 2
+      ? `<div class="chart-wrap">${drawLineChart(series.points, {
           color: state.settings.accent,
-          height: 220,
-          valueFormat: v => Math.round(v).toLocaleString('es-CR'),
+          height: 240,
+          valueFormat: v => v.toLocaleString('es-CR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
           xFormat: d => {
             const date = new Date(d);
             return `${date.getDate()}/${date.getMonth() + 1}`;
           }
-        })
-      : '<div class="empty" style="padding:20px 0">Registra más sesiones para ver la evolución.</div>';
-
-    body.innerHTML = `
-      <div class="zone-stats">
-        <div class="pstat"><span>Sets (30d)</span><b>${stats.sets}</b></div>
-        <div class="pstat"><span>Volumen (30d)</span><b>${Math.round(kgToDisplay(stats.volume)).toLocaleString()} ${unitLabel()}</b></div>
-        <div class="pstat"><span>PR estimado</span><b>${kgToDisplay(stats.best1RM)} ${unitLabel()}</b></div>
-      </div>
-      <div class="chart-wrap">${chartHtml}</div>`;
+        })}</div>`
+      : '<div class="empty" style="padding:20px 0">Registra la medida 2+ veces para ver la evolución.</div>';
+  } else {
+    measureHtml = `<div class="muted" style="font-size:13px;text-align:center;padding:20px 0">Esta zona no tiene medidas asociadas.</div>`;
   }
 
-  // Medidas
-  if (isGeneralZoneMeasurable(generalZoneId)) {
-    const measureHtml = renderMeasuresBlock(generalZoneId);
-    body.insertAdjacentHTML('beforeend', measureHtml);
-    bindMeasureButton(modal, generalZoneId);
+  body.innerHTML = `
+    ${measureHtml}
+    ${chartHtml}
+  `;
+
+  // Bind medida
+  const measureBtn = body.querySelector('#zmMeasure');
+  if (measureBtn) {
+    measureBtn.onclick = () => {
+      openMeasureInput(generalZoneId, () => {
+        // Re-renderizar el modal tras guardar
+        renderGeneralZoneLevel(modal, generalZoneId);
+      });
+    };
   }
+}
+
+// Construye la serie para la gráfica de medidas.
+// Si hay dos medidas (bilaterales), las une por fecha.
+function buildMeasuresSeries(measureKeys) {
+  // Recolectar todas las fechas con al menos una medida
+  const byDate = {};
+  state.db.body_measurements.forEach(m => {
+    const hasAny = measureKeys.some(k => m[k] != null);
+    if (!hasAny) return;
+    if (!byDate[m.date]) byDate[m.date] = { date: m.date };
+    measureKeys.forEach(k => {
+      if (m[k] != null) byDate[m.date][k] = m[k];
+    });
+  });
+
+  // Ordenar por fecha
+  const sorted = Object.values(byDate).sort((a,b) => a.date.localeCompare(b.date));
+
+  // Si solo hay una medida, hacemos una serie simple
+  if (measureKeys.length === 1) {
+    const key = measureKeys[0];
+    const points = sorted
+      .filter(d => d[key] != null)
+      .map(d => ({ x: d.date, y: d[key] }));
+    return { points };
+  }
+
+  // Para dos medidas, tomamos la primera (para que la gráfica funcione con
+  // drawLineChart que espera una sola serie). El valor mostrado será el
+  // promedio de las medidas disponibles ese día.
+  const points = sorted
+    .map(d => {
+      const vals = measureKeys.map(k => d[k]).filter(v => v != null);
+      if (!vals.length) return null;
+      const avg = vals.reduce((a,b) => a + b, 0) / vals.length;
+      return { x: d.date, y: +avg.toFixed(1) };
+    })
+    .filter(Boolean);
+
+  return { points };
 }
 
 // =========================================================
@@ -227,52 +291,8 @@ function renderExerciseLevel(modal, zoneId, ex) {
     </div>`;
 
   body.parentElement.querySelector('#zmBack').onclick = () => {
-    // Volver al nivel anterior según modo
-    if (modal.dataset.mode === 'cuerpo') {
-      renderGeneralZoneLevel(modal, zoneId);
-    } else {
-      renderMuscleZoneLevel(modal, zoneId);
-    }
-  };
-}
-
-// =========================================================
-// Bloque de medidas
-// =========================================================
-function renderMeasuresBlock(generalZoneId) {
-  const zoneDef = GENERAL_ZONES[generalZoneId];
-  const measures = [];
-  zoneDef.measure.forEach(key => {
-    const v = lastMeasureValue(key);
-    if (v != null) measures.push({ key, label: measureLabel(key), value: v });
-  });
-
-  return `
-    <div class="zone-measures">
-      ${measures.length
-        ? measures.map(m => `
-            <div class="zone-measure-item">
-              <span>${esc(m.label)}</span>
-              <b>${m.value} cm</b>
-            </div>`).join('')
-        : '<div class="muted" style="font-size:13px">Sin medidas registradas</div>'}
-      <button class="secondary" id="zmMeasure" type="button">Registrar medida</button>
-    </div>`;
-}
-
-function bindMeasureButton(modal, generalZoneId) {
-  const btn = modal.querySelector('#zmMeasure');
-  if (!btn) return;
-  btn.onclick = () => {
-    openMeasureInput(generalZoneId, () => {
-      // Re-renderizar el modal de zona para reflejar nuevas medidas
-      const body = modal.querySelector('#zmBody');
-      const old = body.querySelector('.zone-measures');
-      if (old) {
-        old.outerHTML = renderMeasuresBlock(generalZoneId);
-        bindMeasureButton(modal, generalZoneId);
-      }
-    });
+    if (modal.dataset.mode === 'cuerpo') renderGeneralZoneLevel(modal, zoneId);
+    else renderMuscleZoneLevel(modal, zoneId);
   };
 }
 
