@@ -17,12 +17,17 @@ export function loadLocal() {
       body_measurements: Array.isArray(stored.body_measurements) ? stored.body_measurements : [],
       exerciseAnatomy: Array.isArray(stored.exerciseAnatomy) ? stored.exerciseAnatomy : [],
       exerciseMeta: Array.isArray(stored.exerciseMeta) ? stored.exerciseMeta : [],
+      adminUsers: Array.isArray(stored.adminUsers) ? stored.adminUsers : [],
       userGoals:  stored.userGoals || { target_weight_kg:null, target_body_fat_pct:null },
       userProfile: stored.userProfile || {
         sex:null, birthdate:null, height_cm:null, activity_level:null, goal:null
       }
     };
   } catch { return structuredClone(defaults); }
+}
+
+export function saveLocal() {
+  localStorage.setItem(KEY, JSON.stringify(state.db));
 }
 
 export function saveLocal() {
