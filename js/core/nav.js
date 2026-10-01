@@ -5,6 +5,7 @@
 import { $, $$, esc } from './utils.js';
 import { state } from './state.js';
 import { applyTheme, applyAccent, saveSettings } from './theme.js';
+import { modal } from './ui.js';
 
 let _onPageChange = null;
 
@@ -31,11 +32,9 @@ export function nav(page) {
     routines:'Rutinas', exercises:'Ejercicios'
   }[page] || 'Dashboard';
 
-  // Ocultar botón "Registrar entrenamiento" del header excepto en Dashboard
   const quickStart = $('#quickStart');
   if (quickStart) quickStart.style.display = (page === 'dashboard') ? '' : 'none';
 
-  // Scroll al tope del contenedor scrolleable (main)
   const main = document.querySelector('main');
   if (main) main.scrollTo({ top: 0, behavior: 'auto' });
 
@@ -84,8 +83,22 @@ function openMoreSheet() {
 function closeMoreSheet() {
   $('#moreSheet').classList.add('hidden');
 }
+
+function isAdmin() {
+  const myId = state.session?.user?.id;
+  if (!myId) return false;
+  return (state.db.adminUsers || []).some(a => a.user_id === myId);
+}
+
 function renderMoreMenu() {
   $('#moreTitle').textContent = 'Más';
+  const adminItem = isAdmin()
+    ? `<button class="sheet-item" data-more-action="admin">
+         <span class="si-ico">🔑</span>
+         <span class="si-label">Admin</span>
+         <span class="si-chev">›</span>
+       </button>`
+    : '';
   $('#moreBody').innerHTML = `
     <div class="sheet-nav">
       <button class="sheet-item" data-more-action="history">
@@ -103,6 +116,7 @@ function renderMoreMenu() {
         <span class="si-label">Ajustes</span>
         <span class="si-chev">›</span>
       </button>
+      ${adminItem}
       <button class="sheet-item" data-more-action="about">
         <span class="si-ico">ℹ</span>
         <span class="si-label">Acerca de</span>
@@ -115,7 +129,6 @@ function renderMoreMenu() {
       const action = b.dataset.moreAction;
       if (action === 'history') {
         closeMoreSheet();
-        // Lazy import para evitar dependencia circular
         import('../features/history.js').then(m => m.openHistoryDrawer('dashboard'));
       } else if (action === 'exercises') {
         closeMoreSheet();
@@ -123,6 +136,8 @@ function renderMoreMenu() {
         nav('exercises');
       } else if (action === 'settings') {
         renderSettingsPanel();
+      } else if (action === 'admin') {
+        renderAdminPanel();
       } else if (action === 'about') {
         renderAboutPanel();
       }
@@ -130,6 +145,9 @@ function renderMoreMenu() {
   });
 }
 
+// =========================================================
+// Panel Ajustes
+// =========================================================
 function renderSettingsPanel() {
   $('#moreTitle').textContent = 'Ajustes';
   $('#moreBody').innerHTML = `
@@ -181,24 +199,24 @@ function renderSettingsPanel() {
         </div>
       </div>
     </div>
-  <div class="settings-section">
-        <h3>Cuenta</h3>
-        <div class="settings-row">
-          <div>
-            <b>Cerrar sesión</b>
-            <small id="settingsEmail">—</small>
-          </div>
-          <button class="danger" id="settingsLogout">Salir</button>
+
+    <div class="settings-section">
+      <h3>Cuenta</h3>
+      <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:12px">
+        <div style="text-align:center;padding:6px 0">
+          <b style="font-size:14px">${esc(state.session?.user?.email || '—')}</b>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="secondary" id="changePasswordBtn" style="flex:1">Cambiar contraseña</button>
+          <button class="danger" id="logoutBtnSettings" style="flex:1;min-height:44px;background:var(--panel2);border:1px solid var(--line);color:var(--danger);border-radius:8px;font-weight:700">Salir</button>
         </div>
       </div>
+    </div>
+
     <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">← Volver</button>
   `;
-  $('#settingsEmail').textContent = state.session?.user?.email || '—';
-    $('#settingsLogout').onclick = async () => {
-      const SB = await import('../../supabase-client.js');
-      await SB.signOut();
-    };
-  
+
+  // Tema
   $$('#moreBody [data-theme]').forEach(b => {
     b.onclick = async () => {
       state.settings.theme = b.dataset.theme;
@@ -208,6 +226,7 @@ function renderSettingsPanel() {
     };
   });
 
+  // Color de acento
   const picker = $('#accentPicker');
   const hexLbl = $('#accentHex');
   picker.oninput = () => {
@@ -217,6 +236,7 @@ function renderSettingsPanel() {
   };
   picker.onchange = async () => { await saveSettings(); };
 
+  // Unidades
   $$('#moreBody [data-units]').forEach(b => {
     b.onclick = async () => {
       state.settings.units = b.dataset.units;
@@ -226,9 +246,167 @@ function renderSettingsPanel() {
     };
   });
 
+  // Cambiar contraseña
+  $('#changePasswordBtn').onclick = () => openChangePasswordModal();
+
+  // Cerrar sesión (con confirmación)
+  $('#logoutBtnSettings').onclick = () => openLogoutConfirmModal();
+
+  // Volver
   $('#settingsBack').onclick = renderMoreMenu;
 }
 
+// =========================================================
+// Modal: cambiar contraseña
+// =========================================================
+function openChangePasswordModal() {
+  modal(
+    'Cambiar contraseña',
+    `<div class="form">
+       <label class="muted">Contraseña actual</label>
+       <input id="cpCurrent" class="input" type="password" autocomplete="current-password">
+
+       <label class="muted">Nueva contraseña</label>
+       <input id="cpNew" class="input" type="password" autocomplete="new-password">
+
+       <label class="muted">Confirmar nueva contraseña</label>
+       <input id="cpConfirm" class="input" type="password" autocomplete="new-password">
+
+       <p id="cpMsg" class="muted" style="min-height:16px;margin:0;font-size:12px"></p>
+
+       <button class="primary" id="cpSave">Guardar</button>
+     </div>`,
+    () => {
+      $('#cpSave').onclick = async () => {
+        const msg = $('#cpMsg');
+        const current = $('#cpCurrent').value;
+        const nueva = $('#cpNew').value;
+        const confirm = $('#cpConfirm').value;
+        msg.textContent = '';
+        msg.style.color = '';
+
+        if (!current || !nueva || !confirm) {
+          msg.textContent = 'Rellena todos los campos';
+          msg.style.color = 'var(--danger)';
+          return;
+        }
+        if (nueva.length < 6) {
+          msg.textContent = 'La nueva contraseña debe tener al menos 6 caracteres';
+          msg.style.color = 'var(--danger)';
+          return;
+        }
+        if (nueva !== confirm) {
+          msg.textContent = 'Las contraseñas nuevas no coinciden';
+          msg.style.color = 'var(--danger)';
+          return;
+        }
+
+        try {
+          const SB = await import('../../supabase-client.js');
+          const email = state.session?.user?.email;
+          if (!email) throw new Error('No hay sesión activa');
+
+          // Reautenticar con la contraseña actual
+          const { error: signInError } = await SB.supabase.auth.signInWithPassword({
+            email, password: current
+          });
+          if (signInError) throw new Error('Contraseña actual incorrecta');
+
+          // Cambiar contraseña
+          const { error: updateError } = await SB.supabase.auth.updateUser({ password: nueva });
+          if (updateError) throw updateError;
+
+          msg.textContent = 'Contraseña cambiada con éxito';
+          msg.style.color = 'var(--green)';
+          $('#cpCurrent').value = '';
+          $('#cpNew').value = '';
+          $('#cpConfirm').value = '';
+
+          setTimeout(() => {
+            $('#modal').classList.add('hidden');
+          }, 1500);
+        } catch (e) {
+          msg.textContent = 'Error: ' + e.message;
+          msg.style.color = 'var(--danger)';
+        }
+      };
+    }
+  );
+}
+
+// =========================================================
+// Modal: confirmar cierre de sesión
+// =========================================================
+function openLogoutConfirmModal() {
+  modal(
+    'Cerrar sesión',
+    `<div class="form">
+       <p class="muted" style="text-align:center;margin:0 0 8px">¿Seguro que quieres cerrar sesión?</p>
+       <button class="danger" id="logoutConfirm" style="min-height:44px;background:var(--danger);color:#fff;border-radius:8px;font-weight:700;border:0">Cerrar sesión</button>
+     </div>`,
+    () => {
+      $('#logoutConfirm').onclick = async () => {
+        const SB = await import('../../supabase-client.js');
+        await SB.signOut();
+      };
+    }
+  );
+}
+
+// =========================================================
+// Panel Admin
+// =========================================================
+function renderAdminPanel() {
+  $('#moreTitle').textContent = 'Admin';
+  $('#moreBody').innerHTML = `
+    <div class="settings-section">
+      <h3>Resetear contraseña</h3>
+      <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:10px">
+        <label class="muted" style="font-size:12px">Email del usuario</label>
+        <input id="adminEmail" class="input" type="email" placeholder="correo@ejemplo.com">
+        <label class="muted" style="font-size:12px">Nueva contraseña</label>
+        <input id="adminNewPass" class="input" type="password" placeholder="Mínimo 6 caracteres">
+        <button class="danger" id="adminReset" style="min-height:44px;background:var(--danger);color:#fff;border-radius:8px;font-weight:700;border:0">Resetear contraseña</button>
+        <p id="adminMsg" class="muted" style="min-height:16px;margin:0;font-size:12px"></p>
+      </div>
+    </div>
+  `;
+
+  $('#adminReset').onclick = async () => {
+    const msg = $('#adminMsg');
+    const email = $('#adminEmail').value.trim();
+    const pwd = $('#adminNewPass').value;
+    msg.textContent = '';
+    msg.style.color = '';
+
+    if (!email) {
+      msg.textContent = 'Escribe el email del usuario';
+      msg.style.color = 'var(--danger)';
+      return;
+    }
+    if (pwd.length < 6) {
+      msg.textContent = 'La contraseña debe tener al menos 6 caracteres';
+      msg.style.color = 'var(--danger)';
+      return;
+    }
+
+    try {
+      const SB = await import('../../supabase-client.js');
+      await SB.adminResetPassword(email, pwd);
+      msg.textContent = 'Contraseña actualizada';
+      msg.style.color = 'var(--green)';
+      $('#adminEmail').value = '';
+      $('#adminNewPass').value = '';
+    } catch (e) {
+      msg.textContent = 'Error: ' + e.message;
+      msg.style.color = 'var(--danger)';
+    }
+  };
+}
+
+// =========================================================
+// Panel Acerca de
+// =========================================================
 function renderAboutPanel() {
   $('#moreTitle').textContent = 'Acerca de';
   $('#moreBody').innerHTML = `
@@ -237,7 +415,7 @@ function renderAboutPanel() {
       <p class="muted" style="text-align:center">Control de entrenamiento personal</p>
       <div class="about-meta">
         <div><span>Versión</span><span>2.0.0</span></div>
-        <div><span>Santiago Rojas Doza</span><span>rojasdozasantiago@gmail.com </span></div>
+        <div><span>Santiago Rojas Doza</span><span>rojasdozasantiago@gmail.com</span></div>
         <div><span>Deploy</span><span>Vercel</span></div>
       </div>
       <p class="muted" style="margin-top:20px;font-size:12px;text-align:center">
