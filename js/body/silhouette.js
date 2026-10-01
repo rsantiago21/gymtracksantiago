@@ -5,7 +5,7 @@
 // =========================================================
 import { SILHOUETTE_SVG } from './silhouette-paths.js';
 import {
-  ZONES, ZONE_TO_PIECES, PIECE_TO_ZONE,
+  ZONES, ZONE_TO_PIECES, PIECE_TO_ZONE,piecelabel
 } from './muscle-map.js';
 
 // ---------------------------------------------------------
@@ -92,12 +92,12 @@ export function renderSilhouette(container, options = {}) {
   }
 
   // Click en zonas (solo en picker)
- if (onZoneTap) {
+if (onZoneTap) {
   svg.querySelectorAll('.sil-piece[data-zone]').forEach(el => {
     el.style.pointerEvents = 'auto';
     el.onclick = (ev) => {
       ev.stopPropagation();
-      onZoneTap(el.dataset.zone);
+      onZoneTap(el.dataset.zone, pieceLabel(el.id));
     };
   });
 } else {
