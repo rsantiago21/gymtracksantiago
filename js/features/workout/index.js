@@ -7,7 +7,7 @@ import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import { renderSilhouette } from '../body/silhouette.js';
-import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE, zoneLabel } from '../body/muscle-map.js';
+import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES, zoneLabel } from '../body/muscle-map.js';
 import {
   saveDraft, clearDraft, getDraft,
   showDraftBanner, hideDraftBanner, checkDraftBanner, initDraft
@@ -44,7 +44,6 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
-  
   // Botón "Añadir ejercicio" del log — modal desde ARRIBA
   $('#addExercise').onclick = () => {
     modal(
@@ -99,27 +98,26 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
         input.focus();
       }
     );
-    // Clase especial para que el modal se muestre desde arriba (solo este)
     $('#modal').classList.add('modal-top');
   };
-// Toggle del muscle picker
-$('#toggleMusclePicker').onclick = () => {
-  const picker = $('#musclePicker');
-  picker.classList.toggle('hidden');
-  if (!picker.classList.contains('hidden')) {
-    renderLogSilhouette();
-  }
-};
 
-$('#closeMusclePicker').onclick = () => {
-  $('#musclePicker').classList.add('hidden');
-};
+  // Toggle del muscle picker
+  $('#toggleMusclePicker').onclick = () => {
+    const picker = $('#musclePicker');
+    picker.classList.toggle('hidden');
+    if (!picker.classList.contains('hidden')) {
+      renderLogSilhouette();
+    }
+  };
 
-// Cerrar sheet de músculo
-document.querySelectorAll('[data-close-muscle-sheet]').forEach(el => {
-  el.onclick = () => $('#muscleSheet').classList.add('hidden');
-});
-  
+  $('#closeMusclePicker').onclick = () => {
+    $('#musclePicker').classList.add('hidden');
+  };
+
+  document.querySelectorAll('[data-close-muscle-sheet]').forEach(el => {
+    el.onclick = () => $('#muscleSheet').classList.add('hidden');
+  });
+
   // Cargar rutina (modal normal)
   $('#loadRoutine').onclick = () => {
     if (!state.db.routines.length) return alert('No tienes rutinas guardadas.');
@@ -210,7 +208,6 @@ document.querySelectorAll('[data-close-muscle-sheet]').forEach(el => {
   };
 
   // Descartar entrenamiento
-    // Descartar entrenamiento (guard defensivo por si el botón no existe)
   const discardBtn = $('#discardWorkout');
   if (discardBtn) {
     discardBtn.onclick = () => {
@@ -312,10 +309,8 @@ function renderHomeSilhouette(todayRoutines) {
   const container = document.getElementById('workoutHomeSilhouette');
   if (!container) return;
 
-  // Recolecta las zonas de todos los ejercicios de hoy
   const activeZones = collectZonesForRoutines(todayRoutines);
 
-  // Decide vista por defecto según las zonas
   const hasBackZone = activeZones.some(z => {
     const pieces = ZONE_TO_PIECES[z] || [];
     return pieces.some(p => p.startsWith('back-'));
@@ -325,20 +320,18 @@ function renderHomeSilhouette(todayRoutines) {
     return pieces.some(p => p.startsWith('front-'));
   });
 
-  // Si solo hay zonas traseras, abre en back; si hay de las dos, abre en front
   if (homeSilhouetteView === 'front' && hasBackZone && !hasFrontZone) {
     homeSilhouetteView = 'back';
   }
 
   renderSilhouette(container, {
     view: homeSilhouetteView,
-    mode: 'picker',                // visual aquí, sin click real
+    mode: 'picker',
     activeZones,
     onViewChange: (v) => {
       homeSilhouetteView = v;
       renderHomeSilhouette(todayRoutines);
     },
-    // Sin onZoneTap → no interactiva
   });
 }
 
@@ -357,14 +350,12 @@ function collectZonesForRoutines(routines) {
       const exObj = exByName[name];
       if (!exObj) return;
 
-      // Zonas desde exercise_anatomy
       const rows = anatomy.filter(a => a.exercise_id === exObj.id);
       if (rows.length) {
         rows.forEach(a => { if (a.zone_id) zones.add(a.zone_id); });
       } else {
-        // Fallback al muscle_group legacy
-        const legacy = LEGACY_GROUP_TO_ZONE[exObj.muscle_group];
-        if (legacy) zones.add(legacy);
+        const legacyZones = LEGACY_GROUP_TO_ZONES[exObj.muscle_group] || [];
+        legacyZones.forEach(z => zones.add(z));
       }
     });
   });
@@ -626,12 +617,11 @@ function bindSetEvents(box) {
     }
   });
 
-  // Estado del botón check según inputs
   box.querySelectorAll('.set-row').forEach(row => {
     if (row.classList.contains('done')) return;
     const checkBtn = row.querySelector('.check-btn');
     if (!checkBtn) return;
-        const updateBtnState = () => {
+    const updateBtnState = () => {
       const type = box.dataset.type;
       const hasPrev = row.dataset.prev && row.dataset.prev !== '""' && row.dataset.prev !== '';
       let anyValue = false;
@@ -696,7 +686,6 @@ function renderLogSilhouette() {
   const container = document.getElementById('workoutLogSilhouette');
   if (!container) return;
 
-  // Zonas ya trabajadas en el log actual (resaltadas suaves)
   const activeZones = getActiveZonesFromLog();
 
   renderSilhouette(container, {
@@ -711,7 +700,6 @@ function renderLogSilhouette() {
   });
 }
 
-// Lee las zonas de los ejercicios que ya están en el log actual
 function getActiveZonesFromLog() {
   const zones = new Set();
   const anatomy = state.db.exerciseAnatomy || [];
@@ -727,36 +715,34 @@ function getActiveZonesFromLog() {
     const rows = anatomy.filter(a => a.exercise_id === ex.id);
     if (rows.length) rows.forEach(a => { if (a.zone_id) zones.add(a.zone_id); });
     else {
-      const legacy = LEGACY_GROUP_TO_ZONE[ex.muscle_group];
-      if (legacy) zones.add(legacy);
+      const legacyZones = LEGACY_GROUP_TO_ZONES[ex.muscle_group] || [];
+      legacyZones.forEach(z => zones.add(z));
     }
   });
 
   return [...zones];
 }
 
-// Abre el sheet con ejercicios de la zona tocada
+// =========================================================
+// Sheet de ejercicios por zona
+// =========================================================
 function openMuscleSheet(zoneId) {
   const title = zoneLabel(zoneId);
   $('#muscleSheetTitle').textContent = title;
 
   const allEx = state.db.exercises || [];
-  const ez = state.db.exerciseZones || [];
+  const anatomy = state.db.exerciseAnatomy || [];
 
   // Ejercicios que tocan esa zona directamente
   const direct = allEx.filter(ex => {
-    const rows = ez.filter(z => z.exercise_id === ex.id);
-    if (rows.length) return rows.some(z => z.zone_id === zoneId);
+    const rows = anatomy.filter(a => a.exercise_id === ex.id);
+    if (rows.length) return rows.some(a => a.zone_id === zoneId);
     // Fallback legacy
-    return LEGACY_GROUP_TO_ZONE[ex.muscle_group] === zoneId;
+    const legacyZones = LEGACY_GROUP_TO_ZONES[ex.muscle_group] || [];
+    return legacyZones.includes(zoneId);
   });
 
-  // Si no hay directos, buscar por músculo padre
-  // (por ejemplo, tocas "bíceps cabeza larga" pero el ejercicio solo dice "bíceps_long")
-  // Ya lo cubre el filtro de arriba si la zona coincide exacta.
-
-  // Grupos secundarios: si la zona es una cabeza (biceps_long, biceps_short),
-  // mostrar también los del otro hermano bajo un título "También"
+  // Zonas hermanas (bíceps larga/corta, tríceps largo/lateral, etc.)
   const siblings = getSiblingZones(zoneId);
 
   const body = $('#muscleSheetBody');
@@ -784,13 +770,11 @@ function openMuscleSheet(zoneId) {
 
   body.innerHTML = html;
 
-  // Bind clicks
   body.querySelectorAll('.muscle-ex-item').forEach(item => {
     item.onclick = () => {
       const name = item.dataset.name;
       addExerciseRow(name, { prefill: true });
       $('#muscleSheet').classList.add('hidden');
-      // Re-render para reflejar la nueva zona activa
       renderLogSilhouette();
     };
   });
@@ -812,8 +796,7 @@ function renderMuscleExItem(ex) {
     </button>`;
 }
 
-// Zonas hermanas: si tocas biceps_long, devuelve biceps_short.
-// Útil para mostrar "también" cuando un ejercicio está en la otra cabeza.
+// Zonas hermanas: si tocas biceps_long, devuelve los de biceps_short.
 function getSiblingZones(zoneId) {
   const siblings = {
     biceps_long: 'biceps_short',
@@ -827,11 +810,12 @@ function getSiblingZones(zoneId) {
   if (!sibling) return [];
 
   const allEx = state.db.exercises || [];
-  const ez = state.db.exerciseZones || [];
+  const anatomy = state.db.exerciseAnatomy || [];
 
   return allEx.filter(ex => {
-    const rows = ez.filter(z => z.exercise_id === ex.id);
-    if (rows.length) return rows.some(z => z.zone_id === sibling);
-    return LEGACY_GROUP_TO_ZONE[ex.muscle_group] === sibling;
+    const rows = anatomy.filter(a => a.exercise_id === ex.id);
+    if (rows.length) return rows.some(a => a.zone_id === sibling);
+    const legacyZones = LEGACY_GROUP_TO_ZONES[ex.muscle_group] || [];
+    return legacyZones.includes(sibling);
   });
 }
