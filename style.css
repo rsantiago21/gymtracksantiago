@@ -1812,3 +1812,61 @@ select{
   }
   .anatomy-row .anatomy-role { display: none; }
 }
+
+
+/* =========================================
+   Progreso — toggle Cuerpo / Ejercicios
+   ========================================= */
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.progress-toggle {
+  display: inline-flex;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 2px;
+}
+.progress-toggle button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 8px 18px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background .15s, color .15s;
+}
+.progress-toggle button.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.progress-search {
+  margin-top: 16px;
+  position: relative;
+}
+
+@media (max-width: 640px) {
+  .progress-head {
+    flex-direction: row;
+    align-items: center;
+  }
+  .progress-toggle button {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+  .profile-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
