@@ -1870,3 +1870,12 @@ select{
     font-size: 13px;
   }
 }
+/* =========================================
+   Buscador de ejercicios
+   ========================================= */
+.exercise-search {
+  margin-bottom: 14px;
+}
+.exercise-search .input {
+  width: 100%;
+}
