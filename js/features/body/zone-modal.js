@@ -1,20 +1,24 @@
 // =========================================================
 // js/features/body/zone-modal.js
-// Modal de progreso por zona. Nivel 1: zona.
-// Nivel 2: ejercicio dentro de la zona.
+// Modal de progreso por zona.
+// Soporta modo "cuerpo" (zonas generales) y "ejercicios" (zonas musculares).
 // =========================================================
 import { esc, kgToDisplay, unitLabel, fmtDate } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { drawLineChart } from '../../charts/line.js';
-import { ZONES, ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE, zoneLabel } from './muscle-map.js';
-import { isZoneMeasurable, openMeasureInput, lastMeasureValue } from '../progress/measurements.js';
+import { LEGACY_GROUP_TO_ZONE, zoneLabel } from './muscle-map.js';
+import { GENERAL_ZONES, generalZoneMuscles, generalZoneLabel } from './general-zones.js';
+import { isGeneralZoneMeasurable, openMeasureInput, lastMeasureValue, measureLabel } from '../progress/measurements.js';
 
 // ---------------------------------------------------------
 // Abre el modal de progreso para una zona
+// zoneId: muscular (modo ejercicios) o general (modo cuerpo)
 // ---------------------------------------------------------
-export function openZoneModal(zoneId, pieceLabel) {
+export function openZoneModal(zoneId, pieceLabel, opts = {}) {
+  const mode = opts.mode || 'ejercicios';
   const modal = document.createElement('div');
   modal.className = 'zone-modal';
+  modal.dataset.mode = mode;
   modal.innerHTML = `
     <div class="zone-modal-box">
       <div class="panel-head">
@@ -28,19 +32,70 @@ export function openZoneModal(zoneId, pieceLabel) {
   modal.querySelector('[data-close]').onclick = () => modal.remove();
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
 
-  renderZoneLevel(modal, zoneId);
+  if (mode === 'cuerpo') {
+    renderGeneralZoneLevel(modal, zoneId);
+  } else {
+    renderMuscleZoneLevel(modal, zoneId);
+  }
 }
 
-// ---------------------------------------------------------
-// Nivel 1: zona
-// ---------------------------------------------------------
-function renderZoneLevel(modal, zoneId) {
+// =========================================================
+// MODO CUERPO — Nivel 1: zona general
+// =========================================================
+function renderGeneralZoneLevel(modal, generalZoneId) {
+  const body = modal.querySelector('#zmBody');
+  const title = modal.querySelector('#zmTitle');
+  title.textContent = generalZoneLabel(generalZoneId);
+
+  const muscles = generalZoneMuscles(generalZoneId);
+  const exercises = exercisesForMuscles(muscles);
+
+  if (!exercises.length) {
+    body.innerHTML = `
+      <div class="empty" style="padding:30px 0">
+        No hay ejercicios registrados para esta zona todavía.
+      </div>`;
+  } else {
+    const stats = aggregateZoneStats(exercises, 30);
+    const points = zoneVolumeSeries(exercises);
+    const chartHtml = points.length >= 2
+      ? drawLineChart(points, {
+          color: state.settings.accent,
+          height: 220,
+          valueFormat: v => Math.round(v).toLocaleString('es-CR'),
+          xFormat: d => {
+            const date = new Date(d);
+            return `${date.getDate()}/${date.getMonth() + 1}`;
+          }
+        })
+      : '<div class="empty" style="padding:20px 0">Registra más sesiones para ver la evolución.</div>';
+
+    body.innerHTML = `
+      <div class="zone-stats">
+        <div class="pstat"><span>Sets (30d)</span><b>${stats.sets}</b></div>
+        <div class="pstat"><span>Volumen (30d)</span><b>${Math.round(kgToDisplay(stats.volume)).toLocaleString()} ${unitLabel()}</b></div>
+        <div class="pstat"><span>PR estimado</span><b>${kgToDisplay(stats.best1RM)} ${unitLabel()}</b></div>
+      </div>
+      <div class="chart-wrap">${chartHtml}</div>`;
+  }
+
+  // Medidas
+  if (isGeneralZoneMeasurable(generalZoneId)) {
+    const measureHtml = renderMeasuresBlock(generalZoneId);
+    body.insertAdjacentHTML('beforeend', measureHtml);
+    bindMeasureButton(modal, generalZoneId);
+  }
+}
+
+// =========================================================
+// MODO EJERCICIOS — Nivel 1: zona muscular
+// =========================================================
+function renderMuscleZoneLevel(modal, zoneId) {
   const body = modal.querySelector('#zmBody');
   const title = modal.querySelector('#zmTitle');
   title.textContent = zoneLabel(zoneId);
 
-  // Ejercicios de esta zona
-  const exercises = exercisesForZone(zoneId);
+  const exercises = exercisesForMuscles([zoneId]);
 
   if (!exercises.length) {
     body.innerHTML = `
@@ -50,10 +105,7 @@ function renderZoneLevel(modal, zoneId) {
     return;
   }
 
-  // Stats agregadas (últimos 30 días)
   const stats = aggregateZoneStats(exercises, 30);
-
-  // Gráfica de volumen por sesión de la zona
   const points = zoneVolumeSeries(exercises);
   const chartHtml = points.length >= 2
     ? drawLineChart(points, {
@@ -67,59 +119,13 @@ function renderZoneLevel(modal, zoneId) {
       })
     : '<div class="empty" style="padding:20px 0">Registra más sesiones para ver la evolución.</div>';
 
-  // Botón de medida (si aplica)
-  const measurable = isZoneMeasurable(zoneId);
-  let measureHtml = '';
-  if (measurable) {
-    const measures = [];
-    ['neck','shoulders','chest','abdomen','waist','hips','biceps_l','biceps_r','forearm_l','forearm_r','thigh_l','thigh_r','calf_l','calf_r']
-      .forEach(k => {
-        if (ZONES[zoneId]?.measureKey === k) {
-          const v = lastMeasureValue(k);
-          if (v != null) measures.push({ key:k, label:k, value:v });
-        }
-      });
-    // Si es bilateral, buscar los dos lados
-    const bilateralKeys = {
-      biceps_long: ['biceps_l','biceps_r'],
-      forearm_flexors: ['forearm_l','forearm_r'],
-      forearm_extensors: ['forearm_l','forearm_r'],
-      quads: ['thigh_l','thigh_r'],
-      hamstrings: ['thigh_l','thigh_r'],
-      calves: ['calf_l','calf_r']
-    }[zoneId];
-
-    if (bilateralKeys) {
-      measures.length = 0;
-      bilateralKeys.forEach(k => {
-        const v = lastMeasureValue(k);
-        if (v != null) measures.push({ key:k, label:measureLabel(k), value:v });
-      });
-    }
-
-    measureHtml = `
-      <div class="zone-measures">
-        ${measures.length ? measures.map(m => `
-          <div class="zone-measure-item">
-            <span>${esc(m.label)}</span>
-            <b>${m.value} cm</b>
-          </div>
-        `).join('') : '<div class="muted" style="font-size:13px">Sin medidas registradas</div>'}
-        <button class="secondary" id="zmMeasure" type="button">Registrar medida</button>
-      </div>`;
-  }
-
   body.innerHTML = `
     <div class="zone-stats">
       <div class="pstat"><span>Sets (30d)</span><b>${stats.sets}</b></div>
       <div class="pstat"><span>Volumen (30d)</span><b>${Math.round(kgToDisplay(stats.volume)).toLocaleString()} ${unitLabel()}</b></div>
       <div class="pstat"><span>PR estimado</span><b>${kgToDisplay(stats.best1RM)} ${unitLabel()}</b></div>
     </div>
-
     <div class="chart-wrap">${chartHtml}</div>
-
-    ${measureHtml}
-
     <div class="panel-head" style="margin-top:16px">
       <h2 style="font-size:14px">Ejercicios</h2>
     </div>
@@ -135,17 +141,6 @@ function renderZoneLevel(modal, zoneId) {
       `).join('')}
     </div>`;
 
-  // Bind medida
-  const measureBtn = body.querySelector('#zmMeasure');
-  if (measureBtn) {
-    measureBtn.onclick = () => {
-      // Cierra este modal y abre el de medida
-      modal.remove();
-      openMeasureInput(zoneId);
-    };
-  }
-
-  // Bind ejercicios → nivel 2
   body.querySelectorAll('.zone-ex-item').forEach(btn => {
     btn.onclick = () => {
       const exId = +btn.dataset.exId;
@@ -155,9 +150,9 @@ function renderZoneLevel(modal, zoneId) {
   });
 }
 
-// ---------------------------------------------------------
+// =========================================================
 // Nivel 2: ejercicio
-// ---------------------------------------------------------
+// =========================================================
 function renderExerciseLevel(modal, zoneId, ex) {
   const body = modal.querySelector('#zmBody');
   const title = modal.querySelector('#zmTitle');
@@ -167,7 +162,6 @@ function renderExerciseLevel(modal, zoneId, ex) {
     ${esc(ex.name)}
   `;
 
-  // Recolectar sesiones del ejercicio
   const sessions = [];
   state.db.workouts.forEach(w => {
     const block = (w.ex || []).find(b => b.exercise_id === ex.id || b.name === ex.name);
@@ -190,7 +184,6 @@ function renderExerciseLevel(modal, zoneId, ex) {
   const bestSet = allSets.reduce((best, s) => ((s.w || 0) > (best.w || 0) ? s : best), { w:0, reps:0 });
   const totalVol = sessions.reduce((a,s) => a + s.volume, 0);
 
-  // Gráfica 1RM o volumen
   const points = sessions.map(s => ({
     x: s.date,
     y: isCardio
@@ -216,9 +209,7 @@ function renderExerciseLevel(modal, zoneId, ex) {
       <div class="pstat"><span>Mejor serie</span><b>${kgToDisplay(bestSet.w || 0)} ${unit} × ${bestSet.reps || 0}</b></div>
       <div class="pstat"><span>Volumen total</span><b>${(kgToDisplay(totalVol)/1000).toFixed(1)} t</b></div>
     </div>
-
     <div class="chart-wrap">${chartHtml}</div>
-
     <div class="panel-head" style="margin-top:16px">
       <h2 style="font-size:14px">Últimas sesiones</h2>
     </div>
@@ -235,30 +226,71 @@ function renderExerciseLevel(modal, zoneId, ex) {
       `).join('')}
     </div>`;
 
-  // Botón volver
-  body.parentElement.querySelector('#zmBack').onclick = () => renderZoneLevel(modal, zoneId);
+  body.parentElement.querySelector('#zmBack').onclick = () => {
+    // Volver al nivel anterior según modo
+    if (modal.dataset.mode === 'cuerpo') {
+      renderGeneralZoneLevel(modal, zoneId);
+    } else {
+      renderMuscleZoneLevel(modal, zoneId);
+    }
+  };
 }
 
-// ---------------------------------------------------------
+// =========================================================
+// Bloque de medidas
+// =========================================================
+function renderMeasuresBlock(generalZoneId) {
+  const zoneDef = GENERAL_ZONES[generalZoneId];
+  const measures = [];
+  zoneDef.measure.forEach(key => {
+    const v = lastMeasureValue(key);
+    if (v != null) measures.push({ key, label: measureLabel(key), value: v });
+  });
+
+  return `
+    <div class="zone-measures">
+      ${measures.length
+        ? measures.map(m => `
+            <div class="zone-measure-item">
+              <span>${esc(m.label)}</span>
+              <b>${m.value} cm</b>
+            </div>`).join('')
+        : '<div class="muted" style="font-size:13px">Sin medidas registradas</div>'}
+      <button class="secondary" id="zmMeasure" type="button">Registrar medida</button>
+    </div>`;
+}
+
+function bindMeasureButton(modal, generalZoneId) {
+  const btn = modal.querySelector('#zmMeasure');
+  if (!btn) return;
+  btn.onclick = () => {
+    openMeasureInput(generalZoneId, () => {
+      // Re-renderizar el modal de zona para reflejar nuevas medidas
+      const body = modal.querySelector('#zmBody');
+      const old = body.querySelector('.zone-measures');
+      if (old) {
+        old.outerHTML = renderMeasuresBlock(generalZoneId);
+        bindMeasureButton(modal, generalZoneId);
+      }
+    });
+  };
+}
+
+// =========================================================
 // Helpers
-// ---------------------------------------------------------
-function exercisesForZone(zoneId) {
-  const ez = state.db.exerciseZones || [];
+// =========================================================
+function exercisesForMuscles(muscleZoneIds) {
+  const anatomy = state.db.exerciseAnatomy || [];
   const allEx = state.db.exercises || [];
 
-  // Ejercicios con esta zona en exercise_zones
-  const direct = allEx.filter(ex => ez.some(z => z.exercise_id === ex.id && z.zone_id === zoneId));
+  const direct = allEx.filter(ex => {
+    const rows = anatomy.filter(a => a.exercise_id === ex.id);
+    if (rows.length) return rows.some(a => muscleZoneIds.includes(a.zone_id));
+    const legacy = LEGACY_GROUP_TO_ZONE[ex.muscle_group];
+    return legacy && muscleZoneIds.includes(legacy);
+  });
 
-  // Fallback legacy
-  const legacy = allEx.filter(ex =>
-    !ez.some(z => z.exercise_id === ex.id) &&
-    LEGACY_GROUP_TO_ZONE[ex.muscle_group] === zoneId
-  );
-
-  const all = [...direct, ...legacy];
-
-  // Calcular stats por ejercicio
-  return all.map(ex => {
+  return direct.map(ex => {
     let sessionCount = 0;
     let volume = 0;
     state.db.workouts.forEach(w => {
@@ -294,7 +326,6 @@ function aggregateZoneStats(exercises, days) {
 }
 
 function zoneVolumeSeries(exercises) {
-  // Suma volumen por fecha de workout
   const byDate = {};
   exercises.forEach(ex => {
     state.db.workouts.forEach(w => {
@@ -307,15 +338,4 @@ function zoneVolumeSeries(exercises) {
   return Object.entries(byDate)
     .map(([x, y]) => ({ x, y: kgToDisplay(y) }))
     .sort((a,b) => new Date(a.x) - new Date(b.x));
-}
-
-function measureLabel(key) {
-  return {
-    neck:'Cuello', shoulders:'Hombros', chest:'Pecho', abdomen:'Abdomen',
-    waist:'Cintura', hips:'Cadera',
-    biceps_l:'Bíceps izq.', biceps_r:'Bíceps der.',
-    forearm_l:'Antebrazo izq.', forearm_r:'Antebrazo der.',
-    thigh_l:'Muslo izq.', thigh_r:'Muslo der.',
-    calf_l:'Pantorrilla izq.', calf_r:'Pantorrilla der.'
-  }[key] || key;
 }
