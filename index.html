@@ -21,7 +21,45 @@
   </div>
 </div>
 
+<!-- ===== PWA Install Screen ===== -->
+<div id="pwaInstallScreen" class="pwa-install-screen hidden">
+  <button class="pwa-install-close" id="pwaInstallClose" aria-label="Cerrar">×</button>
+  <div class="pwa-install-content">
+    <div class="pwa-install-brand">GYM<span>TRACK</span></div>
+
+    <div class="pwa-install-icon">
+      <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="18" y="8" width="28" height="48" rx="5"/>
+        <line x1="28" y1="16" x2="36" y2="16"/>
+        <path class="pwa-arrow" d="M32 28 L32 40 M32 40 L26 34 M32 40 L38 34"/>
+      </svg>
+    </div>
+
+    <h2 class="pwa-install-heading">Mejor experiencia</h2>
+    <p class="pwa-install-desc">
+      Añade GymTrack a tu pantalla de inicio para abrirla como una app nativa, sin barra del navegador.
+    </p>
+
+    <div id="pwaInstallIOS" class="hidden">
+      <ol class="pwa-install-steps">
+        <li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) en Safari.</li>
+        <li>Desliza y toca <b>Añadir a pantalla de inicio</b>.</li>
+        <li>Toca <b>Añadir</b> arriba a la derecha.</li>
+      </ol>
+    </div>
+
+    <div id="pwaInstallNative" class="hidden">
+      <button type="button" class="primary" id="pwaInstallBtn">Instalar app</button>
+    </div>
+
+    <button type="button" class="pwa-install-skip" id="pwaInstallSkip">
+      Seguir en el navegador
+    </button>
+  </div>
+</div>
+
 <!-- ===== Auth ===== -->
+<div id="auth" class="hidden">
 <!-- ===== Auth ===== -->
 <div id="auth" class="hidden">
   <div class="auth-box">
