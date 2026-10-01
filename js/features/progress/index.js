@@ -192,4 +192,212 @@ function renderEjercicios() {
 
     <div class="progress-search">
       <label class="muted" style="font-size:12px;margin-bottom:6px;display:block">Buscar ejercicio</label>
-      <input id="progressSearch" class="
+      <input id="progressSearch" class="input" placeholder="Ej. Press banca..." autocomplete="off">
+      <div id="progressSearchResults" class="rt-results hidden"></div>
+    </div>
+  `;
+
+  renderSilhouetteEjercicios();
+  bindProgressSearch();
+}
+
+function renderSilhouetteEjercicios() {
+  const container = document.getElementById('progressSilhouette');
+  if (!container) return;
+
+  const heat = computeHeat(
+    state.db.workouts,
+    state.db.exerciseAnatomy,
+    state.db.exercises,
+    { days: 7 }
+  );
+
+  renderSilhouette(container, {
+    view: progressView,
+    mode: 'heat',
+    heat,
+    onViewChange: (v) => {
+      progressView = v;
+      renderSilhouetteEjercicios();
+    }
+  });
+
+  setTimeout(() => {
+    const svg = container.querySelector('#gymtrack-silhouette');
+    if (!svg) return;
+    svg.querySelectorAll('.sil-piece[data-zone]').forEach(el => {
+      el.style.pointerEvents = 'auto';
+      el.style.cursor = 'pointer';
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        openZoneModal(el.dataset.zone, null, { mode: 'ejercicios' });
+      };
+    });
+  }, 0);
+}
+
+function bindProgressSearch() {
+  const input = $('#progressSearch');
+  const results = $('#progressSearchResults');
+  if (!input || !results) return;
+
+  const renderResults = (query) => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      results.classList.add('hidden');
+      results.innerHTML = '';
+      return;
+    }
+
+    const matches = state.db.exercises
+      .filter(e => e.name.toLowerCase().includes(q))
+      .slice(0, 10);
+
+    if (!matches.length) {
+      results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
+      results.classList.remove('hidden');
+      return;
+    }
+
+    results.innerHTML = matches.map(e => `
+      <button class="rt-result" data-name="${esc(e.name)}" type="button">
+        <span>${esc(e.name)}</span>
+        ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+      </button>
+    `).join('');
+    results.classList.remove('hidden');
+
+    results.querySelectorAll('.rt-result').forEach(btn => {
+      btn.onclick = () => {
+        const ex = state.db.exercises.find(e => e.name === btn.dataset.name);
+        if (!ex) return;
+        openExerciseFromSearch(ex);
+        results.classList.add('hidden');
+        input.value = '';
+      };
+    });
+  };
+
+  input.oninput = (e) => renderResults(e.target.value);
+  input.onfocus = (e) => renderResults(e.target.value);
+}
+
+function openExerciseFromSearch(ex) {
+  const anatomy = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id === ex.id);
+  const primaryZone = anatomy.find(a => a.role === 'primary')?.zone_id
+    || anatomy[0]?.zone_id
+    || null;
+
+  if (!primaryZone) {
+    alert('Este ejercicio no tiene zonas asignadas.');
+    return;
+  }
+
+  openZoneModal(primaryZone, ex.name, { mode: 'ejercicios' });
+
+  setTimeout(() => {
+    const modal = document.querySelector('.zone-modal');
+    if (!modal) return;
+    const exBtn = modal.querySelector(`.zone-ex-item[data-ex-id="${ex.id}"]`);
+    if (exBtn) exBtn.click();
+  }, 50);
+}
+
+// =========================================================
+// Modal: añadir peso
+// =========================================================
+function openAddWeightModal() {
+  const today = todayLocalISO();
+  const existing = state.db.bodyweight.find(b => b.date === today) || {};
+
+  const modal = document.createElement('div');
+  modal.className = 'measure-modal';
+  modal.innerHTML = `
+    <div class="measure-modal-box">
+      <div class="panel-head">
+        <h2>Añadir peso</h2>
+        <button class="close" type="button" data-close>×</button>
+      </div>
+      <div class="form">
+        <label class="muted">Fecha</label>
+        <input id="awDate" class="input" type="date" value="${today}">
+        <label class="muted">Peso (kg)</label>
+        <input id="awWeight" class="input" type="number" step="0.1" inputmode="decimal" value="${existing.weight ?? ''}">
+        <label class="muted">% grasa (opcional)</label>
+        <input id="awFat" class="input" type="number" step="0.1" inputmode="decimal" value="${existing.body_fat_pct ?? ''}">
+        <button class="primary" id="awSave" type="button">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  modal.querySelector('[data-close]').onclick = () => modal.remove();
+  modal.onclick = e => { if (e.target === modal) modal.remove(); };
+
+  modal.querySelector('#awSave').onclick = async () => {
+    const date = modal.querySelector('#awDate').value || today;
+    const weight = +modal.querySelector('#awWeight').value;
+    const fatRaw = modal.querySelector('#awFat').value.trim();
+    const fat = fatRaw === '' ? null : +fatRaw;
+    if (!weight) return;
+
+    try {
+      if (USE_SUPABASE) {
+        await SB.upsertBodyweight(weight, date, fat);
+      } else {
+        const idx = state.db.bodyweight.findIndex(b => b.date === date);
+        const row = { id: idx >= 0 ? state.db.bodyweight[idx].id : Date.now(), weight, body_fat_pct: fat, date, note: '' };
+        if (idx >= 0) state.db.bodyweight[idx] = row;
+        else state.db.bodyweight.push(row);
+        saveLocal();
+      }
+      modal.remove();
+      if (_onDataChanged) await _onDataChanged();
+    } catch (e) { alert('Error: ' + e.message); }
+  };
+}
+
+// =========================================================
+// Modal: peso meta
+// =========================================================
+function openGoalWeightModal() {
+  const g = state.db.userGoals || {};
+
+  const modal = document.createElement('div');
+  modal.className = 'measure-modal';
+  modal.innerHTML = `
+    <div class="measure-modal-box">
+      <div class="panel-head">
+        <h2>Peso meta</h2>
+        <button class="close" type="button" data-close>×</button>
+      </div>
+      <div class="form">
+        <label class="muted">Peso objetivo (kg)</label>
+        <input id="gwWeight" class="input" type="number" step="0.1" inputmode="decimal" value="${g.target_weight_kg ?? ''}">
+        <label class="muted">% grasa objetivo (opcional)</label>
+        <input id="gwFat" class="input" type="number" step="0.1" inputmode="decimal" value="${g.target_body_fat_pct ?? ''}">
+        <button class="primary" id="gwSave" type="button">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  modal.querySelector('[data-close]').onclick = () => modal.remove();
+  modal.onclick = e => { if (e.target === modal) modal.remove(); };
+
+  modal.querySelector('#gwSave').onclick = async () => {
+    const weightRaw = modal.querySelector('#gwWeight').value.trim();
+    const fatRaw = modal.querySelector('#gwFat').value.trim();
+    const weight = weightRaw === '' ? null : +weightRaw;
+    const fat = fatRaw === '' ? null : +fatRaw;
+
+    try {
+      if (USE_SUPABASE) {
+        await SB.upsertGoals(weight, fat);
+      } else {
+        state.db.userGoals = { target_weight_kg: weight, target_body_fat_pct: fat };
+        saveLocal();
+      }
+      modal.remove();
+      if (_onDataChanged) await _onDataChanged();
+    } catch (e) { alert('Error: ' + e.message); }
+  };
+}
