@@ -1,13 +1,7 @@
 // =========================================================
 // js/features/body/silhouette-paths.js
-// SVG del cuerpo, limpio, con data-zone en cada pieza.
-// Dos vistas (front/back) dentro de un mismo viewBox,
-// cada una en su propio <g> con su propio sistema de coords.
+// SVG del cuerpo, limpio, con data-zone y data-label en cada pieza.
 // =========================================================
-
-// viewBox: 0 0 400 750
-// La vista frontal ocupa x: 0–400
-// La vista trasera ocupa x: 0–400 (se reposiciona al activar)
 
 export const SILHOUETTE_SVG = `
 <svg id="gymtrack-silhouette" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 750" preserveAspectRatio="xMidYMid meet">
@@ -18,20 +12,20 @@ export const SILHOUETTE_SVG = `
   <g class="sil-view" data-view="front">
 
     <!-- Piernas inferiores -->
-    <path class="sil-piece" data-zone="tibialis" id="front-lower-leg-right-outer" d="M 246 595 L 241 610 L 241 621 L 247 664 L 272 729 L 262 598 Z"/>
-    <path class="sil-piece" data-zone="tibialis" id="front-lower-leg-left-inner" d="M 133 595 L 114 597 L 102 729 L 115 703 L 120 684 L 132 662 L 132 640 L 135 626 Z"/>
-    <path class="sil-piece" data-zone="tibialis" id="front-lower-leg-left-outer" d="M 99 581 L 85 607 L 79 629 L 84 702 L 79 733 L 91 731 L 94 727 L 105 612 L 105 599 Z"/>
-    <path class="sil-piece" data-zone="tibialis" id="front-lower-leg-right-inner" d="M 276 577 L 269 607 L 281 733 L 298 733 L 294 708 L 298 628 Z"/>
+    <path class="sil-piece" data-zone="tibialis" data-label="Tibial anterior" id="front-lower-leg-right-outer" d="M 246 595 L 241 610 L 241 621 L 247 664 L 272 729 L 262 598 Z"/>
+    <path class="sil-piece" data-zone="tibialis" data-label="Tibial posterior" id="front-lower-leg-left-inner" d="M 133 595 L 114 597 L 102 729 L 115 703 L 120 684 L 132 662 L 132 640 L 135 626 Z"/>
+    <path class="sil-piece" data-zone="tibialis" data-label="Tibial anterior" id="front-lower-leg-left-outer" d="M 99 581 L 85 607 L 79 629 L 84 702 L 79 733 L 91 731 L 94 727 L 105 612 L 105 599 Z"/>
+    <path class="sil-piece" data-zone="tibialis" data-label="Tibial posterior" id="front-lower-leg-right-inner" d="M 276 577 L 269 607 L 281 733 L 298 733 L 294 708 L 298 628 Z"/>
 
     <!-- Rodillas (decorativas) -->
     <path class="sil-piece sil-decor" id="front-knee-right" d="M 247 527 L 241 553 L 237 565 L 237 569 L 239 572 L 242 583 L 245 588 L 262 589 L 271 571 L 271 555 Z"/>
     <path class="sil-piece sil-decor" id="front-knee-left" d="M 127 527 L 104 553 L 104 574 L 113 588 L 131 588 L 133 583 L 134 574 L 136 569 L 136 564 L 134 559 L 131 540 Z"/>
 
     <!-- Muslos (cuádriceps) -->
-    <path class="sil-piece" data-zone="quads" id="front-thigh-left-inner" d="M 102 434 L 98 469 L 98 524 L 100 546 L 122 520 L 110 501 Z"/>
-    <path class="sil-piece" data-zone="quads" id="front-thigh-right-inner" d="M 228 430 L 209 485 L 224 546 L 236 549 L 240 522 L 229 488 Z"/>
-    <path class="sil-piece" data-zone="quads" id="front-thigh-right-outer" d="M 270 428 L 265 500 L 251 520 L 273 545 L 277 528 L 277 464 Z"/>
-    <path class="sil-piece" data-zone="quads" id="front-thigh-left-outer" d="M 145 423 L 147 486 L 134 526 L 137 549 L 150 548 L 167 486 L 155 445 Z"/>
+    <path class="sil-piece" data-zone="quads" data-label="Vasto medial" id="front-thigh-left-inner" d="M 102 434 L 98 469 L 98 524 L 100 546 L 122 520 L 110 501 Z"/>
+    <path class="sil-piece" data-zone="quads" data-label="Vasto medial" id="front-thigh-right-inner" d="M 228 430 L 209 485 L 224 546 L 236 549 L 240 522 L 229 488 Z"/>
+    <path class="sil-piece" data-zone="quads" data-label="Vasto lateral" id="front-thigh-right-outer" d="M 270 428 L 265 500 L 251 520 L 273 545 L 277 528 L 277 464 Z"/>
+    <path class="sil-piece" data-zone="quads" data-label="Vasto lateral" id="front-thigh-left-outer" d="M 145 423 L 147 486 L 134 526 L 137 549 L 150 548 L 167 486 L 155 445 Z"/>
 
     <!-- Caderas (flexores) -->
     <path class="sil-piece" data-zone="hip_flexors" id="front-hip-right-outer" d="M 252 357 L 243 375 L 234 416 L 235 483 L 245 515 L 256 499 L 266 424 L 263 379 Z"/>
@@ -53,7 +47,7 @@ export const SILHOUETTE_SVG = `
     <path class="sil-piece" data-zone="abs" id="front-upper-abdomen-left" d="M 122 216 L 117 238 L 125 268 L 128 294 L 147 313 L 147 236 L 153 223 Z"/>
     <path class="sil-piece" data-zone="abs" id="front-abdomen-center-left" d="M 182 215 L 165 221 L 156 241 L 154 344 L 167 388 L 181 402 L 184 254 Z"/>
 
-    <!-- Brazo superior (bíceps) — la parte exterior/gray es cabeza corta -->
+    <!-- Brazo superior (bíceps) -->
     <path class="sil-piece" data-zone="biceps_short" id="front-upper-arm-right-gray" d="M 269 187 L 266 197 L 265 207 L 287 248 L 307 268 L 311 259 L 296 210 Z"/>
     <path class="sil-piece" data-zone="biceps_short" id="front-upper-arm-left-gray" d="M 104 187 L 82 206 L 77 212 L 64 255 L 64 258 L 68 267 L 86 248 L 109 202 Z"/>
 
@@ -64,7 +58,7 @@ export const SILHOUETTE_SVG = `
     <!-- Cabeza (decorativa) -->
     <path class="sil-piece sil-decor" id="front-head" d="M 187 0 L 186 2 L 160 12 L 151 46 L 158 73 L 173 87 L 189 94 L 203 86 L 216 72 L 222 38 L 215 11 L 188 2 Z"/>
 
-    <!-- Brazo superior (bíceps) — la parte interior/highlight es cabeza larga -->
+    <!-- Brazo superior (bíceps) -->
     <path class="sil-piece" data-zone="biceps_long" id="front-upper-arm-right-highlight" d="M 261 213 L 261 231 L 276 257 L 283 269 L 286 271 L 290 265 L 282 252 L 267 221 L 263 214 Z"/>
     <path class="sil-piece" data-zone="biceps_long" id="front-upper-arm-left-highlight" d="M 112 211 L 107 221 L 98 238 L 89 255 L 85 261 L 86 271 L 94 260 L 104 241 L 112 228 Z"/>
 
@@ -84,18 +78,18 @@ export const SILHOUETTE_SVG = `
   <g class="sil-view hidden" data-view="back">
 
     <!-- Piernas inferiores (gemelos) -->
-    <path class="sil-piece" data-zone="calves" id="back-lower-leg-right-inner" d="M 237 621 L 231 632 L 232 715 L 250 747 L 265 718 L 259 675 L 251 639 Z"/>
-    <path class="sil-piece" data-zone="calves" id="back-lower-leg-left-inner" d="M 141 621 L 133 630 L 125 646 L 117 680 L 114 720 L 128 749 L 145 716 L 147 634 Z"/>
-    <path class="sil-piece" data-zone="calves" id="back-lower-leg-right-outer" d="M 265 605 L 257 629 L 257 635 L 266 672 L 272 726 L 280 736 L 287 724 L 284 671 L 271 633 Z"/>
-    <path class="sil-piece" data-zone="calves" id="back-lower-leg-left-outer" d="M 111 604 L 108 629 L 93 678 L 91 726 L 96 738 L 107 725 L 111 676 L 120 641 L 120 626 Z"/>
+    <path class="sil-piece" data-zone="calves" data-label="Gastrocnemio interno" id="back-lower-leg-right-inner" d="M 237 621 L 231 632 L 232 715 L 250 747 L 265 718 L 259 675 L 251 639 Z"/>
+    <path class="sil-piece" data-zone="calves" data-label="Gastrocnemio interno" id="back-lower-leg-left-inner" d="M 141 621 L 133 630 L 125 646 L 117 680 L 114 720 L 128 749 L 145 716 L 147 634 Z"/>
+    <path class="sil-piece" data-zone="calves" data-label="Gastrocnemio externo" id="back-lower-leg-right-outer" d="M 265 605 L 257 629 L 257 635 L 266 672 L 272 726 L 280 736 L 287 724 L 284 671 L 271 633 Z"/>
+    <path class="sil-piece" data-zone="calves" data-label="Gastrocnemio externo" id="back-lower-leg-left-outer" d="M 111 604 L 108 629 L 93 678 L 91 726 L 96 738 L 107 725 L 111 676 L 120 641 L 120 626 Z"/>
 
     <!-- Rodillas (decorativas) -->
     <path class="sil-piece sil-decor" id="back-knee-right" d="M 250 578 L 247 584 L 238 612 L 250 623 L 257 604 L 260 597 L 256 589 Z"/>
     <path class="sil-piece sil-decor" id="back-knee-left" d="M 130 576 L 118 597 L 118 600 L 127 623 L 140 610 L 138 601 L 131 582 Z"/>
 
     <!-- Isquios (central) -->
-    <path class="sil-piece" data-zone="hamstrings" id="back-thigh-center-left" d="M 180 462 L 168 462 L 156 471 L 170 539 L 182 509 L 183 479 Z"/>
-    <path class="sil-piece" data-zone="hamstrings" id="back-thigh-center-right" d="M 196 461 L 193 479 L 195 509 L 206 540 L 222 473 L 210 464 Z"/>
+    <path class="sil-piece" data-zone="hamstrings" data-label="Semitendinoso" id="back-thigh-center-left" d="M 180 462 L 168 462 L 156 471 L 170 539 L 182 509 L 183 479 Z"/>
+    <path class="sil-piece" data-zone="hamstrings" data-label="Semitendinoso" id="back-thigh-center-right" d="M 196 461 L 193 479 L 195 509 L 206 540 L 222 473 L 210 464 Z"/>
 
     <!-- Antebrazos extensores -->
     <path class="sil-piece" data-zone="forearm_extensors" id="back-forearm-right-inner" d="M 292 294 L 300 322 L 343 390 L 350 408 L 354 394 L 352 388 L 306 301 Z"/>
@@ -119,12 +113,12 @@ export const SILHOUETTE_SVG = `
     <path class="sil-piece sil-decor" id="back-head" d="M 173 4 L 154 22 L 154 51 L 170 75 L 209 75 L 222 51 L 223 18 L 210 6 L 192 2 Z"/>
 
     <!-- Isquios (laterales del muslo trasero) -->
-    <path class="sil-piece" data-zone="hamstrings" id="back-hamstring-right" d="M 232 477 L 212 548 L 226 622 L 241 575 L 238 510 Z"/>
-    <path class="sil-piece" data-zone="hamstrings" id="back-hamstring-left" d="M 146 475 L 140 506 L 137 575 L 152 622 L 165 554 L 165 543 Z"/>
+    <path class="sil-piece" data-zone="hamstrings" data-label="Femoral" id="back-hamstring-right" d="M 232 477 L 212 548 L 226 622 L 241 575 L 238 510 Z"/>
+    <path class="sil-piece" data-zone="hamstrings" data-label="Femoral" id="back-hamstring-left" d="M 146 475 L 140 506 L 137 575 L 152 622 L 165 554 L 165 543 Z"/>
 
-    <!-- Isquios (externos del muslo trasero, IDs intercambiados en el original) -->
-    <path class="sil-piece" data-zone="hamstrings" id="back-thigh-right-outer" d="M 109 462 L 103 499 L 105 533 L 110 551 L 112 591 L 129 564 L 132 507 L 137 475 L 117 486 Z"/>
-    <path class="sil-piece" data-zone="hamstrings" id="back-thigh-left-outer" d="M 269 461 L 261 484 L 241 475 L 247 511 L 250 564 L 266 592 L 268 552 L 273 534 L 276 500 Z"/>
+    <!-- Isquios (externos) -->
+    <path class="sil-piece" data-zone="hamstrings" data-label="Semimembranoso" id="back-thigh-right-outer" d="M 109 462 L 103 499 L 105 533 L 110 551 L 112 591 L 129 564 L 132 507 L 137 475 L 117 486 Z"/>
+    <path class="sil-piece" data-zone="hamstrings" data-label="Semimembranoso" id="back-thigh-left-outer" d="M 269 461 L 261 484 L 241 475 L 247 511 L 250 564 L 266 592 L 268 552 L 273 534 L 276 500 Z"/>
 
     <!-- Glúteos -->
     <path class="sil-piece" data-zone="glutes" id="back-glute-left" d="M 167 375 L 114 408 L 113 448 L 119 472 L 175 456 L 178 453 L 185 430 Z"/>
