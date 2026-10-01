@@ -64,6 +64,10 @@ export function initAuth() {
 }
 
 export function showAuthScreen() {
+  // Si la pantalla de instalación PWA está visible, no mostrar auth
+  const installScreen = document.querySelector('#pwaInstallScreen');
+  if (installScreen && !installScreen.classList.contains('hidden')) return;
+
   $('#auth').classList.remove('hidden');
   $('.app').style.display = 'none';
 }
