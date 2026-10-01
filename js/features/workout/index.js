@@ -266,7 +266,11 @@ let homeSilhouetteView = 'front';
 
 function renderHome() {
   const todayKey = todayDayKey();
-  const todayRoutines = state.db.routines.filter(r => r.scheduled_day === todayKey);
+  const todayRoutines = state.db.routines.filter(r => {
+  if (!r.scheduled_day) return false;
+  const days = String(r.scheduled_day).split(',').map(s => s.trim());
+  return days.includes(todayKey);
+});
 
   const focus = $('#homeFocus');
 
