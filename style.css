@@ -907,7 +907,7 @@ select{
    Splash
    ========================================= */
 #splash{
-  position:fixed;inset:0;z-index:200;background:000000;
+  position:fixed;inset:0;z-index:9999;background:#000000;
   display:grid;place-items:center;transition:opacity .35s ease;
 }
 #splash.hidden{opacity:0;pointer-events:none}
