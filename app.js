@@ -21,6 +21,7 @@ import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
 import { renderDashboard } from './js/features/dashboard.js';
 import { initProgress, renderProgress } from './js/features/progress/index.js';
+import { initPWAInstall } from './js/core/pwa-install.js';
 import {
   initAuth, showAuthScreen, hideAuthScreen, updateUserBadge
 } from './js/features/auth.js';
@@ -72,6 +73,17 @@ function hideSplash() {
   try {
     initUI();
 
+    initPWAInstall();
+    window.addEventListener('pwa-install-dismissed', () => {
+  if (state.session) {
+    // Ya logueado, mostrar app
+    hideAuthScreen();
+    document.querySelector('.app').style.display = '';
+  } else {
+    // Mostrar auth
+    showAuthScreen();
+  }
+});
     initNav({
       onPageChange: (page, opts = {}) => {
         syncHistoryButton(page);
