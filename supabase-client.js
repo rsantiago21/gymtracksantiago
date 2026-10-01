@@ -29,21 +29,22 @@ export function onAuthChange(cb) {
 
 // ---------- Fetch maestro ----------
 export async function fetchAll() {
-  const [ex, rt, rte, wk, wks, bw, bm, prof, goals, settings, an, mt] = await Promise.all([
-    supabase.from('exercises').select('*').order('name'),
-    supabase.from('routines').select('*').order('created_at'),
-    supabase.from('routine_exercises').select('*').order('position'),
-    supabase.from('workouts').select('*').order('performed_at', { ascending: false }),
-    supabase.from('workout_sets').select('*').order('set_number'),
-    supabase.from('bodyweight_logs').select('*').order('measured_at'),
-    supabase.from('body_measurements').select('*').order('measured_at'),
-    supabase.from('user_profile').select('*').maybeSingle(),
-    supabase.from('user_goals').select('*').maybeSingle(),
-    supabase.from('user_settings').select('settings').maybeSingle(),
-    supabase.from('exercise_anatomy').select('*'),
-    supabase.from('exercise_meta').select('*')
-  ]);
-  for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt]) if (r.error) throw r.error;
+ const [ex, rt, rte, wk, wks, bw, bm, prof, goals, settings, an, mt, au] = await Promise.all([
+  supabase.from('exercises').select('*').order('name'),
+  supabase.from('routines').select('*').order('created_at'),
+  supabase.from('routine_exercises').select('*').order('position'),
+  supabase.from('workouts').select('*').order('performed_at', { ascending: false }),
+  supabase.from('workout_sets').select('*').order('set_number'),
+  supabase.from('bodyweight_logs').select('*').order('measured_at'),
+  supabase.from('body_measurements').select('*').order('measured_at'),
+  supabase.from('user_profile').select('*').maybeSingle(),
+  supabase.from('user_goals').select('*').maybeSingle(),
+  supabase.from('user_settings').select('settings').maybeSingle(),
+  supabase.from('exercise_anatomy').select('*'),
+  supabase.from('exercise_meta').select('*'),
+  supabase.from('admin_users').select('*')
+]);
+for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt, au]) if (r.error) throw r.error;
   if (prof.error && prof.error.code !== 'PGRST116') throw prof.error;
   if (goals.error && goals.error.code !== 'PGRST116') throw goals.error;
   if (settings.error && settings.error.code !== 'PGRST116') throw settings.error;
@@ -158,11 +159,15 @@ export async function fetchAll() {
 
   const userSettings = settings.data?.settings || {};
 
+  const adminUsers = (au.data || []).map(row => ({
+  user_id: row.user_id,
+  created_at: row.created_at
+      }));
   return {
-    exercises, routines, workouts, bodyweight, bodyMeasurements,
-    exerciseAnatomy, exerciseMeta,
-    userProfile, userGoals, userSettings
-  };
+  exercises, routines, workouts, bodyweight, bodyMeasurements,
+  exerciseAnatomy, exerciseMeta, adminUsers,
+  userProfile, userGoals, userSettings
+};
 }
 
 function numOrNull(v) { return v != null ? +v : null; }
@@ -455,4 +460,14 @@ export function lastPerformanceFor(exerciseName, workouts) {
     if (block && block.sets.length) return block.sets;
   }
   return null;
+}
+
+// ---------- Admin: resetear contraseña de otro usuario ----------
+export async function adminResetPassword(targetEmail, newPassword) {
+  const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+    body: { target_email: targetEmail, new_password: newPassword }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
 }
