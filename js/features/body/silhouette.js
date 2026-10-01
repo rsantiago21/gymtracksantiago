@@ -97,7 +97,7 @@ export function renderSilhouette(container, options = {}) {
     el.style.pointerEvents = 'auto';
     el.onclick = (ev) => {
       ev.stopPropagation();
-      onZoneTap(el.dataset.zone);
+      onZoneTap(el.dataset.zone, el.dataset.label || null);
     };
   });
 } else {
