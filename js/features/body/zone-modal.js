@@ -12,13 +12,13 @@ import { isZoneMeasurable, openMeasureInput, lastMeasureValue } from '../progres
 // ---------------------------------------------------------
 // Abre el modal de progreso para una zona
 // ---------------------------------------------------------
-export function openZoneModal(zoneId) {
+export function openZoneModal(zoneId, pieceLabel) {
   const modal = document.createElement('div');
   modal.className = 'zone-modal';
   modal.innerHTML = `
     <div class="zone-modal-box">
       <div class="panel-head">
-        <h2 id="zmTitle">${esc(zoneLabel(zoneId))}</h2>
+        <h2 id="zmTitle">${esc(pieceLabel || zoneLabel(zoneId))}</h2>
         <button class="close" type="button" data-close>×</button>
       </div>
       <div id="zmBody"></div>
