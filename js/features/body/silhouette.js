@@ -57,10 +57,9 @@ export function renderSilhouette(container, options = {}) {
   } = options;
 
   // Inyecta el SVG si no está
-  if (!container.querySelector('#gymtrack-silhouette')) {
-    container.innerHTML = SILHOUETTE_SVG;
-  }
-  const svg = container.querySelector('#gymtrack-silhouette');
+  // Siempre limpia y vuelve a inyectar (evita estados residuales)
+container.innerHTML = SILHOUETTE_SVG;
+const svg = container.querySelector('#gymtrack-silhouette');
   const frontG = svg.querySelector('[data-view="front"]');
   const backG  = svg.querySelector('[data-view="back"]');
 
