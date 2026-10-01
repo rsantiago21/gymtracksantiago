@@ -10,6 +10,7 @@ export const defaults = {
   body_measurements: [],
   exerciseAnatomy: [],
   exerciseMeta: [],
+  adminUsers: [],
   userGoals: { target_weight_kg: null, target_body_fat_pct: null },
   userProfile: {
     sex: null, birthdate: null, height_cm: null,
