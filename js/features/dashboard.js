@@ -148,7 +148,8 @@ function renderRadar() {
     current,
     previous,
     color: state.settings.accent,
-    previousColor: 'var(--muted)'
+    previousColor: 'var(--muted)',
+    size: 400
   });
 
   const sel = $('#radarRange');
