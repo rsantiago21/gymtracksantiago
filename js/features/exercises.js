@@ -11,6 +11,7 @@ import * as SB from '../../supabase-client.js';
 import { ZONES, LEGACY_GROUP_TO_ZONES } from './body/muscle-map.js';
 
 let _onDataChanged = null;
+let _searchQuery = '';
 
 const RADAR_GROUPS = [
   { key:'',          label:'Auto (desde grupo muscular)' },
@@ -28,10 +29,38 @@ const MUSCLES = ['Pecho','Espalda','Hombros','Bíceps','Tríceps','Piernas','Gl�
 export function initExercises({ onDataChanged } = {}) {
   _onDataChanged = onDataChanged || null;
   $('#newExercise').onclick = () => openExerciseModal();
+
+  const searchInput = $('#exerciseSearch');
+  if (searchInput) {
+    searchInput.oninput = (e) => {
+      _searchQuery = e.target.value.trim().toLowerCase();
+      renderExercises();
+    };
+  }
 }
 
 export function renderExercises() {
-  $('#exerciseList').innerHTML = state.db.exercises.map((e,i) => {
+  // Filtro
+  const all = state.db.exercises || [];
+  const filtered = _searchQuery
+    ? all.filter(e => e.name.toLowerCase().includes(_searchQuery))
+    : all;
+
+  // Mantener el input con su valor si se ha re-renderizado
+  const searchInput = $('#exerciseSearch');
+  if (searchInput && searchInput.value !== _searchQuery) {
+    searchInput.value = _searchQuery;
+  }
+
+  if (!filtered.length) {
+    $('#exerciseList').innerHTML = _searchQuery
+      ? `<div class="empty">Sin resultados para "${esc(_searchQuery)}"</div>`
+      : '<div class="empty">No hay ejercicios.</div>';
+    return;
+  }
+
+  $('#exerciseList').innerHTML = filtered.map((e) => {
+    const originalIndex = state.db.exercises.indexOf(e);
     const anatomyCount = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id === e.id).length;
     const isGlobal = e.user_id === null || e.user_id === undefined;
     return `
@@ -47,13 +76,13 @@ export function renderExercises() {
       </div>
       ${e.notes ? `<div class="tile-notes">${esc(e.notes)}</div>` : ''}
       <div class="tile-actions">
-        <button class="secondary" data-edit-ex="${i}">${isGlobal ? 'Duplicar y editar' : 'Editar'}</button>
+        <button class="secondary" data-edit-ex="${originalIndex}">${isGlobal ? 'Duplicar y editar' : 'Editar'}</button>
         ${isGlobal
           ? `<button class="secondary" disabled title="Los ejercicios globales no se pueden eliminar">Global</button>`
-          : `<button class="danger" data-del-ex="${i}">Eliminar</button>`}
+          : `<button class="danger" data-del-ex="${originalIndex}">Eliminar</button>`}
       </div>
     </div>
-  `}).join('') || '<div class="empty">No hay ejercicios.</div>';
+  `}).join('');
 
   $$('#exerciseList [data-edit-ex]').forEach(b => {
     b.onclick = () => openExerciseModal(state.db.exercises[+b.dataset.editEx], +b.dataset.editEx);
@@ -290,7 +319,6 @@ export function openExerciseModal(existing = null, index = -1) {
           } else {
             let id;
             if (isGlobal) {
-              // Duplicar en local
               id = Date.now();
               state.db.exercises.push({ id, user_id: 'local', ...payload });
             } else if (isEdit) {
