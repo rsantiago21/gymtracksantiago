@@ -8,6 +8,7 @@ import { modal } from '../core/ui.js';
 import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
+import { openMusclePicker, initMusclePicker } from './body/muscle-sheet.js';
 
 let _onDataChanged = null;
 let _onUseRoutine = null;
@@ -33,6 +34,7 @@ export function initRoutines({ onDataChanged, onUseRoutine } = {}) {
   _onDataChanged = onDataChanged || null;
   _onUseRoutine = onUseRoutine || null;
   $('#newRoutine').onclick = () => openRoutineModal();
+  initMusclePicker();
 }
 
 export function renderRoutines() {
@@ -108,9 +110,12 @@ export function openRoutineModal(existing = null, index = -1) {
        <div id="rtList" class="routine-builder"></div>
 
        <div class="rt-add">
-         <input id="rtSearch" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off">
-         <div id="rtResults" class="rt-results hidden"></div>
-       </div>
+  <input id="rtSearch" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off">
+  <div id="rtResults" class="rt-results hidden"></div>
+</div>
+<button class="secondary" id="rtMusclePicker" type="button" style="margin-top:8px">
+  🖐 Por músculo
+</button>
 
        <div class="actions" style="margin-top:6px">
          <button class="secondary" id="cancelRt" type="button">Cancelar</button>
@@ -202,7 +207,15 @@ export function openRoutineModal(existing = null, index = -1) {
 
       $('#rtSearch').oninput = (e) => renderResults(e.target.value);
       $('#rtSearch').onfocus = (e) => renderResults(e.target.value);
-
+      // Botón "Por músculo"
+      $('#rtMusclePicker').onclick = () => {
+        openMusclePicker({
+          onPick: (name) => {
+            if (!localState.includes(name)) localState.push(name);
+            renderBuilder();
+          }
+        });
+      };
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
       $('#ok').onclick = async () => {
