@@ -1819,3 +1819,7 @@ select{
 #musclePickerModal .sil-toggle {
   /* El botón de girar */
 }
+/* El sheet de ejercicios debe estar por encima del modal de rutinas */
+#muscleSheet {
+  z-index: 200;
+}
