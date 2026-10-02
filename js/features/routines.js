@@ -114,7 +114,7 @@ export function openRoutineModal(existing = null, index = -1) {
   <div id="rtResults" class="rt-results hidden"></div>
 </div>
 <button class="secondary" id="rtMusclePicker" type="button" style="margin-top:8px">
-  🖐 Por músculo
+  Por músculo
 </button>
 
        <div class="actions" style="margin-top:6px">
