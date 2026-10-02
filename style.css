@@ -1803,3 +1803,19 @@ select{
     opacity: 1;
   }
 }
+
+/* =========================================
+   Muscle picker modal (reutilizable)
+   ========================================= */
+#musclePickerModal .measure-modal-box {
+  max-width: 400px;
+}
+#musclePickerModal .sil-container {
+  max-width: 300px;
+}
+#musclePickerModal .panel-head {
+  margin-bottom: 12px;
+}
+#musclePickerModal .sil-toggle {
+  /* El botón de girar */
+}
