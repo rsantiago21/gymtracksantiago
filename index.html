@@ -286,6 +286,13 @@
     <line x1="8" y1="19" x2="16" y2="19"/>
   </svg>
 </button>
+  <button class="coach-fab" id="coachFab" aria-label="Coach IA">
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
+       stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2 L14.5 9 L22 9.5 L16 14 L18 22 L12 17.5 L6 22 L8 14 L2 9.5 L9.5 9 Z"/>
+  </svg>
+</button>
 
 <!-- ===== Modal genérico ===== -->
 <div id="modal" class="modal hidden">
@@ -393,5 +400,31 @@
 
 <script type="module" src="app.js"></script>
 </body>
+  <!-- Coach IA — overlay -->
+<div class="coach-overlay hidden" id="coachOverlay">
+  <div class="coach-panel">
+    <div class="coach-head">
+      <div>
+        <div class="coach-eyebrow">COACH IA</div>
+        <div class="coach-title">Tu asistente de entrenamiento</div>
+      </div>
+      <button class="coach-close" id="coachClose" aria-label="Cerrar">×</button>
+    </div>
+    <div class="coach-messages" id="coachMessages">
+      <div class="chat-msg assistant">
+        Hola 👋 Soy tu coach. Cuéntame cómo entrenaste hoy o pregúntame lo que quieras sobre tu plan.
+      </div>
+    </div>
+    <form class="coach-input-bar" id="coachForm">
+      <input
+        id="coachInput"
+        type="text"
+        placeholder="Escribe un mensaje…"
+        autocomplete="off"
+      />
+      <button type="submit" id="coachSend" aria-label="Enviar">➤</button>
+    </form>
+  </div>
+</div>
 </html>
 </html>
