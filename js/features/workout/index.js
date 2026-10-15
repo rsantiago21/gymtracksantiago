@@ -35,7 +35,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     setRowHtml,
     bindSetEvents,
     renumberSets,
-    updateWorkoutSummary
+    updateSummary: updateWorkoutSummary
   });
 
   // Home: 3 tarjetas
