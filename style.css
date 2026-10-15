@@ -1862,3 +1862,43 @@ select{
   cursor: not-allowed;
   pointer-events: none;
 }
+/* =========================================
+   Título de ejercicio en el log (texto + lápiz)
+   ========================================= */
+.exercise-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+.exercise-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-exercise-btn {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color .15s, border-color .15s;
+}
+.edit-exercise-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.edit-exercise-btn svg {
+  display: block;
+}
