@@ -20,6 +20,9 @@ export function initCalculator() {
       $('#calcPanelConv').classList.toggle('active', tab === 'conv');
       $('#calcPanelPlates').classList.toggle('active', tab === 'plates');
     };
+    // Conversión
+  const convKg = $('#convKg');
+  const convLb = $('#convLb');
       // Fix iOS: permitir cambiar de input sin cerrar el teclado
   [convKg, convLb].forEach(input => {
     input.addEventListener('pointerdown', () => {
@@ -31,9 +34,7 @@ export function initCalculator() {
   });
   });
 
-  // Conversión
-  const convKg = $('#convKg');
-  const convLb = $('#convLb');
+  
   convKg.oninput = () => {
     const v = parseFloat(convKg.value);
     convLb.value = isNaN(v) ? '' : (v * KG_TO_LB).toFixed(2);
