@@ -234,16 +234,25 @@ export function openRoutineModal(existing = null, index = -1) {
   okBtn.textContent = 'Guardando...';
 
   try {
-    // ... resto del código de guardar
+    if (USE_SUPABASE) {
+      if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
+      else await SB.addRoutine(name, localState, state.db.exercises, day);
+    } else {
+      if (isEdit) {
+        state.db.routines[index].name = name;
+        state.db.routines[index].ex = localState;
+        state.db.routines[index].scheduled_day = day;
+      } else {
+        state.db.routines.push({ id: Date.now(), name, ex: localState, scheduled_day: day });
+      }
+      saveLocal();
+    }
+    $('#modal').classList.add('hidden');
+    if (_onDataChanged) await _onDataChanged();
   } catch (e) {
     alert('Error: ' + e.message);
     okBtn.disabled = false;
     okBtn.textContent = originalText;
   }
 };
-
-      renderBuilder();
-      setTimeout(() => $('#rtName').focus(), 100);
-    }
-  );
 }
