@@ -13,6 +13,7 @@ export function modal(title, html, submit) {
 
 export function closeModal() {
   $('#modal').classList.add('hidden');
+  $('#modalBody').innerHTML = '';
 }
 
 export function initUI() {
