@@ -2,12 +2,12 @@
 // js/features/workout/index.js
 // Log de entrenamiento (estilo Hevy) + pantalla home de Entrenar.
 // =========================================================
-import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel } from '../../core/utils.js';
+import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, normalizeForSearch } from '../../core/utils.js';
 import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
-import { renderSilhouette } from '../body/silhouette.js';
-import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES, zoneLabel } from '../body/muscle-map.js';
+import { LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES } from '../body/muscle-map.js';
+import { openMusclePicker } from '../body/muscle-sheet.js';
 import {
   saveDraft, clearDraft, getDraft, restoreDraft, initDraft
 } from './draft.js';
@@ -22,6 +22,65 @@ function findExercise(name) {
 }
 
 export { getDraft };
+
+// =========================================================
+// Modal reutilizable: elegir ejercicio
+// =========================================================
+function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
+  modal(
+    title,
+    `<div class="form">
+       <div class="rt-add">
+         <input id="exSearch" class="input" placeholder="Buscar ejercicio..." autocomplete="off">
+         <div id="exResults" class="rt-results hidden"></div>
+       </div>
+       <label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>
+     </div>`,
+    () => {
+      const input = $('#exSearch');
+      const results = $('#exResults');
+
+      const renderResults = (query) => {
+        const q = query.trim().toLowerCase();
+        if (!q) {
+          results.classList.add('hidden');
+          results.innerHTML = '';
+          return;
+        }
+
+        const matches = state.db.exercises
+          .filter(e => normalizeForSearch(e.name).includes(q))
+          .slice(0, 8);
+
+        if (!matches.length) {
+          results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
+          results.classList.remove('hidden');
+          return;
+        }
+
+        results.innerHTML = matches.map(e => `
+          <button class="rt-result" data-name="${esc(e.name)}" type="button">
+            <span>${esc(e.name)}</span>
+            ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+          </button>
+        `).join('');
+        results.classList.remove('hidden');
+
+        results.querySelectorAll('.rt-result').forEach(btn => {
+          btn.onclick = () => {
+            onPick(btn.dataset.name, $('#prefillEx')?.checked ?? true);
+            $('#modal').classList.add('hidden');
+          };
+        });
+      };
+
+      input.oninput = (e) => renderResults(e.target.value);
+      input.onfocus = (e) => renderResults(e.target.value);
+      input.focus();
+    }
+  );
+  $('#modal').classList.add('modal-top');
+}
 
 // =========================================================
 // INIT
@@ -43,81 +102,23 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
-  // Botón "Añadir ejercicio" del log — modal desde ARRIBA
+  // Botón "Añadir ejercicio" del log
   $('#addExercise').onclick = () => {
-    modal(
-      'Añadir ejercicio',
-      `<div class="form">
-         <div class="rt-add">
-           <input id="exSearch" class="input" placeholder="Buscar ejercicio..." autocomplete="off">
-           <div id="exResults" class="rt-results hidden"></div>
-         </div>
-         <label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>
-       </div>`,
-      () => {
-        const input = $('#exSearch');
-        const results = $('#exResults');
-
-        const renderResults = (query) => {
-          const q = query.trim().toLowerCase();
-          if (!q) {
-            results.classList.add('hidden');
-            results.innerHTML = '';
-            return;
-          }
-
-          const matches = state.db.exercises
-            .filter(e => e.name.toLowerCase().includes(q))
-            .slice(0, 8);
-
-          if (!matches.length) {
-            results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
-            results.classList.remove('hidden');
-            return;
-          }
-
-          results.innerHTML = matches.map(e => `
-            <button class="rt-result" data-name="${esc(e.name)}" type="button">
-              <span>${esc(e.name)}</span>
-              ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
-            </button>
-          `).join('');
-          results.classList.remove('hidden');
-
-          results.querySelectorAll('.rt-result').forEach(btn => {
-            btn.onclick = () => {
-              addExerciseRow(btn.dataset.name, { prefill: $('#prefillEx').checked });
-              $('#modal').classList.add('hidden');
-            };
-          });
-        };
-
-        input.oninput = (e) => renderResults(e.target.value);
-        input.onfocus = (e) => renderResults(e.target.value);
-        input.focus();
+    openExercisePickerModal({
+      onPick: (name, prefill) => {
+        addExerciseRow(name, { prefill });
       }
-    );
-    $('#modal').classList.add('modal-top');
+    });
   };
 
-  // Toggle del muscle picker
+  // Botón "Por músculo"
   $('#toggleMusclePicker').onclick = () => {
-    const picker = $('#musclePicker');
-    picker.classList.toggle('hidden');
-    if (!picker.classList.contains('hidden')) {
-      renderLogSilhouette();
-    }
+    openMusclePicker({
+      onPick: (name) => {
+        addExerciseRow(name, { prefill: true });
+      }
+    });
   };
-
- $('#closeMusclePicker').onclick = () => {
-  $('#musclePicker').classList.add('hidden');
-  const container = document.getElementById('workoutLogSilhouette');
-  if (container) container.innerHTML = '';
-};
-
-  document.querySelectorAll('[data-close-muscle-sheet]').forEach(el => {
-    el.onclick = () => $('#muscleSheet').classList.add('hidden');
-  });
 
   // Cargar rutina (modal normal)
   $('#loadRoutine').onclick = () => {
@@ -157,7 +158,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     );
   };
 
-  // Finalizar entrenamiento
+  // Finalizar entrenamiento (con spinner)
   $('#finalizeWorkout').onclick = async () => {
     const blocks = [];
     $$('#exerciseLog .exercise-card').forEach(c => {
@@ -167,12 +168,12 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
       const notes = c.querySelector('.exercise-notes')?.value.trim() || '';
       const sets = [];
       c.querySelectorAll('.set-row.done').forEach(r => {
-        const wRaw = +r.querySelector('.weight')?.value || 0;
+        const wRaw = parseNum(r.querySelector('.weight')?.value) || 0;
         const w = displayToKg(wRaw) || 0;
-        const durSec = +r.querySelector('.duration')?.value || 0;
-        const durMin = +r.querySelector('.duration-min')?.value || 0;
-        const dist = +r.querySelector('.distance')?.value || null;
-        const reps = +r.querySelector('.reps')?.value || 0;
+        const durSec = parseNum(r.querySelector('.duration')?.value) || 0;
+        const durMin = parseNum(r.querySelector('.duration-min')?.value) || 0;
+        const dist = parseNum(r.querySelector('.distance')?.value);
+        const reps = parseNum(r.querySelector('.reps')?.value) || 0;
 
         if (type === 'cardio') {
           if (!durMin) return;
@@ -189,6 +190,13 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
     const name = $('#workoutName').value || 'Entrenamiento';
 
+    const finalizeBtn = $('#finalizeWorkout');
+    const originalHTML = finalizeBtn.innerHTML;
+    finalizeBtn.disabled = true;
+    finalizeBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
+
+    const start = Date.now();
+
     try {
       clearDraft();
       if (USE_SUPABASE) {
@@ -200,11 +208,17 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
         });
         saveLocal();
       }
+
+      const elapsed = Date.now() - start;
+      if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
+
       if (_onSaved) await _onSaved();
       showHome();
     } catch (e) {
       alert('Error guardando: ' + e.message);
       console.error(e);
+      finalizeBtn.disabled = false;
+      finalizeBtn.innerHTML = originalHTML;
     }
   };
 
@@ -253,8 +267,6 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 export function showHome() {
   $('#workoutHome').classList.remove('hidden');
   $('#workoutLog').classList.add('hidden');
-  const picker = $('#musclePicker');
-  if (picker) picker.classList.add('hidden');
   renderHome();
 }
 
@@ -268,14 +280,13 @@ let homeSilhouetteView = 'front';
 function renderHome() {
   const todayKey = todayDayKey();
   const todayRoutines = state.db.routines.filter(r => {
-  if (!r.scheduled_day) return false;
-  const days = String(r.scheduled_day).split(',').map(s => s.trim());
-  return days.includes(todayKey);
-});
+    if (!r.scheduled_day) return false;
+    const days = String(r.scheduled_day).split(',').map(s => s.trim());
+    return days.includes(todayKey);
+  });
 
-    const focus = $('#homeFocus');
+  const focus = $('#homeFocus');
 
-  // ¿Ya hay un entreno hoy?
   const today = new Date();
   today.setHours(0,0,0,0);
   const todayWorkouts = state.db.workouts.filter(w => {
@@ -323,42 +334,30 @@ function renderHome() {
   renderHomeSilhouette(todayRoutines);
 }
 
-// =========================================================
-// Silueta de la home: resalta las zonas de la rutina de hoy
-// =========================================================
 function renderHomeSilhouette(todayRoutines) {
   const container = document.getElementById('workoutHomeSilhouette');
   if (!container) return;
 
   const activeZones = collectZonesForRoutines(todayRoutines);
-
   const hasBackZone = activeZones.some(z => {
-    const pieces = ZONE_TO_PIECES[z] || [];
-    return pieces.some(p => p.startsWith('back-'));
-  });
-  const hasFrontZone = activeZones.some(z => {
-    const pieces = ZONE_TO_PIECES[z] || [];
-    return pieces.some(p => p.startsWith('front-'));
+    const pieces = [];
+    return false;
   });
 
-  if (homeSilhouetteView === 'front' && hasBackZone && !hasFrontZone) {
-    homeSilhouetteView = 'back';
-  }
-
-  renderSilhouette(container, {
-    view: homeSilhouetteView,
-    mode: 'picker',
-    activeZones,
-    onViewChange: (v) => {
-      homeSilhouetteView = v;
-      renderHomeSilhouette(todayRoutines);
-    },
+  // Sin resaltar zonas, simplemente pintamos la silueta neutra
+  import('../body/silhouette.js').then(({ renderSilhouette }) => {
+    renderSilhouette(container, {
+      view: homeSilhouetteView,
+      mode: 'picker',
+      activeZones: [],
+      onViewChange: (v) => {
+        homeSilhouetteView = v;
+        renderHomeSilhouette(todayRoutines);
+      }
+    });
   });
 }
 
-// =========================================================
-// Recolecta las zonas de una lista de rutinas
-// =========================================================
 function collectZonesForRoutines(routines) {
   const zones = new Set();
   const anatomy = state.db.exerciseAnatomy || [];
@@ -386,14 +385,21 @@ function collectZonesForRoutines(routines) {
 
 export function renderWorkout() {
   const hasCards = $$('#exerciseLog .exercise-card').length > 0;
-  if (!hasCards) showHome();
+  if (!hasCards) {
+    const draft = getDraft();
+    if (draft && draft.blocks?.length) {
+      showLog();
+      restoreDraft(draft);
+    } else {
+      showHome();
+    }
+  }
   updateWorkoutSummary();
 }
 
 export function checkWorkoutDraft() {
   const hasCards = $$('#exerciseLog .exercise-card').length > 0;
   if (!hasCards) {
-    // Intentar restaurar draft
     const draft = getDraft();
     if (draft && draft.blocks?.length) {
       showLog();
@@ -404,15 +410,11 @@ export function checkWorkoutDraft() {
   }
 }
 
-export function hideWorkoutDraft() {
-  // Ya no hay banner que ocultar
-}
+export function hideWorkoutDraft() {}
 
 export function newWorkout() {
   $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
-  const picker = $('#musclePicker');
-  if (picker) picker.classList.add('hidden');
   updateWorkoutSummary();
   clearDraft();
 }
@@ -435,20 +437,21 @@ export function addExerciseRow(name = '', opts = {}) {
 
   const initialSets = usePrefill ? lastSets : [{}];
   const setsHtml = initialSets.map((s, i) => 
-  setRowHtml(s, exercise?.type, lastSets ? lastSets[i] : null)
-).join('');
+    setRowHtml(s, exercise?.type, lastSets ? lastSets[i] : null)
+  ).join('');
 
   box.innerHTML = `
     <div class="panel-head">
       <div class="ex-head-info">
-        <select class="exercise-select">
-          <option value="">Seleccionar ejercicio</option>
-          ${state.db.exercises.map(e =>
-            `<option value="${esc(e.name)}" ${exercise && e.name === exercise.name ? 'selected' : ''}>
-               ${esc(e.name)}${e.muscle_group ? ' · ' + esc(e.muscle_group) : ''}
-             </option>`
-          ).join('')}
-        </select>
+        <div class="exercise-title">
+          <span class="exercise-name">${esc(exercise ? exercise.name : '')}</span>
+          <button class="edit-exercise-btn" type="button" aria-label="Cambiar ejercicio">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+            </svg>
+          </button>
+        </div>
         <input class="input exercise-notes" type="text" placeholder="Notas" value="" maxlength="80">
         <div class="ex-meta">
           ${exercise?.muscle_group ? `<span class="tag">${esc(exercise.muscle_group)}</span>` : ''}
@@ -480,29 +483,46 @@ export function addExerciseRow(name = '', opts = {}) {
     updateWorkoutSummary();
   };
   box.querySelector('.remove-ex').onclick = () => { box.remove(); updateWorkoutSummary(); };
-  box.querySelector('.exercise-select').onchange = e => {
-    const newName = e.target.value;
-    const newEx = findExercise(newName);
-    box.dataset.exercise = newName;
-    box.dataset.type = newEx?.type || 'weight';
+  box.querySelector('.edit-exercise-btn').onclick = () => {
+    openExercisePickerModal({
+      title: 'Cambiar ejercicio',
+      onPick: (newName) => {
+        const newEx = findExercise(newName);
+        if (!newEx) return;
+        const oldType = box.dataset.type;
+        const newType = newEx.type || 'weight';
 
-    const last = newEx ? SB.lastPerformanceFor(newEx.name, state.db.workouts) : null;
-    const setsContainer = box.querySelector('.sets');
-    const currentCount = setsContainer.querySelectorAll('.set-row').length || 1;
-    const newSets = [];
-    for (let i = 0; i < currentCount; i++) {
-      newSets.push(setRowHtml({}, newEx?.type, last ? last[i] : null));
-    }
-    setsContainer.innerHTML = newSets.join('');
+        const applyChange = () => {
+          box.dataset.exercise = newEx.name;
+          box.dataset.type = newType;
+          box.querySelector('.exercise-name').textContent = newEx.name;
 
-    const meta = box.querySelector('.ex-meta');
-    meta.innerHTML = `
-      ${newEx?.muscle_group ? `<span class="tag">${esc(newEx.muscle_group)}</span>` : ''}
-      ${newEx?.type ? `<span class="tag tag-alt">${typeLabel(newEx.type)}</span>` : ''}`;
+          // Actualizar meta
+          const meta = box.querySelector('.ex-meta');
+          meta.innerHTML = `
+            ${newEx.muscle_group ? `<span class="tag">${esc(newEx.muscle_group)}</span>` : ''}
+            ${newType ? `<span class="tag tag-alt">${typeLabel(newType)}</span>` : ''}`;
 
-    bindSetEvents(box);
-    renumberSets(box);
-    updateWorkoutSummary();
+          // Si cambia el tipo, resetear series
+          if (oldType !== newType) {
+            const setsContainer = box.querySelector('.sets');
+            setsContainer.innerHTML = setRowHtml({}, newType, null);
+            bindSetEvents(box);
+            renumberSets(box);
+          }
+
+          updateWorkoutSummary();
+        };
+
+        if (oldType !== newType) {
+          if (confirm('Este ejercicio se registra de forma distinta. Las series actuales se van a resetear. ¿Continuar?')) {
+            applyChange();
+          }
+        } else {
+          applyChange();
+        }
+      }
+    });
   };
 
   bindSetEvents(box);
@@ -525,7 +545,6 @@ export function loadWorkoutIntoLog(w) {
     renumberSets(card);
   });
   updateWorkoutSummary();
-  hideDraftBanner();
 }
 
 function typeLabel(t) {
@@ -573,8 +592,8 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
       <div class="set-row cardio-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
         <span class="set-num"></span>
         <span class="set-prev">${prevText || '—'}</span>
-        <input class="input duration-min" type="number" inputmode="numeric" placeholder="${phMin}" value="${durSec}">
-        <input class="input distance" type="number" step="0.01" inputmode="decimal" placeholder="${phKm}" value="${dist}">
+        <input class="input duration-min" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phMin}" value="${durSec}">
+        <input class="input distance" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phKm}" value="${dist}">
         <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
       </div>`;
   }
@@ -584,7 +603,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
       <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
         <span class="set-num"></span>
         <span class="set-prev">${prevText || '—'}</span>
-        <input class="input duration" type="number" inputmode="numeric" placeholder="${phDur}" value="${durSec}">
+        <input class="input duration" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phDur}" value="${durSec}">
         <input class="input reps-hidden" type="hidden">
         <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
       </div>`;
@@ -594,8 +613,8 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
     <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
       <span class="set-num"></span>
       <span class="set-prev">${prevText || '—'}</span>
-      <input class="input weight" type="number" step="0.01" inputmode="decimal" placeholder="${phWeight}" value="${weight}">
-      <input class="input reps" type="number" inputmode="numeric" placeholder="${phReps}" value="${reps}">
+      <input class="input weight" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phWeight}" value="${weight}">
+      <input class="input reps" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phReps}" value="${reps}">
       <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
     </div>`;
 }
@@ -686,11 +705,11 @@ function updateWorkoutSummary() {
     totalSets += sets.length;
     sets.forEach(r => {
       if (type === 'cardio') {
-        cardioMin += +r.querySelector('.duration-min')?.value || 0;
+        cardioMin += parseNum(r.querySelector('.duration-min')?.value) || 0;
       } else {
-        const wRaw = +r.querySelector('.weight')?.value || 0;
+        const wRaw = parseNum(r.querySelector('.weight')?.value) || 0;
         const w = displayToKg(wRaw) || 0;
-        const reps = +r.querySelector('.reps')?.value || 0;
+        const reps = parseNum(r.querySelector('.reps')?.value) || 0;
         totalVol += w * reps;
       }
     });
@@ -704,147 +723,4 @@ function updateWorkoutSummary() {
     if (cardioMin) parts.push(`${cardioMin} min cardio`);
     el.textContent = parts.join(' · ');
   }
-}
-
-// =========================================================
-// Silueta interactiva dentro del log
-// =========================================================
-let logSilhouetteView = 'front';
-
-function renderLogSilhouette() {
-  const container = document.getElementById('workoutLogSilhouette');
-  if (!container) return;
-
-  const activeZones = getActiveZonesFromLog();
-
-  renderSilhouette(container, {
-    view: logSilhouetteView,
-    mode: 'picker',
-    activeZones,
-    onZoneTap: (zoneId, pieceLabel) => openMuscleSheet(zoneId, pieceLabel),
-    onViewChange: (v) => {
-      logSilhouetteView = v;
-      renderLogSilhouette();
-    }
-  });
-}
-
-function getActiveZonesFromLog() {
-  const zones = new Set();
-  const anatomy = state.db.exerciseAnatomy || [];
-  const exByName = {};
-  state.db.exercises.forEach(e => { exByName[e.name.toLowerCase()] = e; });
-
-  $$('#exerciseLog .exercise-card').forEach(card => {
-    const name = card.dataset.exercise?.toLowerCase();
-    if (!name) return;
-    const ex = exByName[name];
-    if (!ex) return;
-
-    const rows = anatomy.filter(a => a.exercise_id === ex.id);
-    if (rows.length) rows.forEach(a => { if (a.zone_id) zones.add(a.zone_id); });
-    else {
-      const legacyZones = LEGACY_GROUP_TO_ZONES[ex.muscle_group] || [];
-      legacyZones.forEach(z => zones.add(z));
-    }
-  });
-
-  return [...zones];
-}
-
-// =========================================================
-// Sheet de ejercicios por zona
-// =========================================================
-function openMuscleSheet(zoneId, pieceLabel) {
-  const title = pieceLabel || zoneLabel(zoneId);
-  $('#muscleSheetTitle').textContent = title;
-
-  const allEx = state.db.exercises || [];
-  const anatomy = state.db.exerciseAnatomy || [];
-
-  // Ejercicios que tocan esa zona directamente
-  const direct = allEx.filter(ex => {
-    const rows = anatomy.filter(a => a.exercise_id === ex.id);
-    if (rows.length) return rows.some(a => a.zone_id === zoneId);
-    // Fallback legacy
-    const legacyZones = LEGACY_GROUP_TO_ZONES[ex.muscle_group] || [];
-    return legacyZones.includes(zoneId);
-  });
-
-  // Zonas hermanas (bíceps larga/corta, tríceps largo/lateral, etc.)
-  const siblings = getSiblingZones(zoneId);
-
-  const body = $('#muscleSheetBody');
-
-  if (!direct.length && !siblings.length) {
-    body.innerHTML = `<div class="empty">No hay ejercicios para esta zona todavía.<br><small class="muted">Crea uno desde Ejercicios o edita los existentes.</small></div>`;
-    $('#muscleSheet').classList.remove('hidden');
-    return;
-  }
-
-  let html = '';
-
-  if (direct.length) {
-    html += `<div class="muscle-ex-list">`;
-    html += direct.map(ex => renderMuscleExItem(ex)).join('');
-    html += `</div>`;
-  }
-
-  if (siblings.length) {
-    html += `<div class="muscle-sheet-group-title">También trabajan esta zona</div>`;
-    html += `<div class="muscle-ex-list">`;
-    html += siblings.map(ex => renderMuscleExItem(ex)).join('');
-    html += `</div>`;
-  }
-
-  body.innerHTML = html;
-
-  body.querySelectorAll('.muscle-ex-item').forEach(item => {
-    item.onclick = () => {
-      const name = item.dataset.name;
-      addExerciseRow(name, { prefill: true });
-      $('#muscleSheet').classList.add('hidden');
-      renderLogSilhouette();
-    };
-  });
-
-  $('#muscleSheet').classList.remove('hidden');
-}
-
-function renderMuscleExItem(ex) {
-  return `
-    <button class="muscle-ex-item" data-name="${esc(ex.name)}" type="button">
-      <div class="muscle-ex-info">
-        <div class="muscle-ex-name">${esc(ex.name)}</div>
-        <div class="muscle-ex-tags">
-          ${ex.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
-          ${ex.type ? `<span class="tag tag-alt">${typeLabel(ex.type)}</span>` : ''}
-        </div>
-      </div>
-      <span class="muscle-ex-action">＋</span>
-    </button>`;
-}
-
-// Zonas hermanas: si tocas biceps_long, devuelve los de biceps_short.
-function getSiblingZones(zoneId) {
-  const siblings = {
-    biceps_long: 'biceps_short',
-    biceps_short: 'biceps_long',
-    triceps_long: 'triceps_lateral',
-    triceps_lateral: 'triceps_long',
-    forearm_flexors: 'forearm_extensors',
-    forearm_extensors: 'forearm_flexors'
-  };
-  const sibling = siblings[zoneId];
-  if (!sibling) return [];
-
-  const allEx = state.db.exercises || [];
-  const anatomy = state.db.exerciseAnatomy || [];
-
-  return allEx.filter(ex => {
-    const rows = anatomy.filter(a => a.exercise_id === ex.id);
-    if (rows.length) return rows.some(a => a.zone_id === sibling);
-    const legacyZones = LEGACY_GROUP_TO_ZONES[ex.muscle_group] || [];
-    return legacyZones.includes(sibling);
-  });
 }
