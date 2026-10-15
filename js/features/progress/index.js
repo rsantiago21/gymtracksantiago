@@ -245,9 +245,9 @@ function openAddWeightModal() {
         <label class="muted">Fecha</label>
         <input id="awDate" class="input" type="date" value="${today}">
         <label class="muted">Peso (kg)</label>
-        <input id="awWeight" class="input" type="number" step="0.1" inputmode="decimal" value="${existing.weight ?? ''}">
+        <input id="awWeight" class="input" type="number" step="0.01" inputmode="decimal" value="${existing.weight ?? ''}">
         <label class="muted">% grasa (opcional)</label>
-        <input id="awFat" class="input" type="number" step="0.1" inputmode="decimal" value="${existing.body_fat_pct ?? ''}">
+        <input id="awFat" class="input" type="number" step="0.01" inputmode="decimal" value="${existing.body_fat_pct ?? ''}">
         <button class="primary" id="awSave" type="button">Guardar</button>
       </div>
     </div>`;
@@ -295,9 +295,9 @@ function openGoalWeightModal() {
       </div>
       <div class="form">
         <label class="muted">Peso objetivo (kg)</label>
-        <input id="gwWeight" class="input" type="number" step="0.1" inputmode="decimal" value="${g.target_weight_kg ?? ''}">
+        <input id="gwWeight" class="input" type="number" step="0.01" inputmode="decimal" value="${g.target_weight_kg ?? ''}">
         <label class="muted">% grasa objetivo (opcional)</label>
-        <input id="gwFat" class="input" type="number" step="0.1" inputmode="decimal" value="${g.target_body_fat_pct ?? ''}">
+        <input id="gwFat" class="input" type="number" step="0.01" inputmode="decimal" value="${g.target_body_fat_pct ?? ''}">
         <button class="primary" id="gwSave" type="button">Guardar</button>
       </div>
     </div>`;
