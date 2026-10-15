@@ -220,48 +220,52 @@ export function openRoutineModal(existing = null, index = -1) {
       };
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
-           $('#ok').onclick = async () => {
-        const name = $('#rtName').value.trim();
-        const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
-        const day = checkedDays.length ? checkedDays.join(',') : null;
-        if (!name) return alert('Ponle un nombre a la rutina.');
-        if (!localState.length) return alert('Añade al menos un ejercicio.');
+          $('#ok').onclick = async () => {
+  const name = $('#rtName').value.trim();
+  const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
+  const day = checkedDays.length ? checkedDays.join(',') : null;
+  if (!name) return alert('Ponle un nombre a la rutina.');
+  if (!localState.length) return alert('Añade al menos un ejercicio.');
 
-        const okBtn = $('#ok');
-        const originalHTML = okBtn.innerHTML;
+  const okBtn = $('#ok');
+  const originalHTML = okBtn.innerHTML;
 
-        okBtn.disabled = true;
-        okBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
+  okBtn.disabled = true;
+  okBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
 
-        try {
-          const start = Date.now();
+  try {
+    const start = Date.now();
 
-          if (USE_SUPABASE) {
-            if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
-            else await SB.addRoutine(name, localState, state.db.exercises, day);
-          } else {
-            if (isEdit) {
-              state.db.routines[index].name = name;
-              state.db.routines[index].ex = localState;
-              state.db.routines[index].scheduled_day = day;
-            } else {
-              state.db.routines.push({ id: Date.now(), name, ex: localState, scheduled_day: day });
-            }
-            saveLocal();
-          }
+    if (USE_SUPABASE) {
+      if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
+      else await SB.addRoutine(name, localState, state.db.exercises, day);
+    } else {
+      if (isEdit) {
+        state.db.routines[index].name = name;
+        state.db.routines[index].ex = localState;
+        state.db.routines[index].scheduled_day = day;
+      } else {
+        state.db.routines.push({ id: Date.now(), name, ex: localState, scheduled_day: day });
+      }
+      saveLocal();
+    }
 
-          // Asegurar que el spinner se ve al menos 350ms
-          const elapsed = Date.now() - start;
-          if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
+    // Asegurar que el spinner se ve al menos 350ms
+    const elapsed = Date.now() - start;
+    if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
 
-          $('#modal').classList.add('hidden');
-          if (_onDataChanged) await _onDataChanged();
-        } catch (e) {
-          alert('Error: ' + e.message);
-          okBtn.disabled = false;
-          okBtn.innerHTML = originalHTML;
-        }
-      };
+    // Restaurar el botón antes de cerrar
+    okBtn.disabled = false;
+    okBtn.innerHTML = originalHTML;
+
+    $('#modal').classList.add('hidden');
+    if (_onDataChanged) await _onDataChanged();
+  } catch (e) {
+    alert('Error: ' + e.message);
+    okBtn.disabled = false;
+    okBtn.innerHTML = originalHTML;
+  }
+};
     }
   );
 }
