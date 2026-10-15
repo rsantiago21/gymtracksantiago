@@ -9,6 +9,7 @@ import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
 import { ZONES, LEGACY_GROUP_TO_ZONES } from './body/muscle-map.js';
+import { $, $$, esc, normalizeForSearch } from '../core/utils.js';
 
 let _onDataChanged = null;
 let _searchQuery = '';
@@ -43,8 +44,8 @@ export function renderExercises() {
   // Filtro
   const all = state.db.exercises || [];
   const filtered = _searchQuery
-    ? all.filter(e => e.name.toLowerCase().includes(_searchQuery))
-    : all;
+  ? all.filter(e => normalizeForSearch(e.name).includes(_searchQuery))
+  : all;
 
   // Mantener el input con su valor si se ha re-renderizado
   const searchInput = $('#exerciseSearch');
