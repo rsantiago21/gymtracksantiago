@@ -1147,63 +1147,243 @@ select{
 /* =========================================
    Calculadora flotante
    ========================================= */
-.calc-fab{
-  position:fixed;right:20px;
-  bottom:calc(var(--bottom-nav-h) + var(--safe-bottom) + 16px);
-  width:56px;height:56px;border-radius:50%;
-  background:var(--accent);color:var(--accent-contrast);
-  border:0;cursor:pointer;
-  display:none;align-items:center;justify-content:center;
-  box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:30;
-}
-.calc-fab.visible{display:flex}
-.calc-fab svg{display:block}
+/* =========================================
+   FABs flotantes — modo cristal con accent
+   ========================================= */
+.calc-fab,
+.coach-fab {
+  position: fixed;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
 
-.calc-tabs{
-  display:flex;gap:0;background:var(--panel2);
-  border:1px solid var(--line);border-radius:8px;padding:4px;
-  margin-bottom:16px;
-}
-.calc-tab{
-  flex:1;border:0;background:none;color:var(--muted);
-  padding:9px;border-radius:6px;cursor:pointer;
-  font-size:13px;font-weight:700;min-height:40px;
-}
-.calc-tab.active{background:var(--accent);color:var(--accent-contrast)}
-.calc-panel{display:none}
-.calc-panel.active{display:block}
-.conv-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.conv-row .input{font-size:22px;font-weight:700;text-align:center;padding:14px}
-.conv-row .unit-lbl{
-  font-size:14px;font-weight:700;color:var(--muted);
-  min-width:32px;text-align:center;
-}
-.conv-arrow{text-align:center;color:var(--muted);font-size:20px;margin:8px 0}
-.plate-mode-toggle,.plate-subtoggle{
-  display:inline-flex;background:var(--panel2);
-  border:1px solid var(--line);border-radius:8px;padding:4px;
-  margin-bottom:12px;width:100%;
-}
-.plate-mode-toggle button,.plate-subtoggle button{
-  flex:1;border:0;background:none;color:var(--muted);
-  padding:8px;border-radius:6px;cursor:pointer;
-  font-size:13px;font-weight:700;min-height:36px;
-}
-.plate-mode-toggle button.active,.plate-subtoggle button.active{
-  background:var(--accent);color:var(--accent-contrast);
-}
-.plate-result{
-  background:var(--panel2);border:1px solid var(--line);
-  border-radius:10px;padding:16px;margin-top:14px;
-}
-.plate-result .big{font-size:28px;font-weight:800;display:block;margin-bottom:6px}
-.plate-result .hint{color:var(--muted);font-size:12px}
-.plate-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.plate-pill{
-  background:var(--accent);color:var(--accent-contrast);
-  padding:6px 12px;border-radius:20px;font-weight:800;font-size:14px;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+
+  color: var(--accent-contrast);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, .25),
+    inset 0 1px 0 rgba(255, 255, 255, .2);
+
+  z-index: 30;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
 }
 
+.calc-fab:active,
+.coach-fab:active {
+  transform: scale(.94);
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.calc-fab svg,
+.coach-fab svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35));
+}
+
+/* Posiciones */
+.calc-fab {
+  right: 20px;
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 16px);
+  display: none;
+}
+.calc-fab.visible { display: flex; }
+
+.coach-fab {
+  left: 20px;
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 16px);
+}
+
+@media (max-width: 640px) {
+  .calc-fab { right: 16px; }
+  .coach-fab { left: 16px; }
+}
+
+/* Ajuste tema claro */
+[data-theme="light"] .calc-fab,
+[data-theme="light"] .coach-fab {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, .12),
+    inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+[data-theme="light"] .calc-fab svg,
+[data-theme="light"] .coach-fab svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .2));
+}
+
+/* Fallback sin backdrop-filter */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .calc-fab,
+  .coach-fab {
+    background: color-mix(in srgb, var(--accent) 85%, transparent);
+  }
+}
+
+/* =========================================
+   Coach IA — overlay del chat
+   ========================================= */
+.coach-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, .55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: fadeIn .18s ease;
+}
+.coach-overlay.hidden { display: none; }
+
+.coach-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  width: 100%;
+  max-width: 640px;
+  height: min(88dvh, var(--app-height, 100dvh));
+  border-radius: 16px 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  animation: slideUp .22s ease;
+  overflow: hidden;
+}
+
+@media (min-width: 641px) {
+  .coach-overlay { align-items: center; }
+  .coach-panel {
+    border-radius: 16px;
+    height: min(80dvh, 720px);
+  }
+}
+
+.coach-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.coach-eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.coach-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.coach-close {
+  border: 0;
+  background: var(--panel2);
+  color: var(--muted);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color .15s, background .15s;
+}
+.coach-close:hover {
+  color: var(--text);
+  background: var(--line);
+}
+
+.coach-messages {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-msg {
+  padding: 10px 14px;
+  border-radius: 16px;
+  max-width: 85%;
+  white-space: pre-wrap;
+  line-height: 1.4;
+  word-break: break-word;
+  font-size: 14px;
+}
+.chat-msg.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-bottom-right-radius: 4px;
+}
+.chat-msg.assistant {
+  align-self: flex-start;
+  background: var(--panel2);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+.chat-msg.typing {
+  opacity: .6;
+  font-style: italic;
+}
+
+.coach-input-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px calc(12px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+  background: var(--panel);
+}
+.coach-input-bar input {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.coach-input-bar input:focus {
+  border-color: var(--accent);
+}
+.coach-input-bar button {
+  padding: 0 18px;
+  border-radius: 20px;
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 52px;
+}
+.coach-input-bar button:active {
+  filter: brightness(.9);
+}
+.coach-input-bar button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
 /* =========================================
    Splash
    ========================================= */
