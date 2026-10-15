@@ -1823,3 +1823,15 @@ select{
 #muscleSheet {
   z-index: 200;
 }
+
+/* =========================================
+   Estado guardando
+   ========================================= */
+#rtSavingMsg.hidden {
+  display: none;
+}
+#rtSavingMsg {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
