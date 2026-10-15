@@ -121,7 +121,7 @@ export function openRoutineModal(existing = null, index = -1) {
        <div class="actions" style="margin-top:6px">
          <button class="secondary" id="cancelRt" type="button">Cancelar</button>
          <button class="primary" id="ok" type="button">${isEdit ? 'Guardar cambios' : 'Crear rutina'}</button>
-<p id="rtSavingMsg" class="muted hidden" style="text-align:center;font-size:12px;margin:0">Guardando...</p>
+
        </div>
      </div>`,
     () => {
