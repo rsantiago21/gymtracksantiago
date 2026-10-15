@@ -106,3 +106,9 @@ export function initNumericInputs() {
     }
   });
 }
+export function normalizeForSearch(name) {
+  return String(name)
+    .replace(/\([^)]*\)/g, '')   // quitar paréntesis y su contenido
+    .trim()
+    .toLowerCase();
+}
