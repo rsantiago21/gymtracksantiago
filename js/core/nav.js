@@ -27,6 +27,16 @@ export function nav(page) {
   $$('.page').forEach(x => x.classList.toggle('active', x.id === page));
   $$('.nav').forEach(x => x.classList.toggle('active', x.dataset.page === page));
   $$('.bottom-nav button').forEach(x => x.classList.toggle('active', x.dataset.page === page));
+    // Guardar pestaña si hay entreno activo
+  if (page !== 'dashboard' && page !== 'workout' && page !== 'progress' && page !== 'routines') {
+    // no guardar más (Más, etc.)
+  } else {
+    if (page === 'workout' && document.querySelectorAll('#exerciseLog .exercise-card').length > 0) {
+      localStorage.setItem('gymtrack_lastPage', 'workout');
+    } else {
+      localStorage.setItem('gymtrack_lastPage', 'dashboard');
+    }
+  }
   $('#title').textContent = {
     dashboard:'Dashboard', workout:'Entrenamiento', progress:'Progreso',
     routines:'Rutinas', exercises:'Ejercicios'
