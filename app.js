@@ -19,6 +19,7 @@ import {
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
+import { initCoach } from './js/features/coach.js';
 import { renderDashboard } from './js/features/dashboard.js';
 import { initProgress, renderProgress } from './js/features/progress/index.js';
 import { initPWAInstall } from './js/core/pwa-install.js';
@@ -72,6 +73,7 @@ function hideSplash() {
 (async function init() {
   try {
     initUI();
+    initCoach();
     initNumericInputs();
 
     initPWAInstall();
