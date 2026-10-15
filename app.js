@@ -5,7 +5,7 @@ import { USE_SUPABASE } from './config.js';
 import * as SB from './supabase-client.js';
 
 import { state } from './js/core/state.js';
-import { $ } from './js/core/utils.js';
+import { $, initNumericInputs } from './js/core/utils.js';
 import { applyAllSettings, loadLocalSettings, saveLocalSettings } from './js/core/theme.js';
 import { loadLocal } from './js/core/persistence.js';
 import { initUI } from './js/core/ui.js';
@@ -72,18 +72,20 @@ function hideSplash() {
 (async function init() {
   try {
     initUI();
+    initNumericInputs();
 
     initPWAInstall();
     window.addEventListener('pwa-install-dismissed', () => {
-  if (state.session) {
-    // Ya logueado, mostrar app
-    hideAuthScreen();
-    document.querySelector('.app').style.display = '';
-  } else {
-    // Mostrar auth
-    showAuthScreen();
-  }
-});
+      if (state.session) {
+        // Ya logueado, mostrar app
+        hideAuthScreen();
+        document.querySelector('.app').style.display = '';
+      } else {
+        // Mostrar auth
+        showAuthScreen();
+      }
+    });
+
     initNav({
       onPageChange: (page, opts = {}) => {
         syncHistoryButton(page);
@@ -173,16 +175,25 @@ function hideSplash() {
       return;
     }
 
+    // Detectar cambio real de usuario (evita navegar a dashboard en refresh de token)
+    let _lastUserId = null;
     SB.onAuthChange(async (s) => {
+      const prevUserId = _lastUserId;
+      const newUserId = s?.user?.id || null;
+      _lastUserId = newUserId;
+
       state.session = s;
       updateUserBadge();
+
       if (s) {
         hideAuthScreen();
         try {
           await refresh();
-          // Aquí sí aplicamos settings: cambio de sesión en vivo, sin splash.
           applyAllSettings();
-          nav('dashboard');
+          // Solo navegar a dashboard si es login nuevo o cambio de usuario
+          if (prevUserId !== newUserId) {
+            nav('dashboard');
+          }
         } catch (e) { console.error(e); }
       } else {
         showAuthScreen();
@@ -190,11 +201,13 @@ function hideSplash() {
     });
 
     state.session = await SB.getSession();
+    _lastUserId = state.session?.user?.id || null;
+
     if (state.session) {
       hideAuthScreen();
       await refresh();
-      // El tema se aplica dentro de finishInit().
-      nav('dashboard');
+      const lastPage = localStorage.getItem('gymtrack_lastPage') || 'dashboard';
+      nav(lastPage === 'workout' ? 'workout' : 'dashboard');
       finishInit();
     } else {
       // Sin sesión: no hay splash que proteger, aplicamos tema ya
