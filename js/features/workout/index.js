@@ -9,8 +9,7 @@ import { saveLocal } from '../../core/persistence.js';
 import { renderSilhouette } from '../body/silhouette.js';
 import { ZONE_TO_PIECES, LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES, zoneLabel } from '../body/muscle-map.js';
 import {
-  saveDraft, clearDraft, getDraft,
-  showDraftBanner, hideDraftBanner, checkDraftBanner, initDraft
+  saveDraft, clearDraft, getDraft, restoreDraft, initDraft
 } from './draft.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
@@ -274,9 +273,25 @@ function renderHome() {
   return days.includes(todayKey);
 });
 
-  const focus = $('#homeFocus');
+    const focus = $('#homeFocus');
 
-  if (todayRoutines.length) {
+  // ¿Ya hay un entreno hoy?
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const todayWorkouts = state.db.workouts.filter(w => {
+    const d = new Date(w.date);
+    d.setHours(0,0,0,0);
+    return d.getTime() === today.getTime();
+  });
+
+  if (todayWorkouts.length) {
+    focus.innerHTML = `
+      <div class="today-card rest-card">
+        <div class="today-eyebrow">HOY</div>
+        <div class="today-name">✅ Ya has entrenado hoy</div>
+        <div class="today-ex muted">Puedes ver el historial o descansar. Mañana toca de nuevo.</div>
+      </div>`;
+  } else if (todayRoutines.length) {
     focus.innerHTML = `
       <div class="today-card">
         <div class="today-eyebrow">HOY TOCA</div>
@@ -377,12 +392,20 @@ export function renderWorkout() {
 
 export function checkWorkoutDraft() {
   const hasCards = $$('#exerciseLog .exercise-card').length > 0;
-  if (!hasCards) showHome();
-  checkDraftBanner();
+  if (!hasCards) {
+    // Intentar restaurar draft
+    const draft = getDraft();
+    if (draft && draft.blocks?.length) {
+      showLog();
+      restoreDraft(draft);
+    } else {
+      showHome();
+    }
+  }
 }
 
 export function hideWorkoutDraft() {
-  hideDraftBanner();
+  // Ya no hay banner que ocultar
 }
 
 export function newWorkout() {
@@ -391,7 +414,7 @@ export function newWorkout() {
   const picker = $('#musclePicker');
   if (picker) picker.classList.add('hidden');
   updateWorkoutSummary();
-  hideDraftBanner();
+  clearDraft();
 }
 
 // =========================================================
@@ -571,7 +594,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
     <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
       <span class="set-num"></span>
       <span class="set-prev">${prevText || '—'}</span>
-      <input class="input weight" type="number" step="0.5" inputmode="decimal" placeholder="${phWeight}" value="${weight}">
+      <input class="input weight" type="number" step="0.01" inputmode="decimal" placeholder="${phWeight}" value="${weight}">
       <input class="input reps" type="number" inputmode="numeric" placeholder="${phReps}" value="${reps}">
       <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
     </div>`;
