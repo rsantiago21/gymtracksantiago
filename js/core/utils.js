@@ -66,3 +66,43 @@ export function inRange(date, desde, hasta) {
   const t = new Date(date).getTime();
   return t >= desde.getTime() && t <= hasta.getTime();
 }
+
+// =========================================================
+// Números: parseo y sanitización de inputs
+// =========================================================
+
+// Convierte un string de input a número. Acepta coma o punto.
+export function parseNum(value) {
+  if (value == null || value === '') return null;
+  const cleaned = String(value).replace(',', '.').replace(/[^\d.\-]/g, '');
+  const n = parseFloat(cleaned);
+  return isNaN(n) ? null : n;
+}
+
+// Sanitiza un input mientras el usuario escribe.
+// data-numeric="decimal" → dígitos + un separador (punto o coma)
+// data-numeric="integer" → solo dígitos
+export function initNumericInputs() {
+  document.addEventListener('input', (e) => {
+    const input = e.target;
+    if (!input.dataset || !input.dataset.numeric) return;
+
+    let v = input.value;
+
+    if (input.dataset.numeric === 'integer') {
+      v = v.replace(/[^\d]/g, '');
+    } else {
+      // decimal: quitar todo lo que no sea dígito o separador
+      v = v.replace(/[^\d.,]/g, '');
+      // dejar solo el primer separador
+      const firstSep = v.search(/[.,]/);
+      if (firstSep !== -1) {
+        v = v.slice(0, firstSep + 1) + v.slice(firstSep + 1).replace(/[.,]/g, '');
+      }
+    }
+
+    if (input.value !== v) {
+      input.value = v;
+    }
+  });
+}
