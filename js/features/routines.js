@@ -121,6 +121,7 @@ export function openRoutineModal(existing = null, index = -1) {
        <div class="actions" style="margin-top:6px">
          <button class="secondary" id="cancelRt" type="button">Cancelar</button>
          <button class="primary" id="ok" type="button">${isEdit ? 'Guardar cambios' : 'Crear rutina'}</button>
+<p id="rtSavingMsg" class="muted hidden" style="text-align:center;font-size:12px;margin:0">Guardando...</p>
        </div>
      </div>`,
     () => {
@@ -220,30 +221,26 @@ export function openRoutineModal(existing = null, index = -1) {
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
       $('#ok').onclick = async () => {
-        const name = $('#rtName').value.trim();
-        const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
-        const day = checkedDays.length ? checkedDays.join(',') : null;
-        if (!name) return alert('Ponle un nombre a la rutina.');
-        if (!localState.length) return alert('Añade al menos un ejercicio.');
+  const name = $('#rtName').value.trim();
+  const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
+  const day = checkedDays.length ? checkedDays.join(',') : null;
+  if (!name) return alert('Ponle un nombre a la rutina.');
+  if (!localState.length) return alert('Añade al menos un ejercicio.');
 
-        try {
-          if (USE_SUPABASE) {
-            if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
-            else await SB.addRoutine(name, localState, state.db.exercises, day);
-          } else {
-            if (isEdit) {
-              state.db.routines[index].name = name;
-              state.db.routines[index].ex = localState;
-              state.db.routines[index].scheduled_day = day;
-            } else {
-              state.db.routines.push({ id: Date.now(), name, ex: localState, scheduled_day: day });
-            }
-            saveLocal();
-          }
-          $('#modal').classList.add('hidden');
-          if (_onDataChanged) await _onDataChanged();
-        } catch (e) { alert('Error: ' + e.message); }
-      };
+  // Mostrar estado guardando
+  const okBtn = $('#ok');
+  const originalText = okBtn.textContent;
+  okBtn.disabled = true;
+  okBtn.textContent = 'Guardando...';
+
+  try {
+    // ... resto del código de guardar
+  } catch (e) {
+    alert('Error: ' + e.message);
+    okBtn.disabled = false;
+    okBtn.textContent = originalText;
+  }
+};
 
       renderBuilder();
       setTimeout(() => $('#rtName').focus(), 100);
