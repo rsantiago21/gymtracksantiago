@@ -1196,14 +1196,14 @@ select{
 /* Posiciones */
 .calc-fab {
   right: 20px;
-  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 16px);
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px);
   display: none;
 }
 .calc-fab.visible { display: flex; }
 
 .coach-fab {
   left: 20px;
-  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 16px);
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px);
 }
 
 @media (max-width: 640px) {
