@@ -1144,9 +1144,7 @@ select{
 .about .about-meta div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
 .about .about-meta span:first-child{color:var(--muted)}
 
-/* =========================================
-   Calculadora flotante
-   ========================================= */
+
 /* =========================================
    FABs flotantes — modo cristal con accent
    ========================================= */
@@ -1157,7 +1155,7 @@ select{
   height: 56px;
   border-radius: 50%;
 
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   backdrop-filter: blur(18px) saturate(180%);
 
