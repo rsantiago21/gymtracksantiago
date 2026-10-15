@@ -20,6 +20,15 @@ export function initCalculator() {
       $('#calcPanelConv').classList.toggle('active', tab === 'conv');
       $('#calcPanelPlates').classList.toggle('active', tab === 'plates');
     };
+      // Fix iOS: permitir cambiar de input sin cerrar el teclado
+  [convKg, convLb].forEach(input => {
+    input.addEventListener('pointerdown', () => {
+      const active = document.activeElement;
+      if (active && active !== input && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+        active.blur();
+      }
+    });
+  });
   });
 
   // Conversión
@@ -57,6 +66,14 @@ function openCalcSheet() {
 }
 function closeCalcSheet() {
   $('#calcSheet').classList.add('hidden');
+  $('#convKg').value = '';
+  $('#convLb').value = '';
+  $('#plateInputs').innerHTML = '';
+  $('#plateResult').innerHTML = '<span class="big">—</span><span class="hint">Introduce valores para ver el resultado</span>';
+  state.calcPlateMode = 'bar';
+  state.calcPlateSub = 'how-much';
+  $$('#calcSheet [data-plate-mode]').forEach(x => x.classList.toggle('active', x.dataset.plateMode === 'bar'));
+  $$('#calcSheet [data-plate-sub]').forEach(x => x.classList.toggle('active', x.dataset.plateSub === 'how-much'));
 }
 
 function renderCalcPlates() {
