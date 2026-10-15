@@ -2,7 +2,7 @@
 // js/features/exercises.js
 // Catálogo de ejercicios + modal crear/editar con anatomía.
 // =========================================================
-import { $, $$, esc } from '../core/utils.js';
+
 import { state } from '../core/state.js';
 import { modal } from '../core/ui.js';
 import { saveLocal } from '../core/persistence.js';
