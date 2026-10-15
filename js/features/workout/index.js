@@ -160,67 +160,71 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
   // Finalizar entrenamiento (con spinner)
   $('#finalizeWorkout').onclick = async () => {
-    const blocks = [];
-    $$('#exerciseLog .exercise-card').forEach(c => {
-      const name = c.dataset.exercise;
-      if (!name) return;
-      const type = c.dataset.type;
-      const notes = c.querySelector('.exercise-notes')?.value.trim() || '';
-      const sets = [];
-      c.querySelectorAll('.set-row.done').forEach(r => {
-        const wRaw = parseNum(r.querySelector('.weight')?.value) || 0;
-        const w = displayToKg(wRaw) || 0;
-        const durSec = parseNum(r.querySelector('.duration')?.value) || 0;
-        const durMin = parseNum(r.querySelector('.duration-min')?.value) || 0;
-        const dist = parseNum(r.querySelector('.distance')?.value);
-        const reps = parseNum(r.querySelector('.reps')?.value) || 0;
+  const blocks = [];
+  $$('#exerciseLog .exercise-card').forEach(c => {
+    const name = c.dataset.exercise;
+    if (!name) return;
+    const type = c.dataset.type;
+    const notes = c.querySelector('.exercise-notes')?.value.trim() || '';
+    const sets = [];
+    c.querySelectorAll('.set-row.done').forEach(r => {
+      const wRaw = parseNum(r.querySelector('.weight')?.value) || 0;
+      const w = displayToKg(wRaw) || 0;
+      const durSec = parseNum(r.querySelector('.duration')?.value) || 0;
+      const durMin = parseNum(r.querySelector('.duration-min')?.value) || 0;
+      const dist = parseNum(r.querySelector('.distance')?.value);
+      const reps = parseNum(r.querySelector('.reps')?.value) || 0;
 
-        if (type === 'cardio') {
-          if (!durMin) return;
-          sets.push({ w: 0, reps: 0, duration_sec: durMin * 60, distance_km: dist, note: '' });
-        } else if (type === 'time' && durSec) {
-          sets.push({ w: 0, reps: 0, duration_sec: durSec, distance_km: null, note: '' });
-        } else if (type !== 'time' && (w || reps)) {
-          sets.push({ w, reps, duration_sec: null, distance_km: null, note: '' });
-        }
-      });
-      if (sets.length) blocks.push({ name, notes, sets });
-    });
-    if (!blocks.length) return alert('Marca al menos una serie con ✓ antes de finalizar.');
-
-    const name = $('#workoutName').value || 'Entrenamiento';
-
-    const finalizeBtn = $('#finalizeWorkout');
-    const originalHTML = finalizeBtn.innerHTML;
-    finalizeBtn.disabled = true;
-    finalizeBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
-
-    const start = Date.now();
-
-    try {
-      clearDraft();
-      if (USE_SUPABASE) {
-        await SB.saveWorkout(name, blocks, state.db.exercises);
-      } else {
-        state.db.workouts.unshift({
-          id: Date.now(), name, date: new Date().toISOString(),
-          type: 'strength', ex: blocks
-        });
-        saveLocal();
+      if (type === 'cardio') {
+        if (!durMin) return;
+        sets.push({ w: 0, reps: 0, duration_sec: durMin * 60, distance_km: dist, note: '' });
+      } else if (type === 'time' && durSec) {
+        sets.push({ w: 0, reps: 0, duration_sec: durSec, distance_km: null, note: '' });
+      } else if (type !== 'time' && (w || reps)) {
+        sets.push({ w, reps, duration_sec: null, distance_km: null, note: '' });
       }
+    });
+    if (sets.length) blocks.push({ name, notes, sets });
+  });
+  if (!blocks.length) return alert('Marca al menos una serie con ✓ antes de finalizar.');
 
-      const elapsed = Date.now() - start;
-      if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
+  const name = $('#workoutName').value || 'Entrenamiento';
 
-      if (_onSaved) await _onSaved();
-      showHome();
-    } catch (e) {
-      alert('Error guardando: ' + e.message);
-      console.error(e);
-      finalizeBtn.disabled = false;
-      finalizeBtn.innerHTML = originalHTML;
+  const finalizeBtn = $('#finalizeWorkout');
+  const originalHTML = finalizeBtn.innerHTML;
+  finalizeBtn.disabled = true;
+  finalizeBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
+
+  const start = Date.now();
+
+  try {
+    clearDraft();
+    if (USE_SUPABASE) {
+      await SB.saveWorkout(name, blocks, state.db.exercises);
+    } else {
+      state.db.workouts.unshift({
+        id: Date.now(), name, date: new Date().toISOString(),
+        type: 'strength', ex: blocks
+      });
+      saveLocal();
     }
-  };
+
+    const elapsed = Date.now() - start;
+    if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
+
+    // Restaurar el botón ANTES de hacer showHome
+    finalizeBtn.disabled = false;
+    finalizeBtn.innerHTML = originalHTML;
+
+    if (_onSaved) await _onSaved();
+    showHome();
+  } catch (e) {
+    alert('Error guardando: ' + e.message);
+    console.error(e);
+    finalizeBtn.disabled = false;
+    finalizeBtn.innerHTML = originalHTML;
+  }
+};
 
   // Descartar entrenamiento
   const discardBtn = $('#discardWorkout');
