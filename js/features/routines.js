@@ -1,7 +1,7 @@
 // =========================================================
 // js/features/routines.js
 // Rutinas + constructor visual + modal crear/editar multi-día.
-// =========================================================
+// ========================================================= 
 
 import { state, DAY_KEYS, DAY_LABELS } from '../core/state.js';
 import { modal } from '../core/ui.js';
