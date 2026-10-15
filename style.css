@@ -1515,10 +1515,7 @@ select{
   }
   .sheet-body{padding-bottom:calc(20px + var(--safe-bottom))}
 
-  .calc-fab{
-    bottom:calc(var(--bottom-nav-h) + var(--safe-bottom) + 16px);
-    right:16px;
-  }
+ 
 
   .routine-builder{max-height:200px}
 
