@@ -1161,7 +1161,7 @@ select{
   /* Fondo casi invisible: accent al 5% */
   background: color-mix(in srgb, var(--accent) 5%, transparent);
   -webkit-backdrop-filter: blur(2px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(2px) saturate(180%);
 
   /* Borde accent 100%, siempre 1px */
   border: 1px solid var(--accent);
