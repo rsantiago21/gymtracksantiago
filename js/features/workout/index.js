@@ -441,24 +441,24 @@ export function addExerciseRow(name = '', opts = {}) {
   ).join('');
 
   box.innerHTML = `
-    <div class="panel-head">
-      <div class="ex-head-info">
-        <div class="exercise-title">
-          <span class="exercise-name">${esc(exercise ? exercise.name : '')}</span>
+    <div class="exercise-head">
+      <div class="exercise-head-top">
+        <span class="exercise-name">${esc(exercise ? exercise.name : '')}</span>
+        <div class="exercise-actions">
           <button class="edit-exercise-btn" type="button" aria-label="Cambiar ejercicio">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 20h9"/>
               <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
             </svg>
           </button>
-        </div>
-        <input class="input exercise-notes" type="text" placeholder="Notas" value="" maxlength="80">
-        <div class="ex-meta">
-          ${exercise?.muscle_group ? `<span class="tag">${esc(exercise.muscle_group)}</span>` : ''}
-          ${exercise?.type ? `<span class="tag tag-alt">${typeLabel(exercise.type)}</span>` : ''}
+          <button class="remove-ex" type="button" aria-label="Eliminar ejercicio">×</button>
         </div>
       </div>
-      <button class="danger remove-ex" aria-label="Eliminar ejercicio">×</button>
+      <input class="input exercise-notes" type="text" placeholder="Notas" value="" maxlength="80">
+      <div class="ex-meta">
+        ${exercise?.muscle_group ? `<span class="tag">${esc(exercise.muscle_group)}</span>` : ''}
+        ${exercise?.type ? `<span class="tag tag-alt">${typeLabel(exercise.type)}</span>` : ''}
+      </div>
     </div>
     <div class="set-header">
       <span>SET</span>
