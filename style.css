@@ -1157,7 +1157,7 @@ select{
 
   background: color-mix(in srgb, var(--accent) 5%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(1px) saturate(180%);
 
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
 
