@@ -233,9 +233,9 @@ export function openRoutineModal(existing = null, index = -1) {
   okBtn.disabled = true;
   okBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
 
-  try {
-    const start = Date.now();
+  const start = Date.now();
 
+  try {
     if (USE_SUPABASE) {
       if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
       else await SB.addRoutine(name, localState, state.db.exercises, day);
@@ -250,7 +250,6 @@ export function openRoutineModal(existing = null, index = -1) {
       saveLocal();
     }
 
-    // Asegurar que el spinner se ve al menos 350ms
     const elapsed = Date.now() - start;
     if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
 
@@ -258,7 +257,10 @@ export function openRoutineModal(existing = null, index = -1) {
     okBtn.disabled = false;
     okBtn.innerHTML = originalHTML;
 
+    // Cerrar y limpiar
     $('#modal').classList.add('hidden');
+    $('#modalBody').innerHTML = '';
+
     if (_onDataChanged) await _onDataChanged();
   } catch (e) {
     alert('Error: ' + e.message);
