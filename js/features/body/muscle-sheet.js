@@ -31,6 +31,7 @@ function renderPickerSilhouette() {
   renderSilhouette(container, {
     view: _pickerView,
     mode: 'picker',
+    activeZones: [],
     onZoneTap: (zoneId, pieceLabel) => openMuscleSheetForZone(zoneId, pieceLabel),
     onViewChange: (v) => {
       _pickerView = v;
@@ -85,6 +86,7 @@ function openMuscleSheetForZone(zoneId, pieceLabel) {
       const name = item.dataset.name;
       if (_onPick) _onPick(name);
       $('#muscleSheet').classList.add('hidden');
+      $('#musclePickerModal')?.classList.add('hidden');
     };
   });
 
