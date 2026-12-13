@@ -125,7 +125,7 @@ function buildDock() {
         <button type="button" class="dock-title" aria-label="Mostrar u ocultar controles">
           <b></b><small></small>
         </button>
-        <button type="button" class="dock-icon dock-awake" aria-label="Mantener pantalla encendida" title="Pantalla encendida">☀</button>
+        <button type="button" class="dock-icon dock-more" aria-label="Más opciones" title="Calculadora, coach y pantalla">⋯</button>
         <span class="dock-clock" aria-label="Tiempo de entreno"></span>
         <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">▾</button>
       </div>
@@ -157,11 +157,7 @@ function buildDock() {
     const ex = card ? findExerciseByName(card.dataset.exercise) : null;
     if (ex && _openGuide) _openGuide(ex);
   };
-  dock.querySelector('.dock-awake').onclick = () => {
-    state.settings.keepAwake = !state.settings.keepAwake;
-    saveLocalSettings(); saveSettings();
-    syncWakeLock(); queueRefresh();
-  };
+  dock.querySelector('.dock-more').onclick = openDockMenu;
   dock.querySelector('.dock-done').onclick = completeCurrent;
   dock.querySelector('.dock-addset').onclick = () => {
     const card = lastTouchedCard || lastCard();
@@ -251,16 +247,17 @@ function refresh() {
   dock.classList.toggle('rest-only', !showMain);
   dock.classList.toggle('minimized', minimized);
   document.body.classList.toggle('has-dock', showMain || showRest);
+  document.body.classList.toggle('dock-full', showMain);
   syncWakeLock();
 
-  if (!showMain) { markCurrent(null); return; }
+  if (!showMain) { markCurrent(null); setFocus(false); return; }
 
   if (!getStartedAt()) startSession();
 
   const row = targetRow();
   markCurrent(row);
 
-  dock.querySelector('.dock-awake').classList.toggle('on', !!state.settings.keepAwake);
+  dock.querySelector('.dock-more').classList.toggle('on', !!state.settings.keepAwake);
   dock.querySelector('.dock-toggle').textContent = minimized ? '▴' : '▾';
 
   const body = dock.querySelector('.dock-body');
@@ -268,6 +265,8 @@ function refresh() {
   const title = dock.querySelector('.dock-title b');
   const sub = dock.querySelector('.dock-title small');
   const thumb = dock.querySelector('.dock-thumb');
+
+  setFocus(!!row && !minimized);
 
   if (!row) {
     body.classList.add('hidden');
@@ -343,6 +342,49 @@ function refresh() {
 function markCurrent(row) {
   $$('#exerciseLog .set-row.is-current').forEach(r => { if (r !== row) r.classList.remove('is-current'); });
   if (row && !row.classList.contains('is-current')) row.classList.add('is-current');
+  const card = row ? row.closest('.exercise-card') : null;
+  $$('#exerciseLog .exercise-card.is-current-card').forEach(c => { if (c !== card) c.classList.remove('is-current-card'); });
+  if (card && !card.classList.contains('is-current-card')) card.classList.add('is-current-card');
+}
+
+// Atenúa la lista de arriba para que el panel y la serie actual resalten.
+function setFocus(on) {
+  document.body.classList.toggle('dock-focus', on);
+}
+
+// Menú "⋯" del panel: calculadora, coach y pantalla encendida.
+function openDockMenu() {
+  const awake = !!state.settings.keepAwake;
+  modal('Opciones', `
+    <div class="dock-menu">
+      <button type="button" class="secondary dock-menu-item" data-act="calc">
+        <span class="dock-menu-ico" aria-hidden="true">▦</span><span>Calculadora</span>
+      </button>
+      <button type="button" class="secondary dock-menu-item" data-act="coach">
+        <span class="dock-menu-ico" aria-hidden="true">☆</span><span>Coach IA</span>
+      </button>
+      <button type="button" class="secondary dock-menu-item ${awake ? 'on' : ''}" data-act="awake" aria-pressed="${awake}">
+        <span class="dock-menu-ico" aria-hidden="true">☀</span>
+        <span>Mantener pantalla encendida</span>
+        <span class="dock-menu-state">${awake ? 'Sí' : 'No'}</span>
+      </button>
+    </div>`, () => {
+    $$('#modalBody .dock-menu-item').forEach(b => {
+      b.onclick = () => {
+        const act = b.dataset.act;
+        if (act === 'awake') {
+          state.settings.keepAwake = !state.settings.keepAwake;
+          saveLocalSettings(); saveSettings();
+          syncWakeLock(); queueRefresh();
+          closeModal();
+          return;
+        }
+        closeModal();
+        if (act === 'calc') $('#calcFab')?.click();
+        if (act === 'coach') $('#coachFab')?.click();
+      };
+    });
+  });
 }
 
 function completeCurrent() {
