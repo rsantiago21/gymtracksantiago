@@ -2094,3 +2094,151 @@ select{
   color: var(--danger);
   border-color: var(--danger);
 }
+
+/* =========================================
+   Entreno en el gym: nombres sencillos, animación,
+   panel "serie actual" y temporizador de descanso
+   ========================================= */
+:root{ --dock-bottom: 16px; --dock-h: 0px; }
+@media (max-width:640px){
+  :root{ --dock-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) - 6px); }
+}
+
+/* --- Animación de ejercicio (2 fotos que se alternan) --- */
+.ex-anim{position:relative;display:inline-block;flex-shrink:0;overflow:hidden;border-radius:8px;background:#fff}
+.ex-anim img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ex-anim img:last-child{animation:exAnimSwap 1.6s steps(1,end) infinite}
+.ex-anim.sm{width:44px;height:44px}
+.ex-anim.big{width:100%;aspect-ratio:3/2;border-radius:12px}
+@keyframes exAnimSwap{0%{opacity:0}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .ex-anim img:last-child{animation:none;opacity:0} }
+
+/* --- Título del ejercicio en la tarjeta --- */
+.exercise-title{
+  flex:1;min-width:0;display:flex;align-items:center;gap:10px;
+  background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;
+}
+.exercise-thumb:empty{display:none}
+.exercise-title-text{display:flex;flex-direction:column;min-width:0;gap:2px}
+.exercise-tech{font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+.exercise-tech:empty{display:none}
+.exercise-info{
+  flex-shrink:0;width:22px;height:22px;border-radius:50%;
+  display:grid;place-items:center;font-size:12px;font-weight:800;
+  border:1px solid var(--line);color:var(--muted);
+}
+
+/* --- Resultados del buscador con miniatura --- */
+.rt-result{justify-content:flex-start}
+.rt-result .tag{margin-left:auto}
+.rt-result-name{display:flex;flex-direction:column;min-width:0;gap:2px}
+.rt-result-name small{font-size:11px}
+.rt-results{max-height:min(60dvh,420px)}
+
+/* --- Serie actual resaltada en la tabla --- */
+.set-row.is-current .set-num{background:var(--accent);color:var(--accent-contrast)}
+.set-row .set-num,.set-row .set-prev{cursor:pointer}
+
+/* --- Ficha "Cómo se hace" --- */
+.guide{display:flex;flex-direction:column;gap:12px}
+.guide-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.4}
+.guide-muscles,.guide-tech{margin:0;font-size:13px}
+.guide-edit summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
+.guide-edit .form{margin-top:8px}
+.guide-credit{margin:0;font-size:11px;color:var(--muted)}
+
+/* --- Panel inferior --- */
+body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 12px)}
+body.has-dock .calc-fab,
+body.has-dock .coach-fab{bottom:calc(var(--dock-bottom) + var(--dock-h) + 10px)}
+
+.gym-dock{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:var(--dock-bottom);
+  width:min(640px, calc(100% - 16px));
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 -6px 28px rgba(0,0,0,.35);
+  z-index:45;overflow:hidden;
+}
+.gym-dock.hidden{display:none}
+.gym-dock.rest-only .dock-main{display:none}
+.gym-dock .hidden{display:none !important}
+
+.dock-main{padding:10px 12px 12px}
+.dock-head{display:flex;align-items:center;gap:10px}
+.dock-thumb{
+  width:44px;height:44px;flex-shrink:0;padding:0;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--muted);
+  font-weight:800;font-size:16px;display:grid;place-items:center;overflow:hidden;cursor:pointer;
+}
+.dock-thumb .ex-anim{border-radius:0}
+.dock-title{
+  flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;
+  display:flex;flex-direction:column;gap:2px;
+}
+.dock-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-title small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-clock{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dock-icon{
+  width:36px;height:36px;flex-shrink:0;border-radius:10px;padding:0;
+  border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:16px;cursor:pointer;
+}
+.dock-awake.on{color:var(--accent);border-color:var(--accent)}
+
+.dock-body{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.dock-fields{display:flex;gap:10px}
+.dock-field{flex:1;display:flex;align-items:stretch;gap:6px;min-width:0}
+.dock-step{
+  width:52px;min-height:56px;flex-shrink:0;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--text);
+  font-size:26px;font-weight:700;cursor:pointer;touch-action:manipulation;
+}
+.dock-step:active{background:var(--accent);color:var(--accent-contrast)}
+.dock-val{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:2px 0}
+.dock-val input{
+  width:100%;border:0;background:none;color:var(--text);text-align:center;outline:none;
+  font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;padding:2px 0 0;
+}
+.dock-val input::placeholder{color:var(--muted);opacity:.7}
+.dock-val small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.dock-done{
+  width:100%;min-height:58px;border:0;border-radius:14px;cursor:pointer;
+  background:var(--accent);color:var(--accent-contrast);font-size:18px;font-weight:800;
+}
+.dock-done:disabled{opacity:.4}
+.dock-empty{margin-top:10px;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--muted)}
+.dock-empty-actions{display:flex;gap:10px}
+.dock-empty-actions button{flex:1;min-height:50px}
+
+/* --- Descanso --- */
+.dock-rest{background:var(--panel2);border-bottom:1px solid var(--line)}
+.gym-dock.rest-only .dock-rest{border-bottom:0}
+.dock-rest-bar{height:4px;background:var(--line)}
+.dock-rest-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s linear}
+.dock-rest-row{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.dock-rest-time{
+  flex:1;display:flex;flex-direction:column;align-items:center;background:none;border:0;color:var(--text);cursor:pointer;padding:0;
+}
+.dock-rest-time small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.dock-rest-time b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.dock-chip{
+  min-width:52px;min-height:44px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);font-weight:700;font-size:15px;cursor:pointer;
+}
+.gym-dock.rest-soon .dock-rest-time b{color:var(--orange)}
+.gym-dock.rest-done .dock-rest{background:var(--accent)}
+.gym-dock.rest-done .dock-rest-time b,
+.gym-dock.rest-done .dock-rest-time small{color:var(--accent-contrast)}
+.gym-dock.rest-done .dock-rest-bar{display:none}
+
+.rest-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rest-preset{min-height:48px;font-weight:700}
+.rest-preset.active{border-color:var(--accent);color:var(--accent)}
+
+@media (max-width:640px){
+  .dock-step{width:48px;min-height:54px}
+  .dock-fields{gap:8px}
+  .dock-clock{display:none}
+  .gym-dock.minimized .dock-clock{display:inline}
+}

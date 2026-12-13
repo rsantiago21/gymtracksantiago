@@ -2,15 +2,17 @@
 // js/features/workout/index.js
 // Log de entrenamiento (estilo Hevy) + pantalla home de Entrenar.
 // =========================================================
-import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, normalizeForSearch } from '../../core/utils.js';
+import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, findExerciseByName } from '../../core/utils.js';
 import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import { LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES } from '../body/muscle-map.js';
 import { openMusclePicker } from '../body/muscle-sheet.js';
 import {
-  saveDraft, clearDraft, getDraft, restoreDraft, initDraft
+  saveDraft, clearDraft, getDraft, restoreDraft, initDraft, getStartedAt
 } from './draft.js';
+import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './exercise-guide.js';
+import { initGymDock } from './gym-dock.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 
@@ -18,7 +20,7 @@ let _onSaved = null;
 let _onRequestHistory = null;
 
 function findExercise(name) {
-  return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
+  return findExerciseByName(name);
 }
 
 export { getDraft };
@@ -41,16 +43,19 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
       const results = $('#exResults');
 
       const renderResults = (query) => {
-        const q = query.trim().toLowerCase();
+        const q = norm(query).trim();
         if (!q) {
           results.classList.add('hidden');
           results.innerHTML = '';
           return;
         }
 
+        // Busca por el nombre del catálogo, el nombre corto y el de la guía,
+        // sin importar tildes ni mayúsculas. Todas las palabras deben aparecer.
+        const words = q.split(' ').filter(Boolean);
         const matches = state.db.exercises
-          .filter(e => normalizeForSearch(e.name).includes(q))
-          .slice(0, 8);
+          .filter(e => { const t = searchText(e); return words.every(w => t.includes(w)); })
+          .slice(0, 12);
 
         if (!matches.length) {
           results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
@@ -60,7 +65,11 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
 
         results.innerHTML = matches.map(e => `
           <button class="rt-result" data-name="${esc(e.name)}" type="button">
-            <span>${esc(e.name)}</span>
+            ${guideThumbHtml(guideFor(e), 'sm')}
+            <span class="rt-result-name">
+              <span>${esc(displayName(e))}</span>
+              ${technicalName(e) ? `<small class="muted">${esc(e.name)}</small>` : ''}
+            </span>
             ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
           </button>
         `).join('');
@@ -94,7 +103,8 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     setRowHtml,
     bindSetEvents,
     renumberSets,
-    updateSummary: updateWorkoutSummary
+    updateSummary: updateWorkoutSummary,
+    lastSets: (name) => SB.lastPerformanceFor(name, state.db.workouts)
   });
 
   // Home: 3 tarjetas
@@ -140,11 +150,11 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
         $('#ok').onclick = () => {
           const idx = $('#pickRoutine').value;
           if (idx === '') return;
-          clearDraft();
           const routine = state.db.routines[+idx];
           const prefill = $('#prefillRoutine').checked;
           showLog();
           if ($('#replaceLog').checked) {
+            clearDraft();
             $('#exerciseLog').innerHTML = '';
             $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
           }
@@ -160,10 +170,13 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
   // Finalizar entrenamiento (con spinner)
   $('#finalizeWorkout').onclick = async () => {
+  const finalizeBtn = $('#finalizeWorkout');
+  if (finalizeBtn.disabled) return;   // evita guardar dos veces con doble toque
   const blocks = [];
   $$('#exerciseLog .exercise-card').forEach(c => {
     const name = c.dataset.exercise;
     if (!name) return;
+    const exercise_id = c.dataset.exerciseId ? Number(c.dataset.exerciseId) : null;
     const type = c.dataset.type;
     const notes = c.querySelector('.exercise-notes')?.value.trim() || '';
     const sets = [];
@@ -184,13 +197,17 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
         sets.push({ w, reps, duration_sec: null, distance_km: null, note: '' });
       }
     });
-    if (sets.length) blocks.push({ name, notes, sets });
+    if (sets.length) blocks.push({ exercise_id, name, notes, sets });
   });
   if (!blocks.length) return alert('Marca al menos una serie con ✓ antes de finalizar.');
 
   const name = $('#workoutName').value || 'Entrenamiento';
+  const startedAt = getStartedAt();
+  const durationMinutes = startedAt ? (Date.now() - startedAt) / 60000 : null;
 
-  const finalizeBtn = $('#finalizeWorkout');
+  // Asegura que el borrador esté al día por si el guardado falla.
+  saveDraft();
+
   const originalHTML = finalizeBtn.innerHTML;
   finalizeBtn.disabled = true;
   finalizeBtn.innerHTML = `<span class="spinner"></span>Guardando...`;
@@ -198,9 +215,8 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   const start = Date.now();
 
   try {
-    clearDraft();
     if (USE_SUPABASE) {
-      await SB.saveWorkout(name, blocks, state.db.exercises);
+      await SB.saveWorkout(name, blocks, state.db.exercises, { durationMinutes });
     } else {
       state.db.workouts.unshift({
         id: Date.now(), name, date: new Date().toISOString(),
@@ -208,6 +224,10 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
       });
       saveLocal();
     }
+    // Solo se borra el borrador cuando el entreno ya quedó guardado.
+    // Antes se borraba primero y, si fallaba la conexión, se perdía todo.
+    clearDraft();
+    $('#exerciseLog').innerHTML = '';
 
     const elapsed = Date.now() - start;
     if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
@@ -219,7 +239,10 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     if (_onSaved) await _onSaved();
     showHome();
   } catch (e) {
-    alert('Error guardando: ' + e.message);
+    const offline = !navigator.onLine || /fetch|network|Failed/i.test(e.message || '');
+    alert(offline
+      ? 'No hay conexión. Tu entreno sigue guardado en el teléfono; vuelve a tocar "Finalizar" cuando tengas señal.'
+      : 'Error guardando: ' + e.message + '\n\nTu entreno sigue guardado en el teléfono.');
     console.error(e);
     finalizeBtn.disabled = false;
     finalizeBtn.innerHTML = originalHTML;
@@ -255,14 +278,35 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     draftTimer = setTimeout(() => saveDraft(), 800);
   });
 
-  const draftObserver = new MutationObserver(() => {
-    if ($('#workout')?.classList.contains('active')) {
+  const draftObserver = new MutationObserver((muts) => {
+    // Ignorar cambios que solo marcan la serie actual (no cambian datos).
+    const relevant = muts.some(m => m.type === 'childList' ||
+      (m.attributeName === 'class' && (m.oldValue || '').includes('done') !== m.target.classList.contains('done')));
+    if (!relevant) return;
+    if ($$('#exerciseLog .exercise-card').length) {
       clearTimeout(draftTimer);
-      draftTimer = setTimeout(() => saveDraft(), 800);
+      draftTimer = setTimeout(() => saveDraft(), 400);
     }
   });
   const logEl = $('#exerciseLog');
-  if (logEl) draftObserver.observe(logEl, { childList: true, subtree: true });
+  // También se observa la clase "done": marcar una serie con ✓ no dispara
+  // ningún evento "input", así que antes no se guardaba en el borrador.
+  if (logEl) draftObserver.observe(logEl, {
+    childList: true, subtree: true,
+    attributes: true, attributeFilter: ['class'], attributeOldValue: true
+  });
+
+  // Guardar al instante si la app se cierra o pasa a segundo plano.
+  const flushDraft = () => {
+    if ($$('#exerciseLog .exercise-card').length) { clearTimeout(draftTimer); saveDraft(); }
+  };
+  window.addEventListener('pagehide', flushDraft);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushDraft(); });
+
+  initGymDock({
+    finalize: () => $('#finalizeWorkout').click(),
+    openGuide: (ex) => openGuideSheet(ex, { onChange: refreshExerciseNames })
+  });
 }
 
 // =========================================================
@@ -311,7 +355,7 @@ function renderHome() {
       <div class="today-card">
         <div class="today-eyebrow">HOY TOCA</div>
         <div class="today-name">${esc(todayRoutines.map(r => r.name).join(' + '))}</div>
-        <div class="today-ex muted">${todayRoutines.flatMap(r => r.ex).map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
+        <div class="today-ex muted">${todayRoutines.flatMap(r => r.ex).map(e => esc(typeof e === 'string' ? e : displayName(e))).join(' · ')}</div>
         <button class="primary" id="todayStart">Empezar entrenamiento</button>
       </div>`;
     $('#todayStart').onclick = () => {
@@ -437,6 +481,7 @@ export function addExerciseRow(name = '', opts = {}) {
   const box = document.createElement('div');
   box.className = 'exercise-card';
   box.dataset.exercise = exercise ? exercise.name : '';
+  box.dataset.exerciseId = exercise ? exercise.id : '';
   box.dataset.type = exercise ? exercise.type : 'weight';
 
   const initialSets = usePrefill ? lastSets : [{}];
@@ -447,7 +492,14 @@ export function addExerciseRow(name = '', opts = {}) {
   box.innerHTML = `
     <div class="exercise-head">
       <div class="exercise-head-top">
-        <span class="exercise-name">${esc(exercise ? exercise.name : '')}</span>
+        <button class="exercise-title" type="button" aria-label="Cómo se hace">
+          <span class="exercise-thumb">${guideThumbHtml(guideFor(exercise), 'sm')}</span>
+          <span class="exercise-title-text">
+            <span class="exercise-name">${esc(exercise ? displayName(exercise) : '')}</span>
+            <small class="exercise-tech muted">${esc(exercise ? technicalName(exercise) : '')}</small>
+          </span>
+          <span class="exercise-info" aria-hidden="true">?</span>
+        </button>
         <div class="exercise-actions">
           <button class="edit-exercise-btn" type="button" aria-label="Cambiar ejercicio">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -486,7 +538,17 @@ export function addExerciseRow(name = '', opts = {}) {
     renumberSets(box);
     updateWorkoutSummary();
   };
-  box.querySelector('.remove-ex').onclick = () => { box.remove(); updateWorkoutSummary(); };
+  box.querySelector('.remove-ex').onclick = () => {
+    // En el gym es fácil tocarlo sin querer: confirmar si ya hay series hechas.
+    const done = box.querySelectorAll('.set-row.done').length;
+    const label = box.querySelector('.exercise-name').textContent;
+    if (done && !confirm(`¿Quitar "${label}"? Tiene ${done} serie${done > 1 ? 's' : ''} marcada${done > 1 ? 's' : ''}.`)) return;
+    box.remove(); updateWorkoutSummary();
+  };
+  box.querySelector('.exercise-title').onclick = () => {
+    const ex = findExercise(box.dataset.exercise);
+    if (ex) openGuideSheet(ex, { onChange: refreshExerciseNames });
+  };
   box.querySelector('.edit-exercise-btn').onclick = () => {
     openExercisePickerModal({
       title: 'Cambiar ejercicio',
@@ -498,8 +560,9 @@ export function addExerciseRow(name = '', opts = {}) {
 
         const applyChange = () => {
           box.dataset.exercise = newEx.name;
+          box.dataset.exerciseId = newEx.id;
           box.dataset.type = newType;
-          box.querySelector('.exercise-name').textContent = newEx.name;
+          paintExerciseTitle(box, newEx);
 
           // Actualizar meta
           const meta = box.querySelector('.ex-meta');
@@ -593,7 +656,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
 
   if (isCardio) {
     return `
-      <div class="set-row cardio-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
+      <div class="set-row cardio-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
         <span class="set-num"></span>
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration-min" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phMin}" value="${durSec}">
@@ -604,7 +667,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
 
   if (isTime) {
     return `
-      <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
+      <div class="set-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
         <span class="set-num"></span>
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phDur}" value="${durSec}">
@@ -614,7 +677,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
   }
 
   return `
-    <div class="set-row" data-prev='${prevSet ? JSON.stringify(prevSet) : ""}'>
+    <div class="set-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
       <span class="set-num"></span>
       <span class="set-prev">${prevText || '—'}</span>
       <input class="input weight" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phWeight}" value="${weight}">
@@ -660,7 +723,7 @@ function bindSetEvents(box) {
         } else {
           if (!weightInput.value && prevObj?.w) weightInput.value = kgToDisplay(prevObj.w);
           if (!repsInput.value && prevObj?.reps) repsInput.value = prevObj.reps;
-          if (!weightInput.value && !repsInput.value) return;
+          if (type === 'reps' ? !repsInput.value : (!weightInput.value && !repsInput.value)) return;
         }
 
         row.classList.add('done');
@@ -681,6 +744,9 @@ function bindSetEvents(box) {
         anyValue = !!row.querySelector('.duration-min')?.value;
       } else if (type === 'time') {
         anyValue = !!row.querySelector('.duration')?.value;
+      } else if (type === 'reps') {
+        // Ejercicios de "solo reps" (dominadas, fondos…): el peso es opcional.
+        anyValue = !!row.querySelector('.reps')?.value;
       } else {
         const hasWeight = !!row.querySelector('.weight')?.value;
         const hasReps = !!row.querySelector('.reps')?.value;
@@ -727,4 +793,20 @@ function updateWorkoutSummary() {
     if (cardioMin) parts.push(`${cardioMin} min cardio`);
     el.textContent = parts.join(' · ');
   }
+}
+
+// Pinta el nombre corto + nombre técnico + miniatura en una tarjeta.
+function paintExerciseTitle(box, ex) {
+  box.querySelector('.exercise-name').textContent = displayName(ex);
+  box.querySelector('.exercise-tech').textContent = technicalName(ex);
+  box.querySelector('.exercise-thumb').innerHTML = guideThumbHtml(guideFor(ex), 'sm');
+}
+
+// Tras cambiar un nombre corto o una ilustración, actualizar las tarjetas abiertas.
+function refreshExerciseNames() {
+  $$('#exerciseLog .exercise-card').forEach(box => {
+    const ex = findExercise(box.dataset.exercise);
+    if (ex) paintExerciseTitle(box, ex);
+  });
+  document.dispatchEvent(new CustomEvent('gymtrack:names-changed'));
 }

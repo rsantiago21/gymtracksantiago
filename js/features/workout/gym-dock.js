@@ -1,0 +1,532 @@
+// =========================================================
+// js/features/workout/gym-dock.js
+// Panel inferior para entrenar con una mano:
+//  - "Serie actual": nombre sencillo, serie N de M, lo de la vez anterior,
+//    botones grandes − / + para peso y reps, y "✓ Serie hecha".
+//  - Temporizador de descanso que arranca solo al marcar una serie.
+//    Usa la hora de fin (no un contador), así sigue bien aunque bloquees
+//    la pantalla o cambies de app. Suena y vibra al terminar.
+//  - Reloj del entreno y opción de mantener la pantalla encendida.
+// La tabla de series sigue siendo la fuente de verdad: el panel solo
+// escribe en sus campos, así el borrador y el resumen siguen funcionando.
+// =========================================================
+import { state } from '../../core/state.js';
+import { $, $$, esc, kgToDisplay, unitLabel, parseNum, findExerciseByName } from '../../core/utils.js';
+import { modal, closeModal } from '../../core/ui.js';
+import { saveSettings, saveLocalSettings } from '../../core/theme.js';
+import { displayName, guideFor, guideThumbHtml } from './exercise-guide.js';
+import { getStartedAt, startSession } from './draft.js';
+
+const REST_KEY = 'gymtrack_rest_v1';
+const REST_PRESETS = [30, 45, 60, 90, 120, 150, 180, 240];
+
+let _finalize = null;
+let _openGuide = null;
+let dock = null;
+let currentRow = null;
+let minimized = false;
+let rest = null;          // { endAt, total, exId, label }
+let tickTimer = null;
+let audioCtx = null;
+let wakeLock = null;
+let refreshQueued = false;
+
+// ---------------------------------------------------------
+// Init
+// ---------------------------------------------------------
+export function initGymDock({ finalize, openGuide } = {}) {
+  _finalize = finalize;
+  _openGuide = openGuide;
+  buildDock();
+
+  try { rest = JSON.parse(localStorage.getItem(REST_KEY) || 'null'); } catch { rest = null; }
+  if (rest && rest.endAt < Date.now() - 5000) { rest = null; localStorage.removeItem(REST_KEY); }
+
+  const log = $('#exerciseLog');
+
+  // Cualquier serie marcada (desde la tabla o desde el panel) arranca el descanso.
+  log.addEventListener('click', (e) => {
+    const btn = e.target.closest('.check-btn');
+    if (!btn) return;
+    unlockAudio();
+    const row = btn.closest('.set-row');
+    // El botón de la fila ya corrió su propio onclick (se ejecuta antes).
+    if (row && row.classList.contains('done')) {
+      const card = row.closest('.exercise-card');
+      startRest(card);
+      if (row === currentRow) currentRow = null;   // avanzar a la siguiente
+    }
+    queueRefresh();
+  });
+
+  // Tocar una fila (o escribir en ella) la vuelve la "serie actual".
+  log.addEventListener('click', (e) => {
+    const row = e.target.closest('.set-row');
+    if (!row || e.target.closest('.check-btn')) return;
+    if (e.target.closest('.set-num, .set-prev')) {
+      currentRow = row;
+      minimized = false;
+      queueRefresh();
+    }
+  });
+  log.addEventListener('focusin', (e) => {
+    const row = e.target.closest('.set-row');
+    if (row && !row.classList.contains('done')) { currentRow = row; queueRefresh(); }
+  });
+  log.addEventListener('input', queueRefresh);
+
+  const obs = new MutationObserver(queueRefresh);
+  obs.observe(log, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  obs.observe($('#workout'), { attributes: true, attributeFilter: ['class'] });
+  obs.observe($('#workoutLog'), { attributes: true, attributeFilter: ['class'] });
+
+  document.addEventListener('gymtrack:names-changed', queueRefresh);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { tick(); syncWakeLock(); }
+  });
+
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 'px');
+  }).observe(dock);
+
+  tickTimer = setInterval(tick, 250);
+  queueRefresh();
+}
+
+function queueRefresh() {
+  if (refreshQueued) return;
+  refreshQueued = true;
+  requestAnimationFrame(() => { refreshQueued = false; refresh(); });
+}
+
+// ---------------------------------------------------------
+// DOM
+// ---------------------------------------------------------
+function buildDock() {
+  dock = document.createElement('div');
+  dock.id = 'gymDock';
+  dock.className = 'gym-dock hidden';
+  dock.innerHTML = `
+    <div class="dock-rest hidden" role="timer" aria-live="polite">
+      <div class="dock-rest-bar"><i></i></div>
+      <div class="dock-rest-row">
+        <button type="button" class="dock-chip" data-rest="-15" aria-label="Quitar 15 segundos">−15</button>
+        <button type="button" class="dock-rest-time" aria-label="Cambiar tiempo de descanso">
+          <small>Descanso</small><b>0:00</b>
+        </button>
+        <button type="button" class="dock-chip" data-rest="15" aria-label="Sumar 15 segundos">+15</button>
+        <button type="button" class="dock-chip dock-skip" data-rest="skip">Saltar</button>
+      </div>
+    </div>
+
+    <div class="dock-main">
+      <div class="dock-head">
+        <button type="button" class="dock-thumb" aria-label="Cómo se hace"></button>
+        <button type="button" class="dock-title" aria-label="Mostrar u ocultar controles">
+          <b></b><small></small>
+        </button>
+        <button type="button" class="dock-icon dock-awake" aria-label="Mantener pantalla encendida" title="Pantalla encendida">☀</button>
+        <span class="dock-clock" aria-label="Tiempo de entreno"></span>
+        <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">▾</button>
+      </div>
+
+      <div class="dock-body">
+        <div class="dock-fields"></div>
+        <button type="button" class="dock-done">✓ Serie hecha</button>
+      </div>
+
+      <div class="dock-empty hidden">
+        <span>Todas las series están marcadas.</span>
+        <div class="dock-empty-actions">
+          <button type="button" class="secondary dock-addset">+ Serie</button>
+          <button type="button" class="primary dock-finish">Finalizar</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(dock);
+
+  dock.querySelector('[data-rest="-15"]').onclick = () => adjustRest(-15);
+  dock.querySelector('[data-rest="15"]').onclick = () => adjustRest(15);
+  dock.querySelector('[data-rest="skip"]').onclick = () => stopRest();
+  dock.querySelector('.dock-rest-time').onclick = () => openRestPicker();
+
+  dock.querySelector('.dock-title').onclick = () => { minimized = !minimized; queueRefresh(); };
+  dock.querySelector('.dock-toggle').onclick = () => { minimized = !minimized; queueRefresh(); };
+  dock.querySelector('.dock-thumb').onclick = () => {
+    const card = targetRow()?.closest('.exercise-card') || lastCard();
+    const ex = card ? findExerciseByName(card.dataset.exercise) : null;
+    if (ex && _openGuide) _openGuide(ex);
+  };
+  dock.querySelector('.dock-awake').onclick = () => {
+    state.settings.keepAwake = !state.settings.keepAwake;
+    saveLocalSettings(); saveSettings();
+    syncWakeLock(); queueRefresh();
+  };
+  dock.querySelector('.dock-done').onclick = completeCurrent;
+  dock.querySelector('.dock-addset').onclick = () => {
+    const card = lastTouchedCard || lastCard();
+    card?.querySelector('.add-set')?.click();
+    currentRow = card ? [...card.querySelectorAll('.set-row:not(.done)')].pop() : null;
+    queueRefresh();
+  };
+  dock.querySelector('.dock-finish').onclick = () => _finalize && _finalize();
+}
+
+let lastTouchedCard = null;
+
+function lastCard() {
+  const cards = $$('#exerciseLog .exercise-card');
+  return cards[cards.length - 1] || null;
+}
+
+function targetRow() {
+  if (currentRow && currentRow.isConnected && !currentRow.classList.contains('done')) return currentRow;
+  currentRow = $('#exerciseLog .set-row:not(.done)');
+  return currentRow;
+}
+
+// ---------------------------------------------------------
+// Campos según el tipo de ejercicio
+// ---------------------------------------------------------
+function fieldsFor(type) {
+  const unit = unitLabel();
+  const wStep = unit === 'lb' ? 5 : 2.5;
+  if (type === 'cardio') return [
+    { cls: 'duration-min', label: 'min', step: 1, dec: false, prevKey: 'durMin' },
+    { cls: 'distance', label: 'km', step: 0.1, dec: true, prevKey: 'distance_km' }
+  ];
+  if (type === 'time') return [
+    { cls: 'duration', label: 'segundos', step: 5, dec: false, prevKey: 'duration_sec' }
+  ];
+  return [
+    { cls: 'weight', label: type === 'reps' ? `lastre (${unit})` : unit, step: wStep, dec: true, prevKey: 'w' },
+    { cls: 'reps', label: 'reps', step: 1, dec: false, prevKey: 'reps' }
+  ];
+}
+
+function prevOf(row) {
+  try { return row.dataset.prev ? JSON.parse(row.dataset.prev) : null; } catch { return null; }
+}
+
+function prevValue(prev, key) {
+  if (!prev) return null;
+  if (key === 'w') return prev.w ? kgToDisplay(prev.w) : null;
+  if (key === 'durMin') return prev.duration_sec ? Math.round(prev.duration_sec / 60) : null;
+  return prev[key] || null;
+}
+
+function prevText(prev, type) {
+  if (!prev) return '';
+  if (type === 'cardio') {
+    const m = prev.duration_sec ? Math.round(prev.duration_sec / 60) : 0;
+    return `${m} min${prev.distance_km ? ` · ${prev.distance_km} km` : ''}`;
+  }
+  if (type === 'time') return `${prev.duration_sec || 0} s`;
+  const w = prev.w ? `${kgToDisplay(prev.w)} ${unitLabel()} × ` : '';
+  return `${w}${prev.reps || 0}`;
+}
+
+function fmtNum(n, dec) {
+  if (n == null || isNaN(n)) return '';
+  return dec ? String(Math.round(n * 100) / 100) : String(Math.round(n));
+}
+
+function setRowValue(row, cls, val) {
+  const inp = row.querySelector('.' + cls);
+  if (!inp) return;
+  inp.value = val;
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// ---------------------------------------------------------
+// Render
+// ---------------------------------------------------------
+function refresh() {
+  const onLog = $('#workout').classList.contains('active') && !$('#workoutLog').classList.contains('hidden');
+  const cards = $$('#exerciseLog .exercise-card');
+  const showMain = onLog && cards.length > 0;
+  const showRest = !!rest;
+
+  dock.classList.toggle('hidden', !showMain && !showRest);
+  dock.classList.toggle('rest-only', !showMain);
+  dock.classList.toggle('minimized', minimized);
+  document.body.classList.toggle('has-dock', showMain || showRest);
+  syncWakeLock();
+
+  if (!showMain) { markCurrent(null); return; }
+
+  if (!getStartedAt()) startSession();
+
+  const row = targetRow();
+  markCurrent(row);
+
+  dock.querySelector('.dock-awake').classList.toggle('on', !!state.settings.keepAwake);
+  dock.querySelector('.dock-toggle').textContent = minimized ? '▴' : '▾';
+
+  const body = dock.querySelector('.dock-body');
+  const empty = dock.querySelector('.dock-empty');
+  const title = dock.querySelector('.dock-title b');
+  const sub = dock.querySelector('.dock-title small');
+  const thumb = dock.querySelector('.dock-thumb');
+
+  if (!row) {
+    body.classList.add('hidden');
+    empty.classList.toggle('hidden', minimized);
+    title.textContent = 'Entreno completo';
+    sub.textContent = `${$$('#exerciseLog .set-row.done').length} series hechas`;
+    thumb.innerHTML = '✓';
+    return;
+  }
+
+  empty.classList.add('hidden');
+  body.classList.toggle('hidden', minimized);
+
+  const card = row.closest('.exercise-card');
+  lastTouchedCard = card;
+  const ex = findExerciseByName(card.dataset.exercise);
+  const type = card.dataset.type || 'weight';
+  const rows = [...card.querySelectorAll('.set-row')];
+  const idx = rows.indexOf(row);
+  const prev = prevOf(row);
+
+  title.textContent = ex ? displayName(ex) : card.dataset.exercise;
+  sub.textContent = `Serie ${idx + 1} de ${rows.length}` + (prev ? ` · Anterior: ${prevText(prev, type)}` : '');
+  const g = guideFor(ex);
+  thumb.innerHTML = g && g.img ? guideThumbHtml(g, 'sm') : '?';
+
+  // Campos
+  const fields = fieldsFor(type);
+  const wrap = dock.querySelector('.dock-fields');
+  const sig = type + '|' + unitLabel();
+  if (wrap.dataset.sig !== sig) {
+    wrap.dataset.sig = sig;
+    wrap.innerHTML = fields.map(f => `
+      <div class="dock-field" data-cls="${f.cls}">
+        <button type="button" class="dock-step" data-dir="-1" aria-label="Menos ${esc(f.label)}">−</button>
+        <label class="dock-val">
+          <input type="text" inputmode="${f.dec ? 'decimal' : 'numeric'}" data-numeric="${f.dec ? 'decimal' : 'integer'}" autocomplete="off">
+          <small>${esc(f.label)}</small>
+        </label>
+        <button type="button" class="dock-step" data-dir="1" aria-label="Más ${esc(f.label)}">+</button>
+      </div>`).join('');
+    fields.forEach(f => {
+      const el = wrap.querySelector(`[data-cls="${f.cls}"]`);
+      const inp = el.querySelector('input');
+      inp.addEventListener('input', () => {
+        const r = targetRow(); if (!r) return;
+        setRowValue(r, f.cls, inp.value);
+      });
+      el.querySelectorAll('.dock-step').forEach(b => {
+        b.onclick = () => {
+          const r = targetRow(); if (!r) return;
+          const rowInp = r.querySelector('.' + f.cls);
+          const current = parseNum(rowInp?.value) ?? prevValue(prevOf(r), f.prevKey) ?? 0;
+          const next = Math.max(0, current + (+b.dataset.dir) * f.step);
+          setRowValue(r, f.cls, fmtNum(next, f.dec));
+          if (navigator.vibrate) navigator.vibrate(8);
+        };
+      });
+    });
+  }
+  fields.forEach(f => {
+    const inp = wrap.querySelector(`[data-cls="${f.cls}"] input`);
+    const rowInp = row.querySelector('.' + f.cls);
+    const pv = prevValue(prev, f.prevKey);
+    inp.placeholder = pv != null ? String(pv) : '0';
+    if (document.activeElement !== inp) inp.value = rowInp ? rowInp.value : '';
+  });
+
+  const checkBtn = row.querySelector('.check-btn');
+  dock.querySelector('.dock-done').disabled = !!checkBtn?.disabled;
+}
+
+function markCurrent(row) {
+  $$('#exerciseLog .set-row.is-current').forEach(r => { if (r !== row) r.classList.remove('is-current'); });
+  if (row && !row.classList.contains('is-current')) row.classList.add('is-current');
+}
+
+function completeCurrent() {
+  const row = targetRow();
+  if (!row) return;
+  const btn = row.querySelector('.check-btn');
+  if (!btn || btn.disabled) return;
+  const card = row.closest('.exercise-card');
+  btn.click();                         // misma lógica que el ✓ de la tabla
+  if (!row.classList.contains('done')) return;
+  if (navigator.vibrate) navigator.vibrate(20);
+  currentRow = null;
+  const next = targetRow();
+  // Si la siguiente serie es de otro ejercicio, mostrarlo en pantalla.
+  if (next && next.closest('.exercise-card') !== card) {
+    next.closest('.exercise-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  queueRefresh();
+}
+
+// ---------------------------------------------------------
+// Descanso
+// ---------------------------------------------------------
+function restSecondsFor(exId) {
+  const map = state.settings.restByExercise || {};
+  return (exId != null && map[exId]) || state.settings.restDefault || 90;
+}
+
+function startRest(card) {
+  const ex = card ? findExerciseByName(card.dataset.exercise) : null;
+  const total = restSecondsFor(ex?.id);
+  rest = { endAt: Date.now() + total * 1000, total, exId: ex?.id ?? null, label: ex ? displayName(ex) : '' };
+  persistRest();
+  dock.classList.remove('rest-done');
+  tick();
+}
+
+function adjustRest(delta) {
+  if (!rest) return;
+  rest.endAt = Math.max(Date.now(), rest.endAt + delta * 1000);
+  rest.total = Math.max(5, rest.total + delta);
+  persistRest();
+  tick();
+}
+
+function stopRest() {
+  rest = null;
+  localStorage.removeItem(REST_KEY);
+  dock.classList.remove('rest-done');
+  tick();
+  queueRefresh();
+}
+
+function persistRest() {
+  if (rest) localStorage.setItem(REST_KEY, JSON.stringify(rest));
+  else localStorage.removeItem(REST_KEY);
+  queueRefresh();
+}
+
+function tick() {
+  const box = dock.querySelector('.dock-rest');
+  const clock = dock.querySelector('.dock-clock');
+
+  const started = getStartedAt();
+  const onLog = !dock.classList.contains('rest-only');
+  clock.textContent = started && onLog ? '⏱ ' + fmtClock((Date.now() - started) / 1000) : '';
+
+  if (!rest) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+
+  const left = Math.ceil((rest.endAt - Date.now()) / 1000);
+  const timeEl = box.querySelector('.dock-rest-time b');
+  const lbl = box.querySelector('.dock-rest-time small');
+  const bar = box.querySelector('.dock-rest-bar i');
+
+  if (left > 0) {
+    timeEl.textContent = fmtClock(left);
+    lbl.textContent = 'Descanso';
+    bar.style.width = Math.max(0, Math.min(100, (left / rest.total) * 100)) + '%';
+    dock.classList.toggle('rest-soon', left <= 5);
+    return;
+  }
+
+  // Terminó
+  if (!rest.notified) {
+    rest.notified = true;
+    persistRest();
+    if (!document.hidden) alertDone();
+  }
+  dock.classList.remove('rest-soon');
+  dock.classList.add('rest-done');
+  timeEl.textContent = '¡Vamos!';
+  lbl.textContent = 'Siguiente serie';
+  bar.style.width = '0%';
+  // Ocultar el aviso unos segundos después de terminar.
+  if (Date.now() - rest.endAt > 6000) stopRest();
+}
+
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+function openRestPicker() {
+  if (!rest) return;
+  const current = rest.total;
+  const label = rest.label || 'este ejercicio';
+  modal('Tiempo de descanso', `
+    <div class="form">
+      <div class="rest-presets">
+        ${REST_PRESETS.map(s => `<button type="button" class="secondary rest-preset ${s === current ? 'active' : ''}" data-s="${s}">${fmtClock(s)}</button>`).join('')}
+      </div>
+      <label class="muted"><input type="checkbox" id="restRemember" checked> Usar siempre para ${esc(label)}</label>
+      <label class="muted"><input type="checkbox" id="restDefault"> Usar como descanso por defecto (${fmtClock(state.settings.restDefault || 90)} ahora)</label>
+    </div>`, () => {
+    $$('#modalBody .rest-preset').forEach(b => {
+      b.onclick = () => {
+        const secs = +b.dataset.s;
+        const elapsed = rest ? rest.total - Math.max(0, (rest.endAt - Date.now()) / 1000) : 0;
+        if (rest) {
+          rest.total = secs;
+          rest.endAt = Date.now() + Math.max(0, secs - elapsed) * 1000;
+          rest.notified = false;
+          persistRest();
+        }
+        if ($('#restRemember').checked && rest?.exId != null) {
+          state.settings.restByExercise = { ...(state.settings.restByExercise || {}), [rest.exId]: secs };
+        }
+        if ($('#restDefault').checked) state.settings.restDefault = secs;
+        saveLocalSettings(); saveSettings();
+        closeModal();
+        tick();
+      };
+    });
+  });
+}
+
+// Sonido + vibración al terminar el descanso.
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+}
+
+function alertDone() {
+  if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 450]);
+  if (!audioCtx) return;
+  try {
+    const t0 = audioCtx.currentTime;
+    [0, 0.25, 0.5].forEach((d, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = i === 2 ? 1320 : 880;
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0 + d);
+      o.stop(t0 + d + 0.2);
+    });
+  } catch {}
+}
+
+// ---------------------------------------------------------
+// Pantalla encendida durante el entreno
+// ---------------------------------------------------------
+let wakePending = false;
+async function syncWakeLock() {
+  const want = !!state.settings.keepAwake && !dock.classList.contains('hidden') && !document.hidden;
+  if (!('wakeLock' in navigator) || wakePending) return;
+  wakePending = true;
+  try {
+    if (want && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!want && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch { wakeLock = null; }
+  finally { wakePending = false; }
+}

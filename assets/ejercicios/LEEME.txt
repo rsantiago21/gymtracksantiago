@@ -1,0 +1,13 @@
+Ilustraciones de ejercicios
+===========================
+
+Origen: Free Exercise DB — https://github.com/yuhonas/free-exercise-db
+Licencia: The Unlicense (dominio público). Se pueden usar, copiar y modificar
+libremente, también en apps comerciales, sin atribución obligatoria.
+
+Cada carpeta tiene dos fotos (0.jpg = posición inicial, 1.jpg = final). La app
+las alterna para mostrar el movimiento. Se redujeron a 480 px de ancho para que
+carguen rápido en el celular.
+
+La lista de qué ilustración corresponde a cada ejercicio está en
+js/features/workout/exercise-guide.js (GUIDES).

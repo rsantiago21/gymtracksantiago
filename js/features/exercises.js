@@ -9,7 +9,8 @@ import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
 import { ZONES, LEGACY_GROUP_TO_ZONES } from './body/muscle-map.js';
-import { $, $$, esc, normalizeForSearch } from '../core/utils.js';
+import { $, $$, esc } from '../core/utils.js';
+import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './workout/exercise-guide.js';
 
 let _onDataChanged = null;
 let _searchQuery = '';
@@ -34,7 +35,7 @@ export function initExercises({ onDataChanged } = {}) {
   const searchInput = $('#exerciseSearch');
   if (searchInput) {
     searchInput.oninput = (e) => {
-      _searchQuery = e.target.value.trim().toLowerCase();
+      _searchQuery = e.target.value.trim();
       renderExercises();
     };
   }
@@ -43,8 +44,9 @@ export function initExercises({ onDataChanged } = {}) {
 export function renderExercises() {
   // Filtro
   const all = state.db.exercises || [];
-  const filtered = _searchQuery
-  ? all.filter(e => normalizeForSearch(e.name).includes(_searchQuery))
+  const words = norm(_searchQuery).trim().split(' ').filter(Boolean);
+  const filtered = words.length
+  ? all.filter(e => { const t = searchText(e); return words.every(w => t.includes(w)); })
   : all;
 
   // Mantener el input con su valor si se ha re-renderizado
@@ -67,7 +69,13 @@ export function renderExercises() {
     return `
     <div class="exercise-tile">
       <div class="tile-head">
-        <b>${esc(e.name)}</b>
+        <button type="button" class="exercise-title" data-guide-ex="${originalIndex}" aria-label="Cómo se hace">
+          ${guideThumbHtml(guideFor(e), 'sm')}
+          <span class="exercise-title-text">
+            <b>${esc(displayName(e))}</b>
+            ${technicalName(e) ? `<small class="exercise-tech muted">${esc(e.name)}</small>` : ''}
+          </span>
+        </button>
         <div class="tile-tags">
           ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
           ${e.type ? `<span class="tag tag-alt">${typeLabel(e.type)}</span>` : ''}
@@ -84,6 +92,10 @@ export function renderExercises() {
       </div>
     </div>
   `}).join('');
+
+  $$('#exerciseList [data-guide-ex]').forEach(b => {
+    b.onclick = () => openGuideSheet(state.db.exercises[+b.dataset.guideEx], { onChange: renderExercises });
+  });
 
   $$('#exerciseList [data-edit-ex]').forEach(b => {
     b.onclick = () => openExerciseModal(state.db.exercises[+b.dataset.editEx], +b.dataset.editEx);

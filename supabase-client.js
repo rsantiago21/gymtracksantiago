@@ -372,22 +372,53 @@ export async function deleteRoutine(id) {
 }
 
 // ---------- Workouts ----------
-export async function saveWorkout(name, exBlocks, allExercises) {
+// Guarda un entreno. Cada bloque trae exercise_id (si lo conoce) y name.
+// - Se busca el ejercicio por id primero; por nombre solo como respaldo,
+//   prefiriendo el ejercicio propio sobre el global si hay dos con el mismo nombre.
+// - Si algún ejercicio no existe, se avisa en vez de perder sus series en silencio.
+// - Las notas del ejercicio se guardan en la nota de su primera serie.
+// - Si fallan las series, se borra el entreno vacío para no dejar basura.
+export async function saveWorkout(name, exBlocks, allExercises, opts = {}) {
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: workout, error: e1 } = await supabase.from('workouts')
-    .insert({
-      user_id: user.id,
-      name,
-      workout_type: 'strength',
-      performed_at: new Date().toISOString()
-    })
+
+  const byId = new Map(allExercises.map(e => [String(e.id), e]));
+  const byName = (n) => {
+    const m = allExercises.filter(e => e.name.toLowerCase() === String(n).toLowerCase());
+    return m.find(e => e.user_id != null) || m[0];
+  };
+
+  const missing = [];
+  const resolved = exBlocks.map(block => {
+    const ex = (block.exercise_id != null && byId.get(String(block.exercise_id))) || byName(block.name);
+    if (!ex) missing.push(block.name);
+    return { block, ex };
+  });
+  if (missing.length) {
+    throw new Error('No encontré estos ejercicios en tu catálogo: ' + missing.join(', ') +
+      '. Puede que se hayan renombrado o borrado. Cámbialos en el entreno y vuelve a guardar.');
+  }
+
+  const base = {
+    user_id: user.id,
+    name,
+    workout_type: 'strength',
+    performed_at: new Date().toISOString()
+  };
+  const duration = Number.isFinite(opts.durationMinutes) && opts.durationMinutes > 0 && opts.durationMinutes < 600
+    ? Math.round(opts.durationMinutes) : null;
+
+  let { data: workout, error: e1 } = await supabase.from('workouts')
+    .insert(duration ? { ...base, duration_minutes: duration } : base)
     .select().single();
+  // Si la columna duration_minutes no existe en la base, guardar sin ella.
+  if (e1 && duration && /duration_minutes/.test(e1.message || '')) {
+    ({ data: workout, error: e1 } = await supabase.from('workouts').insert(base).select().single());
+  }
   if (e1) throw e1;
 
   const rows = [];
-  exBlocks.forEach(block => {
-    const ex = allExercises.find(e => e.name.toLowerCase() === block.name.toLowerCase());
-    if (!ex) return;
+  resolved.forEach(({ block, ex }) => {
+    const blockNote = (block.notes || '').trim();
     block.sets.forEach((s, i) => {
       rows.push({
         workout_id: workout.id,
@@ -397,14 +428,17 @@ export async function saveWorkout(name, exBlocks, allExercises) {
         reps: s.reps || null,
         duration_sec: s.duration_sec ?? null,
         distance_km: s.distance_km ?? null,
-        note: s.note || null
+        note: (i === 0 && blockNote) ? blockNote : (s.note || null)
       });
     });
   });
 
   if (rows.length) {
     const { error: e2 } = await supabase.from('workout_sets').insert(rows);
-    if (e2) throw e2;
+    if (e2) {
+      await supabase.from('workouts').delete().eq('id', workout.id);
+      throw e2;
+    }
   }
   return workout;
 }
