@@ -2,7 +2,7 @@
 // js/features/calculator.js
 // Sheet calculadora: conversión kg↔lb + cálculo de discos.
 // =========================================================
-import { $, $$, KG_TO_LB } from '../core/utils.js';
+import { $, $$, KG_TO_LB, parseNum } from '../core/utils.js';
 import { state } from '../core/state.js';
 
 const DEFAULT_PLATES = [20, 15, 10, 5, 2.5, 1.25];
@@ -20,10 +20,12 @@ export function initCalculator() {
       $('#calcPanelConv').classList.toggle('active', tab === 'conv');
       $('#calcPanelPlates').classList.toggle('active', tab === 'plates');
     };
-    // Conversión
+  });
+
+  // Conversión kg <-> lb (acepta coma o punto decimal)
   const convKg = $('#convKg');
   const convLb = $('#convLb');
-      // Fix iOS: permitir cambiar de input sin cerrar el teclado
+  // Fix iOS: permitir cambiar de input sin cerrar el teclado
   [convKg, convLb].forEach(input => {
     input.addEventListener('pointerdown', () => {
       const active = document.activeElement;
@@ -32,16 +34,14 @@ export function initCalculator() {
       }
     });
   });
-  });
-
-  
+  const fmt = n => String(+n.toFixed(2));
   convKg.oninput = () => {
-    const v = parseFloat(convKg.value);
-    convLb.value = isNaN(v) ? '' : (v * KG_TO_LB).toFixed(2);
+    const v = parseNum(convKg.value);
+    convLb.value = v == null ? '' : fmt(v * KG_TO_LB);
   };
   convLb.oninput = () => {
-    const v = parseFloat(convLb.value);
-    convKg.value = isNaN(v) ? '' : (v / KG_TO_LB).toFixed(2);
+    const v = parseNum(convLb.value);
+    convKg.value = v == null ? '' : fmt(v / KG_TO_LB);
   };
 
   // Modo / sub-modo de discos
@@ -85,17 +85,17 @@ function renderCalcPlates() {
     inputs.innerHTML = `
       ${state.calcPlateMode === 'bar' ? `
         <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
-        <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
+        <input class="input" id="plateBar" type="text" inputmode="decimal" value="20" style="margin-bottom:12px">
       ` : ''}
       <label class="muted" style="display:block;margin-bottom:6px">
-        Discos por lado (${state.calcPlateMode === 'machine' ? 'totales' : 'por lado'})
+        ${state.calcPlateMode === 'machine' ? 'Discos o placas (en total)' : 'Discos en cada lado'}
       </label>
-      <input class="input" id="plateList" type="text" inputmode="decimal" placeholder="ej. 20+10+5" style="margin-bottom:10px">
+      <input class="input" id="plateList" type="text" inputmode="decimal" placeholder="ej. 20+10+2.5" style="margin-bottom:10px">
       <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
     `;
     $('#plateCalc').onclick = () => {
-      const bar = state.calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
-      const parts = ($('#plateList').value || '').split(/[+,\s]+/).map(x => parseFloat(x)).filter(x => !isNaN(x));
+      const bar = state.calcPlateMode === 'bar' ? (parseNum($('#plateBar').value) || 0) : 0;
+      const parts = ($('#plateList').value || '').split(/[+;\s]+/).map(parseNum).filter(x => x != null);
       const sum = parts.reduce((a,b) => a + b, 0);
       const total = state.calcPlateMode === 'bar' ? bar + sum * 2 : bar + sum;
       showPlateResult(total, unit, `${parts.length} disco${parts.length === 1 ? '' : 's'} ${state.calcPlateMode === 'bar' ? 'por lado' : 'totales'}`);
@@ -104,15 +104,15 @@ function renderCalcPlates() {
     inputs.innerHTML = `
       ${state.calcPlateMode === 'bar' ? `
         <label class="muted" style="display:block;margin-bottom:6px">Barra (kg)</label>
-        <input class="input" id="plateBar" type="number" step="0.5" inputmode="decimal" value="20" style="margin-bottom:12px">
+        <input class="input" id="plateBar" type="text" inputmode="decimal" value="20" style="margin-bottom:12px">
       ` : ''}
       <label class="muted" style="display:block;margin-bottom:6px">Peso objetivo (kg)</label>
-      <input class="input" id="plateTarget" type="number" step="0.5" inputmode="decimal" placeholder="ej. 100" style="margin-bottom:10px">
+      <input class="input" id="plateTarget" type="text" inputmode="decimal" placeholder="ej. 100" style="margin-bottom:10px">
       <button class="primary" id="plateCalc" style="width:100%">Calcular</button>
     `;
     $('#plateCalc').onclick = () => {
-      const bar = state.calcPlateMode === 'bar' ? (parseFloat($('#plateBar').value) || 0) : 0;
-      const target = parseFloat($('#plateTarget').value) || 0;
+      const bar = state.calcPlateMode === 'bar' ? (parseNum($('#plateBar').value) || 0) : 0;
+      const target = parseNum($('#plateTarget').value) || 0;
       if (!target) return;
 
       let remaining = state.calcPlateMode === 'bar' ? (target - bar) / 2 : target;
@@ -130,15 +130,22 @@ function renderCalcPlates() {
 
       const hint = Math.abs(achieved - target) < 0.01
         ? 'Peso exacto'
-        : `Más cercano: ${achieved} kg (objetivo ${target} kg)`;
+        : `Más cercano: ${+achieved.toFixed(2)} kg (objetivo ${target} kg)`;
       showPlateResult(achieved, unit, hint, plates);
     };
   }
+  bindEnter();
+}
+
+function bindEnter() {
+  $$('#plateInputs input').forEach(i => i.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#plateCalc')?.click(); }
+  }));
 }
 
 function showPlateResult(total, unit, hint, plates = null) {
   const result = $('#plateResult');
-  let html = `<span class="big">${total.toFixed(2).replace(/\.00$/, '')} ${unit}</span>`;
+  let html = `<span class="big">${+total.toFixed(2)} ${unit}</span>`;
   html += `<span class="hint">${hint}</span>`;
   if (plates && plates.length) {
     html += `<div class="plate-list">${plates.map(p => `<span class="plate-pill">${p}</span>`).join('')}</div>`;

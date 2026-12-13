@@ -2315,3 +2315,77 @@ body.has-dock .calc-fab,
 body.has-dock .coach-fab{z-index:38}
 /* Deja espacio para el velo: lo último de la lista no queda tapado */
 body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
+
+/* =========================================
+   Calculadora (estilos que se habían perdido)
+   ========================================= */
+.calc-tabs{
+  display:flex;gap:0;background:var(--panel2);
+  border:1px solid var(--line);border-radius:10px;padding:4px;
+  margin-bottom:16px;
+}
+.calc-tab{
+  flex:1;border:0;background:none;color:var(--muted);
+  padding:9px;border-radius:7px;cursor:pointer;
+  font-size:14px;font-weight:700;min-height:42px;
+}
+.calc-tab.active{background:var(--accent);color:var(--accent-contrast)}
+.calc-panel{display:none}
+.calc-panel.active{display:block}
+.conv-row{display:flex;align-items:center;gap:10px}
+.conv-row .input{flex:1;min-width:0;font-size:24px;font-weight:800;text-align:center;padding:14px;font-variant-numeric:tabular-nums}
+.conv-row .unit-lbl{font-size:15px;font-weight:700;color:var(--muted);min-width:32px;text-align:center}
+.conv-arrow{text-align:center;color:var(--muted);font-size:20px;margin:8px 0}
+.plate-mode-toggle,.plate-subtoggle{
+  display:flex;background:var(--panel2);
+  border:1px solid var(--line);border-radius:10px;padding:4px;
+  margin-bottom:12px;width:100%;
+}
+.plate-mode-toggle button,.plate-subtoggle button{
+  flex:1;border:0;background:none;color:var(--muted);
+  padding:8px;border-radius:7px;cursor:pointer;
+  font-size:13px;font-weight:700;min-height:40px;
+}
+.plate-mode-toggle button.active,.plate-subtoggle button.active{
+  background:var(--accent);color:var(--accent-contrast);
+}
+#plateInputs .input{width:100%;font-size:18px}
+.plate-result{
+  background:var(--panel2);border:1px solid var(--line);
+  border-radius:12px;padding:16px;margin-top:14px;
+}
+.plate-result .big{font-size:30px;font-weight:800;display:block;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.plate-result .hint{color:var(--muted);font-size:13px}
+.plate-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.plate-pill{
+  background:var(--accent);color:var(--accent-contrast);
+  padding:6px 12px;border-radius:20px;font-weight:800;font-size:14px;
+}
+
+/* =========================================
+   Panel de entreno un poco más grande
+   ========================================= */
+.gym-dock{width:min(680px, calc(100% - 12px))}
+.dock-main{padding:14px 14px 14px}
+.gym-dock .dock-main{padding-top:18px}
+.dock-thumb{width:54px;height:54px;border-radius:12px}
+.dock-title b{font-size:18px}
+.dock-title small{font-size:13px}
+.dock-icon{width:42px;height:42px;border-radius:12px}
+.dock-body{margin-top:12px;gap:12px}
+.dock-step{width:56px;min-height:66px;font-size:30px;border-radius:14px}
+.dock-val{border-radius:14px}
+.dock-val input{font-size:30px}
+.dock-val small{font-size:12px}
+.dock-done{min-height:66px;font-size:20px;border-radius:16px}
+.dock-rest-row{padding:10px 14px;gap:10px}
+.dock-rest-time b{font-size:36px}
+.dock-chip{min-width:58px;min-height:50px;font-size:16px}
+@media (max-width:640px){
+  .dock-step{width:52px;min-height:64px}
+  .dock-fields{gap:8px}
+}
+@media (max-width:360px){
+  .dock-step{width:44px}
+  .dock-val input{font-size:26px}
+}
