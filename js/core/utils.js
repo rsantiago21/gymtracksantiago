@@ -112,3 +112,12 @@ export function normalizeForSearch(name) {
     .trim()
     .toLowerCase();
 }
+
+// Busca un ejercicio por nombre. Si hay dos con el mismo nombre (el global y
+// tu copia editada), devuelve tu copia, que es la que tiene tus cambios.
+export function findExerciseByName(name) {
+  if (!name) return undefined;
+  const n = String(name).toLowerCase();
+  const matches = (state.db.exercises || []).filter(e => e.name.toLowerCase() === n);
+  return matches.find(e => e.user_id != null) || matches[0];
+}

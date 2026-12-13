@@ -3,7 +3,7 @@
 // Autosave del entreno activo. Sin banners, sin prompts.
 // Se carga automáticamente al arrancar o al entrar a Entrenar.
 // =========================================================
-import { $, $$, fmtDate } from '../../core/utils.js';
+import { $, $$, fmtDate, findExerciseByName } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 
 const DRAFT_KEY = 'gymtrack_draft_v2';
@@ -13,16 +13,23 @@ let _setRowHtml = null;
 let _bindSetEvents = null;
 let _renumberSets = null;
 let _updateSummary = null;
+let _startedAt = null;   // ms; cuándo empezó el entreno activo
+let _lastSets = null;    // (name) => series de la última sesión, para "Anterior"
+
+// Hora de inicio del entreno activo (para el reloj y la duración guardada).
+export function getStartedAt() { return _startedAt; }
+export function startSession(ts = Date.now()) { _startedAt = ts; }
 
 function _findExercise(name) {
-  return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
+  return findExerciseByName(name);
 }
 
 function _currentUserId() {
   return state.session?.user?.id || null;
 }
 
-export function initDraft({ addExerciseRow, setRowHtml, bindSetEvents, renumberSets, updateSummary } = {}) {
+export function initDraft({ addExerciseRow, setRowHtml, bindSetEvents, renumberSets, updateSummary, lastSets } = {}) {
+  _lastSets = lastSets || null;
   _addExerciseRow = addExerciseRow;
   _setRowHtml = setRowHtml;
   _bindSetEvents = bindSetEvents;
@@ -66,8 +73,10 @@ export function saveDraft() {
       return;
     }
 
+    if (!_startedAt) _startedAt = Date.now();
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
       userId: _currentUserId(),
+      startedAt: new Date(_startedAt).toISOString(),
       name: $('#workoutName').value || '',
       blocks,
       savedAt: new Date().toISOString()
@@ -93,6 +102,7 @@ export function getDraft() {
 
 export function clearDraft() {
   localStorage.removeItem(DRAFT_KEY);
+  _startedAt = null;
 }
 
 // ---------------------------------------------------------
@@ -102,6 +112,7 @@ export function restoreDraft(draft) {
   if (!draft || !draft.blocks?.length) return false;
 
   $('#workoutName').value = draft.name || ('Entrenamiento ' + fmtDate(new Date()));
+  _startedAt = Date.parse(draft.startedAt || draft.savedAt) || Date.now();
   $('#exerciseLog').innerHTML = '';
 
   draft.blocks.forEach(block => {
@@ -112,14 +123,16 @@ export function restoreDraft(draft) {
     const notesInput = card.querySelector('.exercise-notes');
     if (notesInput && block.notes) notesInput.value = block.notes;
 
+    // Recuperar la columna "Anterior" (antes se perdía al restaurar).
+    const prev = _lastSets ? _lastSets(ex ? ex.name : block.name) : null;
     const setsContainer = card.querySelector('.sets');
-    setsContainer.innerHTML = block.sets.map(s => _setRowHtml({
+    setsContainer.innerHTML = block.sets.map((s, i) => _setRowHtml({
       w: s.w !== '' ? +s.w : 0,
       reps: s.reps !== '' ? +s.reps : 0,
       duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
       distance_km: s.dist !== '' ? +s.dist : null,
       note: ''
-    }, ex?.type)).join('') || _setRowHtml({}, ex?.type);
+    }, ex?.type, prev ? prev[i] : null)).join('') || _setRowHtml({}, ex?.type, prev ? prev[0] : null);
 
     const rows = setsContainer.querySelectorAll('.set-row');
     block.sets.forEach((s, i) => {
