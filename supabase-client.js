@@ -27,21 +27,38 @@ export function onAuthChange(cb) {
   return supabase.auth.onAuthStateChange((_evt, session) => cb(session));
 }
 
+// ---------- Lectura completa por partes ----------
+// Supabase entrega como máximo 1000 filas por consulta. Se piden partes hasta
+// tenerlas todas. El orden debe ser único (terminar en una clave) para que
+// ninguna fila se repita ni se salte entre una parte y la siguiente.
+const PAGE_SIZE = 1000;
+async function fetchRows(table, orders) {
+  const rows = [];
+  while (true) {
+    let q = supabase.from(table).select('*', { count: 'exact' });
+    for (const [col, opts] of orders) q = q.order(col, opts);
+    const { data, error, count } = await q.range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    rows.push(...data);
+    if (!data.length || rows.length >= count) return { data: rows, error: null };
+  }
+}
+
 // ---------- Fetch maestro ----------
 export async function fetchAll() {
  const [ex, rt, rte, wk, wks, bw, bm, prof, goals, settings, an, mt, au] = await Promise.all([
-  supabase.from('exercises').select('*').order('name'),
-  supabase.from('routines').select('*').order('created_at'),
-  supabase.from('routine_exercises').select('*').order('position'),
-  supabase.from('workouts').select('*').order('performed_at', { ascending: false }),
-  supabase.from('workout_sets').select('*').order('set_number'),
-  supabase.from('bodyweight_logs').select('*').order('measured_at'),
-  supabase.from('body_measurements').select('*').order('measured_at'),
+  fetchRows('exercises', [['name'], ['id']]),
+  fetchRows('routines', [['created_at'], ['id']]),
+  fetchRows('routine_exercises', [['position'], ['routine_id'], ['exercise_id']]),
+  fetchRows('workouts', [['performed_at', { ascending: false }], ['id']]),
+  fetchRows('workout_sets', [['set_number'], ['id']]),
+  fetchRows('bodyweight_logs', [['measured_at'], ['id']]),
+  fetchRows('body_measurements', [['measured_at'], ['id']]),
   supabase.from('user_profile').select('*').maybeSingle(),
   supabase.from('user_goals').select('*').maybeSingle(),
   supabase.from('user_settings').select('settings').maybeSingle(),
-  supabase.from('exercise_anatomy').select('*'),
-  supabase.from('exercise_meta').select('*'),
+  fetchRows('exercise_anatomy', [['id']]),
+  fetchRows('exercise_meta', [['exercise_id']]),
   supabase.from('admin_users').select('*')
 ]);
 for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt, au]) if (r.error) throw r.error;
