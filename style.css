@@ -2468,3 +2468,39 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
   .gym-dock .dock-step{width:32px;height:32px}
   .dock-thumb{width:56px;height:56px}
 }
+
+/* =========================================
+   Panel de entreno: asa para cambiar el tamaño y marco con más contraste
+   ========================================= */
+.gym-dock{
+  --dock-frame: color-mix(in srgb, var(--text) 55%, transparent);
+  border:1.5px solid var(--dock-frame);
+}
+/* El asa ya no es un dibujo: es un control real */
+.gym-dock::before{display:none !important}
+.dock-grip{
+  display:flex;justify-content:center;align-items:center;
+  height:22px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.dock-grip i{
+  display:block;width:44px;height:5px;border-radius:5px;
+  background:color-mix(in srgb, var(--text) 45%, transparent);
+  transition:background .15s,width .15s;
+}
+.dock-grip:hover i,
+.dock-grip:focus-visible i,
+.gym-dock.resizing .dock-grip i{background:var(--accent);width:56px}
+.dock-grip:focus-visible{outline:none}
+.gym-dock .dock-main{padding-top:4px;zoom:var(--dock-zoom, 1)}
+.gym-dock .dock-rest-row{zoom:var(--dock-zoom, 1)}
+.gym-dock.resizing{transition:none}
+/* Botones ⋯ y minimizar más grandes, y reloj del entreno más visible */
+.gym-dock .dock-side .dock-icon{width:46px;height:46px;border-radius:12px;font-size:22px;color:var(--text)}
+.gym-dock .dock-side .dock-toggle{font-size:26px;line-height:1}
+.gym-dock .dock-clock,
+.gym-dock.minimized .dock-clock{font-size:17px;font-weight:800;padding:2px 10px;font-variant-numeric:tabular-nums}
+.gym-dock .dock-rest-time b{font-size:42px}
+@media (max-width:640px){
+  .gym-dock .dock-side .dock-icon{width:44px;height:44px}
+  .gym-dock .dock-clock{font-size:16px}
+}
