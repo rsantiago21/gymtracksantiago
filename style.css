@@ -2522,3 +2522,20 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
   vertical-align:middle
 }
 .dock-menu-sub{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px}
+
+/* Tamaño del panel: al agrandar crece sobre todo en altura (la letra poco) */
+.gym-dock .dock-val{min-height:calc(62px + var(--dock-grow, 0) * 70px)}
+.gym-dock .dock-done{min-height:calc(66px + var(--dock-grow, 0) * 50px)}
+.gym-dock .dock-thumb{width:calc(72px + var(--dock-grow, 0) * 40px);height:calc(72px + var(--dock-grow, 0) * 40px)}
+.gym-dock .dock-body{gap:calc(12px + var(--dock-grow, 0) * 20px)}
+.gym-dock .dock-title,
+.gym-dock .dock-sub-row,
+.gym-dock .dock-prev{min-width:0;max-width:100%}
+.gym-dock .dock-target{overflow-wrap:anywhere}
+@media (max-width:640px){
+  .gym-dock .dock-thumb{width:calc(64px + var(--dock-grow, 0) * 30px);height:calc(64px + var(--dock-grow, 0) * 30px)}
+}
+@media (max-width:360px){
+  .gym-dock .dock-thumb{width:56px;height:56px}
+}
+.gym-dock.minimized .dock-thumb{width:48px;height:48px}
