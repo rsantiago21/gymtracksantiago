@@ -197,9 +197,16 @@ function clampZoom(z) {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, n));
 }
 
+// Al agrandar, la letra crece poco (35% de lo que se arrastra) y lo demás
+// del tamaño se va en altura: casillas y botón más altos, sin que nada se salga.
+// Al achicar se reduce todo parejo, como antes.
+const TEXT_GROW = 0.35;
+
 function applyZoom(z) {
   const v = clampZoom(z ?? 1);
-  dock.style.setProperty('--dock-zoom', String(v));
+  const text = v > 1 ? 1 + (v - 1) * TEXT_GROW : v;
+  dock.style.setProperty('--dock-zoom', text.toFixed(3));
+  dock.style.setProperty('--dock-grow', Math.max(0, v - 1).toFixed(3));
   dock.querySelector('.dock-grip')?.setAttribute('aria-valuenow', String(Math.round(v * 100)));
   return v;
 }
