@@ -1,5 +1,7 @@
 -- =========================================================
--- Ordenar los nombres de músculo (exercise_anatomy.muscle_text).
+-- VERSIÓN 2 — Ordenar los nombres de músculo (exercise_anatomy.muscle_text).
+-- (Reemplaza a 2026-12-14-ordenar-nombres-musculos.sql, que fallaba con
+-- "duplicate key" en el ejercicio 100.)
 -- Revisado con el export completo del 14 dic 2026.
 --
 -- Cambia nombres vagos o repetidos por el nombre del músculo que de
@@ -96,7 +98,11 @@ create temp table grupos on commit drop as
 select m.exercise_id, m.nuevo,
        coalesce(
          (select e.id from exercise_anatomy e
-           where e.exercise_id = m.exercise_id and e.muscle_text = m.nuevo),
+           where e.exercise_id = m.exercise_id
+             and lower(trim(e.muscle_text)) = lower(m.nuevo)
+             and not exists (select 1 from mapa x where x.id = e.id)
+           order by (e.muscle_text = m.nuevo) desc, e.id
+           limit 1),
          min(m.id)) as keeper_id
   from mapa m
  group by m.exercise_id, m.nuevo;
