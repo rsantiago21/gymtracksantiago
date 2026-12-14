@@ -1654,8 +1654,8 @@ select{
   fill: var(--accent);
 }
 .sil-piece.is-heat {
-  /* Lo poco trabajado arranca en 30% para que se distinga del gris. */
-  fill: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.3 + var(--heat, 0) * 0.7) * 100%), var(--sil-idle));
+  /* Músculos principales en naranja fuerte; los que solo ayudan, en naranja claro. */
+  fill: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.25 + var(--heat, 0) * 0.75) * 100%), color-mix(in oklab, var(--heat-color, var(--accent)) 22%, #fff3e8));
 }
 
 .sil-view.hidden {
@@ -2591,7 +2591,7 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
   height: 10px;
   border-radius: 50%;
   flex: none;
-  background: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.3 + var(--heat, 0) * 0.7) * 100%), var(--sil-idle));
+  background: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.25 + var(--heat, 0) * 0.75) * 100%), color-mix(in oklab, var(--heat-color, var(--accent)) 22%, #fff3e8));
 }
 .sil-empty { text-align: center; font-size: 13px; }
 
