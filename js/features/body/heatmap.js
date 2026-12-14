@@ -31,18 +31,18 @@ function indexAnatomy(anatomy) {
   return out;
 }
 
-// Qué parte del pecho va arriba (porción clavicular) según el nombre del
-// músculo guardado ("Pectoral Superior", "Pectoral Inferior") o, si no lo
-// dice, según el ejercicio (inclinado trabaja más arriba, declinado y
-// fondos más abajo).
-function chestUpperShare(text, key) {
+// Cómo se reparte el pecho entre superior, medio e inferior: por el nombre
+// guardado ("Pectoral Superior" / "Pectoral Inferior") o, si no lo dice
+// ("Pectoral Mayor"), por el ejercicio: inclinado carga más arriba,
+// declinado y fondos más abajo, el resto sobre todo el medio.
+function chestParts(text, key) {
   const t = (text || '').toLowerCase();
-  if (/superior|clavicular|alto/.test(t)) return 1;
-  if (/inferior|bajo|abdominal/.test(t)) return 0;
+  if (/superior|clavicular|alto/.test(t)) return { chest_upper: 1 };
+  if (/inferior|bajo|abdominal/.test(t)) return { chest_lower: 1 };
   const k = (key || '').toLowerCase();
-  if (/incline/.test(k)) return 0.6;
-  if (/decline|dips/.test(k)) return 0.1;
-  return 0.35;
+  if (/incline/.test(k)) return { chest_upper: 0.5, chest_mid: 0.4, chest_lower: 0.1 };
+  if (/decline|dips/.test(k)) return { chest_upper: 0.05, chest_mid: 0.35, chest_lower: 0.6 };
+  return { chest_upper: 0.2, chest_mid: 0.6, chest_lower: 0.2 };
 }
 
 // Reparto de un ejercicio: { zona: fracción } que suma 1, o null.
@@ -58,9 +58,9 @@ export function exerciseShares(exId, ex, anatomyByEx) {
   };
   const add = (zone, v, text) => {
     if (zone === 'chest') {
-      const up = chestUpperShare(text, keyOf());
-      if (up > 0) raw.chest_upper = (raw.chest_upper || 0) + v * up;
-      if (up < 1) raw.chest_lower = (raw.chest_lower || 0) + v * (1 - up);
+      Object.entries(chestParts(text, keyOf())).forEach(([z, f]) => {
+        raw[z] = (raw[z] || 0) + v * f;
+      });
       return;
     }
     raw[zone] = (raw[zone] || 0) + v;
@@ -272,5 +272,7 @@ export function zoneSetsText(totals, zone, unit = 'series') {
     v = Object.entries(totals || {}).reduce((a, [z, x]) => a + (LIST_GROUP[z]?.[0] === key ? x : 0), 0);
   }
   if (!(v > 0)) return `${label}: sin series`;
-  return `${label}: ${fmtSets(v, unit)}`;
+  const total = Object.values(totals || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0);
+  const pct = total > 0 ? Math.round((v / total) * 100) : 0;
+  return `${label}: ${fmtSets(v, unit)} · ${pct}% del trabajo`;
 }
