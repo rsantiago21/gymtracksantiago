@@ -42,6 +42,27 @@ function clearAllStates(pieceMap) {
 }
 
 // ---------------------------------------------------------
+// Pinta el heatmap. Varias zonas pueden compartir piezas del dibujo
+// (p. ej. deltoides frontal y lateral usan el mismo hombro): cada pieza
+// toma el valor más alto de sus zonas, en vez del último que se pintó.
+// ---------------------------------------------------------
+function applyHeat(pieceMap, heat) {
+  const byPiece = {};
+  Object.entries(heat || {}).forEach(([zoneId, value]) => {
+    const intensity = Math.max(0, Math.min(1, +value || 0));
+    if (intensity <= 0) return;
+    (ZONE_TO_PIECES[zoneId] || []).forEach(pid => {
+      byPiece[pid] = Math.max(byPiece[pid] || 0, intensity);
+    });
+  });
+  Object.entries(byPiece).forEach(([pid, intensity]) => {
+    const el = pieceMap[pid];
+    if (!el) return;
+    el.classList.add('is-heat');
+    el.style.setProperty('--heat', String(intensity));
+  });
+}
+// ---------------------------------------------------------
 // RENDER PRINCIPAL
 // ---------------------------------------------------------
 export function renderSilhouette(container, options = {}) {
@@ -74,17 +95,7 @@ export function renderSilhouette(container, options = {}) {
 
   // Aplica estado según modo
   if (mode === 'heat') {
-    Object.entries(heat).forEach(([zoneId, value]) => {
-      const intensity = Math.max(0, Math.min(1, value));
-      if (intensity <= 0) return;
-      const pieces = ZONE_TO_PIECES[zoneId] || [];
-      pieces.forEach(pid => {
-        const el = pieceMap[pid];
-        if (!el) return;
-        el.classList.add('is-heat');
-        el.style.setProperty('--heat', String(intensity));
-      });
-    });
+    applyHeat(pieceMap, heat);
   } else if (mode === 'picker') {
     activeZones.forEach(z => setZoneClass(pieceMap, z, 'is-active', true));
   } else if (mode === 'measure') {
@@ -97,7 +108,7 @@ if (onZoneTap) {
     el.style.pointerEvents = 'auto';
     el.onclick = (ev) => {
       ev.stopPropagation();
-      onZoneTap(el.dataset.zone, pieceLabel(el.id));
+      onZoneTap(el.dataset.zone, PIECE_LABELS[el.id] || null);
     };
   });
 } else {
@@ -146,16 +157,7 @@ if (onZoneTap) {
           el.style.removeProperty('--heat');
         }
       });
-      Object.entries(newHeat).forEach(([zoneId, value]) => {
-        const intensity = Math.max(0, Math.min(1, value));
-        if (intensity <= 0) return;
-        (ZONE_TO_PIECES[zoneId] || []).forEach(pid => {
-          const el = pieceMap[pid];
-          if (!el) return;
-          el.classList.add('is-heat');
-          el.style.setProperty('--heat', String(intensity));
-        });
-      });
+      applyHeat(pieceMap, newHeat);
     },
     setActive(newActive) {
       Object.values(pieceMap).forEach(el => el.classList.remove('is-active'));
