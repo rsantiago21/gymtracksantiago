@@ -9,7 +9,7 @@ import { saveLocal } from '../../core/persistence.js';
 import { LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES } from '../body/muscle-map.js';
 import { openMusclePicker } from '../body/muscle-sheet.js';
 import {
-  saveDraft, clearDraft, getDraft, restoreDraft, initDraft, getStartedAt
+  saveDraft, clearDraft, getDraft, restoreDraft, initDraft, getStartedAt, getElapsedMs
 } from './draft.js';
 import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './exercise-guide.js';
 import { initGymDock } from './gym-dock.js';
@@ -213,7 +213,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
   const name = $('#workoutName').value || 'Entrenamiento';
   const startedAt = getStartedAt();
-  const durationMinutes = startedAt ? (Date.now() - startedAt) / 60000 : null;
+  const durationMinutes = startedAt ? getElapsedMs() / 60000 : null;   // sin las pausas
 
   // Asegura que el borrador esté al día por si el guardado falla.
   saveDraft();
@@ -272,6 +272,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     discardBtn.onclick = () => {
       const hasContent = $$('#exerciseLog .exercise-card').length > 0;
       if (!hasContent && !getDraft()) {
+        clearDraft();   // corta también un descanso que haya quedado
         showHome();
         return;
       }
