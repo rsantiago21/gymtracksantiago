@@ -34,11 +34,12 @@ export function bottomGapInfo() {
     // Solo instalada y con la app dibujando bajo la barra de estado (zona
     // segura de arriba > 0): entonces lo que falta de alto falta abajo.
     if (info.standalone && info.safe.top > 0 && info.gap > 4 && info.gap < 140) {
-      root.style.setProperty('--safe-bottom', Math.max(0, info.safe.bottom - info.gap) + 'px');
-      root.style.setProperty('--nav-gap', info.gap + 'px');
+      // iOS dibuja la app a pantalla completa pero reporta un alto menor
+      // (le resta la barra de estado), así que "bottom:0" queda ese tanto
+      // más arriba. Se bajan la barra y lo que va pegado a ella.
+      root.style.setProperty('--vp-shift', info.gap + 'px');
     } else {
-      root.style.removeProperty('--safe-bottom');
-      root.style.removeProperty('--nav-gap');
+      root.style.removeProperty('--vp-shift');
     }
   }
   const run = () => { if (document.body) update(); };
