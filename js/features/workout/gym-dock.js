@@ -123,11 +123,15 @@ function buildDock() {
       <div class="dock-head">
         <button type="button" class="dock-thumb" aria-label="Cómo se hace"></button>
         <button type="button" class="dock-title" aria-label="Mostrar u ocultar controles">
-          <b></b><small></small>
+          <b></b>
+          <span class="dock-sub-row"><small class="dock-sub"></small><span class="dock-clock" aria-label="Tiempo de entreno"></span></span>
+          <span class="dock-target hidden"></span>
+          <small class="dock-prev hidden"></small>
         </button>
-        <button type="button" class="dock-icon dock-more" aria-label="Más opciones" title="Calculadora, coach y pantalla">⋯</button>
-        <span class="dock-clock" aria-label="Tiempo de entreno"></span>
-        <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">▾</button>
+        <div class="dock-side">
+          <button type="button" class="dock-icon dock-more" aria-label="Más opciones" title="Calculadora, coach y pantalla">⋯</button>
+          <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">▾</button>
+        </div>
       </div>
 
       <div class="dock-body">
@@ -204,6 +208,28 @@ function prevOf(row) {
   try { return row.dataset.prev ? JSON.parse(row.dataset.prev) : null; } catch { return null; }
 }
 
+// Lo que toca en esta serie según el plan por ciclos de la rutina (si tiene).
+function targetOf(row) {
+  try { return row.dataset.target ? JSON.parse(row.dataset.target) : null; } catch { return null; }
+}
+
+function targetText(t) {
+  if (!t) return '';
+  const w = t.w ? `${String(kgToDisplay(t.w)).replace('.', ',')} ${unitLabel()}` : '';
+  const r = t.reps ? `${t.reps} reps` : '';
+  return [w, r].filter(Boolean).join(' × ');
+}
+
+// Valor de partida de un campo: lo que toca, o lo de la vez anterior.
+function baseValue(row, key) {
+  const t = targetOf(row);
+  if (t) {
+    if (key === 'w' && t.w) return kgToDisplay(t.w);
+    if (key === 'reps' && t.reps) return t.reps;
+  }
+  return prevValue(prevOf(row), key);
+}
+
 function prevValue(prev, key) {
   if (!prev) return null;
   if (key === 'w') return prev.w ? kgToDisplay(prev.w) : null;
@@ -263,7 +289,9 @@ function refresh() {
   const body = dock.querySelector('.dock-body');
   const empty = dock.querySelector('.dock-empty');
   const title = dock.querySelector('.dock-title b');
-  const sub = dock.querySelector('.dock-title small');
+  const sub = dock.querySelector('.dock-sub');
+  const tgEl = dock.querySelector('.dock-target');
+  const prevEl = dock.querySelector('.dock-prev');
   const thumb = dock.querySelector('.dock-thumb');
 
   setFocus(!!row && !minimized);
@@ -273,6 +301,8 @@ function refresh() {
     empty.classList.toggle('hidden', minimized);
     title.textContent = 'Entreno completo';
     sub.textContent = `${$$('#exerciseLog .set-row.done').length} series hechas`;
+    tgEl.classList.add('hidden');
+    prevEl.classList.add('hidden');
     thumb.innerHTML = '✓';
     return;
   }
@@ -289,7 +319,12 @@ function refresh() {
   const prev = prevOf(row);
 
   title.textContent = ex ? displayName(ex) : card.dataset.exercise;
-  sub.textContent = `Serie ${idx + 1} de ${rows.length}` + (prev ? ` · Anterior: ${prevText(prev, type)}` : '');
+  sub.textContent = `Serie ${idx + 1} de ${rows.length}`;
+  const tg = targetOf(row);
+  tgEl.textContent = tg ? 'Toca: ' + targetText(tg) : '';
+  tgEl.classList.toggle('hidden', !tg);
+  prevEl.textContent = prev ? 'Anterior: ' + prevText(prev, type) : '';
+  prevEl.classList.toggle('hidden', !prev);
   const g = guideFor(ex);
   thumb.innerHTML = g && g.img ? guideThumbHtml(g, 'sm') : '?';
 
@@ -319,7 +354,7 @@ function refresh() {
         b.onclick = () => {
           const r = targetRow(); if (!r) return;
           const rowInp = r.querySelector('.' + f.cls);
-          const current = parseNum(rowInp?.value) ?? prevValue(prevOf(r), f.prevKey) ?? 0;
+          const current = parseNum(rowInp?.value) ?? baseValue(r, f.prevKey) ?? 0;
           const next = Math.max(0, current + (+b.dataset.dir) * f.step);
           setRowValue(r, f.cls, fmtNum(next, f.dec));
           if (navigator.vibrate) navigator.vibrate(8);
@@ -330,7 +365,7 @@ function refresh() {
   fields.forEach(f => {
     const inp = wrap.querySelector(`[data-cls="${f.cls}"] input`);
     const rowInp = row.querySelector('.' + f.cls);
-    const pv = prevValue(prev, f.prevKey);
+    const pv = baseValue(row, f.prevKey);
     inp.placeholder = pv != null ? String(pv) : '0';
     if (document.activeElement !== inp) inp.value = rowInp ? rowInp.value : '';
   });

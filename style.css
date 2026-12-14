@@ -2389,3 +2389,82 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
   .dock-step{width:44px}
   .dock-val input{font-size:26px}
 }
+
+/* =========================================
+   Plan por ciclos (rutinas) + panel de entreno con el ejercicio grande
+   ========================================= */
+.rt-plan{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.plan-toggle{
+  display:flex;gap:10px;align-items:flex-start;cursor:pointer;
+  padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+}
+.plan-toggle input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);flex-shrink:0}
+.plan-toggle span{display:flex;flex-direction:column;gap:2px}
+.plan-toggle small{color:var(--muted);font-size:12px;line-height:1.35}
+.plan-box{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.plan-box.hidden{display:none}
+.plan-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.plan-row2 label{display:flex;flex-direction:column;gap:4px}
+.plan-phases-head,.plan-phase{display:grid;grid-template-columns:28px 1fr 1fr 1fr 36px;gap:6px;align-items:center}
+.plan-phases-head{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+.plan-phase .input{text-align:center;padding:8px 4px}
+.plan-phase-n{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--panel2);color:var(--muted);font-size:12px;font-weight:700}
+.plan-del{width:34px;height:34px;padding:0;display:grid;place-items:center}
+.plan-hint{line-height:1.35}
+.plan-refs-head{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.plan-refs{display:flex;flex-direction:column;gap:6px}
+.plan-ref{display:grid;grid-template-columns:1fr 96px;gap:8px;align-items:center;font-size:14px}
+.plan-ref span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-ref .input{text-align:center;padding:8px 4px}
+.plan-now{font-size:13px;color:var(--accent)}
+
+.ex-plan{font-size:12px;color:var(--accent);font-weight:600}
+.set-prev-plan{display:flex !important;flex-direction:column;line-height:1.15}
+.set-prev-plan .set-target{color:var(--text);font-size:14px;font-weight:800;white-space:nowrap}
+.set-prev-plan small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Cuadro del ejercicio actual: más grande, con el reloj del entreno siempre visible */
+.dock-head{
+  align-items:center;gap:12px;padding:10px;
+  background:var(--bg);border:1px solid var(--dock-edge, var(--line));border-radius:14px;
+}
+.dock-thumb{width:72px;height:72px;border-radius:12px;font-size:20px}
+.dock-title{gap:3px}
+.dock-title b{font-size:21px;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dock-sub-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dock-sub-row .dock-sub{font-size:14px;color:var(--muted)}
+.gym-dock .dock-clock,
+.gym-dock.minimized .dock-clock{
+  display:inline-block;font-size:13px;font-weight:700;color:var(--text);
+  padding:1px 8px;border-radius:20px;border:1px solid var(--dock-edge, var(--line));
+}
+.gym-dock .dock-clock:empty{display:none}
+.dock-target{font-size:16px;font-weight:800;color:var(--accent)}
+.dock-prev{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-side{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.gym-dock.minimized .dock-head{padding:6px}
+.gym-dock.minimized .dock-thumb{width:48px;height:48px}
+.gym-dock.minimized .dock-title b{font-size:17px}
+.gym-dock.minimized .dock-target,
+.gym-dock.minimized .dock-prev{display:none}
+.gym-dock.minimized .dock-side{flex-direction:row}
+
+/* Botones − / + más chicos, solo con línea */
+.dock-field{align-items:center;gap:6px}
+.gym-dock .dock-step{
+  width:40px;height:40px;min-height:0;border-radius:50%;padding:0;
+  background:transparent;border:1.5px solid var(--dock-edge, var(--line));
+  color:var(--text);font-size:22px;font-weight:400;line-height:1;
+  display:grid;place-items:center;
+}
+.gym-dock .dock-step:active{background:transparent;border-color:var(--accent);color:var(--accent)}
+.dock-val{min-height:62px}
+@media (max-width:640px){
+  .gym-dock .dock-step{width:36px;height:36px;min-height:0;font-size:20px}
+  .dock-thumb{width:64px;height:64px}
+  .dock-title b{font-size:19px}
+}
+@media (max-width:360px){
+  .gym-dock .dock-step{width:32px;height:32px}
+  .dock-thumb{width:56px;height:56px}
+}

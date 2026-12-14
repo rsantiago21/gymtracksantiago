@@ -13,6 +13,7 @@ import {
 } from './draft.js';
 import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './exercise-guide.js';
 import { initGymDock } from './gym-dock.js';
+import { activePlan, targetsFor } from '../routine-plan.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 
@@ -24,6 +25,17 @@ function findExercise(name) {
 }
 
 export { getDraft };
+
+// Añade los ejercicios de una rutina al log. Si la rutina tiene plan por
+// ciclos, cada serie lleva el peso y las reps que tocan hoy.
+export function addRoutineExercises(routine, { prefill = true } = {}) {
+  const plan = activePlan(routine);
+  (routine.ex || []).forEach(ex => {
+    const name = typeof ex === 'string' ? ex : ex.name;
+    const t = plan ? targetsFor(plan, name) : null;
+    addExerciseRow(name, t ? { prefill: false, targets: t.targets, planInfo: t.info } : { prefill });
+  });
+}
 
 // =========================================================
 // Modal reutilizable: elegir ejercicio
@@ -158,10 +170,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
             $('#exerciseLog').innerHTML = '';
             $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
           }
-          routine.ex.forEach(ex => {
-            const name = typeof ex === 'string' ? ex : ex.name;
-            addExerciseRow(name, { prefill });
-          });
+          addRoutineExercises(routine, { prefill });
           $('#modal').classList.add('hidden');
         };
       }
@@ -363,12 +372,7 @@ function renderHome() {
       showLog();
       $('#exerciseLog').innerHTML = '';
       $('#workoutName').value = todayRoutines.map(r => r.name).join(' + ') + ' — ' + fmtDate(new Date());
-      todayRoutines.forEach(r => {
-        r.ex.forEach(ex => {
-          const name = typeof ex === 'string' ? ex : ex.name;
-          addExerciseRow(name, { prefill: true });
-        });
-      });
+      todayRoutines.forEach(r => addRoutineExercises(r, { prefill: true }));
     };
   } else {
     focus.innerHTML = `
@@ -484,9 +488,13 @@ export function addExerciseRow(name = '', opts = {}) {
   box.dataset.exerciseId = exercise ? exercise.id : '';
   box.dataset.type = exercise ? exercise.type : 'weight';
 
-  const initialSets = usePrefill ? lastSets : [{}];
+  const targets = Array.isArray(opts.targets) && opts.targets.length ? opts.targets : null;
+  if (targets) box.dataset.targets = JSON.stringify(targets);
+  if (opts.planInfo) box.dataset.planInfo = opts.planInfo;
+
+  const initialSets = targets ? targets.map(() => ({})) : (usePrefill ? lastSets : [{}]);
   const setsHtml = initialSets.map((s, i) => 
-    setRowHtml(s, exercise?.type, lastSets ? lastSets[i] : null)
+    setRowHtml(s, exercise?.type, lastSets ? lastSets[i] : null, targets ? targets[i] : null)
   ).join('');
 
   box.innerHTML = `
@@ -515,10 +523,11 @@ export function addExerciseRow(name = '', opts = {}) {
         ${exercise?.muscle_group ? `<span class="tag">${esc(exercise.muscle_group)}</span>` : ''}
         ${exercise?.type ? `<span class="tag tag-alt">${typeLabel(exercise.type)}</span>` : ''}
       </div>
+      ${opts.planInfo ? `<div class="ex-plan">${esc(opts.planInfo)}</div>` : ''}
     </div>
     <div class="set-header">
       <span>SET</span>
-      <span>ANTERIOR</span>
+      <span>${targets ? 'TOCA' : 'ANTERIOR'}</span>
       <span class="unit-col">${unitLabel().toUpperCase()}</span>
       <span>REPS</span>
       <span></span>
@@ -533,7 +542,10 @@ export function addExerciseRow(name = '', opts = {}) {
     const last = ex ? SB.lastPerformanceFor(ex.name, state.db.workouts) : null;
     const idx = box.querySelectorAll('.set-row').length;
     const lastSetForRow = last && last[idx] ? last[idx] : null;
-    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}, ex?.type, lastSetForRow));
+    const tg = targetsOf(box);
+    // Una serie extra en un plan repite lo que toca en la última serie.
+    const tgRow = tg ? (tg[idx] || tg[tg.length - 1]) : null;
+    box.querySelector('.sets').insertAdjacentHTML('beforeend', setRowHtml({}, ex?.type, lastSetForRow, tgRow));
     bindSetEvents(box);
     renumberSets(box);
     updateWorkoutSummary();
@@ -559,6 +571,17 @@ export function addExerciseRow(name = '', opts = {}) {
         const newType = newEx.type || 'weight';
 
         const applyChange = () => {
+          // El plan era del ejercicio anterior: el nuevo se anota a mano.
+          if (box.dataset.targets) {
+            delete box.dataset.targets;
+            delete box.dataset.planInfo;
+            box.querySelector('.ex-plan')?.remove();
+            box.querySelector('.set-header span:nth-child(2)').textContent = 'ANTERIOR';
+            box.querySelectorAll('.set-row').forEach(r => {
+              delete r.dataset.target;
+              const lbl = r.querySelector('.set-target'); if (lbl) lbl.remove();
+            });
+          }
           box.dataset.exercise = newEx.name;
           box.dataset.exerciseId = newEx.id;
           box.dataset.type = newType;
@@ -626,7 +649,18 @@ function typeLabel(t) {
 // =========================================================
 // Fila de serie
 // =========================================================
-function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
+function targetsOf(box) {
+  try { return box?.dataset.targets ? JSON.parse(box.dataset.targets) : null; } catch { return null; }
+}
+
+function targetText(t, unit) {
+  if (!t) return '';
+  const w = t.w ? `${String(kgToDisplay(t.w)).replace('.', ',')} ${unit}` : '';
+  const r = t.reps ? `${t.reps}` : '';
+  return w && r ? `${w} × ${r}` : (w || (r ? `${r} reps` : ''));
+}
+
+function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = null) {
   const isCardio = exerciseType === 'cardio';
   const isTime   = exerciseType === 'time';
   const unit = unitLabel();
@@ -648,8 +682,14 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
     }
   }
 
-  const phWeight = prevSet && !isCardio && !isTime && prevSet.w ? kgToDisplay(prevSet.w) : unit;
-  const phReps = prevSet && !isCardio ? (prevSet.reps || 'reps') : 'reps';
+  const phWeight = target?.w ? kgToDisplay(target.w)
+    : (prevSet && !isCardio && !isTime && prevSet.w ? kgToDisplay(prevSet.w) : unit);
+  const phReps = target?.reps ? target.reps : (prevSet && !isCardio ? (prevSet.reps || 'reps') : 'reps');
+  const tgText = target && !isCardio && !isTime ? targetText(target, unit) : '';
+  const tgAttr = tgText ? ` data-target="${esc(JSON.stringify(target))}"` : '';
+  const prevCell = tgText
+    ? `<span class="set-prev set-prev-plan"><b class="set-target">${esc(tgText)}</b>${prevText ? `<small>ant. ${esc(prevText)}</small>` : ''}</span>`
+    : `<span class="set-prev">${prevText || '—'}</span>`;
   const phDur = prevSet && isTime ? (prevSet.duration_sec || 'seg') : 'seg';
   const phMin = prevSet && isCardio ? (prevSet.duration_sec ? Math.round(prevSet.duration_sec/60) : 'min') : 'min';
   const phKm = prevSet && isCardio && prevSet.distance_km ? prevSet.distance_km : 'km';
@@ -677,9 +717,9 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null) {
   }
 
   return `
-    <div class="set-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
+    <div class="set-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}"${tgAttr}>
       <span class="set-num"></span>
-      <span class="set-prev">${prevText || '—'}</span>
+      ${prevCell}
       <input class="input weight" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phWeight}" value="${weight}">
       <input class="input reps" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phReps}" value="${reps}">
       <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
@@ -721,6 +761,11 @@ function bindSetEvents(box) {
           if (!durInput.value && prevObj?.duration_sec) durInput.value = prevObj.duration_sec;
           if (!durInput.value && !prevObj) return;
         } else {
+          let tg = null;
+          try { tg = row.dataset.target ? JSON.parse(row.dataset.target) : null; } catch {}
+          // Lo que toca según el plan va primero; si no hay plan, lo de la vez anterior.
+          if (!weightInput.value && tg?.w) weightInput.value = kgToDisplay(tg.w);
+          if (!repsInput.value && tg?.reps) repsInput.value = tg.reps;
           if (!weightInput.value && prevObj?.w) weightInput.value = kgToDisplay(prevObj.w);
           if (!repsInput.value && prevObj?.reps) repsInput.value = prevObj.reps;
           if (type === 'reps' ? !repsInput.value : (!weightInput.value && !repsInput.value)) return;
@@ -752,7 +797,7 @@ function bindSetEvents(box) {
         const hasReps = !!row.querySelector('.reps')?.value;
         anyValue = hasWeight && hasReps;
       }
-      checkBtn.disabled = !anyValue && !hasPrev;
+      checkBtn.disabled = !anyValue && !hasPrev && !row.dataset.target;
     };
     updateBtnState();
     row.querySelectorAll('input').forEach(inp => {
