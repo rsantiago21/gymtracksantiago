@@ -1,62 +1,118 @@
 // =========================================================
 // js/features/body/heatmap.js
-// Heatmap muscular basado en anatomía teórica × volumen real.
+// Heatmap muscular: series hechas × reparto de músculos de cada ejercicio.
+//
+// Cómo se calcula:
+// - La unidad es la SERIE, no los kilos × reps. Los estudios de crecimiento
+//   muscular miden el volumen en series, y con kilos × reps las piernas
+//   (prensa, sentadilla) tapaban todo lo demás y los ejercicios con tu peso
+//   corporal (dominadas, fondos) casi no se veían.
+// - Cada serie se reparte entre músculos según los porcentajes del ejercicio
+//   (tabla exercise_anatomy). Si esos porcentajes no suman 100, se
+//   reescalan para que cada serie cuente una vez en total.
+// - Si el ejercicio no tiene porcentajes, se usa el reparto de referencia
+//   de su guía (reference-anatomy.js) y, si tampoco hay, su grupo muscular
+//   repartido en partes iguales.
 // =========================================================
 import { lastNDays, inRange } from '../../core/utils.js';
 import { LEGACY_GROUP_TO_ZONES } from './muscle-map.js';
+import { referenceFor } from './reference-anatomy.js';
+import { guideFor } from '../workout/exercise-guide.js';
 
-export function computeHeat(workouts, anatomy, exercises, { days = 7 } = {}) {
+// Índice exercise_id → [{ zone, pct }]
+function indexAnatomy(anatomy) {
+  const out = {};
+  (anatomy || []).forEach(row => {
+    if (!row || !row.zone_id) return;
+    const pct = +row.estimate_percent;
+    if (!(pct > 0)) return;
+    (out[row.exercise_id] ||= []).push({ zone: row.zone_id, pct });
+  });
+  return out;
+}
+
+// Reparto de un ejercicio: { zona: fracción } que suma 1, o null.
+export function exerciseShares(exId, ex, anatomyByEx) {
+  let raw = null;
+
+  const rows = anatomyByEx[exId];
+  if (rows?.length) {
+    raw = {};
+    rows.forEach(({ zone, pct }) => { raw[zone] = (raw[zone] || 0) + pct; });
+  }
+
+  if (!raw && ex) {
+    let g = null;
+    try { g = guideFor(ex); } catch { g = null; }
+    const ref = referenceFor(g?.key);
+    if (ref) raw = { ...ref };
+  }
+
+  if (!raw) {
+    const zones = LEGACY_GROUP_TO_ZONES[ex?.muscle_group] || [];
+    if (zones.length) {
+      raw = {};
+      zones.forEach(z => { raw[z] = 1; });
+    }
+  }
+
+  if (!raw) return null;
+  const total = Object.values(raw).reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return null;
+  const out = {};
+  Object.entries(raw).forEach(([z, v]) => { out[z] = v / total; });
+  return out;
+}
+
+// Series que cuentan de un bloque: las que tienen algo registrado.
+function countSets(block) {
+  const sets = block.sets || [];
+  const done = sets.filter(s =>
+    (s.reps || 0) > 0 || (s.w || 0) > 0 || (s.duration_sec || 0) > 0 || (s.distance_km || 0) > 0
+  ).length;
+  return done || sets.length;
+}
+
+// Series por zona (fraccionadas) en los últimos `days` días.
+export function setsByZone(workouts, anatomy, exercises, { days = 7 } = {}) {
   if (!workouts?.length) return {};
 
   const { desde, hasta } = lastNDays(days);
   const relevant = workouts.filter(w => inRange(w.date, desde, hasta));
   if (!relevant.length) return {};
 
-  const anatomyByEx = {};
-  (anatomy || []).forEach(row => {
-    if (!anatomyByEx[row.exercise_id]) anatomyByEx[row.exercise_id] = [];
-    anatomyByEx[row.exercise_id].push({
-      zone: row.zone_id,
-      pct: row.estimate_percent
-    });
-  });
-
+  const anatomyByEx = indexAnatomy(anatomy);
   const exById = {};
   (exercises || []).forEach(e => { exById[e.id] = e; });
 
+  const sharesCache = {};
   const totals = {};
 
   relevant.forEach(w => {
     (w.ex || []).forEach(block => {
       const exId = block.exercise_id;
-      if (!exId) return;
+      if (exId == null) return;
+      const sets = countSets(block);
+      if (!sets) return;
 
-      const setsArr = block.sets || [];
-      let volumen = 0;
-      setsArr.forEach(s => {
-        volumen += (s.w || 0) * (s.reps || 0);
-      });
-      if (volumen === 0) volumen = setsArr.length;
-
-      const rows = anatomyByEx[exId];
-      if (rows?.length) {
-        rows.forEach(({ zone, pct }) => {
-          if (!zone) return;
-          totals[zone] = (totals[zone] || 0) + volumen * (pct / 100);
-        });
-      } else {
-        const ex = exById[exId];
-        const zones = LEGACY_GROUP_TO_ZONES[ex?.muscle_group] || [];
-        if (zones.length) {
-          const share = volumen / zones.length;
-          zones.forEach(z => {
-            totals[z] = (totals[z] || 0) + share;
-          });
-        }
+      if (!(exId in sharesCache)) {
+        const ex = exById[exId] || (block.name ? { id: exId, name: block.name, muscle_group: block.muscle_group } : null);
+        sharesCache[exId] = exerciseShares(exId, ex, anatomyByEx);
       }
+      const shares = sharesCache[exId];
+      if (!shares) return;
+
+      Object.entries(shares).forEach(([zone, f]) => {
+        totals[zone] = (totals[zone] || 0) + sets * f;
+      });
     });
   });
+  return totals;
+}
 
+// { zona: 0..1 }, relativo a la zona más trabajada.
+export function computeHeat(workouts, anatomy, exercises, { days = 7 } = {}) {
+  const totals = setsByZone(workouts, anatomy, exercises, { days });
   const max = Math.max(0, ...Object.values(totals));
   if (max <= 0) return {};
 
@@ -73,12 +129,7 @@ export function zoneSummary(workouts, anatomy, exercises, { days = 30 } = {}) {
   const { desde, hasta } = lastNDays(days);
   const relevant = workouts.filter(w => inRange(w.date, desde, hasta));
 
-  const anatomyByEx = {};
-  (anatomy || []).forEach(row => {
-    if (!anatomyByEx[row.exercise_id]) anatomyByEx[row.exercise_id] = [];
-    anatomyByEx[row.exercise_id].push(row.zone_id);
-  });
-
+  const anatomyByEx = indexAnatomy(anatomy);
   const exById = {};
   (exercises || []).forEach(e => { exById[e.id] = e; });
 
@@ -86,15 +137,13 @@ export function zoneSummary(workouts, anatomy, exercises, { days = 30 } = {}) {
   relevant.forEach(w => {
     (w.ex || []).forEach(block => {
       const exId = block.exercise_id;
-      const ex = exById[exId];
-      let zones = anatomyByEx[exId];
-      if (!zones?.length) zones = LEGACY_GROUP_TO_ZONES[ex?.muscle_group] || [];
-      if (!zones?.length) return;
+      const shares = exerciseShares(exId, exById[exId], anatomyByEx);
+      if (!shares) return;
 
       const sets = block.sets?.length || 0;
       const volume = (block.sets || []).reduce((a, s) => a + (s.w || 0) * (s.reps || 0), 0);
 
-      zones.forEach(z => {
+      Object.keys(shares).forEach(z => {
         if (!out[z]) out[z] = { sets: 0, volume: 0 };
         out[z].sets += sets;
         out[z].volume += volume;
