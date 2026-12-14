@@ -224,10 +224,10 @@ function renderStatsCards() {
   $('#statSets').innerHTML = `${curStats.sets} ${arrow(curStats.sets, prevStats.sets)}`;
   $('#statPRs').innerHTML = `${curStats.prs} ${arrow(curStats.prs, prevStats.prs)}`;
 
-  $('#statWorkoutsLabel').textContent = `Workouts (${range}d)`;
-  $('#statVolumeLabel').textContent = `Volume (${range}d)`;
-  $('#statSetsLabel').textContent = `Sets (${range}d)`;
-  $('#statPRsLabel').textContent = `PRs (${range}d)`;
+  $('#statWorkoutsLabel').textContent = `Entrenos (${range} días)`;
+  $('#statVolumeLabel').textContent = `Volumen (${range} días)`;
+  $('#statSetsLabel').textContent = `Series (${range} días)`;
+  $('#statPRsLabel').textContent = `Récords (${range} días)`;
 }
 
 function computeStats(workouts) {

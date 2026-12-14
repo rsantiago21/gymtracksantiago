@@ -38,9 +38,9 @@ export function nav(page) {
     }
   }
   $('#title').textContent = {
-    dashboard:'Dashboard', workout:'Entrenamiento', progress:'Progreso',
+    dashboard:'Inicio', workout:'Entrenamiento', progress:'Progreso',
     routines:'Rutinas', exercises:'Ejercicios'
-  }[page] || 'Dashboard';
+  }[page] || 'Inicio';
 
   const quickStart = $('#quickStart');
   if (quickStart) quickStart.style.display = (page === 'dashboard') ? '' : 'none';
