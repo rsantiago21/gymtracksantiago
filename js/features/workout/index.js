@@ -2,7 +2,7 @@
 // js/features/workout/index.js
 // Log de entrenamiento (estilo Hevy) + pantalla home de Entrenar.
 // =========================================================
-import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, findExerciseByName } from '../../core/utils.js';
+import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, findExerciseByName, activeExercises } from '../../core/utils.js';
 import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
@@ -53,7 +53,7 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
         // Busca por el nombre del catálogo, el nombre corto y el de la guía,
         // sin importar tildes ni mayúsculas. Todas las palabras deben aparecer.
         const words = q.split(' ').filter(Boolean);
-        const matches = state.db.exercises
+        const matches = activeExercises()
           .filter(e => { const t = searchText(e); return words.every(w => t.includes(w)); })
           .slice(0, 12);
 

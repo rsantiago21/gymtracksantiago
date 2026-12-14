@@ -100,8 +100,11 @@ for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt, au]) if (r.error) throw r
   wks.data.forEach(s => {
     const w = wkById[s.workout_id];
     if (!w) return;
-    const exercise = exById[s.exercise_id];
-    if (!exercise) return;
+    // Series de un ejercicio que ya no existe (borrado antes de este arreglo):
+    // se muestran como "Ejercicio eliminado" en vez de desaparecer del historial.
+    const exercise = exById[s.exercise_id] || {
+      id: null, name: 'Ejercicio eliminado', muscle_group: '', radar_group: null, type: 'weight'
+    };
     let block = w.ex.find(b => b.exercise_id === exercise.id);
     if (!block) {
       block = {
@@ -230,6 +233,10 @@ export async function updateExercise(id, patch) {
 }
 export async function deleteExercise(id) {
   const { error } = await supabase.from('exercises').delete().eq('id', id);
+  if (error) throw error;
+}
+export async function removeExerciseFromRoutines(exerciseId) {
+  const { error } = await supabase.from('routine_exercises').delete().eq('exercise_id', exerciseId);
   if (error) throw error;
 }
 
