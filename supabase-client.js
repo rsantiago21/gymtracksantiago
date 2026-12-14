@@ -23,6 +23,19 @@ export async function getSession() {
   const { data } = await supabase.auth.getSession();
   return data.session;
 }
+// Usuario guardado en el teléfono por Supabase, sin pedir nada a la red.
+// Sirve para abrir la app sin señal aunque el token haya vencido: Supabase
+// lo renueva solo cuando vuelve la conexión. Si cerraste sesión, ya no está.
+export function getStoredUser() {
+  try {
+    const ref = new URL(SUPABASE_URL).hostname.split('.')[0];
+    const key = `sb-${ref}-auth-token`;
+    const raw = JSON.parse(localStorage.getItem(key) || 'null');
+    const user = raw?.user || raw?.currentSession?.user ||
+      JSON.parse(localStorage.getItem(key + '-user') || 'null')?.user || null;
+    return user?.id ? { id: user.id, email: user.email, user_metadata: user.user_metadata || {} } : null;
+  } catch { return null; }
+}
 export function onAuthChange(cb) {
   return supabase.auth.onAuthStateChange((_evt, session) => cb(session));
 }
@@ -385,8 +398,15 @@ export async function deleteRoutine(id) {
 // - Si algún ejercicio no existe, se avisa en vez de perder sus series en silencio.
 // - Las notas del ejercicio se guardan en la nota de su primera serie.
 // - Si fallan las series, se borra el entreno vacío para no dejar basura.
+//
+// opts.performedAt: hora fija del entreno. Si viene, antes de insertar se
+// busca un entreno tuyo con esa misma hora: si ya está (p. ej. se subió pero
+// se cortó la señal antes de la respuesta) no se vuelve a crear, así reintentar
+// nunca duplica. Si el entreno quedó sin series, se completan.
 export async function saveWorkout(name, exBlocks, allExercises, opts = {}) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) throw new Error('Sin sesión: vuelve a entrar para subir el entreno.');
 
   const byId = new Map(allExercises.map(e => [String(e.id), e]));
   const byName = (n) => {
@@ -405,23 +425,41 @@ export async function saveWorkout(name, exBlocks, allExercises, opts = {}) {
       '. Puede que se hayan renombrado o borrado. Cámbialos en el entreno y vuelve a guardar.');
   }
 
+  const performedAt = opts.performedAt || new Date().toISOString();
   const base = {
     user_id: user.id,
     name,
     workout_type: 'strength',
-    performed_at: new Date().toISOString()
+    performed_at: performedAt
   };
   const duration = Number.isFinite(opts.durationMinutes) && opts.durationMinutes > 0 && opts.durationMinutes < 600
     ? Math.round(opts.durationMinutes) : null;
 
-  let { data: workout, error: e1 } = await supabase.from('workouts')
-    .insert(duration ? { ...base, duration_minutes: duration } : base)
-    .select().single();
-  // Si la columna duration_minutes no existe en la base, guardar sin ella.
-  if (e1 && duration && /duration_minutes/.test(e1.message || '')) {
-    ({ data: workout, error: e1 } = await supabase.from('workouts').insert(base).select().single());
+  let workout = null;
+  if (opts.performedAt) {
+    const { data: found, error: eF } = await supabase.from('workouts')
+      .select('*').eq('user_id', user.id).eq('performed_at', performedAt).limit(1);
+    if (eF) throw eF;
+    workout = found?.[0] || null;
+    if (workout) {
+      const { count, error: eC } = await supabase.from('workout_sets')
+        .select('id', { count: 'exact', head: true }).eq('workout_id', workout.id);
+      if (eC) throw eC;
+      if (count > 0) return workout;   // ya estaba completo
+    }
   }
-  if (e1) throw e1;
+
+  if (!workout) {
+    let e1;
+    ({ data: workout, error: e1 } = await supabase.from('workouts')
+      .insert(duration ? { ...base, duration_minutes: duration } : base)
+      .select().single());
+    // Si la columna duration_minutes no existe en la base, guardar sin ella.
+    if (e1 && duration && /duration_minutes/.test(e1.message || '')) {
+      ({ data: workout, error: e1 } = await supabase.from('workouts').insert(base).select().single());
+    }
+    if (e1) throw e1;
+  }
 
   const rows = [];
   resolved.forEach(({ block, ex }) => {
@@ -443,7 +481,11 @@ export async function saveWorkout(name, exBlocks, allExercises, opts = {}) {
   if (rows.length) {
     const { error: e2 } = await supabase.from('workout_sets').insert(rows);
     if (e2) {
-      await supabase.from('workouts').delete().eq('id', workout.id);
+      // Si fue por falta de señal, el entreno se queda: el reintento
+      // (misma hora) lo encuentra y le agrega las series.
+      if (!opts.performedAt || !/fetch|network|load failed|timeout/i.test(e2.message || '')) {
+        await supabase.from('workouts').delete().eq('id', workout.id);
+      }
       throw e2;
     }
   }

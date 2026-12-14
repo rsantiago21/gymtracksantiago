@@ -1,0 +1,165 @@
+// =========================================================
+// js/features/workout/rest-alarm.js
+// Aviso de fin de descanso que suena con la pantalla bloqueada.
+//
+// Con la pantalla bloqueada el teléfono congela la página y los
+// temporizadores no corren, así que el pitido no se puede "programar".
+// Lo que sí sigue andando es el audio: al empezar el descanso se arma una
+// pista de audio con silencio exactamente igual al descanso y los pitidos
+// al final, y se pone a sonar. El propio reproductor del teléfono marca el
+// tiempo, sin depender de que la página esté despierta.
+//  - Android (Chrome) e iPhone (iOS 15.4 o más nuevo) siguen el audio con
+//    la pantalla bloqueada. En la pantalla bloqueada se ve "Descanso" con
+//    su barra de progreso.
+//  - Contra: como cualquier audio, pausa la música de otra app (Spotify,
+//    etc.). Por eso se puede apagar en ⋯ › "Avisar con pantalla bloqueada".
+//  - Si hay permiso, además se muestra una notificación al terminar
+//    (Android siempre; iPhone solo con la app instalada).
+// =========================================================
+import { state } from '../../core/state.js';
+
+const RATE = 11025;           // muestras por segundo (suficiente para un pitido)
+const MAX_SECONDS = 15 * 60;  // tope de la pista
+const NOTIF_ASKED_KEY = 'gymtrack_notif_asked';
+
+let audio = null;
+let audioUrl = null;
+let plannedEndAt = 0;
+
+export function lockAlarmEnabled() {
+  return state.settings.lockAlarm !== false;   // encendido por defecto
+}
+
+// ¿La pista está sonando y va a pitar al final de este descanso?
+export function alarmCoversEnd(endAt) {
+  return !!audio && !audio.paused && Math.abs(plannedEndAt - endAt) < 1500;
+}
+
+// Llamar SIEMPRE desde un toque (✓ serie, +15, −15, elegir tiempo):
+// los teléfonos solo dejan empezar audio después de un toque.
+export function startRestAlarm({ endAt, label = '' }) {
+  if (!lockAlarmEnabled()) { stopRestAlarm(); return; }
+  const seconds = (endAt - Date.now()) / 1000;
+  if (!(seconds > 1)) { stopRestAlarm(); return; }
+  try {
+    const { blob, tail } = buildTrack(Math.min(seconds, MAX_SECONDS));
+    if (!audio) {
+      audio = new Audio();
+      audio.preload = 'auto';
+      audio.setAttribute('playsinline', '');
+      audio.addEventListener('ended', clearMediaSession);
+    }
+    const oldUrl = audioUrl;
+    audioUrl = URL.createObjectURL(blob);
+    audio.src = audioUrl;
+    plannedEndAt = endAt;
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { plannedEndAt = 0; });
+    if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 1000);
+    setMediaSession(label, seconds + tail);
+  } catch (e) {
+    console.warn('No se pudo preparar el aviso de descanso', e);
+  }
+  askNotificationsOnce();
+}
+
+export function stopRestAlarm() {
+  plannedEndAt = 0;
+  if (audio) {
+    try { audio.pause(); } catch {}
+    audio.removeAttribute('src');
+    try { audio.load(); } catch {}
+  }
+  if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
+  clearMediaSession();
+}
+
+// Notificación de "descanso terminado" (se ve en la pantalla bloqueada).
+export async function notifyRestDone(label = '') {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const body = label ? `Siguiente serie: ${label}` : 'Siguiente serie';
+    const opts = {
+      body, tag: 'gymtrack-rest', renotify: true, silent: false,
+      icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png',
+      vibrate: [250, 120, 250, 120, 450]
+    };
+    if (reg) await reg.showNotification('Descanso terminado', opts);
+    else new Notification('Descanso terminado', opts);
+  } catch {}
+}
+
+// Pedir permiso de notificaciones una sola vez, en un toque.
+export function askNotificationsOnce(force = false) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'default') return;
+    if (!force && localStorage.getItem(NOTIF_ASKED_KEY)) return;
+    localStorage.setItem(NOTIF_ASKED_KEY, '1');
+    Notification.requestPermission().catch(() => {});
+  } catch {}
+}
+
+// ---------------------------------------------------------
+// Pista WAV: silencio + dos tandas de tres pitidos
+// ---------------------------------------------------------
+function buildTrack(seconds) {
+  const beeps = [];
+  [0, 1.1].forEach(round => {
+    [0, 0.3, 0.6].forEach((d, i) => beeps.push({ at: round + d, f: i === 2 ? 1320 : 880, len: 0.2 }));
+  });
+  const tail = 2.0;
+  const n = Math.round((seconds + tail) * RATE);
+  const header = 44;
+  const buf = new Uint8Array(header + n);
+  writeHeader(new DataView(buf.buffer), n);
+  buf.fill(128, header);      // 128 = silencio en audio de 8 bits
+  const start = seconds * RATE;
+  for (const b of beeps) {
+    const s0 = Math.round(start + b.at * RATE);
+    const len = Math.round(b.len * RATE);
+    for (let i = 0; i < len && s0 + i < n; i++) {
+      const t = i / RATE;
+      const env = Math.min(1, t / 0.01, (b.len - t) / 0.03);   // sin "clics"
+      const v = Math.sin(2 * Math.PI * b.f * t) * 110 * Math.max(0, env);
+      buf[header + s0 + i] = Math.max(0, Math.min(255, Math.round(128 + v)));
+    }
+  }
+  return { blob: new Blob([buf], { type: 'audio/wav' }), tail };
+}
+
+function writeHeader(v, n) {
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);   // PCM
+  v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, 'data'); v.setUint32(40, n, true);
+}
+
+// ---------------------------------------------------------
+// Pantalla bloqueada: "Descanso" con barra de progreso
+// ---------------------------------------------------------
+function setMediaSession(label, duration) {
+  const ms = navigator.mediaSession;
+  if (!ms || typeof MediaMetadata === 'undefined') return;
+  try {
+    ms.metadata = new MediaMetadata({
+      title: 'Descanso',
+      artist: label ? `Luego: ${label}` : 'GymTrack',
+      album: 'GymTrack',
+      artwork: [
+        { src: 'assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'assets/icons/icon-512.png', sizes: '512x512', type: 'image/png' }
+      ]
+    });
+    ms.playbackState = 'playing';
+    ms.setPositionState?.({ duration, position: 0, playbackRate: 1 });
+  } catch {}
+}
+
+function clearMediaSession() {
+  const ms = navigator.mediaSession;
+  if (!ms) return;
+  try { ms.metadata = null; ms.playbackState = 'none'; } catch {}
+}

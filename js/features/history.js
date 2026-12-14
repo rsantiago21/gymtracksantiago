@@ -115,7 +115,7 @@ function renderHistoryList(workouts) {
       <div class="history-item" data-id="${w.id}">
         <button class="history-head" type="button">
           <div class="hh-left">
-            <div class="hh-title">${esc(w.name)}</div>
+            <div class="hh-title">${esc(w.name)}${w.pending ? ' <span class="pending-tag">por subir</span>' : ''}</div>
             <div class="statline">
               ${fmtDateTime(w.date)} · ${w.ex.length} ej · ${totalSets} series
               ${totalVol ? ` · ${Math.round(kgToDisplay(totalVol)).toLocaleString()} ${unit}` : ''}
@@ -231,8 +231,12 @@ function bindHistoryList(container) {
   });
   container.querySelectorAll('[data-del-workout]').forEach(b => {
     b.onclick = async () => {
-      if (!confirm('¿Eliminar este entrenamiento?')) return;
       const id = b.dataset.delWorkout;
+      if (String(id).startsWith('pending-')) {
+        alert('Este entreno todavía no se ha subido. Se sube solo cuando haya señal; después lo puedes borrar.');
+        return;
+      }
+      if (!confirm('¿Eliminar este entrenamiento?')) return;
       try {
         if (USE_SUPABASE) await SB.deleteWorkout(id);
         else {

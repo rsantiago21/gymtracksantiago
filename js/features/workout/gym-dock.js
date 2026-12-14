@@ -5,7 +5,8 @@
 //    botones grandes − / + para peso y reps, y "✓ Serie hecha".
 //  - Temporizador de descanso que arranca solo al marcar una serie.
 //    Usa la hora de fin (no un contador), así sigue bien aunque bloquees
-//    la pantalla o cambies de app. Suena y vibra al terminar.
+//    la pantalla o cambies de app. Suena y vibra al terminar; con la
+//    pantalla bloqueada suena gracias a rest-alarm.js.
 //  - Reloj del entreno y opción de mantener la pantalla encendida.
 // La tabla de series sigue siendo la fuente de verdad: el panel solo
 // escribe en sus campos, así el borrador y el resumen siguen funcionando.
@@ -16,6 +17,10 @@ import { modal, closeModal } from '../../core/ui.js';
 import { saveSettings, saveLocalSettings } from '../../core/theme.js';
 import { displayName, guideFor, guideThumbHtml } from './exercise-guide.js';
 import { getStartedAt, startSession } from './draft.js';
+import {
+  startRestAlarm, stopRestAlarm, alarmCoversEnd, notifyRestDone,
+  lockAlarmEnabled, askNotificationsOnce
+} from './rest-alarm.js';
 
 const REST_KEY = 'gymtrack_rest_v1';
 const REST_PRESETS = [30, 45, 60, 90, 120, 150, 180, 240];
@@ -462,6 +467,7 @@ function setFocus(on) {
 // Menú "⋯" del panel: calculadora, coach y pantalla encendida.
 function openDockMenu() {
   const awake = !!state.settings.keepAwake;
+  const lockAlarm = lockAlarmEnabled();
   modal('Opciones', `
     <div class="dock-menu">
       <button type="button" class="secondary dock-menu-item" data-act="calc">
@@ -475,10 +481,25 @@ function openDockMenu() {
         <span>Mantener pantalla encendida</span>
         <span class="dock-menu-state">${awake ? 'Sí' : 'No'}</span>
       </button>
+      <button type="button" class="secondary dock-menu-item ${lockAlarm ? 'on' : ''}" data-act="lockAlarm" aria-pressed="${lockAlarm}">
+        <span class="dock-menu-ico" aria-hidden="true">🔔</span>
+        <span>Avisar con pantalla bloqueada<small class="dock-menu-sub">Pausa la música de otras apps durante el descanso</small></span>
+        <span class="dock-menu-state">${lockAlarm ? 'Sí' : 'No'}</span>
+      </button>
     </div>`, () => {
     $$('#modalBody .dock-menu-item').forEach(b => {
       b.onclick = () => {
         const act = b.dataset.act;
+        if (act === 'lockAlarm') {
+          state.settings.lockAlarm = !lockAlarmEnabled();
+          saveLocalSettings(); saveSettings();
+          if (state.settings.lockAlarm) {
+            askNotificationsOnce(true);
+            if (rest && rest.endAt > Date.now()) startRestAlarm(rest);
+          } else stopRestAlarm();
+          closeModal();
+          return;
+        }
         if (act === 'awake') {
           state.settings.keepAwake = !state.settings.keepAwake;
           saveLocalSettings(); saveSettings();
@@ -526,6 +547,7 @@ function startRest(card) {
   rest = { endAt: Date.now() + total * 1000, total, exId: ex?.id ?? null, label: ex ? displayName(ex) : '' };
   persistRest();
   dock.classList.remove('rest-done');
+  startRestAlarm(rest);     // suena aunque se bloquee la pantalla
   tick();
 }
 
@@ -533,11 +555,14 @@ function adjustRest(delta) {
   if (!rest) return;
   rest.endAt = Math.max(Date.now(), rest.endAt + delta * 1000);
   rest.total = Math.max(5, rest.total + delta);
+  rest.notified = false;
   persistRest();
+  startRestAlarm(rest);
   tick();
 }
 
 function stopRest() {
+  stopRestAlarm();
   rest = null;
   localStorage.removeItem(REST_KEY);
   dock.classList.remove('rest-done');
@@ -579,7 +604,9 @@ function tick() {
   if (!rest.notified) {
     rest.notified = true;
     persistRest();
-    if (!document.hidden) alertDone();
+    const late = Date.now() - rest.endAt > 3000;   // p. ej. al desbloquear mucho después
+    if (document.hidden) notifyRestDone(rest.label);
+    else if (!late) alertDone(alarmCoversEnd(rest.endAt));
   }
   dock.classList.remove('rest-soon');
   dock.classList.add('rest-done');
@@ -619,6 +646,7 @@ function openRestPicker() {
           rest.endAt = Date.now() + Math.max(0, secs - elapsed) * 1000;
           rest.notified = false;
           persistRest();
+          startRestAlarm(rest);
         }
         if ($('#restRemember').checked && rest?.exId != null) {
           state.settings.restByExercise = { ...(state.settings.restByExercise || {}), [rest.exId]: secs };
@@ -640,9 +668,10 @@ function unlockAudio() {
   } catch {}
 }
 
-function alertDone() {
+// soundCovered: la pista del aviso ya está pitando; solo vibrar.
+function alertDone(soundCovered = false) {
   if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 450]);
-  if (!audioCtx) return;
+  if (soundCovered || !audioCtx) return;
   try {
     const t0 = audioCtx.currentTime;
     [0, 0.25, 0.5].forEach((d, i) => {

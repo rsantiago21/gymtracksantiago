@@ -16,6 +16,7 @@ import { initGymDock } from './gym-dock.js';
 import { activePlan, targetsFor } from '../routine-plan.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
+import { makeWorkoutEntry, submitWorkout } from '../../core/offline.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;
@@ -223,9 +224,13 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
   const start = Date.now();
 
+  let queued = false;
   try {
     if (USE_SUPABASE) {
-      await SB.saveWorkout(name, blocks, state.db.exercises, { durationMinutes });
+      // Queda guardado en el teléfono antes de subirlo: sin señal no se pierde
+      // y se sube solo al volver la conexión (sin duplicarse).
+      const res = await submitWorkout(makeWorkoutEntry({ name, blocks, durationMinutes }));
+      queued = !!res.queued;
     } else {
       state.db.workouts.unshift({
         id: Date.now(), name, date: new Date().toISOString(),
@@ -245,8 +250,11 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     finalizeBtn.disabled = false;
     finalizeBtn.innerHTML = originalHTML;
 
-    if (_onSaved) await _onSaved();
+    if (_onSaved) { try { await _onSaved(); } catch (err) { console.warn(err); } }
     showHome();
+    if (queued) {
+      alert('Sin señal: tu entreno quedó guardado en el teléfono y se sube solo cuando vuelva la conexión.');
+    }
   } catch (e) {
     const offline = !navigator.onLine || /fetch|network|Failed/i.test(e.message || '');
     alert(offline
