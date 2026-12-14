@@ -14,13 +14,22 @@
 -- silueta y las series por músculo quedan igual. Se puede correr más de
 -- una vez sin problema.
 --
+-- Si un ejercicio ya tiene una fila con el nombre nuevo (por ejemplo, el
+-- ejercicio 100 tiene "Antebrazos" y también "Flexores del Antebrazo"),
+-- las dos se juntan en una sola: se suman sus porcentajes, queda el rol
+-- más importante y se borra la fila sobrante. Así el total del ejercicio
+-- no cambia.
+--
+-- Todo va en una transacción: si algo falla, no se aplica nada.
+--
 -- "Pectoral Superior" y "Pectoral Inferior" se dejan como están: la app
 -- usa esas palabras para pintar la parte de arriba o de abajo del pecho.
 -- =========================================================
 
 begin;
 
-with cambios(zona, viejo, nuevo) as (values
+create temp table cambios(zona text, viejo text, nuevo text) on commit drop;
+insert into cambios(zona, viejo, nuevo) values
   ('abs',               'Core',                                'Recto Abdominal'),
   ('abs',               'Core (Estabilización)',               'Transverso Abdominal'),
   ('abs',               'Core y Estabilizadores',              'Transverso Abdominal'),
@@ -70,15 +79,72 @@ with cambios(zona, viejo, nuevo) as (values
   ('traps',             'Hombros/Trapecios',                   'Trapecio'),
   ('traps',             'Trapecio/Core',                       'Trapecio'),
   ('traps',             'Trapecio Inferior/Medio',             'Trapecio Medio/Inferior'),
-  ('traps',             'Trapecio Medio e Inferior',           'Trapecio Medio/Inferior')
+  ('traps',             'Trapecio Medio e Inferior',           'Trapecio Medio/Inferior');
+
+-- Filas que cambian de nombre (las que ya tienen el nombre exacto se dejan).
+create temp table mapa on commit drop as
+select a.id, a.exercise_id, c.nuevo
+  from exercise_anatomy a
+  join cambios c
+    on a.zone_id = c.zona
+   and lower(trim(a.muscle_text)) = lower(c.viejo)
+ where a.muscle_text <> c.nuevo;
+
+-- Una fila final por ejercicio y nombre nuevo: la que ya tenía ese nombre
+-- o, si no hay, la primera de las que se renombran.
+create temp table grupos on commit drop as
+select m.exercise_id, m.nuevo,
+       coalesce(
+         (select e.id from exercise_anatomy e
+           where e.exercise_id = m.exercise_id and e.muscle_text = m.nuevo),
+         min(m.id)) as keeper_id
+  from mapa m
+ group by m.exercise_id, m.nuevo;
+
+-- Suma de porcentajes y rol más importante de todo lo que se junta.
+with todos as (
+  select g.keeper_id, a.estimate_percent, a.role
+    from grupos g
+    join mapa m on m.exercise_id = g.exercise_id and m.nuevo = g.nuevo
+    join exercise_anatomy a on a.id = m.id
+  union all
+  select g.keeper_id, a.estimate_percent, a.role
+    from grupos g
+    join exercise_anatomy a on a.id = g.keeper_id
+   where not exists (select 1 from mapa m where m.id = g.keeper_id)
+), suma as (
+  select keeper_id,
+         sum(estimate_percent) as pct,
+         (array_agg(role order by case role::text
+            when 'primary' then 1 when 'secondary' then 2
+            when 'assistant' then 3 when 'stabilizer' then 4 else 5 end))[1] as rol
+    from todos
+   group by keeper_id
 )
 update exercise_anatomy a
-   set muscle_text = c.nuevo
-  from cambios c
- where a.zone_id = c.zona
-   and lower(trim(a.muscle_text)) = lower(c.viejo);
+   set estimate_percent = s.pct,
+       role = s.rol
+  from suma s
+ where a.id = s.keeper_id;
 
--- Revisión final: tiene que mostrar 0 filas. Si aparece alguna, quedó un
+-- Borra las filas que se juntaron en otra.
+delete from exercise_anatomy a
+ using mapa m, grupos g
+ where a.id = m.id
+   and m.exercise_id = g.exercise_id
+   and m.nuevo = g.nuevo
+   and a.id <> g.keeper_id;
+
+-- Pone el nombre nuevo a la fila que queda.
+update exercise_anatomy a
+   set muscle_text = g.nuevo
+  from grupos g
+ where a.id = g.keeper_id
+   and a.muscle_text <> g.nuevo;
+
+commit;
+
+-- Revisión final: debe decir "Success. No rows returned" (0 filas). Si aparece alguna, quedó un
 -- nombre vago sin cambiar (no pasa nada grave, solo avisame).
 select zone_id, muscle_text, count(*) as filas
   from exercise_anatomy
@@ -87,5 +153,3 @@ select zone_id, muscle_text, count(*) as filas
          'Trapecio/Core', 'Deltoides (Completo)', 'Hombros/Trapecios')
     or muscle_text like '%Branquial%'
  group by zone_id, muscle_text;
-
-commit;
