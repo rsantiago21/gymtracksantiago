@@ -33,6 +33,12 @@ export function applyAccent(hex) {
   const luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
   const contrast = luminance > 0.5 ? '#101500' : '#ffffff';
   document.documentElement.style.setProperty('--accent-contrast', contrast);
+  // Color de la silueta: con un acento blanco, gris o negro la mezcla con el
+  // gris de la silueta casi no se nota y todo parece gris. En ese caso se usa
+  // un naranja fijo.
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const sat = max ? (max - min) / max : 0;
+  document.documentElement.style.setProperty('--heat-color', sat < 0.25 ? '#ff7a1a' : hex);
 }
 export function applyAllSettings() {
   applyTheme(state.settings.theme);

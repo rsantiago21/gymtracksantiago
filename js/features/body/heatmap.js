@@ -194,14 +194,30 @@ function fmtSets(v, unit = 'series') {
   return `${String(r).replace('.', ',')} ${u}`;
 }
 
+// En la lista, las cabezas del bíceps y del tríceps van juntas: los datos
+// casi nunca las separan bien y "Tríceps" se entiende mejor.
+const LIST_GROUP = {
+  biceps_long: ['biceps', 'Bíceps'], biceps_short: ['biceps', 'Bíceps'],
+  triceps_long: ['triceps', 'Tríceps'], triceps_lateral: ['triceps', 'Tríceps']
+};
+
 export function topMuscles(totals, { limit = 6, minShare = 0.2 } = {}) {
-  const max = Math.max(0, ...Object.values(totals || {}));
+  const grouped = {};
+  const labels = {};
+  const firstZone = {};
+  Object.entries(totals || {}).forEach(([zone, v]) => {
+    const [key, label] = LIST_GROUP[zone] || [zone, zoneLabel(zone)];
+    grouped[key] = (grouped[key] || 0) + v;
+    labels[key] = label;
+    firstZone[key] ||= zone;
+  });
+  const max = Math.max(0, ...Object.values(grouped));
   if (max <= 0) return [];
-  return Object.entries(totals)
+  return Object.entries(grouped)
     .filter(([, v]) => v / max >= minShare)
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
-    .map(([zone, v]) => ({ zone, label: zoneLabel(zone), sets: v, heat: v / max }));
+    .map(([key, v]) => ({ zone: firstZone[key], label: labels[key], sets: v, heat: v / max }));
 }
 
 export function heatSummaryHtml(totals, { unit = 'series', emptyText = '' } = {}) {
@@ -216,7 +232,13 @@ export function heatSummaryHtml(totals, { unit = 'series', emptyText = '' } = {}
 }
 
 export function zoneSetsText(totals, zone, unit = 'series') {
-  const v = totals?.[zone] || 0;
-  if (!(v > 0)) return `${zoneLabel(zone)}: sin series`;
-  return `${zoneLabel(zone)}: ${fmtSets(v, unit)}`;
+  let v = totals?.[zone] || 0;
+  let label = zoneLabel(zone);
+  if (LIST_GROUP[zone]) {
+    const [key, l] = LIST_GROUP[zone];
+    label = l;
+    v = Object.entries(totals || {}).reduce((a, [z, x]) => a + (LIST_GROUP[z]?.[0] === key ? x : 0), 0);
+  }
+  if (!(v > 0)) return `${label}: sin series`;
+  return `${label}: ${fmtSets(v, unit)}`;
 }
