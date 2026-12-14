@@ -517,8 +517,13 @@ select{
    borde del teléfono (ver fixBottomGap en app.js). */
 .bottom-nav::after{
   content:"";position:absolute;left:0;right:0;top:100%;
-  height:60px;
+  height:calc(var(--nav-gap, 0px) + 60px);
   background:var(--bg);pointer-events:none;
+}
+/* iOS instalada con barra de estado translúcida a veces deja la ventana
+   más corta por el alto de esa barra; alargar el documento lo corrige. */
+@media (display-mode: standalone){
+  html{min-height:calc(100% + env(safe-area-inset-top, 0px));}
 }
 .bottom-nav button{
   border:0;background:none;color:var(--muted);
