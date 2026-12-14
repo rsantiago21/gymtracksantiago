@@ -26,33 +26,65 @@ function indexAnatomy(anatomy) {
     if (!row || !row.zone_id) return;
     const pct = +row.estimate_percent;
     if (!(pct > 0)) return;
-    (out[row.exercise_id] ||= []).push({ zone: row.zone_id, pct });
+    (out[row.exercise_id] ||= []).push({ zone: row.zone_id, pct, text: row.muscle_text || '' });
   });
   return out;
+}
+
+// Qué parte del pecho va arriba (porción clavicular) según el nombre del
+// músculo guardado ("Pectoral Superior", "Pectoral Inferior") o, si no lo
+// dice, según el ejercicio (inclinado trabaja más arriba, declinado y
+// fondos más abajo).
+function chestUpperShare(text, key) {
+  const t = (text || '').toLowerCase();
+  if (/superior|clavicular|alto/.test(t)) return 1;
+  if (/inferior|bajo|abdominal/.test(t)) return 0;
+  const k = (key || '').toLowerCase();
+  if (/incline/.test(k)) return 0.6;
+  if (/decline|dips/.test(k)) return 0.1;
+  return 0.35;
 }
 
 // Reparto de un ejercicio: { zona: fracción } que suma 1, o null.
 export function exerciseShares(exId, ex, anatomyByEx) {
   let raw = null;
 
+  let guideKey;
+  const keyOf = () => {
+    if (guideKey === undefined) {
+      try { guideKey = (ex && guideFor(ex)?.key) || null; } catch { guideKey = null; }
+    }
+    return guideKey;
+  };
+  const add = (zone, v, text) => {
+    if (zone === 'chest') {
+      const up = chestUpperShare(text, keyOf());
+      if (up > 0) raw.chest_upper = (raw.chest_upper || 0) + v * up;
+      if (up < 1) raw.chest_lower = (raw.chest_lower || 0) + v * (1 - up);
+      return;
+    }
+    raw[zone] = (raw[zone] || 0) + v;
+  };
+
   const rows = anatomyByEx[exId];
   if (rows?.length) {
     raw = {};
-    rows.forEach(({ zone, pct }) => { raw[zone] = (raw[zone] || 0) + pct; });
+    rows.forEach(({ zone, pct, text }) => add(zone, pct, text));
   }
 
   if (!raw && ex) {
-    let g = null;
-    try { g = guideFor(ex); } catch { g = null; }
-    const ref = referenceFor(g?.key);
-    if (ref) raw = { ...ref };
+    const ref = referenceFor(keyOf());
+    if (ref) {
+      raw = {};
+      Object.entries(ref).forEach(([zone, v]) => add(zone, v, ''));
+    }
   }
 
   if (!raw) {
     const zones = LEGACY_GROUP_TO_ZONES[ex?.muscle_group] || [];
     if (zones.length) {
       raw = {};
-      zones.forEach(z => { raw[z] = 1; });
+      zones.forEach(z => add(z, 1, ''));
     }
   }
 

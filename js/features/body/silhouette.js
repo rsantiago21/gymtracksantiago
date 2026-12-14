@@ -107,7 +107,7 @@ const svg = container.querySelector('#gymtrack-silhouette');
     el.style.pointerEvents = 'auto';
     el.onclick = (ev) => {
       ev.stopPropagation();
-      onZoneTap(el.dataset.zone, el.dataset.label || null);
+      onZoneTap(el.dataset.zone, el.dataset.label || null, el.dataset.subzone || null);
     };
   });
 } else {

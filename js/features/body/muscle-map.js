@@ -32,7 +32,9 @@ export const ZONE_TO_PIECES = {
   front_delts:       ['front-shoulder-left', 'front-shoulder-right'],
   side_delts:        ['front-shoulder-left', 'front-shoulder-right'],
   rear_delts:        ['back-shoulder-left-gray', 'back-shoulder-right-gray'],
-  chest:             ['front-chest-left', 'front-chest-right'],
+  chest:             ['front-chest-left-upper', 'front-chest-right-upper', 'front-chest-left', 'front-chest-right'],
+  chest_upper:       ['front-chest-left-upper', 'front-chest-right-upper'],
+  chest_lower:       ['front-chest-left', 'front-chest-right'],
   biceps_long:       ['front-upper-arm-right-highlight', 'front-upper-arm-left-highlight'],
   biceps_short:      ['front-upper-arm-right-gray', 'front-upper-arm-left-gray'],
   triceps_long:      ['back-upper-arm-right-highlight', 'back-upper-arm-left-highlight'],
@@ -100,7 +102,13 @@ export const INTENSITY = {
   stabilizer:   { label:'Estabilizador', value:10  }
 };
 
-export function zoneLabel(zoneId) { return ZONES[zoneId]?.label || zoneId; }
+// Partes del pecho que solo usa el mapa de calor (no se guardan en la base
+// de datos: allí todo sigue siendo "chest").
+export const SUB_ZONES = {
+  chest_upper: { label:'Pecho superior',         parent:'chest' },
+  chest_lower: { label:'Pecho medio e inferior', parent:'chest' }
+};
+export function zoneLabel(zoneId) { return ZONES[zoneId]?.label || SUB_ZONES[zoneId]?.label || zoneId; }
 export function zoneMuscle(zoneId) { return ZONES[zoneId]?.muscle || null; }
 export function zoneView(zoneId) { return ZONES[zoneId]?.view || null; }
 export function zonesForMuscle(muscle) { return Object.keys(ZONES).filter(z => ZONES[z].muscle === muscle); }

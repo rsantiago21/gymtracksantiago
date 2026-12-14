@@ -63,8 +63,11 @@ export const SILHOUETTE_SVG = `
     <path class="sil-piece" data-zone="biceps_long" id="front-upper-arm-left-highlight" d="M 112 211 L 107 221 L 98 238 L 89 255 L 85 261 L 86 271 L 94 260 L 104 241 L 112 228 Z"/>
 
     <!-- Pecho -->
-    <path class="sil-piece" data-zone="chest" id="front-chest-left" d="M 113 175 L 118 206 L 121 209 L 155 217 L 176 209 L 180 206 L 179 159 L 141 159 Z"/>
-    <path class="sil-piece" data-zone="chest" id="front-chest-right" d="M 195 158 L 193 207 L 217 217 L 254 208 L 264 181 L 263 177 L 233 157 Z"/>
+    <!-- Pecho superior (clavicular) y medio-inferior (esternal), para ver qué parte trabajás -->
+    <path class="sil-piece" data-zone="chest" data-subzone="chest_upper" id="front-chest-left-upper" d="M 113 175 L 113.8 180 L 179.45 180 L 179 159 L 141 159 Z"/>
+    <path class="sil-piece" data-zone="chest" data-subzone="chest_lower" id="front-chest-left" d="M 113.8 180 L 118 206 L 121 209 L 155 217 L 176 209 L 180 206 L 179.45 180 Z"/>
+    <path class="sil-piece" data-zone="chest" data-subzone="chest_upper" id="front-chest-right-upper" d="M 195 158 L 194.1 180 L 263.75 180 L 263 177 L 233 157 Z"/>
+    <path class="sil-piece" data-zone="chest" data-subzone="chest_lower" id="front-chest-right" d="M 194.1 180 L 193 207 L 217 217 L 254 208 L 264 181 L 263.75 180 Z"/>
 
     <!-- Hombros frontales (deltoides) -->
     <path class="sil-piece" data-zone="front_delts" id="front-shoulder-left" d="M 105 140 L 94 140 L 78 153 L 76 178 L 80 197 L 84 196 L 105 178 L 101 164 L 106 145 Z"/>

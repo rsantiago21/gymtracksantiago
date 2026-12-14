@@ -463,8 +463,8 @@ function renderHomeSilhouette(todayRoutines) {
       view: homeSilhouetteView,
       mode: 'heat',
       heat,
-      onZoneTap: (zone) => {
-        if (note) note.textContent = zoneSetsText(totals, zone, unit);
+      onZoneTap: (zone, _label, sub) => {
+        if (note) note.textContent = zoneSetsText(totals, sub || zone, unit);
       },
       onViewChange: (v) => {
         homeSilhouetteView = v;
