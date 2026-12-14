@@ -265,6 +265,15 @@ export function heatSummaryHtml(totals, { unit = 'series', emptyText = '' } = {}
 }
 
 export function zoneSetsText(totals, zone, unit = 'series') {
+  if (zone === 'chest' && totals?.chest == null) {
+    const parts = [['chest_upper', 'alto'], ['chest_mid', 'medio'], ['chest_lower', 'bajo']];
+    const v = parts.reduce((a, [z]) => a + (totals?.[z] || 0), 0);
+    if (!(v > 0)) return `${zoneLabel('chest')}: sin series`;
+    const total = Object.values(totals || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0);
+    const pct = total > 0 ? Math.round((v / total) * 100) : 0;
+    const each = parts.filter(([z]) => totals[z] > 0).map(([z, l]) => `${l} ${fmtSets(totals[z], unit)}`).join(', ');
+    return `${zoneLabel('chest')}: ${fmtSets(v, unit)} · ${pct}% del trabajo (${each})`;
+  }
   let v = totals?.[zone] || 0;
   let label = zoneLabel(zone);
   if (LIST_GROUP[zone]) {
