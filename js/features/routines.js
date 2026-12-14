@@ -9,7 +9,7 @@ import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
 import { openMusclePicker, initMusclePicker } from './body/muscle-sheet.js';
-import { $, $$, esc, normalizeForSearch } from '../core/utils.js';
+import { $, $$, esc, normalizeForSearch, activeExercises } from '../core/utils.js';
 
 let _onDataChanged = null;
 let _onUseRoutine = null;
@@ -177,7 +177,7 @@ export function openRoutineModal(existing = null, index = -1) {
           return;
         }
 
-        const matches = state.db.exercises
+        const matches = activeExercises()
   .filter(e => normalizeForSearch(e.name).includes(q))
   .slice(0, 8);
 

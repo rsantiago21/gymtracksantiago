@@ -116,7 +116,9 @@ create table workouts (
 create table workout_sets (
   id bigint generated always as identity primary key,
   workout_id bigint references workouts(id) on delete cascade,
-  exercise_id bigint references exercises(id) on delete set null,
+  -- Sin "on delete": la base no deja borrar un ejercicio que tiene series.
+  -- La app archiva esos ejercicios en vez de borrarlos.
+  exercise_id bigint references exercises(id) deferrable initially deferred,
   set_number int not null,
   weight_kg numeric,
   reps int,
@@ -209,3 +211,8 @@ create policy "workout_sets_own"   on workout_sets     for all
 
 create policy "bodyweight_own"     on bodyweight_logs  for all using (auth.uid() = user_id)     with check (auth.uid() = user_id);
 create policy "measurements_own"   on body_measurements for all using (auth.uid() = user_id)    with check (auth.uid() = user_id);
+
+-- ---------------------------------------------------------
+-- admin_users, exercise_anatomy y exercise_meta se crearon fuera de este
+-- archivo. Sus reglas de acceso están en sql/2026-12-14-proteger-datos.sql.
+-- ---------------------------------------------------------

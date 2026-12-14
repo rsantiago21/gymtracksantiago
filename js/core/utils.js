@@ -115,9 +115,45 @@ export function normalizeForSearch(name) {
 
 // Busca un ejercicio por nombre. Si hay dos con el mismo nombre (el global y
 // tu copia editada), devuelve tu copia, que es la que tiene tus cambios.
+// Si uno está archivado, se prefiere el que sigue activo.
 export function findExerciseByName(name) {
   if (!name) return undefined;
   const n = String(name).toLowerCase();
   const matches = (state.db.exercises || []).filter(e => e.name.toLowerCase() === n);
-  return matches.find(e => e.user_id != null) || matches[0];
+  const active = matches.filter(e => !isArchivedExercise(e));
+  const pool = active.length ? active : matches;
+  return pool.find(e => e.user_id != null) || pool[0];
+}
+
+// ---------------------------------------------------------
+// Ejercicios archivados
+// Un ejercicio con series en el historial no se borra: se archiva. Deja de
+// salir en el catálogo y en los buscadores, pero sus series siguen en el
+// historial y en el progreso. La lista vive en los ajustes del usuario
+// (settings.archivedExercises), así no hace falta cambiar la base de datos.
+// ---------------------------------------------------------
+export function archivedExerciseIds() {
+  const list = state.settings?.archivedExercises;
+  return new Set(Array.isArray(list) ? list.map(String) : []);
+}
+export function isArchivedExercise(e) {
+  return !!e && archivedExerciseIds().has(String(e.id));
+}
+export function activeExercises() {
+  const archived = archivedExerciseIds();
+  return (state.db.exercises || []).filter(e => !archived.has(String(e.id)));
+}
+
+// Cuántas series del historial usan este ejercicio.
+export function exerciseHistoryCount(ex) {
+  if (!ex) return 0;
+  const name = String(ex.name || '').toLowerCase();
+  let count = 0;
+  (state.db.workouts || []).forEach(w => (w.ex || []).forEach(b => {
+    const same = b.exercise_id != null
+      ? String(b.exercise_id) === String(ex.id)
+      : String(b.name || '').toLowerCase() === name;
+    if (same) count += (b.sets || []).length || 1;
+  }));
+  return count;
 }

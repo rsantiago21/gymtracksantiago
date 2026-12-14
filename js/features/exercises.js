@@ -9,7 +9,8 @@ import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
 import { ZONES, LEGACY_GROUP_TO_ZONES } from './body/muscle-map.js';
-import { $, $$, esc } from '../core/utils.js';
+import { $, $$, esc, activeExercises, exerciseHistoryCount } from '../core/utils.js';
+import { saveLocalSettings } from '../core/theme.js';
 import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './workout/exercise-guide.js';
 
 let _onDataChanged = null;
@@ -43,7 +44,7 @@ export function initExercises({ onDataChanged } = {}) {
 
 export function renderExercises() {
   // Filtro
-  const all = state.db.exercises || [];
+  const all = activeExercises();
   const words = norm(_searchQuery).trim().split(' ').filter(Boolean);
   const filtered = words.length
   ? all.filter(e => { const t = searchText(e); return words.every(w => t.includes(w)); })
@@ -104,23 +105,56 @@ export function renderExercises() {
   $$('#exerciseList [data-del-ex]').forEach(b => {
     b.onclick = async () => {
       const ex = state.db.exercises[+b.dataset.delEx];
-      if (!confirm(`¿Eliminar "${ex.name}"? Se quitará también de rutinas y entrenamientos.`)) return;
+      const used = exerciseHistoryCount(ex);
       try {
-        if (USE_SUPABASE) await SB.deleteExercise(ex.id);
-        else {
-          state.db.exercises.splice(+b.dataset.delEx, 1);
-          state.db.exerciseAnatomy = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id !== ex.id);
-          state.db.exerciseMeta = (state.db.exerciseMeta || []).filter(m => m.exercise_id !== ex.id);
-          state.db.routines.forEach(r => r.ex = r.ex.filter(x =>
-            (typeof x === 'string' ? x : x.name).toLowerCase() !== ex.name.toLowerCase()));
-          state.db.workouts.forEach(w => w.ex = (w.ex || []).filter(x =>
-            x.name.toLowerCase() !== ex.name.toLowerCase()));
-          saveLocal();
+        if (used > 0) {
+          // Tiene series en el historial: se archiva para no perderlas.
+          if (ex.id == null) {
+            alert(`"${ex.name}" tiene ${used} serie${used > 1 ? 's' : ''} en tu historial, así que no se puede eliminar.`);
+            return;
+          }
+          if (!confirm(`"${ex.name}" tiene ${used} serie${used > 1 ? 's' : ''} en tu historial.\n\n` +
+            'Para no perderlas, lo voy a quitar del catálogo y de tus rutinas, pero tus series se quedan en el historial. ¿Seguir?')) return;
+          await archiveExercise(ex);
+        } else {
+          if (!confirm(`¿Eliminar "${ex.name}"? Se quitará también de tus rutinas.`)) return;
+          if (USE_SUPABASE) await SB.deleteExercise(ex.id);
+          else {
+            state.db.exercises.splice(+b.dataset.delEx, 1);
+            state.db.exerciseAnatomy = (state.db.exerciseAnatomy || []).filter(a => a.exercise_id !== ex.id);
+            state.db.exerciseMeta = (state.db.exerciseMeta || []).filter(m => m.exercise_id !== ex.id);
+            removeFromLocalRoutines(ex);
+            saveLocal();
+          }
         }
         if (_onDataChanged) await _onDataChanged();
       } catch (e) { alert('Error: ' + e.message); }
     };
   });
+}
+
+function removeFromLocalRoutines(ex) {
+  const name = ex.name.toLowerCase();
+  state.db.routines.forEach(r => r.ex = r.ex.filter(x =>
+    (typeof x === 'string' ? x : x.name).toLowerCase() !== name));
+}
+
+// Archiva un ejercicio: deja de salir en el catálogo y en las rutinas,
+// pero sus series se quedan en el historial.
+async function archiveExercise(ex) {
+  const list = Array.isArray(state.settings.archivedExercises) ? state.settings.archivedExercises : [];
+  if (!list.map(String).includes(String(ex.id))) {
+    state.settings.archivedExercises = [...list, ex.id];
+  }
+  try {
+    if (USE_SUPABASE) await SB.upsertUserSettings(state.settings);
+    else saveLocalSettings();
+  } catch (e) {
+    state.settings.archivedExercises = list;
+    throw e;
+  }
+  if (USE_SUPABASE) await SB.removeExerciseFromRoutines(ex.id);
+  else { removeFromLocalRoutines(ex); saveLocal(); }
 }
 
 function typeLabel(t) {
