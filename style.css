@@ -503,7 +503,7 @@ select{
    ========================================= */
 .bottom-nav{
   display:none;position:fixed;
-  left:0;right:0;bottom:0;
+  left:0;right:0;bottom:calc(0px - var(--vp-shift, 0px));
   height:auto;
   padding:6px 0 calc(6px + var(--safe-bottom));
   margin:0;
@@ -517,7 +517,7 @@ select{
    borde del teléfono (ver fixBottomGap en app.js). */
 .bottom-nav::after{
   content:"";position:absolute;left:0;right:0;top:100%;
-  height:calc(var(--nav-gap, 0px) + 60px);
+  height:60px;
   background:var(--bg);pointer-events:none;
 }
 .bottom-nav button{
@@ -1203,14 +1203,14 @@ select{
 /* Posiciones */
 .calc-fab {
   right: 20px;
-  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px);
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px - var(--vp-shift, 0px));
   display: none;
 }
 .calc-fab.visible { display: flex; }
 
 .coach-fab {
   left: 20px;
-  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px);
+  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 8px - var(--vp-shift, 0px));
 }
 
 @media (max-width: 640px) {
@@ -2117,7 +2117,7 @@ select{
    ========================================= */
 :root{ --dock-bottom: 16px; --dock-h: 0px; }
 @media (max-width:640px){
-  :root{ --dock-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) - 6px); }
+  :root{ --dock-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) - 6px - var(--vp-shift, 0px)); }
 }
 
 /* --- Animación de ejercicio (2 fotos que se alternan) --- */

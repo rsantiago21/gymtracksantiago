@@ -449,6 +449,6 @@ function renderAboutPanel() {
     const i = m.bottomGapInfo();
     const el = $('#aboutScreen');
     if (el) el.textContent = `${i.standalone ? 'instalada' : 'navegador'} · ${i.innerH}/${i.screenH} · ` +
-      `arriba ${Math.round(i.safe.top)} abajo ${Math.round(i.safe.bottom)} · hueco ${i.gap}`;
+      `arriba ${Math.round(i.safe.top)} abajo ${Math.round(i.safe.bottom)} · hueco ${i.gap} · bajada ${getComputedStyle(document.documentElement).getPropertyValue('--vp-shift').trim() || '0'}`;
   }).catch(() => {});
 }
