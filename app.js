@@ -24,11 +24,42 @@ import { renderDashboard } from './js/features/dashboard.js';
 import { initProgress, renderProgress } from './js/features/progress/index.js';
 import { initPWAInstall } from './js/core/pwa-install.js';
 import {
+  registerServiceWorker, initOffline, flushQueue, overlayPending,
+  saveSnapshot, loadSnapshot, isNetworkError, withTimeout
+} from './js/core/offline.js';
+import {
   initAuth, showAuthScreen, hideAuthScreen, updateUserBadge
 } from './js/features/auth.js';
 
+// Datos desde Supabase. Sin señal (o con señal tan mala que no carga) se usa
+// la copia guardada en el teléfono, y si después llegan los datos reales se
+// actualiza la pantalla sola.
 async function loadRemote() {
-  const data = await SB.fetchAll();
+  const uid = state.session?.user?.id;
+  const remote = SB.fetchAll();
+  remote.catch(() => {});   // el error se maneja abajo; evita avisos sueltos
+  let data = null;
+  try {
+    data = await (navigator.onLine ? withTimeout(remote, 9000) : Promise.reject(new Error('sin conexión')));
+  } catch (e) {
+    const snap = isNetworkError(e) ? await loadSnapshot(uid) : null;
+    if (!snap) {
+      if (navigator.onLine || !isNetworkError(e)) data = await remote;  // esperar o fallar como antes
+      else throw e;
+    } else {
+      state.db = overlayPending(snap.db);
+      state.offlineData = true;
+      // Si la red responde más tarde, usar los datos reales.
+      remote.then(d => { applyRemote(d); renderAll(); }).catch(() => {});
+      return;
+    }
+  }
+  applyRemote(data);
+}
+
+function applyRemote(data) {
+  const uid = state.session?.user?.id;
+  state.offlineData = false;
   state.db = {
     exercises: data.exercises,
     routines: data.routines,
@@ -41,6 +72,8 @@ async function loadRemote() {
     userProfile: data.userProfile,
     userGoals: data.userGoals
   };
+  saveSnapshot(uid, state.db);
+  overlayPending(state.db);
   if (data.userSettings && Object.keys(data.userSettings).length) {
     state.settings = { ...state.settings, ...data.userSettings };
     // Cache local para evitar depender de la red para el tema en el próximo arranque
@@ -76,6 +109,7 @@ function hideSplash() {
     initCoach();
     initNumericInputs();
 
+    registerServiceWorker();
     initPWAInstall();
     window.addEventListener('pwa-install-dismissed', () => {
       if (state.session) {
@@ -103,6 +137,22 @@ function hideSplash() {
 
     initCalculator();
     initAuth();
+
+    if (USE_SUPABASE) {
+      initOffline({
+        getSession: () => SB.getSession(),
+        saveWorkout: SB.saveWorkout,
+        onSynced: async () => { try { await refresh(); } catch (e) { console.warn(e); } }
+      });
+      // Al volver la señal: renovar la sesión y traer los datos reales.
+      window.addEventListener('online', async () => {
+        if (!state.session?.offline) return;
+        try {
+          const s = await withTimeout(SB.getSession(), 8000);
+          if (s) { state.session = s; await refresh(); flushQueue(); }
+        } catch {}
+      });
+    }
 
     initWorkout({
       onSaved: async () => { await refresh(); },
@@ -181,6 +231,18 @@ function hideSplash() {
       const newUserId = s?.user?.id || null;
       _lastUserId = newUserId;
 
+      // Sin señal Supabase puede avisar "sin sesión" porque no pudo renovar el
+      // token. Si la sesión sigue guardada en el teléfono, no es un cierre de
+      // sesión real: seguir en la app con los datos guardados.
+      if (!s) {
+        const stored = SB.getStoredUser();
+        if (stored) {
+          _lastUserId = stored.id;
+          if (!state.session) state.session = { user: stored, offline: true };
+          return;
+        }
+      }
+
       state.session = s;
       updateUserBadge();
 
@@ -199,15 +261,24 @@ function hideSplash() {
       }
     });
 
-    state.session = await SB.getSession();
+    try {
+      state.session = await withTimeout(SB.getSession(), navigator.onLine ? 6000 : 1500);
+    } catch { state.session = null; }
+    if (!state.session) {
+      // Sin señal: entrar con la sesión guardada en el teléfono.
+      const stored = SB.getStoredUser();
+      if (stored) state.session = { user: stored, offline: true };
+    }
     _lastUserId = state.session?.user?.id || null;
 
     if (state.session) {
       hideAuthScreen();
-      await refresh();
+      try { await refresh(); }
+      catch (e) { console.error(e); renderAll(); }
       const lastPage = localStorage.getItem('gymtrack_lastPage') || 'dashboard';
       nav(lastPage === 'workout' ? 'workout' : 'dashboard');
       finishInit();
+      flushQueue();
     } else {
       // Sin sesión: no hay splash que proteger, aplicamos tema ya
       // para que el login se vea con el tema guardado del usuario.

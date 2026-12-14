@@ -1,0 +1,192 @@
+// =========================================================
+// sw.js — service worker de GymTrack
+// Deja la app guardada en el teléfono para que abra sin señal.
+//  - Archivos de la app: se piden a la red primero (así llegan los
+//    cambios nuevos) y, si no hay señal o tarda, salen de lo guardado.
+//  - Librería de Supabase (esm.sh) e imágenes de ejercicios: salen de lo
+//    guardado y se actualizan por detrás.
+//  - Las consultas a Supabase (datos) NO pasan por aquí: la app maneja
+//    sola qué hacer sin señal (ver js/core/offline.js).
+// Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
+// =========================================================
+const VERSION = 'gt-2026-12-14-1';
+const SHELL_CACHE = 'gt-shell-' + VERSION;
+const RUNTIME_CACHE = 'gt-runtime-v1';
+const NETWORK_TIMEOUT_MS = 3500;
+
+const SHELL = [
+  './',
+  'index.html',
+  'reset-password.html',
+  'style.css',
+  'app.js',
+  'config.js',
+  'supabase-client.js',
+  'manifest.webmanifest',
+  'assets/icons/apple-touch-icon.png',
+  'assets/icons/favicon-64.png',
+  'assets/icons/icon-192.png',
+  'assets/icons/icon-512.png',
+  'assets/icons/icon-maskable-512.png',
+  'js/body/heatmap.js',
+  'js/body/muscle-map.js',
+  'js/body/silhouette-paths.js',
+  'js/body/silhouette.js',
+  'js/charts/line.js',
+  'js/charts/radar.js',
+  'js/core/body-metrics.js',
+  'js/core/nav.js',
+  'js/core/offline.js',
+  'js/core/persistence.js',
+  'js/core/pwa-install.js',
+  'js/core/state.js',
+  'js/core/theme.js',
+  'js/core/ui.js',
+  'js/core/utils.js',
+  'js/features/auth.js',
+  'js/features/body/general-zones.js',
+  'js/features/body/heatmap.js',
+  'js/features/body/migrate.js',
+  'js/features/body/muscle-map.js',
+  'js/features/body/muscle-sheet.js',
+  'js/features/body/reference-anatomy.js',
+  'js/features/body/silhouette-paths.js',
+  'js/features/body/silhouette.js',
+  'js/features/body/zone-modal.js',
+  'js/features/calculator.js',
+  'js/features/coach.js',
+  'js/features/dashboard.js',
+  'js/features/exercises.js',
+  'js/features/history.js',
+  'js/features/progress/bodyweight.js',
+  'js/features/progress/index.js',
+  'js/features/progress/measurements.js',
+  'js/features/progress/profile.js',
+  'js/features/routine-plan.js',
+  'js/features/routines.js',
+  'js/features/workout/draft.js',
+  'js/features/workout/exercise-guide.js',
+  'js/features/workout/gym-dock.js',
+  'js/features/workout/index.js',
+  'js/features/workout/rest-alarm.js',
+];
+
+const SUPABASE_LIB = 'https://esm.sh/@supabase/supabase-js@2';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    // Uno por uno: si un archivo falla, los demás igual quedan guardados.
+    await Promise.all(SHELL.map(url =>
+      cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
+    ));
+    try {
+      const rt = await caches.open(RUNTIME_CACHE);
+      if (!(await rt.match(SUPABASE_LIB))) await rt.add(SUPABASE_LIB);
+    } catch {}
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter(k => k.startsWith('gt-shell-') && k !== SHELL_CACHE)
+      .map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+// La app avisa qué archivos cargó (incluye los módulos internos de la
+// librería de Supabase, que no se conocen de antemano) para guardarlos.
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'cache-urls' && Array.isArray(data.urls)) {
+    event.waitUntil(cacheUrls(data.urls));
+  }
+});
+
+async function cacheUrls(urls) {
+  const rt = await caches.open(RUNTIME_CACHE);
+  await Promise.all(urls.map(async (url) => {
+    try {
+      const u = new URL(url);
+      if (!isCacheableUrl(u)) return;
+      if (await caches.match(url)) return;
+      const res = await fetch(url, { mode: u.origin === self.location.origin ? 'same-origin' : 'cors' });
+      if (res.ok) await rt.put(url, res);
+    } catch {}
+  }));
+}
+
+function isCacheableUrl(u) {
+  if (u.origin === self.location.origin) return true;
+  return u.hostname === 'esm.sh';
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // Datos y sesión de Supabase: directo a la red, sin guardar.
+  if (url.hostname.endsWith('.supabase.co')) return;
+
+  if (url.hostname === 'esm.sh') {
+    event.respondWith(staleWhileRevalidate(req, RUNTIME_CACHE));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+
+  if (req.mode === 'navigate') {
+    event.respondWith(networkFirst(req, { fallback: 'index.html' }));
+    return;
+  }
+  if (url.pathname.includes('/assets/ejercicios/')) {
+    event.respondWith(staleWhileRevalidate(req, RUNTIME_CACHE));
+    return;
+  }
+  event.respondWith(networkFirst(req));
+});
+
+async function networkFirst(req, { fallback } = {}) {
+  const cache = await caches.open(SHELL_CACHE);
+  const network = fetch(req).then(res => {
+    if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+    return res;
+  });
+  network.catch(() => {});
+  // Con señal mala ("una rayita") no esperar para siempre.
+  const timeout = new Promise(resolve => setTimeout(() => resolve(null), NETWORK_TIMEOUT_MS));
+  try {
+    const res = await Promise.race([network, timeout]);
+    if (res) return res;
+  } catch {}
+  const cached = await caches.match(req, { ignoreSearch: req.mode === 'navigate' })
+    || (fallback && await caches.match(fallback));
+  if (cached) return cached;
+  return network;   // nada guardado: esperar a la red de todos modos
+}
+
+async function staleWhileRevalidate(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(req);
+  const update = fetch(req).then(res => {
+    if (res.ok) cache.put(req, res.clone()).catch(() => {});
+    return res;
+  }).catch(() => null);
+  if (cached) { update.catch(() => {}); return cached; }
+  const res = await update;
+  return res || new Response('', { status: 504, statusText: 'Sin conexión' });
+}
+
+// Tocar el aviso de "descanso terminado" abre la app.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { if ('focus' in c) return c.focus(); }
+    if (self.clients.openWindow) return self.clients.openWindow('./');
+  })());
+});
