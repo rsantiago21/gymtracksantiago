@@ -18,6 +18,7 @@ import { activePlan, targetsFor } from '../routine-plan.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { makeWorkoutEntry, submitWorkout } from '../../core/offline.js';
+import { renderApneaHomeCard } from '../apnea/index.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;
@@ -394,6 +395,7 @@ function renderHome() {
   }
 
   renderHomeSilhouette(todayRoutines);
+  renderApneaHomeCard($('#homeApnea'));
 }
 
 // Silueta de Entrenar: pinta los músculos que tocan.
