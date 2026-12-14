@@ -13,6 +13,7 @@ import {
 } from './draft.js';
 import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './exercise-guide.js';
 import { initGymDock } from './gym-dock.js';
+import { setsByZone, setsByZoneForBlocks, normalizeHeat, heatSummaryHtml, zoneSetsText } from '../body/heatmap.js';
 import { activePlan, targetsFor } from '../routine-plan.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
@@ -395,53 +396,80 @@ function renderHome() {
   renderHomeSilhouette(todayRoutines);
 }
 
+// Silueta de Entrenar: pinta los músculos que tocan.
+// - Si ya entrenaste hoy: lo que hiciste hoy.
+// - Si hay rutina para hoy: lo que va a trabajar (series que vas a hacer
+//   × reparto de músculos de cada ejercicio).
+// - Si no: lo trabajado en los últimos 7 días.
+// Debajo va la lista de músculos y al tocar uno se ve cuántas series lleva.
+function plannedBlocks(routines) {
+  const blocks = [];
+  routines.forEach(r => {
+    const plan = activePlan(r);
+    (r.ex || []).forEach(ex => {
+      const name = typeof ex === 'string' ? ex : ex.name;
+      const exObj = findExercise(name);
+      if (!exObj) return;
+      const t = plan ? targetsFor(plan, name) : null;
+      const last = SB.lastPerformanceFor(exObj.name, state.db.workouts);
+      const n = t?.targets?.length || last?.length || 3;
+      blocks.push({ exercise_id: exObj.id, name: exObj.name, muscle_group: exObj.muscle_group, sets: Array.from({ length: n }, () => ({})) });
+    });
+  });
+  return blocks;
+}
+
 function renderHomeSilhouette(todayRoutines) {
   const container = document.getElementById('workoutHomeSilhouette');
   if (!container) return;
 
-  const activeZones = collectZonesForRoutines(todayRoutines);
-  const hasBackZone = activeZones.some(z => {
-    const pieces = [];
-    return false;
+  const anatomy = state.db.exerciseAnatomy || [];
+  const exercises = state.db.exercises || [];
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const doneToday = state.db.workouts.filter(w => {
+    const d = new Date(w.date); d.setHours(0, 0, 0, 0);
+    return d.getTime() === today.getTime();
   });
 
-  // Sin resaltar zonas, simplemente pintamos la silueta neutra
+  let title, subtitle, totals, unit = 'series', emptyText = '';
+  if (doneToday.length) {
+    title = 'Trabajado hoy';
+    subtitle = 'Series de hoy repartidas por músculo';
+    totals = setsByZoneForBlocks(doneToday.flatMap(w => w.ex || []), anatomy, exercises);
+  } else if (todayRoutines.length) {
+    title = 'Hoy trabajás';
+    subtitle = 'Según las series de tu rutina de hoy';
+    totals = setsByZoneForBlocks(plannedBlocks(todayRoutines), anatomy, exercises);
+  } else {
+    title = 'Últimos 7 días';
+    subtitle = 'Lo que trabajaste esta semana';
+    totals = setsByZone(state.db.workouts, anatomy, exercises, { days: 7 });
+    emptyText = 'Todavía no hay series en los últimos 7 días.';
+  }
+  const heat = normalizeHeat(totals);
+
+  const head = document.getElementById('workoutSilHead');
+  if (head) head.innerHTML = `<h2>${title}</h2><p class="muted">${subtitle}</p>`;
+  const list = document.getElementById('workoutSilMuscles');
+  const note = document.getElementById('workoutSilNote');
+  if (list) list.innerHTML = heatSummaryHtml(totals, { unit, emptyText });
+  if (note) note.textContent = Object.keys(heat).length ? 'Tocá un músculo para ver sus series.' : '';
+
   import('../body/silhouette.js').then(({ renderSilhouette }) => {
     renderSilhouette(container, {
       view: homeSilhouetteView,
-      mode: 'picker',
-      activeZones: [],
+      mode: 'heat',
+      heat,
+      onZoneTap: (zone) => {
+        if (note) note.textContent = zoneSetsText(totals, zone, unit);
+      },
       onViewChange: (v) => {
         homeSilhouetteView = v;
         renderHomeSilhouette(todayRoutines);
       }
     });
   });
-}
-
-function collectZonesForRoutines(routines) {
-  const zones = new Set();
-  const anatomy = state.db.exerciseAnatomy || [];
-  const exByName = {};
-  state.db.exercises.forEach(e => { exByName[e.name.toLowerCase()] = e; });
-
-  routines.forEach(r => {
-    r.ex.forEach(ex => {
-      const name = (typeof ex === 'string' ? ex : ex.name).toLowerCase();
-      const exObj = exByName[name];
-      if (!exObj) return;
-
-      const rows = anatomy.filter(a => a.exercise_id === exObj.id);
-      if (rows.length) {
-        rows.forEach(a => { if (a.zone_id) zones.add(a.zone_id); });
-      } else {
-        const legacyZones = LEGACY_GROUP_TO_ZONES[exObj.muscle_group] || [];
-        legacyZones.forEach(z => zones.add(z));
-      }
-    });
-  });
-
-  return [...zones];
 }
 
 export function renderWorkout() {

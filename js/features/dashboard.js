@@ -6,7 +6,7 @@ import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBe
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
 import { renderSilhouette } from '../body/silhouette.js';
-import { computeHeat } from '../body/heatmap.js';
+import { setsByZone, normalizeHeat, heatSummaryHtml, zoneSetsText } from '../body/heatmap.js';
 
 const RADAR_LABELS = {
   chest:'Pecho', back:'Espalda', legs:'Piernas',
@@ -32,17 +32,26 @@ function renderDashboardSilhouette() {
   const container = document.getElementById('dashboardSilhouette');
   if (!container) return;
 
-  const heat = computeHeat(
+  const totals = setsByZone(
     state.db.workouts,
     state.db.exerciseAnatomy,
     state.db.exercises,
     { days: 7 }
   );
+  const heat = normalizeHeat(totals);
+
+  const list = document.getElementById('dashboardSilMuscles');
+  const note = document.getElementById('dashboardSilNote');
+  if (list) list.innerHTML = heatSummaryHtml(totals, { emptyText: 'Todavía no hay series en los últimos 7 días.' });
+  if (note) note.textContent = Object.keys(heat).length ? 'Tocá un músculo para ver sus series.' : '';
 
   renderSilhouette(container, {
     view: dashSilhouetteView,
     mode: 'heat',
     heat,
+    onZoneTap: (zone) => {
+      if (note) note.textContent = zoneSetsText(totals, zone);
+    },
     onViewChange: (v) => {
       dashSilhouetteView = v;
       renderDashboardSilhouette();
