@@ -427,6 +427,7 @@ function renderAboutPanel() {
         <div><span>Versión</span><span>2.0.0</span></div>
         <div><span>Santiago Rojas Doza</span><span>rojasdozasantiago@gmail.com</span></div>
         <div><span>Deploy</span><span>Vercel</span></div>
+        <div><span>Pantalla</span><span id="aboutScreen">—</span></div>
       </div>
       <p class="muted" style="margin-top:20px;font-size:12px;text-align:center">
         Hecho para uso personal :)
@@ -435,4 +436,11 @@ function renderAboutPanel() {
     </div>
   `;
   $('#aboutBack').onclick = renderMoreMenu;
+  // Datos para revisar la barra de abajo si vuelve a quedar con hueco.
+  import('./safe-bottom.js').then(m => {
+    const i = m.bottomGapInfo();
+    const el = $('#aboutScreen');
+    if (el) el.textContent = `${i.standalone ? 'instalada' : 'navegador'} · ${i.innerH}/${i.screenH} · ` +
+      `arriba ${Math.round(i.safe.top)} abajo ${Math.round(i.safe.bottom)} · hueco ${i.gap}`;
+  }).catch(() => {});
 }
