@@ -2,6 +2,7 @@
 // GymTrack — app.js
 // =========================================================
 import { USE_SUPABASE } from './config.js';
+import './js/core/safe-bottom.js';
 import * as SB from './supabase-client.js';
 
 import { state } from './js/core/state.js';
