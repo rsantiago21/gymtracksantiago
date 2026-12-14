@@ -2606,3 +2606,134 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
 /* Editor de ejercicio: suma de porcentajes */
 .anatomy-sum { font-size: 12px; margin: 4px 0 0; }
 .anatomy-sum.warn { color: #f5a524; }
+/* =========================================
+   Apnea
+   ========================================= */
+.progress-toggle button{padding:8px 14px}
+
+.home-apnea{margin-bottom:18px}
+.apnea-home-card{
+  width:100%;display:flex;align-items:center;gap:14px;text-align:left;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:16px 18px;color:var(--text);cursor:pointer;min-height:76px;
+  transition:border-color .15s,transform .1s;
+}
+.apnea-home-card:hover{border-color:var(--accent)}
+.apnea-home-card:active{transform:scale(.99)}
+.apnea-home-ico{
+  width:48px;height:48px;flex:none;border-radius:12px;display:grid;place-items:center;
+  background:var(--panel2);color:var(--accent);border:1px solid var(--line);
+}
+.apnea-home-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.apnea-home-title{font-size:17px;font-weight:800}
+.apnea-home-sub{font-size:13px;line-height:1.35}
+.apnea-home-chev{color:var(--muted);font-size:24px}
+
+.apnea-overlay{
+  position:fixed;inset:0;z-index:125;background:rgba(0,0,0,.6);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .18s ease;
+}
+.apnea-overlay.hidden{display:none}
+.apnea-panel{
+  background:var(--panel);border:1px solid var(--line);width:100%;max-width:640px;
+  height:min(94dvh, var(--app-height, 100dvh));border-radius:16px 16px 0 0;
+  display:flex;flex-direction:column;overflow:hidden;animation:apneaUp .22s ease;
+  padding-bottom:var(--safe-bottom);
+}
+@media (min-width:760px){
+  .apnea-overlay{align-items:center}
+  .apnea-panel{border-radius:16px;height:min(88dvh,820px)}
+}
+.apnea-head{
+  display:flex;align-items:center;gap:10px;padding:14px 16px;
+  border-bottom:1px solid var(--line);
+}
+.apnea-head-text{flex:1;min-width:0}
+.apnea-title{font-size:18px;font-weight:800}
+.apnea-back{
+  background:none;border:0;color:var(--text);font-size:30px;line-height:1;
+  width:40px;height:40px;cursor:pointer;border-radius:10px;
+}
+.apnea-back:hover{background:var(--panel2)}
+.apnea-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+
+.apnea-safety{
+  border:1px solid color-mix(in srgb, var(--orange) 55%, transparent);
+  background:color-mix(in srgb, var(--orange) 10%, transparent);
+  border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45;
+}
+.apnea-safety b{color:var(--orange)}
+
+.apnea-record{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;
+}
+.apnea-record span,.apnea-record small{display:block;font-size:12px}
+.apnea-record b{display:block;font-size:40px;font-weight:800;line-height:1.1;margin:4px 0;font-variant-numeric:tabular-nums}
+.apnea-record-actions{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.apnea-record-actions .textbtn{text-align:center;color:var(--accent);font-weight:600}
+@keyframes apneaUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+
+.apnea-tables{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.apnea-tables{grid-template-columns:1fr}}
+.apnea-tile{
+  display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;
+  background:var(--panel2);border:1px solid var(--line);border-radius:14px;
+  padding:16px;color:var(--text);min-height:120px;transition:border-color .15s;
+}
+.apnea-tile:hover:not(:disabled){border-color:var(--accent)}
+.apnea-tile:disabled{opacity:.55;cursor:default}
+.apnea-tile-name{font-size:18px;font-weight:800}
+.apnea-tile-desc{font-size:13px;line-height:1.4;flex:1}
+.apnea-tile-meta{font-size:13px;font-weight:700;color:var(--accent)}
+
+.apnea-prefs{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.apnea-prefs summary{cursor:pointer;font-weight:700;font-size:14px}
+.apnea-prefs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.apnea-pref{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.apnea-pref small{font-size:11px}
+.apnea-check{display:flex;align-items:center;gap:8px;font-size:14px;grid-column:1/-1}
+.apnea-prefs-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+.apnea-history-link{align-self:center}
+.apnea-lead{margin:0;line-height:1.5}
+
+.apnea-round-list{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.apnea-round{
+  display:grid;grid-template-columns:.7fr 1fr 1fr;padding:10px 14px;
+  border-top:1px solid var(--line);font-variant-numeric:tabular-nums;font-size:15px;
+}
+.apnea-round:first-child{border-top:0}
+.apnea-round.head{font-size:12px;color:var(--muted);background:var(--panel2)}
+.apnea-round.short b{color:var(--orange)}
+.apnea-start{width:100%;min-height:52px;font-size:16px}
+.apnea-steps{margin:0;padding-left:20px;line-height:1.7}
+
+.apnea-run{display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:6px;--ap-color:var(--blue)}
+.apnea-run[data-kind="hold"]{--ap-color:var(--accent)}
+.apnea-run.paused{--ap-color:var(--muted)}
+.apnea-run-round{font-size:14px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.apnea-ring{position:relative;width:min(78vw,300px);aspect-ratio:1}
+.apnea-ring svg{width:100%;height:100%}
+.apnea-ring-bg{fill:none;stroke:var(--panel2);stroke-width:8}
+.apnea-ring-fg{fill:none;stroke:var(--ap-color);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .2s linear,stroke .3s}
+.apnea-ring-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:0 24px}
+.apnea-phase{font-size:22px;font-weight:800;color:var(--ap-color)}
+.apnea-clock{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.apnea-next{font-size:13px}
+.apnea-run-actions{width:100%;display:flex;flex-direction:column;gap:10px}
+.apnea-run-actions .apnea-big{min-height:64px;font-size:18px}
+.apnea-run-row{display:flex;gap:10px;justify-content:center;align-items:center}
+.apnea-run-row .secondary{flex:1}
+.apnea-run-tip{font-size:12px;text-align:center;margin:0}
+
+.apnea-result{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:10px 0}
+.apnea-result-time{font-size:56px;font-weight:800;font-variant-numeric:tabular-nums}
+.apnea-result p{margin:8px 0 0}
+.apnea-result-actions{display:flex;gap:10px;width:100%;margin-top:10px}
+.apnea-result-actions button{flex:1}
+
+.apnea-open-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px}
+.apnea-empty{margin:4px 0 0}
+.apnea-hist{margin-bottom:16px}
+.apnea-hist-row .tag{vertical-align:middle}

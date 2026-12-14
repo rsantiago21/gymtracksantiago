@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-14-4';
+const VERSION = 'gt-2026-12-14-5';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -43,6 +43,10 @@ const SHELL = [
   'js/core/theme.js',
   'js/core/ui.js',
   'js/core/utils.js',
+  'js/features/apnea/audio.js',
+  'js/features/apnea/data.js',
+  'js/features/apnea/index.js',
+  'js/features/apnea/tables.js',
   'js/features/auth.js',
   'js/features/body/general-zones.js',
   'js/features/body/heatmap.js',

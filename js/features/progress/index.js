@@ -15,6 +15,7 @@ import { computeHeat } from '../body/heatmap.js';
 import { updateCalcFab } from '../../core/nav.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
+import { renderApneaProgress } from '../apnea/index.js';
 
 let _onDataChanged = null;
 let _onRepeatWorkout = null;
@@ -47,6 +48,7 @@ export async function renderProgress() {
   // Contenido
   const mode = state.settings.progressMode || 'cuerpo';
   if (mode === 'cuerpo') renderCuerpo();
+  else if (mode === 'apnea') renderApneaProgress($('#progressBody'));
   else renderEjercicios();
 
   updateCalcFab();
