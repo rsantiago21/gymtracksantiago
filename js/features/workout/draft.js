@@ -14,11 +14,32 @@ let _bindSetEvents = null;
 let _renumberSets = null;
 let _updateSummary = null;
 let _startedAt = null;   // ms; cuándo empezó el entreno activo
+let _pausedMs = 0;       // ms acumulados en pausa (no cuentan en la duración)
+let _pausedAt = null;    // ms; desde cuándo está en pausa (null = corriendo)
 let _lastSets = null;    // (name) => series de la última sesión, para "Anterior"
 
 // Hora de inicio del entreno activo (para el reloj y la duración guardada).
 export function getStartedAt() { return _startedAt; }
-export function startSession(ts = Date.now()) { _startedAt = ts; }
+export function startSession(ts = Date.now()) { _startedAt = ts; _pausedMs = 0; _pausedAt = null; }
+
+// Pausa del entreno completo: el reloj se detiene y la duración guardada
+// no cuenta el tiempo en pausa.
+export function isPaused() { return _pausedAt != null; }
+export function pauseSession() {
+  if (!_startedAt || _pausedAt != null) return;
+  _pausedAt = Date.now();
+}
+export function resumeSession() {
+  if (_pausedAt == null) return;
+  _pausedMs += Math.max(0, Date.now() - _pausedAt);
+  _pausedAt = null;
+}
+// Tiempo de entreno sin contar las pausas.
+export function getElapsedMs() {
+  if (!_startedAt) return 0;
+  const now = _pausedAt != null ? _pausedAt : Date.now();
+  return Math.max(0, now - _startedAt - _pausedMs);
+}
 
 function _findExercise(name) {
   return findExerciseByName(name);
@@ -86,6 +107,8 @@ export function saveDraft() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
       userId: _currentUserId(),
       startedAt: new Date(_startedAt).toISOString(),
+      pausedMs: _pausedMs,
+      pausedAt: _pausedAt ? new Date(_pausedAt).toISOString() : null,
       name: $('#workoutName').value || '',
       blocks,
       savedAt: new Date().toISOString()
@@ -112,6 +135,11 @@ export function getDraft() {
 export function clearDraft() {
   localStorage.removeItem(DRAFT_KEY);
   _startedAt = null;
+  _pausedMs = 0;
+  _pausedAt = null;
+  // Avisar al panel: el entreno terminó (guardado, descartado o nuevo),
+  // así corta el descanso y su alarma.
+  try { document.dispatchEvent(new CustomEvent('gymtrack:workout-cleared')); } catch {}
 }
 
 // ---------------------------------------------------------
@@ -122,6 +150,8 @@ export function restoreDraft(draft) {
 
   $('#workoutName').value = draft.name || ('Entrenamiento ' + fmtDate(new Date()));
   _startedAt = Date.parse(draft.startedAt || draft.savedAt) || Date.now();
+  _pausedMs = +draft.pausedMs || 0;
+  _pausedAt = draft.pausedAt ? (Date.parse(draft.pausedAt) || null) : null;
   $('#exerciseLog').innerHTML = '';
 
   draft.blocks.forEach(block => {

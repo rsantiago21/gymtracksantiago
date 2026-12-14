@@ -2539,3 +2539,18 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
   .gym-dock .dock-thumb{width:56px;height:56px}
 }
 .gym-dock.minimized .dock-thumb{width:48px;height:48px}
+
+/* Pausar / descartar el entreno desde el panel */
+.dock-menu-sep{height:1px;background:var(--line);margin:2px 0}
+.dock-menu-item.dock-menu-danger{color:var(--danger, #e5484d)}
+.dock-menu-item.dock-menu-danger .dock-menu-ico{color:var(--danger, #e5484d)}
+.dock-menu-sub{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.gym-dock.paused .dock-clock{color:var(--accent);border-color:var(--accent)}
+.gym-dock .dock-resume{
+  width:100%;min-height:48px;margin-top:8px;border-radius:12px;
+  background:transparent;border:1.5px solid var(--accent);color:var(--accent);
+  font-size:17px;font-weight:800;
+}
+.gym-dock .dock-resume:active{background:color-mix(in srgb, var(--accent) 15%, transparent)}
+.gym-dock.paused .dock-body,
+.gym-dock.paused .dock-rest{opacity:.55}

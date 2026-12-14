@@ -16,7 +16,9 @@ import { $, $$, esc, kgToDisplay, unitLabel, parseNum, findExerciseByName } from
 import { modal, closeModal } from '../../core/ui.js';
 import { saveSettings, saveLocalSettings } from '../../core/theme.js';
 import { displayName, guideFor, guideThumbHtml } from './exercise-guide.js';
-import { getStartedAt, startSession } from './draft.js';
+import {
+  getStartedAt, startSession, getElapsedMs, isPaused, pauseSession, resumeSession, saveDraft
+} from './draft.js';
 import {
   startRestAlarm, stopRestAlarm, alarmCoversEnd, notifyRestDone,
   lockAlarmEnabled, askNotificationsOnce
@@ -30,7 +32,7 @@ let _openGuide = null;
 let dock = null;
 let currentRow = null;
 let minimized = false;
-let rest = null;          // { endAt, total, exId, label }
+let rest = null;          // { endAt, total, exId, label, pausedLeft? }
 let tickTimer = null;
 let audioCtx = null;
 let wakeLock = null;
@@ -45,7 +47,7 @@ export function initGymDock({ finalize, openGuide } = {}) {
   buildDock();
 
   try { rest = JSON.parse(localStorage.getItem(REST_KEY) || 'null'); } catch { rest = null; }
-  if (rest && rest.endAt < Date.now() - 5000) { rest = null; localStorage.removeItem(REST_KEY); }
+  if (rest && rest.pausedLeft == null && rest.endAt < Date.now() - 5000) { rest = null; localStorage.removeItem(REST_KEY); }
 
   const log = $('#exerciseLog');
 
@@ -86,6 +88,12 @@ export function initGymDock({ finalize, openGuide } = {}) {
   obs.observe($('#workoutLog'), { attributes: true, attributeFilter: ['class'] });
 
   document.addEventListener('gymtrack:names-changed', queueRefresh);
+  // Al guardar, descartar o empezar otro entreno, el descanso se corta.
+  document.addEventListener('gymtrack:workout-cleared', () => {
+    if (rest) stopRest();
+    minimized = false;
+    queueRefresh();
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { tick(); syncWakeLock(); }
   });
@@ -144,6 +152,8 @@ function buildDock() {
         </div>
       </div>
 
+      <button type="button" class="dock-resume hidden">▶ Reanudar entreno</button>
+
       <div class="dock-body">
         <div class="dock-fields"></div>
         <button type="button" class="dock-done">✓ Serie hecha</button>
@@ -172,6 +182,7 @@ function buildDock() {
     if (ex && _openGuide) _openGuide(ex);
   };
   dock.querySelector('.dock-more').onclick = openDockMenu;
+  dock.querySelector('.dock-resume').onclick = () => resumeWorkout();
   dock.querySelector('.dock-done').onclick = completeCurrent;
   dock.querySelector('.dock-addset').onclick = () => {
     const card = lastTouchedCard || lastCard();
@@ -369,6 +380,8 @@ function refresh() {
 
   dock.querySelector('.dock-more').classList.toggle('on', !!state.settings.keepAwake);
   dock.querySelector('.dock-toggle').textContent = minimized ? '▴' : '▾';
+  dock.classList.toggle('paused', isPaused());
+  dock.querySelector('.dock-resume').classList.toggle('hidden', !isPaused());
 
   const body = dock.querySelector('.dock-body');
   const empty = dock.querySelector('.dock-empty');
@@ -475,8 +488,18 @@ function setFocus(on) {
 function openDockMenu() {
   const awake = !!state.settings.keepAwake;
   const lockAlarm = lockAlarmEnabled();
+  const paused = isPaused();
   modal('Opciones', `
     <div class="dock-menu">
+      <button type="button" class="secondary dock-menu-item ${paused ? 'on' : ''}" data-act="pause" aria-pressed="${paused}">
+        <span class="dock-menu-ico" aria-hidden="true">${paused ? '▶' : '⏸'}</span>
+        <span>${paused ? 'Reanudar entreno' : 'Pausar entreno'}<small class="dock-menu-sub">${paused ? 'El reloj sigue desde donde quedó' : 'Detiene el reloj y el descanso'}</small></span>
+      </button>
+      <button type="button" class="secondary dock-menu-item dock-menu-danger" data-act="discard">
+        <span class="dock-menu-ico" aria-hidden="true">✕</span>
+        <span>Descartar entreno<small class="dock-menu-sub">Borra lo de hoy sin guardarlo</small></span>
+      </button>
+      <div class="dock-menu-sep" role="separator"></div>
       <button type="button" class="secondary dock-menu-item" data-act="calc">
         <span class="dock-menu-ico" aria-hidden="true">▦</span><span>Calculadora</span>
       </button>
@@ -497,6 +520,16 @@ function openDockMenu() {
     $$('#modalBody .dock-menu-item').forEach(b => {
       b.onclick = () => {
         const act = b.dataset.act;
+        if (act === 'pause') {
+          closeModal();
+          if (isPaused()) resumeWorkout(); else pauseWorkout();
+          return;
+        }
+        if (act === 'discard') {
+          closeModal();
+          discardWorkout();
+          return;
+        }
         if (act === 'lockAlarm') {
           state.settings.lockAlarm = !lockAlarmEnabled();
           saveLocalSettings(); saveSettings();
@@ -520,6 +553,55 @@ function openDockMenu() {
       };
     });
   });
+}
+
+// ---------------------------------------------------------
+// Pausar / descartar el entreno completo
+// ---------------------------------------------------------
+function pauseWorkout() {
+  if (!getStartedAt()) startSession();
+  pauseSession();
+  if (rest && rest.pausedLeft == null) {
+    const left = rest.endAt - Date.now();
+    if (left > 0) {
+      rest.pausedLeft = left;       // el descanso queda congelado
+      stopRestAlarm();
+      persistRest();
+    } else {
+      stopRest();
+    }
+  }
+  saveDraft();
+  if (navigator.vibrate) navigator.vibrate(15);
+  tick();
+  queueRefresh();
+}
+
+function resumeWorkout() {
+  resumeSession();
+  if (rest && rest.pausedLeft != null) {
+    rest.endAt = Date.now() + rest.pausedLeft;
+    delete rest.pausedLeft;
+    rest.notified = false;
+    persistRest();
+    startRestAlarm(rest);
+  }
+  saveDraft();
+  tick();
+  queueRefresh();
+}
+
+// Usa el mismo "Descartar" de abajo (con su confirmación).
+function discardWorkout() {
+  const btn = $('#discardWorkout');
+  if (!btn) return;
+  btn.click();
+  // Si se confirmó, ya no quedan ejercicios: cortar también el descanso.
+  if (!$$('#exerciseLog .exercise-card').length) {
+    if (rest) stopRest();
+    minimized = false;
+    queueRefresh();
+  }
 }
 
 function completeCurrent() {
@@ -549,6 +631,7 @@ function restSecondsFor(exId) {
 }
 
 function startRest(card) {
+  if (isPaused()) resumeWorkout();
   const ex = card ? findExerciseByName(card.dataset.exercise) : null;
   const total = restSecondsFor(ex?.id);
   rest = { endAt: Date.now() + total * 1000, total, exId: ex?.id ?? null, label: ex ? displayName(ex) : '' };
@@ -560,6 +643,13 @@ function startRest(card) {
 
 function adjustRest(delta) {
   if (!rest) return;
+  if (rest.pausedLeft != null) {
+    rest.pausedLeft = Math.max(0, rest.pausedLeft + delta * 1000);
+    rest.total = Math.max(5, rest.total + delta);
+    persistRest();
+    tick();
+    return;
+  }
   rest.endAt = Math.max(Date.now(), rest.endAt + delta * 1000);
   rest.total = Math.max(5, rest.total + delta);
   rest.notified = false;
@@ -589,7 +679,10 @@ function tick() {
 
   const started = getStartedAt();
   const onLog = !dock.classList.contains('rest-only');
-  clock.textContent = started && onLog ? '⏱ ' + fmtClock((Date.now() - started) / 1000) : '';
+  const paused = isPaused();
+  clock.textContent = started && onLog
+    ? (paused ? '⏸ ' : '⏱ ') + fmtClock(getElapsedMs() / 1000) + (paused ? ' · En pausa' : '')
+    : '';
 
   if (!rest) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
@@ -598,6 +691,14 @@ function tick() {
   const timeEl = box.querySelector('.dock-rest-time b');
   const lbl = box.querySelector('.dock-rest-time small');
   const bar = box.querySelector('.dock-rest-bar i');
+
+  if (rest.pausedLeft != null) {
+    timeEl.textContent = fmtClock(Math.ceil(rest.pausedLeft / 1000));
+    lbl.textContent = 'En pausa';
+    bar.style.width = Math.max(0, Math.min(100, (rest.pausedLeft / 1000 / rest.total) * 100)) + '%';
+    dock.classList.remove('rest-soon');
+    return;
+  }
 
   if (left > 0) {
     timeEl.textContent = fmtClock(left);
@@ -648,7 +749,12 @@ function openRestPicker() {
       b.onclick = () => {
         const secs = +b.dataset.s;
         const elapsed = rest ? rest.total - Math.max(0, (rest.endAt - Date.now()) / 1000) : 0;
-        if (rest) {
+        if (rest && rest.pausedLeft != null) {
+          const done = rest.total * 1000 - rest.pausedLeft;
+          rest.total = secs;
+          rest.pausedLeft = Math.max(0, secs * 1000 - done);
+          persistRest();
+        } else if (rest) {
           rest.total = secs;
           rest.endAt = Date.now() + Math.max(0, secs - elapsed) * 1000;
           rest.notified = false;
