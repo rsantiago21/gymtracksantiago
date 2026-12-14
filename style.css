@@ -1658,6 +1658,14 @@ select{
   fill: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.25 + var(--heat, 0) * 0.75) * 100%), color-mix(in oklab, var(--heat-color, var(--accent)) 22%, #fff3e8));
 }
 
+/* Degradado del pecho: mismo tono que .is-heat, una parada por parte. */
+.sil-stop {
+  stop-color: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.25 + var(--heat, 0) * 0.75) * 100%), color-mix(in oklab, var(--heat-color, var(--accent)) 22%, #fff3e8));
+}
+.sil-stop.is-zero {
+  stop-color: var(--sil-idle, #3a4048);
+}
+
 .sil-view.hidden {
   display: none;
 }

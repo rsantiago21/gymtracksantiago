@@ -38,6 +38,7 @@ function clearAllStates(pieceMap) {
   Object.values(pieceMap).forEach(el => {
     el.classList.remove('is-active', 'is-heat', 'is-dim');
     el.style.removeProperty('--heat');
+    el.style.removeProperty('fill');
   });
 }
 
@@ -60,6 +61,43 @@ function applyHeat(pieceMap, heat) {
     if (!el) return;
     el.classList.add('is-heat');
     el.style.setProperty('--heat', String(intensity));
+  });  chestGradient(pieceMap, heat);
+}
+
+// El pecho es una sola pieza: alto, medio y bajo se ven como un
+// degradado de arriba abajo, más fuerte donde más se trabajó.
+let gradSeq = 0;
+const CHEST_PARTS = [['chest_upper', 0.12], ['chest_mid', 0.5], ['chest_lower', 0.88]];
+function chestGradient(pieceMap, heat) {
+  const parts = CHEST_PARTS.map(([z, at]) => [Math.max(0, Math.min(1, +(heat || {})[z] || 0)), at]);
+  if (!parts.some(([v]) => v > 0)) return;
+  const pieces = ['front-chest-left', 'front-chest-right'].map(id => pieceMap[id]).filter(Boolean);
+  const svg = pieces[0]?.ownerSVGElement;
+  if (!svg) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  let defs = svg.querySelector('defs');
+  if (!defs) { defs = document.createElementNS(NS, 'defs'); svg.prepend(defs); }
+  let grad = defs.querySelector('linearGradient.sil-chest-grad');
+  if (!grad) {
+    grad = document.createElementNS(NS, 'linearGradient');
+    grad.setAttribute('class', 'sil-chest-grad');
+    grad.id = `sil-chest-grad-${++gradSeq}`;
+    grad.setAttribute('gradientUnits', 'userSpaceOnUse');
+    ['x1', 'x2'].forEach(a => grad.setAttribute(a, '0'));
+    grad.setAttribute('y1', '157');
+    grad.setAttribute('y2', '217');
+    defs.appendChild(grad);
+  }
+  grad.replaceChildren(...parts.map(([v, at]) => {
+    const stop = document.createElementNS(NS, 'stop');
+    stop.setAttribute('offset', String(at));
+    stop.setAttribute('class', v > 0 ? 'sil-stop' : 'sil-stop is-zero');
+    stop.style.setProperty('--heat', String(v));
+    return stop;
+  }));
+  pieces.forEach(el => {
+    el.classList.add('is-heat');
+    el.style.fill = `url(#${grad.id})`;
   });
 }
 // ---------------------------------------------------------
@@ -155,6 +193,7 @@ if (onZoneTap) {
         if (el.classList.contains('is-heat')) {
           el.classList.remove('is-heat');
           el.style.removeProperty('--heat');
+          el.style.removeProperty('fill');
         }
       });
       applyHeat(pieceMap, newHeat);
