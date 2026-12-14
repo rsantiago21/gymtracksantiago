@@ -15,6 +15,7 @@ import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openG
 
 let _onDataChanged = null;
 let _searchQuery = '';
+let _groupFilter = '';
 
 const RADAR_GROUPS = [
   { key:'',          label:'Auto (desde grupo muscular)' },
@@ -46,9 +47,11 @@ export function renderExercises() {
   // Filtro
   const all = activeExercises();
   const words = norm(_searchQuery).trim().split(' ').filter(Boolean);
-  const filtered = words.length
+  const byText = words.length
   ? all.filter(e => { const t = searchText(e); return words.every(w => t.includes(w)); })
   : all;
+  renderGroupChips(all);
+  const filtered = _groupFilter ? byText.filter(e => (e.muscle_group || 'Otro') === _groupFilter) : byText;
 
   // Mantener el input con su valor si se ha re-renderizado
   const searchInput = $('#exerciseSearch');
@@ -57,8 +60,8 @@ export function renderExercises() {
   }
 
   if (!filtered.length) {
-    $('#exerciseList').innerHTML = _searchQuery
-      ? `<div class="empty">Sin resultados para "${esc(_searchQuery)}"</div>`
+    $('#exerciseList').innerHTML = (_searchQuery || _groupFilter)
+      ? `<div class="empty">Sin resultados${_searchQuery ? ` para "${esc(_searchQuery)}"` : ''}${_groupFilter ? ` en ${esc(_groupFilter)}` : ''}</div>`
       : '<div class="empty">No hay ejercicios.</div>';
     return;
   }
@@ -80,16 +83,14 @@ export function renderExercises() {
         <div class="tile-tags">
           ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
           ${e.type ? `<span class="tag tag-alt">${typeLabel(e.type)}</span>` : ''}
-          ${anatomyCount ? `<span class="tag">${anatomyCount} zona${anatomyCount > 1 ? 's' : ''}</span>` : ''}
+          ${anatomyCount ? `<span class="tag">${anatomyCount} músculo${anatomyCount > 1 ? 's' : ''}</span>` : ''}
           ${isGlobal ? `<span class="tag tag-global">Global</span>` : ''}
         </div>
       </div>
       ${e.notes ? `<div class="tile-notes">${esc(e.notes)}</div>` : ''}
       <div class="tile-actions">
         <button class="secondary" data-edit-ex="${originalIndex}">${isGlobal ? 'Duplicar y editar' : 'Editar'}</button>
-        ${isGlobal
-          ? `<button class="secondary" disabled title="Los ejercicios globales no se pueden eliminar">Global</button>`
-          : `<button class="danger" data-del-ex="${originalIndex}">Eliminar</button>`}
+        ${isGlobal ? '' : `<button class="danger" data-del-ex="${originalIndex}">Eliminar</button>`}
       </div>
     </div>
   `}).join('');
@@ -130,6 +131,22 @@ export function renderExercises() {
         if (_onDataChanged) await _onDataChanged();
       } catch (e) { alert('Error: ' + e.message); }
     };
+  });
+}
+
+// Chips para filtrar por grupo muscular (Todos, Pecho, Espalda...).
+function renderGroupChips(all) {
+  const box = $('#exerciseGroups');
+  if (!box) return;
+  const counts = {};
+  all.forEach(e => { const g = e.muscle_group || 'Otro'; counts[g] = (counts[g] || 0) + 1; });
+  const groups = [...MUSCLES.filter(g => counts[g]), ...Object.keys(counts).filter(g => !MUSCLES.includes(g)).sort()];
+  if (_groupFilter && !counts[_groupFilter]) _groupFilter = '';
+  box.innerHTML = [`<button type="button" class="group-chip ${_groupFilter ? '' : 'active'}" data-group="">Todos (${all.length})</button>`,
+    ...groups.map(g => `<button type="button" class="group-chip ${g === _groupFilter ? 'active' : ''}" data-group="${esc(g)}">${esc(g)} (${counts[g]})</button>`)
+  ].join('');
+  box.querySelectorAll('[data-group]').forEach(b => {
+    b.onclick = () => { _groupFilter = b.dataset.group; renderExercises(); };
   });
 }
 
@@ -203,10 +220,11 @@ export function openExerciseModal(existing = null, index = -1) {
 
        <div id="anatomySection" class="anatomy-section hidden">
          <div class="anatomy-head">
-           <label class="muted">Zonas musculares trabajadas</label>
-           <button type="button" class="ghost-btn-sm" id="addAnatomyRow">+ Zona</button>
+           <label class="muted">Músculos que trabaja (% de cada serie)</label>
+           <button type="button" class="ghost-btn-sm" id="addAnatomyRow">+ Músculo</button>
          </div>
          <div id="anatomyRows" class="anatomy-rows"></div>
+         <p id="anatomySum" class="muted anatomy-sum"></p>
        </div>
 
        <label class="muted">Tipo de movimiento (opcional)</label>
@@ -250,23 +268,17 @@ export function openExerciseModal(existing = null, index = -1) {
           <select class="anatomy-role input">
             <option value="primary" ${role === 'primary' ? 'selected' : ''}>Principal</option>
             <option value="secondary" ${role === 'secondary' ? 'selected' : ''}>Secundario</option>
+            ${role === 'assistant' ? '<option value="assistant" selected>Asistente</option>' : ''}
+            ${role === 'stabilizer' ? '<option value="stabilizer" selected>Estabilizador</option>' : ''}
           </select>
           <button type="button" class="danger anatomy-remove">×</button>`;
         anatomyRows.appendChild(row);
 
         const zoneSel = row.querySelector('.anatomy-zone');
-        const availableZones = zonesForCurrentMuscle();
-        if (availableZones.length) {
-          zoneSel.innerHTML = availableZones.map(z =>
-            `<option value="${z}" ${z === zoneId ? 'selected' : ''}>${ZONES[z]?.label || z}</option>`
-          ).join('');
-        } else {
-          zoneSel.innerHTML = Object.keys(ZONES).map(z =>
-            `<option value="${z}" ${z === zoneId ? 'selected' : ''}>${ZONES[z].label}</option>`
-          ).join('');
-        }
-
-        row.querySelector('.anatomy-remove').onclick = () => row.remove();
+        zoneSel.innerHTML = zoneOptionsHtml(zoneId);
+        row.querySelector('.anatomy-pct').oninput = updateSum;
+        row.querySelector('.anatomy-remove').onclick = () => { row.remove(); updateSum(); };
+        updateSum();
         return row;
       }
 
@@ -275,24 +287,41 @@ export function openExerciseModal(existing = null, index = -1) {
         return LEGACY_GROUP_TO_ZONES[mg] || [];
       }
 
+      // Todos los músculos, primero los del grupo. Antes solo salían los del
+      // grupo y, al editar (p. ej. press banca: grupo Pecho), las filas de
+      // tríceps u hombro se mostraban como "Pecho" y se guardaban así.
+      function zoneOptionsHtml(selected) {
+        const mine = zonesForCurrentMuscle();
+        const others = Object.keys(ZONES).filter(z => !mine.includes(z));
+        const opt = z => `<option value="${z}" ${z === selected ? 'selected' : ''}>${ZONES[z]?.label || z}</option>`;
+        if (!mine.length) return Object.keys(ZONES).map(opt).join('');
+        return `<optgroup label="Del grupo">${mine.map(opt).join('')}</optgroup>` +
+               `<optgroup label="Otros músculos">${others.map(opt).join('')}</optgroup>`;
+      }
+
       function refreshAllZoneOptions() {
-        const available = zonesForCurrentMuscle();
-        if (!available.length) return;
         anatomyRows.querySelectorAll('.anatomy-row').forEach(row => {
           const sel = row.querySelector('.anatomy-zone');
-          const currentValue = sel.value;
-          sel.innerHTML = available.map(z =>
-            `<option value="${z}" ${z === currentValue ? 'selected' : ''}>${ZONES[z]?.label || z}</option>`
-          ).join('');
+          sel.innerHTML = zoneOptionsHtml(sel.value);
         });
+      }
+
+      function updateSum() {
+        const el = $('#anatomySum');
+        if (!el) return;
+        let total = 0;
+        anatomyRows.querySelectorAll('.anatomy-pct').forEach(i => { total += +i.value || 0; });
+        const rows = anatomyRows.querySelectorAll('.anatomy-row').length;
+        el.textContent = rows ? `Suma: ${Math.round(total)}%${Math.round(total) === 100 ? '' : ' (lo ideal es 100%)'}` : '';
+        el.classList.toggle('warn', rows > 0 && Math.round(total) !== 100);
       }
 
       muscleInput.oninput = () => {
         const mg = muscleInput.value.trim();
         const zones = LEGACY_GROUP_TO_ZONES[mg];
-        if (zones && zones.length) {
+        refreshAllZoneOptions();
+        if ((zones && zones.length) || anatomyRows.children.length) {
           anatomySection.classList.remove('hidden');
-          refreshAllZoneOptions();
         } else {
           anatomySection.classList.add('hidden');
         }
@@ -300,8 +329,12 @@ export function openExerciseModal(existing = null, index = -1) {
 
       $('#addAnatomyRow').onclick = () => {
         const available = zonesForCurrentMuscle();
-        const defaultZone = available[0] || '';
-        renderAnatomyRow(defaultZone, 100, 'primary');
+        const used = [...anatomyRows.querySelectorAll('.anatomy-zone')].map(x => x.value);
+        const defaultZone = available.find(z => !used.includes(z)) || available[0] || '';
+        let total = 0;
+        anatomyRows.querySelectorAll('.anatomy-pct').forEach(i => { total += +i.value || 0; });
+        const first = !anatomyRows.children.length;
+        renderAnatomyRow(defaultZone, first ? 100 : Math.max(0, 100 - total), first ? 'primary' : 'secondary');
       };
 
       if (exId && Object.keys(currentAnatomy).length) {

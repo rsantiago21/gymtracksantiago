@@ -86,7 +86,7 @@
 <aside>
   <div class="brand">GYM<span>TRACK</span></div>
   <nav>
-    <button class="nav active" data-page="dashboard">⌂ Dashboard</button>
+    <button class="nav active" data-page="dashboard">⌂ Inicio</button>
     <button class="nav" data-page="workout">＋ Entrenamiento</button>
     <button class="nav" data-page="progress">↗ Progreso</button>
     <button class="nav" data-page="routines">▦ Rutinas</button>
@@ -103,7 +103,7 @@
 <header>
   <div>
     <div class="eyebrow">CONTROL DE ENTRENAMIENTO</div>
-    <h1 id="title">Dashboard</h1>
+    <h1 id="title">Inicio</h1>
   </div>
   <div class="header-actions">
     <button class="primary" id="quickStart">+ Registrar entrenamiento</button>
@@ -153,10 +153,10 @@
   </div>
     <!-- 4 tarjetas tipo Hevy debajo del radar -->
     <div class="cards cards-stats">
-      <div class="card"><span id="statWorkoutsLabel">Workouts</span><b id="statWorkouts">0</b><small>últimos 30 días</small></div>
-      <div class="card"><span id="statVolumeLabel">Volume</span><b id="statVolume">0 kg</b><small>tonelaje acumulado</small></div>
-      <div class="card"><span id="statSetsLabel">Sets</span><b id="statSets">0</b><small>series completadas</small></div>
-      <div class="card"><span id="statPRsLabel">PRs</span><b id="statPRs">0</b><small>marcas personales</small></div>
+      <div class="card"><span id="statWorkoutsLabel">Entrenos</span><b id="statWorkouts">0</b><small>últimos 30 días</small></div>
+      <div class="card"><span id="statVolumeLabel">Volumen</span><b id="statVolume">0 kg</b><small>tonelaje acumulado</small></div>
+      <div class="card"><span id="statSetsLabel">Series</span><b id="statSets">0</b><small>series completadas</small></div>
+      <div class="card"><span id="statPRsLabel">Récords</span><b id="statPRs">0</b><small>marcas personales</small></div>
     </div>
   <div class="grid">
     <div class="panel">
@@ -185,12 +185,14 @@
         <circle cx="12" cy="12" r="10"/>
         <polyline points="12 6 12 12 16 14"/>
       </svg>
+          <span class="home-icon-label">Historial</span>
     </button>
     <button class="home-icon-btn" id="homeRegister" aria-label="Registrar entrenamiento">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="12" y1="5" x2="12" y2="19"/>
         <line x1="5" y1="12" x2="19" y2="12"/>
       </svg>
+          <span class="home-icon-label">Entreno libre</span>
     </button>
     <button class="home-icon-btn" id="homeLoad" aria-label="Cargar rutina">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -201,6 +203,7 @@
         <line x1="3" y1="12" x2="3.01" y2="12"/>
         <line x1="3" y1="18" x2="3.01" y2="18"/>
       </svg>
+          <span class="home-icon-label">Cargar rutina</span>
     </button>
   </div>
 </div>
@@ -270,8 +273,9 @@
       <button class="primary" id="newExercise">+ Nuevo ejercicio</button>
     </div>
     <div class="exercise-search">
-      <input id="exerciseSearch" class="input" placeholder="Buscar ejercicio..." autocomplete="off">
+      <input id="exerciseSearch" class="input" type="search" placeholder="Buscar ejercicio..." autocomplete="off">
     </div>
+    <div id="exerciseGroups" class="group-chips"></div>
     <div id="exerciseList" class="exercise-grid"></div>
   </div>
 </section>
