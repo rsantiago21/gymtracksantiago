@@ -14,7 +14,7 @@ import { initCalculator } from './js/features/calculator.js';
 import {
   initWorkout, renderWorkout, newWorkout, getDraft,
   checkWorkoutDraft, hideWorkoutDraft,
-  loadWorkoutIntoLog, addExerciseRow, showHome
+  loadWorkoutIntoLog, addExerciseRow, addRoutineExercises, showHome
 } from './js/features/workout/index.js';
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
@@ -133,10 +133,7 @@ function hideSplash() {
       import('./js/features/workout/index.js').then(m => {
         m.showLog?.();
         m.newWorkout?.();
-        routine.ex.forEach(ex => {
-          const name = typeof ex === 'string' ? ex : ex.name;
-          addExerciseRow(name, { prefill: true });
-        });
+        addRoutineExercises(routine, { prefill: true });
       });
     });
 

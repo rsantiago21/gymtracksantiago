@@ -61,11 +61,20 @@ export function saveDraft() {
         const dist = r.querySelector('.distance')?.value || '';
         const reps = r.querySelector('.reps')?.value || '';
         const done = r.classList.contains('done');
-        if (w || durSec || durMin || reps || done) {
+        // Con plan se guardan también las series vacías, para que cada una
+        // conserve su posición (y lo que toca en ella) al restaurar.
+        if (w || durSec || durMin || reps || done || c.dataset.targets) {
           sets.push({ w, durSec, durMin, dist, reps, done });
         }
       });
-      if (name) blocks.push({ name, type, notes, sets });
+      if (!name) return;
+      const block = { name, type, notes, sets };
+      // Lo que toca según el plan, para no perderlo si se cierra la app.
+      if (c.dataset.targets) {
+        try { block.targets = JSON.parse(c.dataset.targets); } catch {}
+        block.planInfo = c.dataset.planInfo || '';
+      }
+      blocks.push(block);
     });
 
     if (!blocks.length) {
@@ -116,7 +125,10 @@ export function restoreDraft(draft) {
   $('#exerciseLog').innerHTML = '';
 
   draft.blocks.forEach(block => {
-    _addExerciseRow(block.name, { prefill: false });
+    const targets = Array.isArray(block.targets) && block.targets.length ? block.targets : null;
+    _addExerciseRow(block.name, targets
+      ? { prefill: false, targets, planInfo: block.planInfo }
+      : { prefill: false });
     const card = [...$$('#exerciseLog .exercise-card')].pop();
     if (!card) return;
     const ex = _findExercise(block.name);
@@ -126,13 +138,19 @@ export function restoreDraft(draft) {
     // Recuperar la columna "Anterior" (antes se perdía al restaurar).
     const prev = _lastSets ? _lastSets(ex ? ex.name : block.name) : null;
     const setsContainer = card.querySelector('.sets');
-    setsContainer.innerHTML = block.sets.map((s, i) => _setRowHtml({
-      w: s.w !== '' ? +s.w : 0,
-      reps: s.reps !== '' ? +s.reps : 0,
-      duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
-      distance_km: s.dist !== '' ? +s.dist : null,
-      note: ''
-    }, ex?.type, prev ? prev[i] : null)).join('') || _setRowHtml({}, ex?.type, prev ? prev[0] : null);
+    // Con plan, se rehacen todas las series que tocan aunque estén vacías.
+    const n = Math.max(block.sets.length, targets ? targets.length : 0);
+    const tgFor = i => targets ? (targets[i] || targets[targets.length - 1]) : null;
+    setsContainer.innerHTML = Array.from({ length: n }, (_, i) => {
+      const s = block.sets[i] || { w: '', reps: '', durSec: '', durMin: '', dist: '' };
+      return _setRowHtml({
+        w: s.w !== '' ? +String(s.w).replace(',', '.') : 0,
+        reps: s.reps !== '' ? +s.reps : 0,
+        duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
+        distance_km: s.dist !== '' ? +s.dist : null,
+        note: ''
+      }, ex?.type, prev ? prev[i] : null, tgFor(i));
+    }).join('') || _setRowHtml({}, ex?.type, prev ? prev[0] : null);
 
     const rows = setsContainer.querySelectorAll('.set-row');
     block.sets.forEach((s, i) => {
