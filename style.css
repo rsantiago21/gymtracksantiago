@@ -2585,6 +2585,7 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
   font-size: 14px;
 }
 .sil-muscles li span { flex: 1; }
+.sil-muscles .sil-sub { display: block; font-size: 0.8em; color: var(--muted, #888); }
 .sil-muscles li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .sil-dot {
   width: 10px;

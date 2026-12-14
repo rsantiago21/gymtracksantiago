@@ -16,6 +16,7 @@
 // =========================================================
 import { lastNDays, inRange } from '../../core/utils.js';
 import { LEGACY_GROUP_TO_ZONES, zoneLabel } from './muscle-map.js';
+import { muscleDetail } from './muscle-names.js';
 import { referenceFor } from './reference-anatomy.js';
 import { guideFor } from '../workout/exercise-guide.js';
 
@@ -258,7 +259,7 @@ export function heatSummaryHtml(totals, { unit = 'series', emptyText = '' } = {}
   return `<ul class="sil-muscles">${top.map(m => `
     <li data-zone="${m.zone}" style="--heat:${m.heat.toFixed(2)}">
       <i class="sil-dot" aria-hidden="true"></i>
-      <span>${m.label}</span>
+      <span>${m.label}${!LIST_GROUP[m.zone] && muscleDetail(m.zone) ? `<small class="sil-sub">(${muscleDetail(m.zone)})</small>` : ''}</span>
       <b>${fmtSets(m.sets, unit)}</b>
     </li>`).join('')}</ul>`;
 }
@@ -274,5 +275,6 @@ export function zoneSetsText(totals, zone, unit = 'series') {
   if (!(v > 0)) return `${label}: sin series`;
   const total = Object.values(totals || {}).reduce((a, x) => a + (x > 0 ? x : 0), 0);
   const pct = total > 0 ? Math.round((v / total) * 100) : 0;
-  return `${label}: ${fmtSets(v, unit)} · ${pct}% del trabajo`;
+  const detail = !LIST_GROUP[zone] && muscleDetail(zone) ? ` (${muscleDetail(zone)})` : '';
+  return `${label}${detail}: ${fmtSets(v, unit)} · ${pct}% del trabajo`;
 }
