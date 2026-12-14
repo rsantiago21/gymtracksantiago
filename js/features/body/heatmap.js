@@ -15,7 +15,7 @@
 //   repartido en partes iguales.
 // =========================================================
 import { lastNDays, inRange } from '../../core/utils.js';
-import { LEGACY_GROUP_TO_ZONES } from './muscle-map.js';
+import { LEGACY_GROUP_TO_ZONES, zoneLabel } from './muscle-map.js';
 import { referenceFor } from './reference-anatomy.js';
 import { guideFor } from '../workout/exercise-guide.js';
 
@@ -110,6 +110,37 @@ export function setsByZone(workouts, anatomy, exercises, { days = 7 } = {}) {
   return totals;
 }
 
+// Series por zona (fraccionadas) de unos bloques { exercise_id, name, sets }.
+// Sirve para entrenos ya hechos y para lo planeado (bloques con series vacías).
+export function setsByZoneForBlocks(blocks, anatomy, exercises) {
+  const anatomyByEx = indexAnatomy(anatomy);
+  const exById = {};
+  (exercises || []).forEach(e => { exById[e.id] = e; });
+  const totals = {};
+  (blocks || []).forEach(block => {
+    const exId = block?.exercise_id;
+    if (exId == null) return;
+    const sets = countSets(block);
+    if (!sets) return;
+    const ex = exById[exId] || (block.name ? { id: exId, name: block.name, muscle_group: block.muscle_group } : null);
+    const shares = exerciseShares(exId, ex, anatomyByEx);
+    if (!shares) return;
+    Object.entries(shares).forEach(([zone, f]) => {
+      totals[zone] = (totals[zone] || 0) + sets * f;
+    });
+  });
+  return totals;
+}
+
+// Pasa totales por zona a { zona: 0..1 }, relativo a la más trabajada.
+export function normalizeHeat(totals) {
+  const max = Math.max(0, ...Object.values(totals || {}));
+  if (max <= 0) return {};
+  const out = {};
+  Object.entries(totals).forEach(([zone, value]) => { out[zone] = value / max; });
+  return out;
+}
+
 // { zona: 0..1 }, relativo a la zona más trabajada.
 export function computeHeat(workouts, anatomy, exercises, { days = 7 } = {}) {
   const totals = setsByZone(workouts, anatomy, exercises, { days });
@@ -151,4 +182,41 @@ export function zoneSummary(workouts, anatomy, exercises, { days = 30 } = {}) {
     });
   });
   return out;
+}
+
+// ---------------------------------------------------------
+// Lista corta bajo la silueta: los músculos que más se trabajan, con sus
+// series aproximadas. Así se lee qué está pintado sin adivinar colores.
+// ---------------------------------------------------------
+function fmtSets(v, unit = 'series') {
+  const r = Math.max(0.5, Math.round(v * 2) / 2);   // de media en media serie
+  const u = unit === 'series' && r === 1 ? 'serie' : unit;
+  return `${String(r).replace('.', ',')} ${u}`;
+}
+
+export function topMuscles(totals, { limit = 6, minShare = 0.2 } = {}) {
+  const max = Math.max(0, ...Object.values(totals || {}));
+  if (max <= 0) return [];
+  return Object.entries(totals)
+    .filter(([, v]) => v / max >= minShare)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([zone, v]) => ({ zone, label: zoneLabel(zone), sets: v, heat: v / max }));
+}
+
+export function heatSummaryHtml(totals, { unit = 'series', emptyText = '' } = {}) {
+  const top = topMuscles(totals);
+  if (!top.length) return emptyText ? `<p class="muted sil-empty">${emptyText}</p>` : '';
+  return `<ul class="sil-muscles">${top.map(m => `
+    <li data-zone="${m.zone}" style="--heat:${m.heat.toFixed(2)}">
+      <i class="sil-dot" aria-hidden="true"></i>
+      <span>${m.label}</span>
+      <b>${fmtSets(m.sets, unit)}</b>
+    </li>`).join('')}</ul>`;
+}
+
+export function zoneSetsText(totals, zone, unit = 'series') {
+  const v = totals?.[zone] || 0;
+  if (!(v > 0)) return `${zoneLabel(zone)}: sin series`;
+  return `${zoneLabel(zone)}: ${fmtSets(v, unit)}`;
 }
