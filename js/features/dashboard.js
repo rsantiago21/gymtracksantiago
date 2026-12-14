@@ -49,8 +49,8 @@ function renderDashboardSilhouette() {
     view: dashSilhouetteView,
     mode: 'heat',
     heat,
-    onZoneTap: (zone) => {
-      if (note) note.textContent = zoneSetsText(totals, zone);
+    onZoneTap: (zone, _label, sub) => {
+      if (note) note.textContent = zoneSetsText(totals, sub || zone);
     },
     onViewChange: (v) => {
       dashSilhouetteView = v;

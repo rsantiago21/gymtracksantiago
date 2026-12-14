@@ -108,7 +108,7 @@ if (onZoneTap) {
     el.style.pointerEvents = 'auto';
     el.onclick = (ev) => {
       ev.stopPropagation();
-      onZoneTap(el.dataset.zone, PIECE_LABELS[el.id] || null);
+      onZoneTap(el.dataset.zone, PIECE_LABELS[el.id] || null, el.dataset.subzone || null);
     };
   });
 } else {

@@ -121,6 +121,11 @@ function renderMoreMenu() {
         <span class="si-label">Ejercicios</span>
         <span class="si-chev">›</span>
       </button>
+      <button class="sheet-item" data-more-action="profile">
+        <span class="si-ico">☺</span>
+        <span class="si-label">Perfil</span>
+        <span class="si-chev">›</span>
+      </button>
       <button class="sheet-item" data-more-action="settings">
         <span class="si-ico">⚙</span>
         <span class="si-label">Ajustes</span>
@@ -144,6 +149,9 @@ function renderMoreMenu() {
         closeMoreSheet();
         $$('.nav, .bottom-nav button').forEach(x => x.classList.remove('active'));
         nav('exercises');
+      } else if (action === 'profile') {
+        closeMoreSheet();
+        import('../features/progress/profile.js').then(m => m.openProfileModal());
       } else if (action === 'settings') {
         renderSettingsPanel();
       } else if (action === 'admin') {
