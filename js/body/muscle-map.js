@@ -105,8 +105,8 @@ export const INTENSITY = {
 // ---------------------------------------------------------
 export const PIECE_LABELS = {
   // Muslo posterior (grupo hamstrings)
-  'back-hamstring-left': 'Femoral',
-  'back-hamstring-right': 'Femoral',
+  'back-hamstring-left': 'Bíceps femoral',
+  'back-hamstring-right': 'Bíceps femoral',
   'back-thigh-center-left': 'Semitendinoso',
   'back-thigh-center-right': 'Semitendinoso',
   'back-thigh-left-outer': 'Semimembranoso',
@@ -119,8 +119,8 @@ export const PIECE_LABELS = {
   'front-thigh-right-outer': 'Vasto lateral',
 
   // Pierna inferior frontal (grupo tibialis)
-  'front-lower-leg-left-inner': 'Tibial posterior',
-  'front-lower-leg-right-inner': 'Tibial posterior',
+  'front-lower-leg-left-inner': 'Tibial anterior',
+  'front-lower-leg-right-inner': 'Tibial anterior',
   'front-lower-leg-left-outer': 'Tibial anterior',
   'front-lower-leg-right-outer': 'Tibial anterior',
 
