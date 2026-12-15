@@ -8,6 +8,9 @@
 //    la pantalla o cambies de app. Suena y vibra al terminar; con la
 //    pantalla bloqueada suena gracias a rest-alarm.js.
 //  - Reloj del entreno y opción de mantener la pantalla encendida.
+//  - Fuera de Entrenar (Inicio, Progreso…), con un entreno abierto, el panel
+//    queda como una barrita "Entreno en curso" que al tocarla vuelve.
+//  - Fuera de la app, active-notice.js deja una notificación del entreno.
 // La tabla de series sigue siendo la fuente de verdad: el panel solo
 // escribe en sus campos, así el borrador y el resumen siguen funcionando.
 // =========================================================
@@ -23,6 +26,9 @@ import {
   startRestAlarm, stopRestAlarm, alarmCoversEnd, notifyRestDone,
   lockAlarmEnabled, askNotificationsOnce
 } from './rest-alarm.js';
+import {
+  initActiveNotice, activeNoticeEnabled, setWorkoutBadge, clearActiveNotice
+} from './active-notice.js';
 import { kindInfo } from '../../core/set-kind.js';
 import { openSetKindMenu } from './set-kind-menu.js';
 
@@ -103,6 +109,7 @@ export function initGymDock({ finalize, openGuide } = {}) {
   document.addEventListener('gymtrack:names-changed', queueRefresh);
   // Al guardar, descartar o empezar otro entreno, el descanso se corta.
   document.addEventListener('gymtrack:workout-cleared', () => {
+    clearActiveNotice();
     if (rest) stopRest();
     minimized = false;
     queueRefresh();
@@ -120,6 +127,8 @@ export function initGymDock({ finalize, openGuide } = {}) {
     delete state.settings.dockZoom;
     saveLocalSettings();
   }
+
+  initActiveNotice({ info: activeNoticeInfo });
 
   tickTimer = setInterval(tick, 250);
   queueRefresh();
@@ -150,6 +159,13 @@ function buildDock() {
         <button type="button" class="dock-chip dock-skip" data-rest="skip">Saltar</button>
       </div>
     </div>
+
+    <button type="button" class="dock-away hidden" aria-label="Entreno en curso: volver a Entrenar">
+      <span class="dock-away-dot" aria-hidden="true"></span>
+      <span class="dock-away-text"><b>Entreno en curso</b><small class="dock-away-sub"></small></span>
+      <span class="dock-away-clock"></span>
+      <span class="dock-away-go" aria-hidden="true">›</span>
+    </button>
 
     <div class="dock-main">
       <div class="dock-head">
@@ -201,6 +217,7 @@ function buildDock() {
     if (ex && _openGuide) _openGuide(ex);
   };
   dock.querySelector('.dock-more').onclick = openDockMenu;
+  dock.querySelector('.dock-away').onclick = goToWorkout;
   dock.querySelector('.dock-resume').onclick = () => resumeWorkout();
   dock.querySelector('.dock-done').onclick = completeCurrent;
   dock.querySelector('.dock-kind').onclick = (e) => {
@@ -312,13 +329,20 @@ function refresh() {
   const cards = $$('#exerciseLog .exercise-card');
   const showMain = onLog && cards.length > 0;
   const showRest = !!rest;
+  // Entreno abierto pero estás en otra sección: barrita para volver.
+  const showAway = cards.length > 0 && !$('#workout').classList.contains('active');
 
-  dock.classList.toggle('hidden', !showMain && !showRest);
+  dock.classList.toggle('hidden', !showMain && !showRest && !showAway);
   dock.classList.toggle('rest-only', !showMain);
+  dock.classList.toggle('away', showAway);
+  dock.querySelector('.dock-away').classList.toggle('hidden', !showAway);
   dock.classList.toggle('minimized', minimized);
-  document.body.classList.toggle('has-dock', showMain || showRest);
+  document.body.classList.toggle('has-dock', showMain || showRest || showAway);
   document.body.classList.toggle('dock-full', showMain);
+  document.body.classList.toggle('dock-away-on', showAway);
+  setWorkoutBadge(cards.length > 0);
   syncWakeLock();
+  if (showAway) updateAway();
 
   if (!showMain) { markCurrent(null); setFocus(false); return; }
 
@@ -443,6 +467,7 @@ function setFocus(on) {
 function openDockMenu() {
   const awake = !!state.settings.keepAwake;
   const lockAlarm = lockAlarmEnabled();
+  const activeNotice = activeNoticeEnabled();
   const paused = isPaused();
   modal('Opciones', `
     <div class="dock-menu">
@@ -471,6 +496,11 @@ function openDockMenu() {
         <span>Avisar con pantalla bloqueada<small class="dock-menu-sub">Pausa la música de otras apps durante el descanso</small></span>
         <span class="dock-menu-state">${lockAlarm ? 'Sí' : 'No'}</span>
       </button>
+      <button type="button" class="secondary dock-menu-item ${activeNotice ? 'on' : ''}" data-act="activeNotice" aria-pressed="${activeNotice}">
+        <span class="dock-menu-ico" aria-hidden="true">📌</span>
+        <span>Aviso de entreno en curso<small class="dock-menu-sub">Notificación al salir de la app y número en el ícono</small></span>
+        <span class="dock-menu-state">${activeNotice ? 'Sí' : 'No'}</span>
+      </button>
     </div>`, () => {
     $$('#modalBody .dock-menu-item').forEach(b => {
       b.onclick = () => {
@@ -492,6 +522,15 @@ function openDockMenu() {
             askNotificationsOnce(true);
             if (rest && rest.endAt > Date.now()) startRestAlarm(rest);
           } else stopRestAlarm();
+          closeModal();
+          return;
+        }
+        if (act === 'activeNotice') {
+          state.settings.activeNotice = !activeNoticeEnabled();
+          saveLocalSettings(); saveSettings();
+          if (state.settings.activeNotice) askNotificationsOnce(true);
+          else clearActiveNotice();
+          queueRefresh();
           closeModal();
           return;
         }
@@ -578,6 +617,71 @@ function completeCurrent() {
 }
 
 // ---------------------------------------------------------
+// Entreno en curso fuera de Entrenar / fuera de la app
+// ---------------------------------------------------------
+// Ejercicio y serie que siguen, y cuántas series van.
+function workoutSummary() {
+  const cards = $$('#exerciseLog .exercise-card');
+  if (!cards.length) return null;
+  const all = $$('#exerciseLog .set-row');
+  const done = $$('#exerciseLog .set-row.done').length;
+  const row = targetRow();
+  let name = '', sub = '';
+  if (row) {
+    const card = row.closest('.exercise-card');
+    const ex = findExerciseByName(card.dataset.exercise);
+    const rows = [...card.querySelectorAll('.set-row')];
+    name = ex ? displayName(ex) : card.dataset.exercise;
+    sub = `Serie ${rows.indexOf(row) + 1} de ${rows.length}`;
+  }
+  return { name, sub, done, total: all.length };
+}
+
+function restLeftMs() {
+  if (!rest) return 0;
+  if (rest.pausedLeft != null) return 0;
+  return Math.max(0, rest.endAt - Date.now());
+}
+
+function updateAway() {
+  const s = workoutSummary();
+  const el = dock.querySelector('.dock-away-sub');
+  let t = '';
+  if (s) {
+    t = s.name ? `${s.name} · ${s.sub}` : `${s.done} de ${s.total} series · listo para finalizar`;
+    if (isPaused()) t = 'En pausa · ' + t;
+  }
+  if (el.textContent !== t) el.textContent = t;
+}
+
+function goToWorkout() {
+  const btn = $('.bottom-nav button[data-page="workout"]') || $('.nav[data-page="workout"]');
+  btn?.click();
+  if (navigator.vibrate) navigator.vibrate(8);
+}
+
+// Texto de la notificación al salir de la app (la página queda congelada,
+// así que se dice la hora de fin del descanso, no una cuenta regresiva).
+function activeNoticeInfo() {
+  const s = workoutSummary();
+  if (!s) return null;
+  const mins = Math.floor(getElapsedMs() / 60000);
+  const title = isPaused() ? 'Entreno en pausa' : `Entreno en curso · ${mins} min`;
+  const lines = [];
+  const left = restLeftMs();
+  if (left > 1000) {
+    const end = new Date(Date.now() + left).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    lines.push(`Descanso hasta las ${end}` + (rest.label ? ` · Luego: ${rest.label}` : ''));
+  } else if (s.name) {
+    lines.push(`Sigue: ${s.name} · ${s.sub}`);
+  } else {
+    lines.push('Todas las series hechas · falta finalizar');
+  }
+  lines.push(`${s.done} de ${s.total} series hechas`);
+  return { title, body: lines.join('\n') };
+}
+
+// ---------------------------------------------------------
 // Descanso
 // ---------------------------------------------------------
 function restSecondsFor(exId) {
@@ -593,6 +697,7 @@ function startRest(card) {
   persistRest();
   dock.classList.remove('rest-done');
   startRestAlarm(rest);     // suena aunque se bloquee la pantalla
+  if (activeNoticeEnabled()) askNotificationsOnce();   // en un toque, una vez
   tick();
 }
 
@@ -638,6 +743,11 @@ function tick() {
   clock.textContent = started && onLog
     ? (paused ? '⏸ ' : '⏱ ') + fmtClock(getElapsedMs() / 1000) + (paused ? ' · En pausa' : '')
     : '';
+  if (dock.classList.contains('away')) {
+    const ac = dock.querySelector('.dock-away-clock');
+    const t = started ? (paused ? '⏸ ' : '') + fmtClock(getElapsedMs() / 1000) : '';
+    if (ac.textContent !== t) ac.textContent = t;
+  }
 
   if (!rest) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');

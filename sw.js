@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-15-panel-fijo';
+const VERSION = 'gt-2026-12-15-aviso-entreno';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -75,6 +75,7 @@ const SHELL = [
   'js/features/routine-plan.js',
   'js/features/test-data.js',
   'js/features/routines.js',
+  'js/features/workout/active-notice.js',
   'js/features/workout/draft.js',
   'js/features/workout/exercise-guide.js',
   'js/features/workout/gym-dock.js',
@@ -193,7 +194,7 @@ async function staleWhileRevalidate(req, cacheName) {
   return res || new Response('', { status: 504, statusText: 'Sin conexión' });
 }
 
-// Tocar el aviso de "descanso terminado" abre la app.
+// Tocar un aviso ("descanso terminado" o "entreno en curso") abre la app.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {

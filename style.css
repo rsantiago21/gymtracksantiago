@@ -2989,3 +2989,37 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
 .hs-kind.kind-drop{color:var(--kind-drop)}
 .hs-kind.kind-failure{color:var(--kind-failure)}
 .hist-set.kind-warmup .hs-val{opacity:.75}
+
+/* =========================================
+   Entreno en curso fuera de Entrenar: barrita que vuelve al entreno
+   ========================================= */
+.gym-dock.away .dock-grip{display:none}
+.dock-away{
+  display:flex;align-items:center;gap:10px;width:100%;
+  min-height:52px;padding:8px 14px;margin:0;
+  background:none;border:0;border-radius:0;color:var(--text);
+  text-align:left;cursor:pointer;font:inherit;
+}
+.gym-dock .dock-rest:not(.hidden) + .dock-away{border-top:1px solid var(--dock-edge, var(--line))}
+.dock-away-dot{
+  width:10px;height:10px;border-radius:50%;flex-shrink:0;
+  background:var(--accent);
+  box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  animation:dockAwayPulse 1.8s ease-out infinite;
+}
+@keyframes dockAwayPulse{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent)}
+  70%{box-shadow:0 0 0 8px transparent}
+  100%{box-shadow:0 0 0 0 transparent}
+}
+@media (prefers-reduced-motion: reduce){ .dock-away-dot{animation:none} }
+.dock-away-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dock-away-text b{font-size:15px;line-height:1.2}
+.dock-away-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-away-sub:empty{display:none}
+.dock-away-clock{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text)}
+.dock-away-clock:empty{display:none}
+.dock-away-go{font-size:24px;line-height:1;color:var(--muted)}
+.dock-away:active{background:color-mix(in srgb, var(--text) 6%, transparent)}
+/* Que la barrita no tape lo último de la página */
+body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
