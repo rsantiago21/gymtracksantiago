@@ -20,6 +20,7 @@ import { USE_SUPABASE } from '../../config.js';
 import { guideFor } from './workout/exercise-guide.js';
 import { STANDARDS } from './body/strength-score.js';
 import { getApnea, saveApnea } from './apnea/data.js';
+import { encodeSetNote } from '../core/set-kind.js';
 
 export const TEST_MARK = 'Datos de prueba';
 const ROUTINE_SUFFIX = ' (prueba)';
@@ -39,7 +40,7 @@ const DAYS = [
     { keys: ['ohp', 'ohp_db', 'ohp_machine', 'arnold'], sets: 3, reps: [6, 10] },
     { keys: ['lateral'], sets: 3, reps: [12, 15], finisher: 'drop' },
     { keys: ['fly_cable', 'fly_machine', 'fly_db'], sets: 3, reps: [10, 12] },
-    { keys: ['tri_pushdown', 'tri_rope', 'tri_overhead', 'tri_skull'], sets: 3, reps: [10, 12], finisher: 'fallo' },
+    { keys: ['tri_pushdown', 'tri_rope', 'tri_overhead', 'tri_skull'], sets: 3, reps: [10, 12], finisher: 'failure' },
     { keys: ['dips', 'pushup'], sets: 2, reps: [8, 12] }
   ]},
   { name: 'Jalón', slots: [
@@ -56,7 +57,7 @@ const DAYS = [
     { keys: ['deadlift_romanian', 'deadlift', 'goodmorning'], sets: 3, reps: [6, 10] },
     { keys: ['legpress', 'squat_bulgarian', 'lunge'], sets: 3, reps: [10, 12] },
     { keys: ['legcurl', 'legcurl_seated'], sets: 3, reps: [10, 12] },
-    { keys: ['legext'], sets: 3, reps: [12, 15], finisher: 'fallo' },
+    { keys: ['legext'], sets: 3, reps: [12, 15], finisher: 'failure' },
     { keys: ['hipthrust', 'glutebridge'], sets: 3, reps: [8, 12] },
     { keys: ['calf', 'calf_seated'], sets: 3, reps: [12, 15] },
     { keys: ['crunch_cable', 'crunch_machine', 'plank', 'legraise_hanging', 'crunch'], sets: 3, reps: [12, 15] }
@@ -229,7 +230,7 @@ function buildBlock(slot, t, bw, deload) {
   const [rLo, rHi] = slot.reps;
 
   if (type === 'time') {
-    for (let i = 0; i < slot.sets; i++) sets.push({ w: 0, reps: 0, duration_sec: Math.round((30 + 40 * t) / 5) * 5, distance_km: null, note: '' });
+    for (let i = 0; i < slot.sets; i++) sets.push({ w: 0, reps: 0, duration_sec: Math.round((30 + 40 * t) / 5) * 5, distance_km: null, note: '', kind: 'normal' });
     return blockOf(ex, sets);
   }
 
@@ -246,7 +247,7 @@ function buildBlock(slot, t, bw, deload) {
   const isBw = std?.bw || type === 'reps';
 
   if (slot.warm && !isBw && work > 20) {
-    sets.push({ w: round(work * 0.5, step), reps: 10, note: '[calentamiento]' });
+    sets.push({ w: round(work * 0.5, step), reps: 10, kind: 'warmup' });
   }
   for (let i = 0; i < slot.sets; i++) {
     const last = i === slot.sets - 1;
@@ -254,12 +255,11 @@ function buildBlock(slot, t, bw, deload) {
     if (isBw) reps = Math.max(3, Math.round((rLo + rHi) / 2 * (0.7 + 0.5 * t) * (slot.factor || 1)) - Math.floor(i / 2));
     reps = Math.max(1, reps);
     const w = isBw ? 0 : round(work, step);
-    let note = '';
-    if (last && slot.finisher && Math.random() < 0.6) note = '[' + slot.finisher + ']';
-    sets.push({ w, reps, note });
-    if (note === '[drop]' && !isBw) sets.push({ w: round(w * 0.7, step), reps: reps + irnd(2, 4), note: '[drop]' });
+    const kind = last && slot.finisher && Math.random() < 0.6 ? slot.finisher : 'normal';
+    sets.push({ w, reps, kind });
+    if (kind === 'drop' && !isBw) sets.push({ w: round(w * 0.7, step), reps: reps + irnd(2, 4), kind: 'drop' });
   }
-  return blockOf(ex, sets.map(s => ({ duration_sec: null, distance_km: null, ...s })));
+  return blockOf(ex, sets.map(s => ({ duration_sec: null, distance_km: null, note: '', kind: 'normal', ...s })));
 }
 
 function blockOf(ex, sets) {
@@ -335,7 +335,7 @@ export async function loadTestData(onProgress = () => {}) {
       for (let i = data.workouts.length - 1; i >= 0; i--) {
         const b = data.workouts[i].ex.find(x => x.exercise_id === ex.id);
         if (b) {
-          const top = Math.max(...b.sets.filter(s => !s.note.includes('calentamiento')).map(s => s.w || 0));
+          const top = Math.max(...b.sets.filter(s => s.kind !== 'warmup').map(s => s.w || 0));
           if (top > 0) refs[ex.name.toLowerCase()] = top;
           break;
         }
@@ -419,7 +419,7 @@ async function saveRemote(data, td, profilePatch, goalPatch, freeDays, onProgres
       workout_id: wid, exercise_id: b.exercise_id, set_number: i + 1,
       weight_kg: s.w || null, reps: s.reps || null,
       duration_sec: s.duration_sec ?? null, distance_km: s.distance_km ?? null,
-      note: s.note || null
+      note: encodeSetNote(s.kind, s.note)
     })));
   });
   for (let i = 0; i < rows.length; i += 500) {
