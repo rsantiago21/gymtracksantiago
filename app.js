@@ -188,6 +188,11 @@ function hideSplash() {
       });
     });
 
+    // Datos de prueba (Más › Admin): recargar todo al terminar.
+    window.addEventListener('gymtrack:data-changed', async () => {
+      try { await refresh(); } catch (e) { console.warn(e); }
+    });
+
     initProgress({
       onDataChanged: refresh,
       onRepeatWorkout: (w) => { nav('workout'); loadWorkoutIntoLog(w); }

@@ -373,7 +373,22 @@ function renderAdminPanel() {
         <p id="adminMsg" class="muted" style="min-height:16px;margin:0;font-size:12px"></p>
       </div>
     </div>
+    <div class="settings-section">
+      <h3>Datos de prueba</h3>
+      <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:10px">
+        <p class="muted" style="margin:0;font-size:12px">
+          Llena tu cuenta con unos 4 meses de entrenos (empuje, jalón y pierna), peso corporal,
+          medidas, perfil, rutinas con plan por ciclos y apnea, para revisar todas las pantallas.
+          Solo toca tu cuenta y se borra sin tocar lo demás.
+        </p>
+        <p id="testDataInfo" class="muted" style="margin:0;font-size:12px"></p>
+        <button class="primary" id="testDataLoad" style="min-height:44px">Cargar datos de prueba</button>
+        <button class="secondary" id="testDataClear" style="min-height:44px">Borrar datos de prueba</button>
+        <p id="testDataMsg" class="muted" style="min-height:16px;margin:0;font-size:12px"></p>
+      </div>
+    </div>
   `;
+  initTestDataButtons();
 
   $('#adminReset').onclick = async () => {
     const msg = $('#adminMsg');
@@ -404,6 +419,69 @@ function renderAdminPanel() {
       msg.textContent = 'Error: ' + e.message;
       msg.style.color = 'var(--danger)';
     }
+  };
+}
+
+// Botones de Datos de prueba (Admin)
+async function initTestDataButtons() {
+  const TD = await import('../features/test-data.js');
+  const info = $('#testDataInfo'), msg = $('#testDataMsg');
+  const loadBtn = $('#testDataLoad'), clearBtn = $('#testDataClear');
+  if (!info || !loadBtn) return;
+  const showInfo = () => {
+    const i = TD.testDataInfo();
+    info.textContent = i.exists
+      ? `Hay datos de prueba cargados${i.createdAt ? ' desde el ' + new Date(i.createdAt).toLocaleDateString('es-CR') : ''}: ${i.workouts} entrenos.`
+      : 'No hay datos de prueba cargados.';
+    clearBtn.disabled = !i.exists;
+  };
+  showInfo();
+  const busy = (on, text = '') => {
+    loadBtn.disabled = on; clearBtn.disabled = on;
+    msg.style.color = '';
+    msg.textContent = text;
+  };
+  const done = () => window.dispatchEvent(new CustomEvent('gymtrack:data-changed'));
+
+  loadBtn.onclick = async () => {
+    const i = TD.testDataInfo();
+    if (i.exists) {
+      if (!confirm('Ya hay datos de prueba. ¿Borrarlos y crear unos nuevos?')) return;
+    } else if (!confirm('Se van a crear unos 4 meses de entrenos y registros de prueba en TU cuenta. ¿Seguir?')) return;
+    try {
+      busy(true, 'Preparando…');
+      if (i.exists) await TD.clearTestData(t => busy(true, 'Borrando ' + t));
+      const r = await TD.loadTestData(t => busy(true, 'Guardando ' + t));
+      done();
+      busy(false);
+      msg.style.color = 'var(--green)';
+      msg.textContent = `Listo: ${r.workouts} entrenos, ${r.bodyweight} pesos, ${r.measurements} medidas, ${r.routines} rutinas y ${r.apnea} registros de apnea.`;
+    } catch (e) {
+      console.error(e);
+      busy(false);
+      msg.style.color = 'var(--danger)';
+      msg.textContent = 'Error: ' + e.message + ' (lo que alcanzó a crearse se borra con "Borrar datos de prueba").';
+      done();
+    }
+    setTimeout(showInfo, 1500);
+  };
+
+  clearBtn.onclick = async () => {
+    if (!confirm('¿Borrar todos los datos de prueba? Lo demás no se toca.')) return;
+    try {
+      busy(true, 'Borrando…');
+      const r = await TD.clearTestData(t => busy(true, 'Borrando ' + t));
+      done();
+      busy(false);
+      msg.style.color = 'var(--green)';
+      msg.textContent = `Borrado: ${r.workouts} entrenos, ${r.routines} rutinas y ${r.apnea} registros de apnea, más pesos y medidas de prueba.`;
+    } catch (e) {
+      console.error(e);
+      busy(false);
+      msg.style.color = 'var(--danger)';
+      msg.textContent = 'Error: ' + e.message;
+    }
+    setTimeout(showInfo, 1500);
   };
 }
 
