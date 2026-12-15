@@ -276,76 +276,61 @@ function renderSettingsPanel() {
 
 // =========================================================
 // Modal: cambiar contraseña
+// El cambio se hace por correo: mandamos el enlace de Supabase al
+// correo de la cuenta y la nueva contraseña se pone en
+// reset-password.html (la misma página de "¿Olvidaste tu contraseña?").
+// Así nadie con el teléfono desbloqueado puede cambiarla sin el correo.
 // =========================================================
 function openChangePasswordModal() {
+  const email = state.session?.user?.email || '';
   modal(
     'Cambiar contraseña',
     `<div class="form">
-       <label class="muted">Contraseña actual</label>
-       <input id="cpCurrent" class="input" type="password" autocomplete="current-password">
-
-       <label class="muted">Nueva contraseña</label>
-       <input id="cpNew" class="input" type="password" autocomplete="new-password">
-
-       <label class="muted">Confirmar nueva contraseña</label>
-       <input id="cpConfirm" class="input" type="password" autocomplete="new-password">
+       <p style="margin:0">Te mandamos un enlace a tu correo para poner la contraseña nueva.</p>
+       <p style="margin:0;text-align:center"><b>${esc(email || '—')}</b></p>
 
        <p id="cpMsg" class="muted" style="min-height:16px;margin:0;font-size:12px"></p>
 
-       <button class="primary" id="cpSave">Guardar</button>
+       <button class="primary" id="cpSend">Enviar enlace</button>
      </div>`,
     () => {
-      $('#cpSave').onclick = async () => {
+      const btn = $('#cpSend');
+      btn.onclick = async () => {
         const msg = $('#cpMsg');
-        const current = $('#cpCurrent').value;
-        const nueva = $('#cpNew').value;
-        const confirm = $('#cpConfirm').value;
         msg.textContent = '';
         msg.style.color = '';
 
-        if (!current || !nueva || !confirm) {
-          msg.textContent = 'Rellena todos los campos';
+        if (!email) {
+          msg.textContent = 'No hay sesión activa';
           msg.style.color = 'var(--danger)';
           return;
         }
-        if (nueva.length < 6) {
-          msg.textContent = 'La nueva contraseña debe tener al menos 6 caracteres';
-          msg.style.color = 'var(--danger)';
-          return;
-        }
-        if (nueva !== confirm) {
-          msg.textContent = 'Las contraseñas nuevas no coinciden';
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          msg.textContent = 'Sin señal. Intenta de nuevo cuando tengas conexión.';
           msg.style.color = 'var(--danger)';
           return;
         }
 
+        btn.disabled = true;
+        btn.textContent = 'Enviando…';
         try {
           const SB = await import('../../supabase-client.js');
-          const email = state.session?.user?.email;
-          if (!email) throw new Error('No hay sesión activa');
-
-          // Reautenticar con la contraseña actual
-          const { error: signInError } = await SB.supabase.auth.signInWithPassword({
-            email, password: current
+          const { error } = await SB.supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin + '/reset-password.html'
           });
-          if (signInError) throw new Error('Contraseña actual incorrecta');
+          if (error) throw error;
 
-          // Cambiar contraseña
-          const { error: updateError } = await SB.supabase.auth.updateUser({ password: nueva });
-          if (updateError) throw updateError;
-
-          msg.textContent = 'Contraseña cambiada con éxito';
+          msg.textContent = 'Listo. Revisa tu correo (y la carpeta de spam) y abre el enlace para poner la contraseña nueva.';
           msg.style.color = 'var(--green)';
-          $('#cpCurrent').value = '';
-          $('#cpNew').value = '';
-          $('#cpConfirm').value = '';
-
-          setTimeout(() => {
-            $('#modal').classList.add('hidden');
-          }, 1500);
+          btn.textContent = 'Enlace enviado';
         } catch (e) {
-          msg.textContent = 'Error: ' + e.message;
+          const tooMany = e?.status === 429 || /rate limit|seconds/i.test(e?.message || '');
+          msg.textContent = tooMany
+            ? 'Ya te mandamos un enlace hace poco. Espera un minuto e intenta de nuevo.'
+            : 'Error: ' + (e?.message || e);
           msg.style.color = 'var(--danger)';
+          btn.disabled = false;
+          btn.textContent = 'Enviar enlace';
         }
       };
     }
