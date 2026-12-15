@@ -6,6 +6,7 @@ import { $ } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { saveLocal } from '../../core/persistence.js';
 import { saveSettings } from '../../core/theme.js';
+import { silhouetteBody } from '../body/silhouette.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { ACTIVITY_LABELS } from '../../core/body-metrics.js';
@@ -50,6 +51,7 @@ export function initProfile({ onDataChanged } = {}) {
 export function openProfileModal() {
   const p = state.db.userProfile || {};
   const goals = state.settings.trainingGoals || {};
+  const body = silhouetteBody();
 
   const modal = document.createElement('div');
   modal.className = 'measure-modal';
@@ -65,6 +67,12 @@ export function openProfileModal() {
           <option value="">—</option>
           <option value="m" ${p.sex === 'm' ? 'selected' : ''}>Masculino</option>
           <option value="f" ${p.sex === 'f' ? 'selected' : ''}>Femenino</option>
+        </select>
+
+        <label class="muted">Silueta</label>
+        <select id="pfBody" class="input">
+          <option value="male" ${body === 'male' ? 'selected' : ''}>Masculina</option>
+          <option value="female" ${body === 'female' ? 'selected' : ''}>Femenina</option>
         </select>
 
         <label class="muted">Fecha de nacimiento</label>
@@ -132,6 +140,7 @@ export function openProfileModal() {
       if (!isNaN(v) && v >= 0) newGoals[inp.dataset.group] = v;
     });
     state.settings.trainingGoals = newGoals;
+    state.settings.silhouette = modal.querySelector('#pfBody').value === 'female' ? 'female' : 'male';
     const weeklyGoal = +modal.querySelector('#pfWeeklySessions').value;
     if (!isNaN(weeklyGoal) && weeklyGoal > 0) {
       state.settings.weeklySessionGoal = weeklyGoal;
@@ -144,6 +153,7 @@ export function openProfileModal() {
       } else {
         state.db.userProfile = profile;
         saveLocal();
+        await saveSettings();
       }
       modal.remove();
       if (_onDataChanged) await _onDataChanged();
