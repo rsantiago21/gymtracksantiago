@@ -3023,3 +3023,32 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
 .dock-away:active{background:color-mix(in srgb, var(--text) 6%, transparent)}
 /* Que la barrita no tape lo último de la página */
 body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
+/* ===== Vez anterior y sugerencia de subir peso (history-hints.js) ===== */
+.tag-prev{background:var(--panel2);color:var(--muted)}
+.ex-bump{
+  display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;
+  border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background:color-mix(in srgb, var(--accent) 8%, transparent);
+  border-radius:10px;font-size:12.5px;line-height:1.35;color:var(--text)
+}
+.ex-bump.hidden{display:none}
+.ex-bump span{flex:1;min-width:0}
+.ex-bump b{color:var(--accent)}
+.ex-bump-btn{flex:none;padding:6px 12px;min-height:0;font-size:13px;border-radius:8px}
+.ex-bump-btn:not(.primary){background:transparent;border:1px solid var(--line);color:var(--muted)}
+.dock-target.is-bump{font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+
+/* ===== Resumen de la semana (Inicio) ===== */
+.week-sum{padding:16px 18px;margin-bottom:18px}
+.week-sum-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.week-sum-head h2{margin:0;font-size:16px}
+.week-sum-head small{color:var(--muted);font-size:12px}
+.week-sum-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.week-sum-stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.week-sum-stat span{color:var(--muted);font-size:11.5px}
+.week-sum-stat b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.week-sum-stat small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.week-sum-stat small.up{color:var(--green)}
+.week-sum-stat small.down{color:var(--danger)}
+.week-sum-note{margin:12px 0 0;font-size:13px;color:var(--muted);line-height:1.4}
+.week-sum-note b{color:var(--text)}

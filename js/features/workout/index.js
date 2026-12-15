@@ -21,6 +21,7 @@ import { makeWorkoutEntry, submitWorkout } from '../../core/offline.js';
 import { renderApneaHomeCard } from '../apnea/index.js';
 import { normKind } from '../../core/set-kind.js';
 import { openSetKindMenu, paintSetNumbers } from './set-kind-menu.js';
+import { refreshHistoryHints, paintBump } from './history-hints.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;
@@ -291,7 +292,13 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
   // Auto-save draft
   document.addEventListener('input', e => {
-    if (e.target.closest('#exerciseLog')) updateWorkoutSummary();
+    if (!e.target.closest('#exerciseLog')) return;
+    updateWorkoutSummary();
+    const card = e.target.closest('.exercise-card');
+    if (!card) return;
+    // Cambió el tipo de una serie: re-emparejar con la vez anterior.
+    if (e.target.classList.contains('set-row')) refreshHistoryHints(card);
+    else paintBump(card);
   });
 
   let draftTimer = null;
@@ -566,6 +573,7 @@ export function addExerciseRow(name = '', opts = {}) {
         ${exercise?.type ? `<span class="tag tag-alt">${typeLabel(exercise.type)}</span>` : ''}
       </div>
       ${opts.planInfo ? `<div class="ex-plan">${esc(opts.planInfo)}</div>` : ''}
+      <div class="ex-bump hidden" aria-live="polite"></div>
     </div>
     <div class="set-header">
       <span>SET</span>
@@ -640,8 +648,9 @@ export function addExerciseRow(name = '', opts = {}) {
             const setsContainer = box.querySelector('.sets');
             setsContainer.innerHTML = setRowHtml({}, newType, null);
             bindSetEvents(box);
-            renumberSets(box);
           }
+          // Otro ejercicio: otra "vez anterior" y otra sugerencia.
+          renumberSets(box);
 
           updateWorkoutSummary();
         };
@@ -797,6 +806,7 @@ function bindSetEvents(box) {
           row.classList.remove('done');
           checkBtn.textContent = '✓';
           updateWorkoutSummary();
+          paintBump(box);
           return;
         }
 
@@ -831,6 +841,7 @@ function bindSetEvents(box) {
 
         row.classList.add('done');
         updateWorkoutSummary();
+        paintBump(box);
       };
     }
   });
@@ -866,6 +877,7 @@ function bindSetEvents(box) {
 
 function renumberSets(box) {
   paintSetNumbers(box);
+  refreshHistoryHints(box);
 }
 
 function updateWorkoutSummary() {

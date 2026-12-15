@@ -31,6 +31,7 @@ import {
 } from './active-notice.js';
 import { kindInfo } from '../../core/set-kind.js';
 import { openSetKindMenu } from './set-kind-menu.js';
+import { dockBumpText, applyBump } from './history-hints.js';
 
 const REST_KEY = 'gymtrack_rest_v1';
 const REST_PRESETS = [30, 45, 60, 90, 120, 150, 180, 240];
@@ -209,7 +210,16 @@ function buildDock() {
   dock.querySelector('[data-rest="skip"]').onclick = () => stopRest();
   dock.querySelector('.dock-rest-time').onclick = () => openRestPicker();
 
-  dock.querySelector('.dock-title').onclick = () => { minimized = !minimized; queueRefresh(); };
+  dock.querySelector('.dock-title').onclick = (e) => {
+    // La sugerencia de subir peso se acepta tocándola (no minimiza).
+    if (e.target.closest('.dock-target.is-bump')) {
+      const card = targetRow()?.closest('.exercise-card');
+      if (card) applyBump(card, true);
+      queueRefresh();
+      return;
+    }
+    minimized = !minimized; queueRefresh();
+  };
   dock.querySelector('.dock-toggle').onclick = () => { minimized = !minimized; queueRefresh(); };
   dock.querySelector('.dock-thumb').onclick = () => {
     const card = targetRow()?.closest('.exercise-card') || lastCard();
@@ -397,9 +407,12 @@ function refresh() {
   kindBtn.querySelector('small').textContent = kind.id === 'normal' ? 'Tipo' : ({ warmup: 'Calent.', drop: 'Drop', failure: 'Fallo' })[kind.id];
   kindBtn.setAttribute('aria-label', 'Tipo de serie: ' + kind.label);
   const tg = targetOf(row);
-  tgEl.textContent = tg ? 'Toca: ' + targetText(tg) : '';
-  tgEl.classList.toggle('hidden', !tg);
-  prevEl.textContent = prev ? 'Anterior: ' + prevText(prev, type) : '';
+  const bump = tg ? '' : dockBumpText(card, row);
+  tgEl.textContent = tg ? 'Toca: ' + targetText(tg) : bump;
+  tgEl.classList.toggle('hidden', !tg && !bump);
+  tgEl.classList.toggle('is-bump', !tg && !!bump);
+  const ago = card.dataset.prevAgo ? ' · ' + card.dataset.prevAgo : '';
+  prevEl.textContent = prev ? 'Anterior: ' + prevText(prev, type) + ago : '';
   prevEl.classList.toggle('hidden', !prev);
   const g = guideFor(ex);
   thumb.innerHTML = g && g.img ? guideThumbHtml(g, 'sm') : '?';
