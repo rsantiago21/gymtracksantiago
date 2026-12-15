@@ -49,6 +49,9 @@ export function getApnea() {
   };
 }
 
+// Guarda los datos de apnea completos (lo usan los datos de prueba).
+export async function saveApnea(data) { return persist(data); }
+
 async function persist(data) {
   writeLocal(data);
   state.settings.apnea = data;
