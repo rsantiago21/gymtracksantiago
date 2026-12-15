@@ -126,24 +126,33 @@
 
 <!-- ===== Dashboard ===== -->
 <section id="dashboard" class="page active">
+  <!-- La silueta: pieza central de Inicio (js/features/body/hero.js) -->
+  <div class="panel sil-panel sil-hero">
+    <div class="sil-hero-head">
+      <div>
+        <h2>Tu cuerpo</h2>
+        <p class="muted" id="dashboardSilSub">Lo que trabajaste en los últimos 7 días</p>
+      </div>
+      <div class="plate-mode-toggle sil-mode-toggle" id="dashboardSilMode">
+        <button class="active" data-sil-mode="sets">Series</button>
+        <button data-sil-mode="strength">Fuerza</button>
+      </div>
+    </div>
+    <div id="dashboardStrengthTotal" class="strength-total hidden"></div>
+    <div class="sil-hero-wrap">
+      <div id="silHeroStage" class="sil-hero-stage">
+        <div id="dashboardSilhouette" class="sil-container"></div>
+      </div>
+      <div class="sil-hero-views" id="silHeroViews" role="tablist" aria-label="Vista de la silueta">
+        <button type="button" data-view="front" class="active">Frente</button>
+        <button type="button" data-view="back">Espalda</button>
+      </div>
+    </div>
+    <div id="silHeroDetail" class="sil-detail" aria-live="polite"></div>
+    <div id="dashboardSilMuscles"></div>
+  </div>
   <!-- Resumen corto de la semana (dashboard.js → renderWeekSummary) -->
   <div class="panel week-sum" id="weekSummary"></div>
-  <div class="panel sil-panel">
-  <div class="panel-head">
-    <div>
-      <h2>Mapa muscular</h2>
-      <p class="muted" id="dashboardSilSub">Últimos 7 días</p>
-    </div>
-  </div>
-  <div class="plate-mode-toggle sil-mode-toggle" id="dashboardSilMode">
-    <button class="active" data-sil-mode="sets">Series</button>
-    <button data-sil-mode="strength">Fuerza</button>
-  </div>
-  <div id="dashboardStrengthTotal" class="strength-total hidden"></div>
-  <div id="dashboardSilhouette" class="sil-container"></div>
-  <p id="dashboardSilNote" class="muted sil-note"></p>
-  <div id="dashboardSilMuscles"></div>
-</div>
     <!-- 4 tarjetas principales -->
   <div class="cards">
     <div class="card"><span>Esta semana</span><b id="cardWeekVal">0</b><small>entrenamientos (7d)</small></div>

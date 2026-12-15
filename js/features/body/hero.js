@@ -1,0 +1,456 @@
+// =========================================================
+// js/features/body/hero.js
+// La silueta como pieza central de Inicio: grande arriba, gira entre
+// frente y espalda (botón o deslizando el dedo), los músculos se encienden
+// con una animación corta y al tocar uno se abre su ficha: series de la
+// semana, puntaje de fuerza, último día que se entrenó y sus ejercicios.
+// Los colores salen de --accent y --heat-color, así que respeta lo que
+// cada quien elige en Ajustes.
+// =========================================================
+import { esc, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween } from '../../core/utils.js';
+import { workSets } from '../../core/set-kind.js';
+import { state } from '../../core/state.js';
+import { renderSilhouette, silhouetteBody } from './silhouette.js';
+import {
+  setsByZone, normalizeHeat, heatSummaryHtml, exerciseShares, indexAnatomy
+} from './heatmap.js';
+import { zoneLabel } from './muscle-map.js';
+import { muscleDetail } from './muscle-names.js';
+import {
+  computeStrengthScores, strengthHeat, strengthGroupForZone, STRENGTH_GROUPS, STRENGTH_DAYS
+} from './strength-score.js';
+import { displayName } from '../workout/exercise-guide.js';
+
+const MODE_KEY = 'gymtrack_sil_mode';
+const DETAIL_DAYS = 90;        // de cuánto atrás salen "último día" y los ejercicios
+const MIN_SHARE = 0.1;         // menos de esto es solo ayuda (no cuenta como "lo entrenaste")
+
+// Músculos que se muestran juntos en la ficha (igual que en la lista).
+const DETAIL_GROUPS = {
+  chest:   { label: 'Pecho',   zones: ['chest', 'chest_upper', 'chest_mid', 'chest_lower'] },
+  biceps:  { label: 'Bíceps',  zones: ['biceps_long', 'biceps_short'] },
+  triceps: { label: 'Tríceps', zones: ['triceps_long', 'triceps_lateral'] }
+};
+const ZONE_TO_DETAIL = {};
+Object.entries(DETAIL_GROUPS).forEach(([k, g]) => g.zones.forEach(z => { ZONE_TO_DETAIL[z] = k; }));
+
+function detailKey(zone) { return ZONE_TO_DETAIL[zone] || zone; }
+function detailZones(key) { return DETAIL_GROUPS[key]?.zones || [key]; }
+function detailLabel(key) { return DETAIL_GROUPS[key]?.label || zoneLabel(key); }
+
+const reduceMotion = () => {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+};
+
+// ---------------------------------------------------------
+// Estado de la vista (se mantiene entre renders de Inicio)
+// ---------------------------------------------------------
+const ui = {
+  view: 'front',
+  mode: (() => {
+    try { return localStorage.getItem(MODE_KEY) === 'strength' ? 'strength' : 'sets'; } catch { return 'sets'; }
+  })(),
+  selected: null,       // clave de la ficha abierta (zona o grupo)
+  lastSig: '',          // para encender la silueta solo cuando algo cambia
+  handle: null,
+  flipping: false
+};
+
+// Datos calculados una vez por render
+let data = null;
+
+function computeData() {
+  const workouts = state.db.workouts || [];
+  const anatomy = state.db.exerciseAnatomy;
+  const exercises = state.db.exercises;
+  const totals = setsByZone(workouts, anatomy, exercises, { days: 7 });
+  const strength = computeStrengthScores({
+    workouts, anatomy, exercises,
+    bodyweightLogs: state.db.bodyweight,
+    sex: state.db.userProfile?.sex || null
+  });
+  return { totals, strength, perZone: null };
+}
+
+// Por músculo: último día, y ejercicios con sus series (se calcula al
+// abrir la primera ficha, no en cada render).
+function perZoneIndex() {
+  if (data.perZone) return data.perZone;
+  const { desde, hasta } = lastNDays(DETAIL_DAYS);
+  const { desde: weekFrom } = lastNDays(7);
+  const anatomyByEx = indexAnatomy(state.db.exerciseAnatomy);
+  const exById = {};
+  (state.db.exercises || []).forEach(e => { exById[e.id] = e; });
+  const sharesCache = {};
+  const out = {};   // zona → { last: Date, ex: { exId: { name, ex, last, week, share } } }
+
+  (state.db.workouts || []).forEach(w => {
+    if (!inRange(w.date, desde, hasta)) return;
+    const date = new Date(w.date);
+    const inWeek = date >= weekFrom;
+    (w.ex || []).forEach(block => {
+      const exId = block.exercise_id;
+      if (exId == null) return;
+      const sets = workSets(block).length;
+      if (!sets) return;
+      if (!(exId in sharesCache)) {
+        const ex = exById[exId] || (block.name ? { id: exId, name: block.name, muscle_group: block.muscle_group } : null);
+        sharesCache[exId] = { shares: exerciseShares(exId, ex, anatomyByEx), ex };
+      }
+      const { shares, ex } = sharesCache[exId];
+      if (!shares) return;
+      Object.entries(shares).forEach(([zone, f]) => {
+        const z = (out[zone] ||= { last: null, ex: {} });
+        if (f >= MIN_SHARE && (!z.last || date > z.last)) z.last = date;
+        const e = (z.ex[exId] ||= { name: block.name, ex, last: null, week: 0, share: f });
+        e.share = Math.max(e.share, f);
+        if (!e.last || date > e.last) e.last = date;
+        if (inWeek) e.week += sets;
+      });
+    });
+  });
+  data.perZone = out;
+  return out;
+}
+
+// ---------------------------------------------------------
+// Textos
+// ---------------------------------------------------------
+function fmtSets(v) {
+  if (!(v > 0)) return '0';
+  const r = Math.max(0.5, Math.round(v * 2) / 2);
+  return String(r).replace('.', ',');
+}
+
+function agoText(date) {
+  if (!date) return '—';
+  const d = daysBetween(date, new Date());
+  if (d <= 0) return 'hoy';
+  if (d === 1) return 'ayer';
+  return `hace ${d} días`;
+}
+
+function fmtKg(kg) {
+  return `${String(kgToDisplay(kg)).replace('.', ',')} ${unitLabel()}`;
+}
+
+function exName(e) {
+  try { return e.ex ? displayName(e.ex) : e.name; } catch { return e.name; }
+}
+
+// ---------------------------------------------------------
+// Ficha de un músculo
+// ---------------------------------------------------------
+function detailHtml(key) {
+  const zones = detailZones(key);
+  const label = detailLabel(key);
+  const sub = !DETAIL_GROUPS[key] ? muscleDetail(key) : '';
+  const weekSets = zones.reduce((a, z) => a + (data.totals[z] || 0), 0);
+  const allSets = Object.values(data.totals).reduce((a, x) => a + (x > 0 ? x : 0), 0);
+  const pct = allSets > 0 ? Math.round((weekSets / allSets) * 100) : 0;
+
+  // Fuerza: el grupo de la primera zona que tenga uno
+  const gid = zones.map(strengthGroupForZone).find(Boolean);
+  const s = gid ? data.strength.groups[gid] : null;
+  const strengthVal = s ? `${s.score}` : '—';
+  const strengthSub = s
+    ? (data.strength.relative ? 'vs. tu grupo más fuerte' : (s.label || ''))
+    : 'sin datos';
+
+  // Último día y ejercicios
+  const idx = perZoneIndex();
+  let last = null;
+  const exMap = {};
+  zones.forEach(z => {
+    const info = idx[z];
+    if (!info) return;
+    if (info.last && (!last || info.last > last)) last = info.last;
+    Object.entries(info.ex).forEach(([id, e]) => {
+      const cur = exMap[id];
+      if (!cur) exMap[id] = { ...e };
+      else {
+        cur.share += e.share;
+        if (e.last > cur.last) cur.last = e.last;
+        cur.week = Math.max(cur.week, e.week);
+      }
+    });
+  });
+  const exList = Object.values(exMap)
+    .filter(e => e.share >= MIN_SHARE)
+    .sort((a, b) => (b.week - a.week) || (b.last - a.last))
+    .slice(0, 5);
+
+  const parts = key === 'chest'
+    ? [['chest_upper', 'alto'], ['chest_mid', 'medio'], ['chest_lower', 'bajo']]
+        .filter(([z]) => data.totals[z] > 0)
+        .map(([z, l]) => `${l} ${fmtSets(data.totals[z])}`).join(' · ')
+    : '';
+
+  const exHtml = exList.length
+    ? `<ul class="sil-detail-ex">${exList.map(e => `
+        <li>
+          <span>${esc(exName(e))}</span>
+          <small>${e.week ? `${e.week} ${e.week === 1 ? 'serie' : 'series'} esta semana` : agoText(e.last)}</small>
+        </li>`).join('')}</ul>`
+    : `<p class="muted sil-detail-empty">No lo has entrenado en los últimos ${DETAIL_DAYS} días.</p>`;
+
+  const best = s?.best ? `<p class="muted sil-detail-best">Tu mejor: ${esc(s.best.name)}, ${fmtKg(s.best.e1rm)} máx. estimado</p>` : '';
+
+  return `
+    <div class="sil-detail-head">
+      <div>
+        <h3>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</h3>
+      </div>
+      <button type="button" class="sil-detail-close" aria-label="Cerrar" data-detail-close>×</button>
+    </div>
+    <div class="sil-detail-stats">
+      <div><span>Series · 7 días</span><b>${fmtSets(weekSets)}</b><small>${weekSets > 0 ? `${pct}% de tu semana` : 'nada esta semana'}</small></div>
+      <div><span>Fuerza</span><b>${strengthVal}</b><small>${esc(strengthSub)}</small></div>
+      <div><span>Último día</span><b class="sil-detail-ago">${agoText(last)}</b><small>${last ? last.toLocaleDateString('es-CR', { weekday: 'short', day: 'numeric', month: 'short' }) : `en ${DETAIL_DAYS} días`}</small></div>
+    </div>
+    ${parts ? `<p class="muted sil-detail-parts">Pecho ${parts}</p>` : ''}
+    ${best}
+    <h4>Ejercicios</h4>
+    ${exHtml}
+    <button type="button" class="textbtn sil-detail-more" data-detail-more>Ver su progreso →</button>`;
+}
+
+// ---------------------------------------------------------
+// Selección: resalta el músculo en la silueta y abre la ficha
+// ---------------------------------------------------------
+function paintSelection() {
+  const h = ui.handle;
+  if (!h) return;
+  const zones = ui.selected ? new Set(detailZones(ui.selected)) : null;
+  h.svg.classList.toggle('has-selection', !!zones);
+  Object.values(h.pieceMap).forEach(el => {
+    const on = !!zones && (zones.has(el.dataset.zone) || zones.has(el.dataset.subzone));
+    el.classList.toggle('is-selected', on);
+  });
+}
+
+function openDetail(zone) {
+  const key = detailKey(zone);
+  const box = document.getElementById('silHeroDetail');
+  if (!box) return;
+  // Tocar el mismo músculo otra vez cierra la ficha
+  if (ui.selected === key && box.classList.contains('open')) return closeDetail();
+  ui.selected = key;
+  box.innerHTML = detailHtml(key);
+  box.classList.add('open');
+  box.querySelector('[data-detail-close]').onclick = closeDetail;
+  box.querySelector('[data-detail-more]').onclick = () => {
+    import('./zone-modal.js').then(({ openZoneModal }) => {
+      openZoneModal(detailZones(key)[0] === 'chest' ? 'chest' : detailZones(key)[0], detailLabel(key), { mode: 'ejercicios' });
+    });
+  };
+  paintSelection();
+  // Que la ficha quede a la vista sin saltos bruscos
+  if (!reduceMotion()) {
+    const r = box.getBoundingClientRect();
+    if (r.bottom > window.innerHeight) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function closeDetail() {
+  ui.selected = null;
+  const box = document.getElementById('silHeroDetail');
+  if (box) { box.classList.remove('open'); box.innerHTML = hintHtml(); }
+  paintSelection();
+}
+
+function hintHtml() {
+  return `<p class="muted sil-hint">Tocá un músculo para ver sus series, tu fuerza y tus ejercicios.</p>`;
+}
+
+// ---------------------------------------------------------
+// Animación: los músculos se encienden de más a menos trabajado
+// ---------------------------------------------------------
+function lightUp(handle) {
+  if (!handle || reduceMotion()) return;
+  const lit = Object.values(handle.pieceMap)
+    .filter(el => el.classList.contains('is-heat'))
+    .sort((a, b) => (+b.style.getPropertyValue('--heat') || 0) - (+a.style.getPropertyValue('--heat') || 0));
+  // Las piezas de un mismo músculo se encienden juntas
+  const order = {};
+  let n = 0;
+  lit.forEach(el => {
+    const k = detailKey(el.dataset.zone);
+    if (!(k in order)) order[k] = n++;
+    el.style.setProperty('--i', String(order[k]));
+  });
+  handle.svg.classList.remove('sil-lighting');
+  void handle.svg.getBoundingClientRect();   // reinicia la animación
+  handle.svg.classList.add('sil-lighting');
+  const total = 700 + n * 55;
+  clearTimeout(lightUp._t);
+  lightUp._t = setTimeout(() => handle.svg.classList.remove('sil-lighting'), total);
+}
+
+// ---------------------------------------------------------
+// Giro frente/espalda
+// ---------------------------------------------------------
+function flipTo(next) {
+  if (ui.flipping || next === ui.view) return;
+  const stage = document.getElementById('silHeroStage');
+  if (!stage || reduceMotion()) {
+    ui.view = next;
+    return draw({ animate: true });
+  }
+  ui.flipping = true;
+  stage.classList.add('flip-out');
+  setTimeout(() => {
+    ui.view = next;
+    draw({ animate: true });
+    stage.classList.remove('flip-out');
+    stage.classList.add('flip-in');
+    // fuerza el estado inicial antes de animar de vuelta
+    void stage.getBoundingClientRect();
+    stage.classList.remove('flip-in');
+    setTimeout(() => { ui.flipping = false; }, 200);
+  }, 170);
+}
+
+function bindSwipe(stage) {
+  if (stage._swipeBound) return;
+  stage._swipeBound = true;
+  let x0 = null, y0 = null;
+  stage.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    x0 = t.clientX; y0 = t.clientY;
+  }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - x0, dy = t.clientY - y0;
+    x0 = y0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      flipTo(ui.view === 'front' ? 'back' : 'front');
+    }
+  }, { passive: true });
+}
+
+function paintViewTabs() {
+  document.querySelectorAll('#silHeroViews [data-view]').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === ui.view);
+    b.onclick = () => flipTo(b.dataset.view);
+  });
+}
+
+// ---------------------------------------------------------
+// Encabezado y lista según el modo
+// ---------------------------------------------------------
+function paintModeToggle() {
+  const box = document.getElementById('dashboardSilMode');
+  if (!box) return;
+  box.querySelectorAll('[data-sil-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.silMode === ui.mode);
+    btn.onclick = () => {
+      if (ui.mode === btn.dataset.silMode) return;
+      ui.mode = btn.dataset.silMode;
+      try { localStorage.setItem(MODE_KEY, ui.mode); } catch { /* sin almacenamiento */ }
+      renderSilHero();
+    };
+  });
+}
+
+function paintSide() {
+  const sub = document.getElementById('dashboardSilSub');
+  const total = document.getElementById('dashboardStrengthTotal');
+  const list = document.getElementById('dashboardSilMuscles');
+  const res = data.strength;
+
+  if (ui.mode === 'sets') {
+    if (sub) sub.textContent = 'Lo que trabajaste en los últimos 7 días';
+    total?.classList.add('hidden');
+    if (list) list.innerHTML = heatSummaryHtml(data.totals, { emptyText: 'Todavía no hay series en los últimos 7 días. Cuando entrenés, tus músculos se van a encender acá.' });
+  } else {
+    const has = Object.keys(res.groups).length > 0;
+    if (sub) sub.textContent = `Puntaje de fuerza · últimos ${STRENGTH_DAYS} días`;
+    if (total) {
+      total.classList.toggle('hidden', !has);
+      total.innerHTML = !has ? '' : res.relative
+        ? `<p class="muted">Registrá tu peso corporal en Progreso para ver tu nivel. Por ahora se comparan tus músculos entre sí.</p>`
+        : `<div class="strength-overall"><b>${res.overall}</b><span>${esc(res.overallLabel)}</span></div>
+           <p class="muted">Puntaje general de ${Object.keys(res.groups).length} de ${STRENGTH_GROUPS.length} grupos · 60 = intermedio. Aproximado: tu máximo estimado comparado con tu peso (${fmtKg(res.bodyweight)}).</p>`;
+    }
+    if (list) {
+      if (!has) {
+        list.innerHTML = '<p class="muted sil-empty">Todavía no hay ejercicios con peso en los últimos 90 días para calcular el puntaje.</p>';
+      } else {
+        const rows = STRENGTH_GROUPS
+          .map(g => ({ g, s: res.groups[g.id] }))
+          .sort((a, b) => (b.s?.score ?? -1) - (a.s?.score ?? -1));
+        list.innerHTML = `<ul class="strength-list">${rows.map(({ g, s }) => `
+          <li data-zone="${g.zones[0]}" class="${s ? '' : 'is-empty'}">
+            <span class="strength-name">${esc(g.label)}${s?.label ? `<small>${esc(s.label)}</small>` : ''}</span>
+            <span class="strength-track"><i style="width:${s ? Math.max(3, s.score) : 0}%"></i></span>
+            <b>${s ? s.score : '—'}</b>
+          </li>`).join('')}</ul>`;
+      }
+    }
+  }
+  // Tocar una fila de la lista abre la misma ficha (y gira si el músculo es de la espalda)
+  list?.querySelectorAll('li[data-zone]').forEach(li => {
+    li.onclick = () => {
+      const zone = li.dataset.zone;
+      openDetail(zone);
+      const onView = ui.handle?.svg.querySelector(`[data-view="${ui.view}"] .sil-piece.is-selected`);
+      if (ui.selected && !onView) flipTo(ui.view === 'front' ? 'back' : 'front');
+    };
+  });
+}
+
+// ---------------------------------------------------------
+// Dibujo de la silueta
+// ---------------------------------------------------------
+function draw({ animate = false } = {}) {
+  const container = document.getElementById('dashboardSilhouette');
+  if (!container) return;
+  const heat = ui.mode === 'strength' ? strengthHeat(data.strength) : normalizeHeat(data.totals);
+  ui.handle = renderSilhouette(container, {
+    view: ui.view,
+    mode: 'heat',
+    heat,
+    showToggle: false,
+    onZoneTap: (zone, _label, sub) => openDetail(sub || zone),
+    onViewChange: (v) => flipTo(v)
+  });
+  paintSelection();
+  paintViewTabs();
+  if (animate) lightUp(ui.handle);
+}
+
+// ---------------------------------------------------------
+// API
+// ---------------------------------------------------------
+export function renderSilHero() {
+  if (!document.getElementById('dashboardSilhouette')) return;
+  data = computeData();
+
+  // Firma de lo que se ve: si cambió, se vuelve a encender
+  const sig = [
+    ui.mode, silhouetteBody(), (state.db.workouts || []).length,
+    state.db.workouts?.[0]?.id ?? '', Object.values(data.totals).reduce((a, b) => a + b, 0).toFixed(2)
+  ].join('|');
+  const changed = sig !== ui.lastSig;
+  ui.lastSig = sig;
+
+  paintModeToggle();
+  paintSide();
+  draw({ animate: changed });
+  bindSwipe(document.getElementById('silHeroStage'));
+
+  // La ficha abierta se actualiza con los datos nuevos
+  const box = document.getElementById('silHeroDetail');
+  if (box) {
+    if (ui.selected) {
+      const key = ui.selected;
+      ui.selected = null;
+      box.classList.remove('open');
+      openDetail(key);
+    } else {
+      box.innerHTML = hintHtml();
+    }
+  }
+}
