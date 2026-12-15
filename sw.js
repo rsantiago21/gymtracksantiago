@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-15-pass';
+const VERSION = 'gt-2026-12-15-silueta';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -56,6 +56,7 @@ const SHELL = [
   'js/features/body/muscle-names.js',
   'js/features/body/muscle-sheet.js',
   'js/features/body/reference-anatomy.js',
+  'js/features/body/silhouette-female.js',
   'js/features/body/silhouette-paths.js',
   'js/features/body/silhouette.js',
   'js/features/body/zone-modal.js',

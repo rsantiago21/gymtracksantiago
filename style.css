@@ -1649,6 +1649,11 @@ select{
   pointer-events: none;
 }
 
+.sil-piece.sil-hair {
+  fill: color-mix(in oklab, var(--sil-base, #2a2f36) 72%, var(--bg, #0e0f11));
+  stroke: none;
+}
+
 .sil-piece[data-zone] {
   cursor: pointer;
 }

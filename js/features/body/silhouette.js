@@ -4,6 +4,8 @@
 // Modos: 'heat' (dashboard), 'picker' (log), 'measure' (medidas).
 // =========================================================
 import { SILHOUETTE_SVG } from './silhouette-paths.js';
+import { femaleSilhouetteSvg } from './silhouette-female.js';
+import { state } from '../../core/state.js';
 import {
   ZONES, ZONE_TO_PIECES, PIECE_TO_ZONE,
 } from './muscle-map.js';
@@ -101,6 +103,16 @@ function chestGradient(pieceMap, heat) {
   });
 }
 // ---------------------------------------------------------
+// Cuerpo elegido en Perfil ('male' | 'female'). Si nunca se eligió,
+// sigue el sexo del perfil.
+// ---------------------------------------------------------
+export function silhouetteBody() {
+  const pick = state.settings?.silhouette;
+  if (pick === 'female' || pick === 'male') return pick;
+  return state.db?.userProfile?.sex === 'f' ? 'female' : 'male';
+}
+
+// ---------------------------------------------------------
 // RENDER PRINCIPAL
 // ---------------------------------------------------------
 export function renderSilhouette(container, options = {}) {
@@ -112,12 +124,13 @@ export function renderSilhouette(container, options = {}) {
     selectedMeasure = null,     // no usado por ahora (measure)
     onZoneTap = null,           // (zoneId) => {}
     onViewChange = null,        // (view) => {}
-    showToggle = true
+    showToggle = true,
+    body = silhouetteBody()     // 'male' | 'female'
   } = options;
 
   // Inyecta el SVG si no está
   // Siempre limpia y vuelve a inyectar (evita estados residuales)
-container.innerHTML = SILHOUETTE_SVG;
+container.innerHTML = body === 'female' ? femaleSilhouetteSvg() : SILHOUETTE_SVG;
 const svg = container.querySelector('#gymtrack-silhouette');
   const frontG = svg.querySelector('[data-view="front"]');
   const backG  = svg.querySelector('[data-view="back"]');
