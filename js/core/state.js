@@ -38,8 +38,7 @@ export const state = {
   progressMode: '1rm',
   progressRange: 30,
   historyContext: 'dashboard',
-  calcPlateMode: 'bar',
-  calcPlateSub: 'how-much'
+  calcPlateMode: 'bar'
 };
 
 export const DAY_KEYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
