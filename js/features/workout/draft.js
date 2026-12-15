@@ -82,10 +82,11 @@ export function saveDraft() {
         const dist = r.querySelector('.distance')?.value || '';
         const reps = r.querySelector('.reps')?.value || '';
         const done = r.classList.contains('done');
+        const kind = r.dataset.kind || '';   // calentamiento, drop, al fallo
         // Con plan se guardan también las series vacías, para que cada una
         // conserve su posición (y lo que toca en ella) al restaurar.
-        if (w || durSec || durMin || reps || done || c.dataset.targets) {
-          sets.push({ w, durSec, durMin, dist, reps, done });
+        if (w || durSec || durMin || reps || done || kind || c.dataset.targets) {
+          sets.push(kind ? { w, durSec, durMin, dist, reps, done, kind } : { w, durSec, durMin, dist, reps, done });
         }
       });
       if (!name) return;
@@ -178,7 +179,8 @@ export function restoreDraft(draft) {
         reps: s.reps !== '' ? +s.reps : 0,
         duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
         distance_km: s.dist !== '' ? +s.dist : null,
-        note: ''
+        note: '',
+        kind: s.kind
       }, ex?.type, prev ? prev[i] : null, tgFor(i));
     }).join('') || _setRowHtml({}, ex?.type, prev ? prev[0] : null);
 

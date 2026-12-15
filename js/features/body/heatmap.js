@@ -15,6 +15,7 @@
 //   repartido en partes iguales.
 // =========================================================
 import { lastNDays, inRange } from '../../core/utils.js';
+import { workSets } from '../../core/set-kind.js';
 import { LEGACY_GROUP_TO_ZONES, zoneLabel } from './muscle-map.js';
 import { muscleDetail } from './muscle-names.js';
 import { referenceFor } from './reference-anatomy.js';
@@ -99,7 +100,7 @@ export function exerciseShares(exId, ex, anatomyByEx) {
 
 // Series que cuentan de un bloque: las que tienen algo registrado.
 function countSets(block) {
-  const sets = block.sets || [];
+  const sets = workSets(block);   // el calentamiento no cuenta
   const done = sets.filter(s =>
     (s.reps || 0) > 0 || (s.w || 0) > 0 || (s.duration_sec || 0) > 0 || (s.distance_km || 0) > 0
   ).length;
@@ -204,8 +205,8 @@ export function zoneSummary(workouts, anatomy, exercises, { days = 30 } = {}) {
       const shares = exerciseShares(exId, exById[exId], anatomyByEx);
       if (!shares) return;
 
-      const sets = block.sets?.length || 0;
-      const volume = (block.sets || []).reduce((a, s) => a + (s.w || 0) * (s.reps || 0), 0);
+      const sets = workSets(block).length;
+      const volume = workSets(block).reduce((a, s) => a + (s.w || 0) * (s.reps || 0), 0);
 
       Object.keys(shares).forEach(z => {
         if (!out[z]) out[z] = { sets: 0, volume: 0 };

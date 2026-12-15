@@ -5,6 +5,7 @@
 // Modo "ejercicios": zonas musculares + stats + lista de ejercicios.
 // =========================================================
 import { esc, kgToDisplay, unitLabel, fmtDate } from '../../core/utils.js';
+import { workSets } from '../../core/set-kind.js';
 import { state } from '../../core/state.js';
 import { drawLineChart } from '../../charts/line.js';
 import { LEGACY_GROUP_TO_ZONE, zoneLabel } from './muscle-map.js';
@@ -221,8 +222,8 @@ function renderExerciseLevel(modal, zoneId, ex) {
   state.db.workouts.forEach(w => {
     const block = (w.ex || []).find(b => b.exercise_id === ex.id || b.name === ex.name);
     if (!block) return;
-    const best1RM = Math.max(...block.sets.map(s => (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
-    const volume = block.sets.reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
+    const best1RM = Math.max(...workSets(block).map(s => (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
+    const volume = workSets(block).reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
     sessions.push({ date: w.date, name: w.name, block, best1RM, volume });
   });
   sessions.sort((a,b) => new Date(a.date) - new Date(b.date));
@@ -235,7 +236,7 @@ function renderExerciseLevel(modal, zoneId, ex) {
   const isCardio = ex.type === 'cardio';
   const unit = unitLabel();
   const best1RM = Math.max(...sessions.map(s => s.best1RM));
-  const allSets = sessions.flatMap(s => s.block.sets);
+  const allSets = sessions.flatMap(s => workSets(s.block));
   const bestSet = allSets.reduce((best, s) => ((s.w || 0) > (best.w || 0) ? s : best), { w:0, reps:0 });
   const totalVol = sessions.reduce((a,s) => a + s.volume, 0);
 
@@ -308,7 +309,7 @@ function exercisesForMuscles(muscleZoneIds) {
       const block = (w.ex || []).find(b => b.exercise_id === ex.id || b.name === ex.name);
       if (!block) return;
       sessionCount++;
-      volume += block.sets.reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
+      volume += workSets(block).reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
     });
     return { ...ex, sessionCount, volume };
   }).filter(ex => ex.sessionCount > 0);
@@ -324,8 +325,8 @@ function aggregateZoneStats(exercises, days) {
       if (new Date(w.date) < cutoff) return;
       const block = (w.ex || []).find(b => b.exercise_id === ex.id || b.name === ex.name);
       if (!block) return;
-      sets += block.sets.length;
-      block.sets.forEach(s => {
+      sets += workSets(block).length;
+      workSets(block).forEach(s => {
         volume += (s.w || 0) * (s.reps || 0);
         const est = (s.w || 0) * (1 + (s.reps || 0) / 30);
         if (est > best1RM) best1RM = est;
@@ -342,7 +343,7 @@ function zoneVolumeSeries(exercises) {
     state.db.workouts.forEach(w => {
       const block = (w.ex || []).find(b => b.exercise_id === ex.id || b.name === ex.name);
       if (!block) return;
-      const vol = block.sets.reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
+      const vol = workSets(block).reduce((a,s) => a + (s.w || 0) * (s.reps || 0), 0);
       byDate[w.date] = (byDate[w.date] || 0) + vol;
     });
   });

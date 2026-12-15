@@ -23,6 +23,8 @@ import {
   startRestAlarm, stopRestAlarm, alarmCoversEnd, notifyRestDone,
   lockAlarmEnabled, askNotificationsOnce
 } from './rest-alarm.js';
+import { kindInfo } from '../../core/set-kind.js';
+import { openSetKindMenu } from './set-kind-menu.js';
 
 const REST_KEY = 'gymtrack_rest_v1';
 const REST_PRESETS = [30, 45, 60, 90, 120, 150, 180, 240];
@@ -156,7 +158,12 @@ function buildDock() {
 
       <div class="dock-body">
         <div class="dock-fields"></div>
-        <button type="button" class="dock-done">✓ Serie hecha</button>
+        <div class="dock-actions">
+          <button type="button" class="dock-kind" aria-label="Tipo de serie" title="Tipo de serie: normal, calentamiento, drop set o al fallo">
+            <b></b><small></small>
+          </button>
+          <button type="button" class="dock-done">✓ Serie hecha</button>
+        </div>
       </div>
 
       <div class="dock-empty hidden">
@@ -184,6 +191,10 @@ function buildDock() {
   dock.querySelector('.dock-more').onclick = openDockMenu;
   dock.querySelector('.dock-resume').onclick = () => resumeWorkout();
   dock.querySelector('.dock-done').onclick = completeCurrent;
+  dock.querySelector('.dock-kind').onclick = (e) => {
+    const r = targetRow(); if (!r) return;
+    openSetKindMenu(r, e.currentTarget, { onPick: queueRefresh });
+  };
   dock.querySelector('.dock-addset').onclick = () => {
     const card = lastTouchedCard || lastCard();
     card?.querySelector('.add-set')?.click();
@@ -416,7 +427,13 @@ function refresh() {
   const prev = prevOf(row);
 
   title.textContent = ex ? displayName(ex) : card.dataset.exercise;
-  sub.textContent = `Serie ${idx + 1} de ${rows.length}`;
+  const kind = kindInfo(row.dataset.kind);
+  sub.textContent = `Serie ${idx + 1} de ${rows.length}` + (kind.id !== 'normal' ? ` · ${kind.label}` : '');
+  const kindBtn = dock.querySelector('.dock-kind');
+  kindBtn.className = 'dock-kind kind-' + kind.id;
+  kindBtn.querySelector('b').textContent = kind.short || '#';
+  kindBtn.querySelector('small').textContent = kind.id === 'normal' ? 'Tipo' : ({ warmup: 'Calent.', drop: 'Drop', failure: 'Fallo' })[kind.id];
+  kindBtn.setAttribute('aria-label', 'Tipo de serie: ' + kind.label);
   const tg = targetOf(row);
   tgEl.textContent = tg ? 'Toca: ' + targetText(tg) : '';
   tgEl.classList.toggle('hidden', !tg);

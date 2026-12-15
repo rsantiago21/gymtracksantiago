@@ -2884,3 +2884,67 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
 .strength-track { height: 8px; border-radius: 99px; background: var(--panel2, rgba(127,127,127,.15)); overflow: hidden; }
 .strength-track i { display: block; height: 100%; border-radius: inherit; background: var(--heat-color, var(--accent)); }
 .strength-list li b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ===== Tipos de serie: calentamiento (C), drop set (D), al fallo (F) ===== */
+:root{--kind-warmup:#f2b33d;--kind-drop:#a98bff;--kind-failure:var(--danger)}
+.set-num{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.set-row.kind-warmup .set-num{color:var(--kind-warmup);background:color-mix(in srgb, var(--kind-warmup) 18%, var(--panel))}
+.set-row.kind-drop .set-num{color:var(--kind-drop);background:color-mix(in srgb, var(--kind-drop) 20%, var(--panel))}
+.set-row.kind-failure .set-num{color:var(--kind-failure);background:color-mix(in srgb, var(--kind-failure) 18%, var(--panel))}
+.set-row.is-current.kind-warmup .set-num{background:var(--kind-warmup);color:#111}
+.set-row.is-current.kind-drop .set-num{background:var(--kind-drop);color:#111}
+.set-row.is-current.kind-failure .set-num{background:var(--kind-failure);color:#111}
+.set-row.kind-warmup .input{opacity:.8}
+
+.set-kind-menu{
+  position:fixed;z-index:1200;min-width:230px;max-width:calc(100vw - 16px);
+  background:var(--panel2);color:var(--text);
+  border:1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius:14px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;gap:2px
+}
+.skm-item{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:50px;
+  padding:6px 10px;border:0;border-radius:10px;background:none;color:inherit;
+  text-align:left;cursor:pointer;font:inherit
+}
+.skm-item.on,.skm-item:focus-visible{background:color-mix(in srgb, var(--text) 10%, transparent);outline:none}
+.skm-text{display:flex;flex-direction:column;line-height:1.2}
+.skm-text b{font-size:15px}
+.skm-text small{font-size:12px;color:var(--muted)}
+.skm-badge{
+  flex:0 0 auto;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;
+  font-weight:800;font-size:14px;background:var(--panel);color:var(--muted)
+}
+.skm-badge.kind-warmup{color:var(--kind-warmup);background:color-mix(in srgb, var(--kind-warmup) 18%, var(--panel))}
+.skm-badge.kind-drop{color:var(--kind-drop);background:color-mix(in srgb, var(--kind-drop) 20%, var(--panel))}
+.skm-badge.kind-failure{color:var(--kind-failure);background:color-mix(in srgb, var(--kind-failure) 18%, var(--panel))}
+
+/* Panel de abajo: botón de tipo junto a "Serie hecha" */
+.dock-actions{display:flex;gap:10px;align-items:stretch}
+.dock-actions .dock-done{flex:1;width:auto}
+.dock-kind{
+  flex:0 0 auto;width:66px;border-radius:16px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:var(--panel);color:var(--text);
+  border:1.5px solid color-mix(in srgb, var(--text) 25%, transparent)
+}
+.dock-kind b{font-size:22px;font-weight:800;line-height:1}
+.dock-kind small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.dock-kind.kind-warmup{border-color:var(--kind-warmup)}
+.dock-kind.kind-warmup b{color:var(--kind-warmup)}
+.dock-kind.kind-drop{border-color:var(--kind-drop)}
+.dock-kind.kind-drop b{color:var(--kind-drop)}
+.dock-kind.kind-failure{border-color:var(--kind-failure)}
+.dock-kind.kind-failure b{color:var(--kind-failure)}
+@media (max-width:640px){ .dock-kind{width:60px} }
+
+/* Historial */
+.hs-num.kind-warmup{color:var(--kind-warmup)}
+.hs-num.kind-drop{color:var(--kind-drop)}
+.hs-num.kind-failure{color:var(--kind-failure)}
+.hs-kind{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid currentColor}
+.hs-kind.kind-warmup{color:var(--kind-warmup)}
+.hs-kind.kind-drop{color:var(--kind-drop)}
+.hs-kind.kind-failure{color:var(--kind-failure)}
+.hist-set.kind-warmup .hs-val{opacity:.75}

@@ -3,6 +3,7 @@
 // Dashboard: 4 tarjetas principales + radar muscular + 4 tarjetas tipo Hevy + series por grupo + últimos entrenos.
 // =========================================================
 import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween, startOfWeek } from '../core/utils.js';
+import { workSets } from '../core/set-kind.js';
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
 import { renderSilhouette } from '../body/silhouette.js';
@@ -287,7 +288,7 @@ function setsByGroup(workouts) {
       const ex = state.db.exercises.find(e => e.name === b.name);
       const rg = ex?.radar_group || autoRadarFromMuscle(ex?.muscle_group);
       if (!rg) return;
-      out[rg] = (out[rg] || 0) + b.sets.length;
+      out[rg] = (out[rg] || 0) + workSets(b).length;
     });
   });
   return out;
@@ -344,8 +345,8 @@ function computeStats(workouts) {
   const bestByExercise = {};
   workouts.forEach(w => {
     (w.ex || []).forEach(b => {
-      sets += b.sets.length;
-      b.sets.forEach(s => {
+      sets += workSets(b).length;
+      workSets(b).forEach(s => {
         volume += (s.w || 0) * (s.reps || 0);
         const est = (s.w || 0) * (1 + (s.reps || 0) / 30);
         if (!bestByExercise[b.name] || est > bestByExercise[b.name]) bestByExercise[b.name] = est;
@@ -356,7 +357,7 @@ function computeStats(workouts) {
     const prevBest = state.db.workouts
       .filter(w => !workouts.includes(w))
       .flatMap(w => (w.ex || []).filter(e => e.name === name))
-      .flatMap(b => b.sets)
+      .flatMap(b => workSets(b))
       .reduce((mx, s) => Math.max(mx, (s.w || 0) * (1 + (s.reps || 0) / 30)), 0);
     if (best > prevBest) prs++;
   });
@@ -397,7 +398,7 @@ function renderSetsByGroup() {
 function renderRecent() {
   const ws = state.db.workouts.slice(0, 5);
   $('#recent').innerHTML = ws.map(w => {
-    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
+    const totalSets = (w.ex || []).reduce((a,e) => a + workSets(e).length, 0);
     return `<div class="row">
        <div>
          <b>${esc(w.name)}</b>

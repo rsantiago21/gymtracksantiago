@@ -1,6 +1,7 @@
 // supabase-client.js
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { decodeSetNote, encodeSetNote } from './js/core/set-kind.js';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -135,7 +136,8 @@ for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt, au]) if (r.error) throw r
       reps: s.reps || 0,
       duration_sec: s.duration_sec ?? null,
       distance_km: s.distance_km != null ? +s.distance_km : null,
-      note: s.note || ''
+      // El tipo de serie viaja como etiqueta al inicio de la nota.
+      ...decodeSetNote(s.note)
     });
   });
 
@@ -473,7 +475,7 @@ export async function saveWorkout(name, exBlocks, allExercises, opts = {}) {
         reps: s.reps || null,
         duration_sec: s.duration_sec ?? null,
         distance_km: s.distance_km ?? null,
-        note: (i === 0 && blockNote) ? blockNote : (s.note || null)
+        note: encodeSetNote(s.kind, (i === 0 && blockNote) ? blockNote : s.note)
       });
     });
   });
