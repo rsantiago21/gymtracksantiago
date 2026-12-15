@@ -4,6 +4,9 @@
 // =========================================================
 import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween, startOfWeek } from '../core/utils.js';
 import { workSets } from '../core/set-kind.js';
+import { weekSummary } from '../core/progression.js';
+import { findExerciseByName } from '../core/utils.js';
+import { displayName } from './workout/exercise-guide.js';
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
 import { renderSilhouette } from '../body/silhouette.js';
@@ -19,12 +22,67 @@ const RADAR_LABELS = {
 const RADAR_ORDER = ['back','chest','legs','core','arms','shoulders'];
 
 export function renderDashboard() {
+  renderWeekSummary();
   renderDashboardSilhouette();   // <-- NUEVO
   renderTopCards();
   renderRadar();
   renderStatsCards();
   renderSetsByGroup();
   renderRecent();
+}
+
+// =========================================================
+// Resumen de la semana: lunes → ahora, contra la semana pasada hasta
+// el mismo momento (así un martes no se compara con una semana entera).
+// =========================================================
+function deltaHtml(cur, prev, { pct = false } = {}) {
+  if (!cur && !prev) return '<small>&nbsp;</small>';
+  if (pct) {
+    if (!prev) return '<small class="up">nuevo</small>';
+    const p = Math.round((cur / prev - 1) * 100);
+    const cls = p > 0 ? 'up' : p < 0 ? 'down' : '';
+    return `<small class="${cls}">${p > 0 ? '↑' : p < 0 ? '↓' : '='} ${Math.abs(p)}%</small>`;
+  }
+  const d = cur - prev;
+  const cls = d > 0 ? 'up' : d < 0 ? 'down' : '';
+  return `<small class="${cls}">${d > 0 ? '↑' : d < 0 ? '↓' : '='} ${Math.abs(d)}</small>`;
+}
+
+function shortName(name) {
+  const ex = findExerciseByName(name);
+  return ex ? displayName(ex) : name;
+}
+
+function renderWeekSummary() {
+  const box = document.getElementById('weekSummary');
+  if (!box) return;
+  const sum = weekSummary(state.db.workouts);
+  const { current: c, previous: p, records } = sum;
+  const unit = unitLabel();
+  const since = sum.start.toLocaleDateString('es-CR', { weekday: 'short', day: 'numeric' });
+
+  if (!c.count && !p.count) {
+    box.innerHTML = `
+      <div class="week-sum-head"><h2>Tu semana</h2><small>desde el ${esc(since)}</small></div>
+      <p class="week-sum-note">Todavía no entrenaste esta semana.</p>`;
+    return;
+  }
+
+  const vol = Math.round(kgToDisplay(c.volume) || 0);
+  const recText = records.length
+    ? `Récords: ${records.slice(0, 2).map(r =>
+        `<b>${esc(shortName(r.name))}</b> ${esc(String(kgToDisplay(r.w)).replace('.', ','))} ${unit} × ${r.reps}`
+      ).join(' · ')}${records.length > 2 ? ` · y ${records.length - 2} más` : ''}`
+    : (c.count ? 'Sin récords nuevos esta semana.' : `Todavía no entrenaste esta semana. La pasada a esta altura llevabas ${p.count}.`);
+
+  box.innerHTML = `
+    <div class="week-sum-head"><h2>Tu semana</h2><small>desde el ${esc(since)} · vs. semana pasada a esta altura</small></div>
+    <div class="week-sum-stats">
+      <div class="week-sum-stat"><span>Entrenos</span><b>${c.count}</b>${deltaHtml(c.count, p.count)}</div>
+      <div class="week-sum-stat"><span>Series</span><b>${c.sets}</b>${deltaHtml(c.sets, p.sets)}</div>
+      <div class="week-sum-stat"><span>Volumen</span><b>${vol.toLocaleString('es-CR')} ${unit}</b>${deltaHtml(c.volume, p.volume, { pct: true })}</div>
+    </div>
+    <p class="week-sum-note">${recText}</p>`;
 }
 
 // =========================================================
