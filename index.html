@@ -130,9 +130,14 @@
   <div class="panel-head">
     <div>
       <h2>Mapa muscular</h2>
-      <p class="muted">Últimos 7 días</p>
+      <p class="muted" id="dashboardSilSub">Últimos 7 días</p>
     </div>
   </div>
+  <div class="plate-mode-toggle sil-mode-toggle" id="dashboardSilMode">
+    <button class="active" data-sil-mode="sets">Series</button>
+    <button data-sil-mode="strength">Fuerza</button>
+  </div>
+  <div id="dashboardStrengthTotal" class="strength-total hidden"></div>
   <div id="dashboardSilhouette" class="sil-container"></div>
   <p id="dashboardSilNote" class="muted sil-note"></p>
   <div id="dashboardSilMuscles"></div>

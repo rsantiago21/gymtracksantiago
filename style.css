@@ -2844,3 +2844,18 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
 .apnea-empty{margin:4px 0 0}
 .apnea-hist{margin-bottom:16px}
 .apnea-hist-row .tag{vertical-align:middle}
+
+/* Inicio: puntaje de fuerza junto a la silueta */
+.sil-mode-toggle { margin: 4px 0 10px; }
+.strength-total { text-align: center; margin: 0 0 6px; }
+.strength-total p { font-size: 12px; margin: 4px 0 0; }
+.strength-overall { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.strength-overall b { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.strength-overall span { font-size: 14px; font-weight: 700; color: var(--muted); }
+.strength-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 7px; }
+.strength-list li { display: grid; grid-template-columns: minmax(92px, 30%) 1fr 34px; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+.strength-list li.is-empty { opacity: .5; }
+.strength-name small { display: block; font-size: .78em; color: var(--muted); }
+.strength-track { height: 8px; border-radius: 99px; background: var(--panel2, rgba(127,127,127,.15)); overflow: hidden; }
+.strength-track i { display: block; height: 100%; border-radius: inherit; background: var(--heat-color, var(--accent)); }
+.strength-list li b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
