@@ -15,10 +15,23 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- Logo: mancuerna con pulso (se usa con <use href="#gt-logo">) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="gt-logo" viewBox="64 144 384 224">
+    <g fill="currentColor">
+      <rect x="70" y="186" width="34" height="140" rx="12"/>
+      <rect x="114" y="150" width="40" height="212" rx="14"/>
+      <rect x="358" y="150" width="40" height="212" rx="14"/>
+      <rect x="408" y="186" width="34" height="140" rx="12"/>
+    </g>
+    <path d="M154 256 H200 L226 206 L262 310 L290 230 L308 256 H358" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
 
 <!-- ===== Splash ===== -->
 <div id="splash">
   <div class="splash-inner">
+    <svg class="logo-mark splash-mark" aria-hidden="true"><use href="#gt-logo"/></svg>
     <div class="splash-logo">GYM<span>TRACK</span></div>
     <div class="splash-line"></div>
   </div>
@@ -28,6 +41,7 @@
 <div id="pwaInstallScreen" class="pwa-install-screen hidden">
   <button class="pwa-install-close" id="pwaInstallClose" aria-label="Cerrar">×</button>
   <div class="pwa-install-content">
+    <svg class="logo-mark pwa-install-mark" aria-hidden="true"><use href="#gt-logo"/></svg>
     <div class="pwa-install-brand">GYM<span>TRACK</span></div>
 
     <div class="pwa-install-icon">
@@ -64,7 +78,7 @@
 <!-- ===== Auth ===== -->
 <div id="auth" class="hidden">
   <div class="auth-box">
-    <div class="brand" style="text-align:center;margin-bottom:20px">GYM<span>TRACK</span></div>
+    <div class="brand brand-center" style="margin-bottom:20px"><svg class="logo-mark" aria-hidden="true"><use href="#gt-logo"/></svg>GYM<span>TRACK</span></div>
     <h2 id="authMode">Iniciar sesión</h2>
     <form id="loginForm" class="form">
       <input id="authEmail" type="email" class="input" placeholder="Correo" required autocomplete="email">
@@ -84,7 +98,7 @@
 <!-- ===== App ===== -->
 <div class="app">
 <aside>
-  <div class="brand">GYM<span>TRACK</span></div>
+  <div class="brand"><svg class="logo-mark" aria-hidden="true"><use href="#gt-logo"/></svg>GYM<span>TRACK</span></div>
   <nav>
     <button class="nav active" data-page="dashboard">⌂ Inicio</button>
     <button class="nav" data-page="workout">＋ Entrenamiento</button>
