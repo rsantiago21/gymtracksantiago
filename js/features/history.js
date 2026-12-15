@@ -3,6 +3,7 @@
 // Drawer contextual de historial.
 // =========================================================
 import { $, esc, fmtDateTime, kgToDisplay, unitLabel } from '../core/utils.js';
+import { normKind, kindInfo, setLabels, workSets } from '../core/set-kind.js';
 import { state } from '../core/state.js';
 import { currentPage } from '../core/nav.js';
 import { saveLocal } from '../core/persistence.js';
@@ -105,9 +106,10 @@ export function renderDrawerContent() {
 function renderHistoryList(workouts) {
   const unit = unitLabel();
   return workouts.map(w => {
+    // El calentamiento no cuenta en series ni volumen.
     const totalVol = (w.ex || []).reduce((a,e) =>
-      a + e.sets.reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
-    const totalSets = (w.ex || []).reduce((a,e) => a + e.sets.length, 0);
+      a + workSets(e).reduce((z,s) => z + (s.w || 0) * (s.reps || 0), 0), 0);
+    const totalSets = (w.ex || []).reduce((a,e) => a + workSets(e).length, 0);
     const cardioMin = (w.ex || []).reduce((a,e) =>
       a + e.sets.reduce((z,s) => z + (s.duration_sec ? Math.round(s.duration_sec / 60) : 0), 0), 0);
 
@@ -135,17 +137,18 @@ function renderHistoryList(workouts) {
                 ${isCardio ? '<span class="tag tag-alt">Cardio</span>' : ''}
               </div>
               <div class="hist-sets">
-                ${block.sets.map((s, i) => `
-                  <div class="hist-set">
-                    <span class="hs-num">${i+1}</span>
+                ${((labels) => block.sets.map((s, i) => `
+                  <div class="hist-set kind-${normKind(s.kind)}">
+                    <span class="hs-num kind-${normKind(s.kind)}" title="${esc(kindInfo(s.kind).label)}">${labels[i]}</span>
                     ${isCardio
                       ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
                       : s.duration_sec
                         ? `<span class="hs-val">${s.duration_sec}s</span>`
                         : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
+                    ${normKind(s.kind) !== 'normal' ? `<span class="hs-kind kind-${normKind(s.kind)}">${esc(kindInfo(s.kind).label)}</span>` : ''}
                     ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                   </div>
-                `).join('')}
+                `).join(''))(setLabels(block.sets))}
               </div>
             </div>`;
           }).join('')}
@@ -191,17 +194,18 @@ function renderHistoryByExercise() {
                   <span class="statline">${fmtDateTime(w.date)}</span>
                 </div>
                 <div class="hist-sets">
-                  ${block.sets.map((s, i) => `
-                    <div class="hist-set">
-                      <span class="hs-num">${i+1}</span>
+                  ${((labels) => block.sets.map((s, i) => `
+                    <div class="hist-set kind-${normKind(s.kind)}">
+                      <span class="hs-num kind-${normKind(s.kind)}" title="${esc(kindInfo(s.kind).label)}">${labels[i]}</span>
                       ${isCardio
                         ? `<span class="hs-val">${Math.round((s.duration_sec || 0) / 60)} min${s.distance_km ? ` · ${s.distance_km} km` : ''}</span>`
                         : s.duration_sec
                           ? `<span class="hs-val">${s.duration_sec}s</span>`
                           : `<span class="hs-val">${kgToDisplay(s.w || 0)} ${unit} × ${s.reps || 0}</span>`}
-                      ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
+                      ${normKind(s.kind) !== 'normal' ? `<span class="hs-kind kind-${normKind(s.kind)}">${esc(kindInfo(s.kind).label)}</span>` : ''}
+                    ${s.note ? `<span class="hs-note">${esc(s.note)}</span>` : ''}
                     </div>
-                  `).join('')}
+                  `).join(''))(setLabels(block.sets))}
                 </div>
               </div>`;
           }).join('')}

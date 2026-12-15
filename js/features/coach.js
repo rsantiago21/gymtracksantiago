@@ -3,8 +3,12 @@
 // Chat con Gemini vía Edge Function "ai-chat" en Supabase.
 // =========================================================
 import { $ } from '../core/utils.js';
+import { decodeSetNote } from '../core/set-kind.js';
 import { state } from '../core/state.js';
 import { supabase } from '../../supabase-client.js';
+
+// Tipo de serie para el coach (va como etiqueta en la nota).
+const KIND_TXT = { warmup: ' (calentamiento)', drop: ' (drop set)', failure: ' (al fallo)' };
 
 const history = []; // [{ role: "user"|"assistant", text }]
 let isOpen = false;
@@ -144,7 +148,7 @@ function buildUserContext() {
       const byEx = {};
       for (const s of sets) {
         const name = (db.exercises || []).find(e => e.id === s.exercise_id)?.name ?? '?';
-        (byEx[name] ||= []).push(`${s.weight_kg ?? 0}kg×${s.reps ?? '?'}`);
+        (byEx[name] ||= []).push(`${s.weight_kg ?? 0}kg×${s.reps ?? '?'}${KIND_TXT[decodeSetNote(s.note).kind] || ''}`);
       }
       const detail = Object.entries(byEx)
         .map(([n, arr]) => `${n}: ${arr.join('/')}`)

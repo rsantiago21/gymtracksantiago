@@ -22,6 +22,7 @@
 // entre sí.
 // =========================================================
 import { lastNDays, inRange } from '../../core/utils.js';
+import { workSets } from '../../core/set-kind.js';
 import { exerciseShares } from './heatmap.js';
 import { guideFor } from '../workout/exercise-guide.js';
 
@@ -168,7 +169,7 @@ export function computeStrengthScores({
       const item = best[exId];
       const std = item.std;
       if (!std) return;
-      (block.sets || []).forEach(s => {
+      workSets(block).forEach(s => {   // sin calentamientos
         const reps = +s.reps || 0;
         const w8 = +s.w || 0;
         let load = w8;

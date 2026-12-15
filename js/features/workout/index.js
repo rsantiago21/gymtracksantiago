@@ -19,6 +19,8 @@ import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { makeWorkoutEntry, submitWorkout } from '../../core/offline.js';
 import { renderApneaHomeCard } from '../apnea/index.js';
+import { normKind } from '../../core/set-kind.js';
+import { openSetKindMenu, paintSetNumbers } from './set-kind-menu.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;
@@ -193,6 +195,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     const notes = c.querySelector('.exercise-notes')?.value.trim() || '';
     const sets = [];
     c.querySelectorAll('.set-row.done').forEach(r => {
+      const kind = normKind(r.dataset.kind);
       const wRaw = parseNum(r.querySelector('.weight')?.value) || 0;
       const w = displayToKg(wRaw) || 0;
       const durSec = parseNum(r.querySelector('.duration')?.value) || 0;
@@ -202,11 +205,11 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
       if (type === 'cardio') {
         if (!durMin) return;
-        sets.push({ w: 0, reps: 0, duration_sec: durMin * 60, distance_km: dist, note: '' });
+        sets.push({ w: 0, reps: 0, duration_sec: durMin * 60, distance_km: dist, note: '', kind });
       } else if (type === 'time' && durSec) {
-        sets.push({ w: 0, reps: 0, duration_sec: durSec, distance_km: null, note: '' });
+        sets.push({ w: 0, reps: 0, duration_sec: durSec, distance_km: null, note: '', kind });
       } else if (type !== 'time' && (w || reps)) {
-        sets.push({ w, reps, duration_sec: null, distance_km: null, note: '' });
+        sets.push({ w, reps, duration_sec: null, distance_km: null, note: '', kind });
       }
     });
     if (sets.length) blocks.push({ exercise_id, name, notes, sets });
@@ -703,6 +706,11 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
   const isCardio = exerciseType === 'cardio';
   const isTime   = exerciseType === 'time';
   const unit = unitLabel();
+  // Tipo de serie (calentamiento, drop, al fallo). Al copiar la última
+  // sesión, los calentamientos siguen siendo calentamientos.
+  const kind = normKind(s.kind);
+  const kindAttr = kind !== 'normal' ? ` data-kind="${kind}"` : '';
+  const kindCls = kind !== 'normal' ? ` kind-${kind}` : '';
 
   const reps = s.reps ?? '';
   const weight = s.w != null && s.w !== '' && s.w !== 0 ? kgToDisplay(s.w) : '';
@@ -735,8 +743,8 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
 
   if (isCardio) {
     return `
-      <div class="set-row cardio-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
-        <span class="set-num"></span>
+      <div class="set-row cardio-row${kindCls}"${kindAttr} data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
+        <span class="set-num" role="button" tabindex="0"></span>
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration-min" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phMin}" value="${durSec}">
         <input class="input distance" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phKm}" value="${dist}">
@@ -746,8 +754,8 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
 
   if (isTime) {
     return `
-      <div class="set-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
-        <span class="set-num"></span>
+      <div class="set-row${kindCls}"${kindAttr} data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}">
+        <span class="set-num" role="button" tabindex="0"></span>
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phDur}" value="${durSec}">
         <input class="input reps-hidden" type="hidden">
@@ -756,8 +764,8 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
   }
 
   return `
-    <div class="set-row" data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}"${tgAttr}>
-      <span class="set-num"></span>
+    <div class="set-row${kindCls}"${kindAttr} data-prev="${prevSet ? esc(JSON.stringify(prevSet)) : ''}"${tgAttr}>
+      <span class="set-num" role="button" tabindex="0"></span>
       ${prevCell}
       <input class="input weight" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phWeight}" value="${weight}">
       <input class="input reps" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phReps}" value="${reps}">
@@ -769,6 +777,17 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
 // Eventos de fila
 // =========================================================
 function bindSetEvents(box) {
+  // Tocar el número de la serie: elegir tipo (normal, calentamiento, drop, al fallo).
+  box.querySelectorAll('.set-row .set-num').forEach(num => {
+    if (num.dataset.bound) return;
+    num.dataset.bound = '1';
+    const open = () => openSetKindMenu(num.closest('.set-row'), num);
+    num.addEventListener('click', open);
+    num.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    });
+  });
+
   box.querySelectorAll('.set-row').forEach(row => {
     const checkBtn = row.querySelector('.check-btn');
     if (checkBtn && !checkBtn.dataset.bound) {
@@ -846,16 +865,15 @@ function bindSetEvents(box) {
 }
 
 function renumberSets(box) {
-  box.querySelectorAll('.set-row').forEach((r, i) => {
-    r.querySelector('.set-num').textContent = i + 1;
-  });
+  paintSetNumbers(box);
 }
 
 function updateWorkoutSummary() {
   let totalSets = 0, totalVol = 0, cardioMin = 0;
   $$('#exerciseLog .exercise-card').forEach(c => {
     const type = c.dataset.type;
-    const sets = c.querySelectorAll('.set-row.done');
+    // El calentamiento no cuenta en series ni volumen.
+    const sets = [...c.querySelectorAll('.set-row.done')].filter(r => r.dataset.kind !== 'warmup');
     totalSets += sets.length;
     sets.forEach(r => {
       if (type === 'cardio') {

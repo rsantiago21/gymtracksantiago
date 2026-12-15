@@ -192,7 +192,8 @@ export function overlayPending(db) {
             w: s.w || 0, reps: s.reps || 0,
             duration_sec: s.duration_sec ?? null,
             distance_km: s.distance_km ?? null,
-            note: s.note || ''
+            note: s.note || '',
+            kind: s.kind || 'normal'
           }))
         };
       })

@@ -12,6 +12,7 @@
 // Sin plan activado, la rutina funciona igual que siempre (peso manual).
 // =========================================================
 import { state } from '../core/state.js';
+import { workSets } from '../core/set-kind.js';
 import { esc, kgToDisplay, displayToKg, unitLabel, parseNum, todayLocalISO, findExerciseByName } from '../core/utils.js';
 import { saveLocalSettings } from '../core/theme.js';
 import { USE_SUPABASE } from '../../config.js';
@@ -150,8 +151,9 @@ export function estimateMax(exerciseName) {
   const n = exKey(exerciseName);
   for (const w of state.db.workouts || []) {
     const b = (w.ex || []).find(e => exKey(e.name) === n);
-    if (!b || !b.sets?.length) continue;
-    const best = Math.max(...b.sets.map(s => (s.w || 0) * (1 + Math.min(s.reps || 0, 12) / 30)));
+    const ws = b ? workSets(b) : [];   // sin calentamientos
+    if (!ws.length) continue;
+    const best = Math.max(...ws.map(s => (s.w || 0) * (1 + Math.min(s.reps || 0, 12) / 30)));
     if (best > 0) return best;
   }
   return null;
