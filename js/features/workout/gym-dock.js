@@ -68,15 +68,26 @@ export function initGymDock({ finalize, openGuide } = {}) {
     queueRefresh();
   });
 
-  // Tocar una fila (o escribir en ella) la vuelve la "serie actual".
+  // Tocar cualquier parte de un ejercicio (nombre, foto, notas, filas o
+  // espacio vacío) lo vuelve el ejercicio del panel. Tocar una fila la vuelve
+  // la "serie actual"; tocar el resto de la tarjeta toma su primera serie
+  // pendiente (o se queda en la que ya estaba si es el mismo ejercicio).
   log.addEventListener('click', (e) => {
+    if (e.target.closest('.check-btn, .remove-ex')) return;
+    const card = e.target.closest('.exercise-card');
+    if (!card || !card.isConnected) return;
     const row = e.target.closest('.set-row');
-    if (!row || e.target.closest('.check-btn')) return;
-    if (e.target.closest('.set-num, .set-prev')) {
-      currentRow = row;
-      minimized = false;
-      queueRefresh();
-    }
+    const pending = [...card.querySelectorAll('.set-row:not(.done)')];
+    let next = null;
+    if (row && !row.classList.contains('done')) next = row;
+    else if (e.target.closest('.add-set')) next = pending[pending.length - 1] || null;
+    else if (currentRow && currentRow.isConnected && !currentRow.classList.contains('done')
+             && currentRow.closest('.exercise-card') === card) next = currentRow;
+    else next = pending[0] || null;
+    if (!next) return;   // ejercicio terminado: no hay serie que mostrar
+    currentRow = next;
+    if (row && e.target.closest('.set-num, .set-prev')) minimized = false;
+    queueRefresh();
   });
   log.addEventListener('focusin', (e) => {
     const row = e.target.closest('.set-row');

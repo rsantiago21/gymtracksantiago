@@ -2328,6 +2328,8 @@ body.has-dock::after{
 /* Lista de arriba atenuada mientras se entrena con el panel */
 #exerciseLog .exercise-card,
 #exerciseLog .set-row{transition:opacity .2s ease}
+/* iOS solo manda el toque a la lista si la tarjeta parece tocable. */
+#exerciseLog .exercise-card{cursor:pointer}
 body.dock-focus #exerciseLog .exercise-card:not(.is-current-card):not(:focus-within){opacity:.35}
 body.dock-focus #exerciseLog .exercise-card.is-current-card .set-row:not(.is-current):not(:focus-within){opacity:.5}
 
