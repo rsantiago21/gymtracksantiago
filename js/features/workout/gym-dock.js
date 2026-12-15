@@ -115,8 +115,11 @@ export function initGymDock({ finalize, openGuide } = {}) {
     document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 'px');
   }).observe(dock);
 
-  applyZoom(state.settings.dockZoom);
-  bindGrip();
+  // El panel ya no cambia de tamaño: se borra el tamaño que se hubiera guardado.
+  if (state.settings && 'dockZoom' in state.settings) {
+    delete state.settings.dockZoom;
+    saveLocalSettings();
+  }
 
   tickTimer = setInterval(tick, 250);
   queueRefresh();
@@ -136,8 +139,6 @@ function buildDock() {
   dock.id = 'gymDock';
   dock.className = 'gym-dock hidden';
   dock.innerHTML = `
-    <div class="dock-grip" role="slider" tabindex="0" aria-label="Tamaño del panel: arrastra arriba o abajo"
-      aria-valuemin="${ZOOM_MIN * 100}" aria-valuemax="${ZOOM_MAX * 100}"><i></i></div>
     <div class="dock-rest hidden" role="timer" aria-live="polite">
       <div class="dock-rest-bar"><i></i></div>
       <div class="dock-rest-row">
@@ -216,80 +217,6 @@ function buildDock() {
 }
 
 let lastTouchedCard = null;
-
-// ---------------------------------------------------------
-// Asa de arriba: arrastrar cambia el tamaño del panel (se guarda);
-// un toque lo minimiza o lo abre.
-// ---------------------------------------------------------
-const ZOOM_MIN = 0.75;
-const ZOOM_MAX = 1.3;
-
-function clampZoom(z) {
-  const n = +z;
-  if (!isFinite(n) || n <= 0) return 1;
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, n));
-}
-
-// Al agrandar, la letra crece poco (35% de lo que se arrastra) y lo demás
-// del tamaño se va en altura: casillas y botón más altos, sin que nada se salga.
-// Al achicar se reduce todo parejo, como antes.
-const TEXT_GROW = 0.35;
-
-function applyZoom(z) {
-  const v = clampZoom(z ?? 1);
-  const text = v > 1 ? 1 + (v - 1) * TEXT_GROW : v;
-  dock.style.setProperty('--dock-zoom', text.toFixed(3));
-  dock.style.setProperty('--dock-grow', Math.max(0, v - 1).toFixed(3));
-  dock.querySelector('.dock-grip')?.setAttribute('aria-valuenow', String(Math.round(v * 100)));
-  return v;
-}
-
-function saveZoom(v) {
-  state.settings.dockZoom = Math.round(v * 100) / 100;
-  saveLocalSettings();
-  saveSettings();
-}
-
-function bindGrip() {
-  const grip = dock.querySelector('.dock-grip');
-  let drag = null;
-
-  grip.addEventListener('pointerdown', (e) => {
-    const main = dock.querySelector('.dock-main');
-    const h = main ? main.getBoundingClientRect().height : 0;
-    drag = { y: e.clientY, zoom: clampZoom(state.settings.dockZoom ?? 1), h: Math.max(h, 1), moved: false, cur: null };
-    grip.setPointerCapture?.(e.pointerId);
-    dock.classList.add('resizing');
-    e.preventDefault();
-  });
-  grip.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dy = e.clientY - drag.y;           // hacia arriba es negativo: crece
-    if (Math.abs(dy) > 6) drag.moved = true;
-    if (!drag.moved || minimized) return;
-    drag.cur = applyZoom(drag.zoom * (drag.h - dy) / drag.h);
-  });
-  const end = () => {
-    if (!drag) return;
-    const d = drag; drag = null;
-    dock.classList.remove('resizing');
-    if (!d.moved) { minimized = !minimized; queueRefresh(); return; }
-    if (d.cur != null) saveZoom(d.cur);
-  };
-  grip.addEventListener('pointerup', end);
-  grip.addEventListener('pointercancel', end);
-
-  // Teclado: flechas para cambiar el tamaño, Enter para minimizar.
-  grip.addEventListener('keydown', (e) => {
-    const cur = clampZoom(state.settings.dockZoom ?? 1);
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      saveZoom(applyZoom(cur + (e.key === 'ArrowUp' ? 0.05 : -0.05)));
-      e.preventDefault();
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      minimized = !minimized; queueRefresh(); e.preventDefault();
-    }
-  });
-}
 
 function lastCard() {
   const cards = $$('#exerciseLog .exercise-card');
