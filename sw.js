@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-15-silueta';
+const VERSION = 'gt-2026-12-15-logo';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -29,6 +29,7 @@ const SHELL = [
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
   'assets/icons/icon-maskable-512.png',
+  'assets/icons/logo.svg',
   'js/body/heatmap.js',
   'js/body/muscle-map.js',
   'js/body/silhouette-paths.js',
