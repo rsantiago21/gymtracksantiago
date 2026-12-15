@@ -125,11 +125,10 @@ function buildPlates() {
       </div>
     </div>
 
-    <label class="pc-lbl" for="pcTarget">Peso total</label>
     <div class="pc-target">
       <button type="button" class="pc-step" data-pc-step="-1" aria-label="Menos">−</button>
       <div class="pc-target-box">
-        <input id="pcTarget" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+        <input id="pcTarget" type="text" inputmode="decimal" placeholder="Peso total" aria-label="Peso total" autocomplete="off">
         <span class="pc-unit" id="pcUnit">kg</span>
       </div>
       <button type="button" class="pc-step" data-pc-step="1" aria-label="Más">+</button>
@@ -315,7 +314,7 @@ function renderPlates() {
     if (!plates.length) {
       head = bar ? `<span class="pc-empty">Solo la barra</span>` : '';
     } else {
-      head = `<div class="pc-where">${bar ? 'En cada lado' : 'En total'}</div><div class="pc-counts">${list}</div>`;
+      head = `<div class="pc-counts"><span class="pc-where">${bar ? 'Por lado' : 'Discos'}</span>${list}</div>`;
     }
     if (pc.fromTarget && pc.target != null && Math.abs(total - pc.target) > 0.01) {
       note = `<div class="pc-note">Exacto no se puede: queda en <b>${fmt(total)} ${u}</b></div>`;
@@ -326,4 +325,6 @@ function renderPlates() {
   $('#pcStatus').innerHTML = head + note;
 
   $('#pcPickLbl').textContent = bar ? 'Toca un disco para sumarlo a cada lado' : 'Toca un disco para sumarlo';
+  // El placeholder solo cuando está vacío; con número se ve la unidad.
+  $('#pcUnit').hidden = !$('#pcTarget').value;
 }
