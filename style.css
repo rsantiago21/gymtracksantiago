@@ -3052,3 +3052,177 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .week-sum-stat small.down{color:var(--danger)}
 .week-sum-note{margin:12px 0 0;font-size:13px;color:var(--muted);line-height:1.4}
 .week-sum-note b{color:var(--text)}
+
+/* =========================================
+   Silueta protagonista de Inicio (js/features/body/hero.js)
+   Todo usa --accent / --heat-color, así respeta los colores de cada quien.
+   ========================================= */
+.sil-hero { position: relative; overflow: hidden; }
+.sil-hero-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.sil-hero-head h2 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.01em; }
+.sil-hero-head p { margin: 0; font-size: 13px; }
+.sil-hero-head .sil-mode-toggle { margin: 0; }
+.sil-hero-wrap { position: relative; margin: 6px 0 2px; }
+.sil-hero-stage {
+  position: relative;
+  transition: transform .17s ease, opacity .17s ease;
+  transform-origin: 50% 50%;
+  touch-action: pan-y;
+}
+/* Resplandor suave detrás del cuerpo, del color de cada quien */
+.sil-hero-stage::before {
+  content: "";
+  position: absolute;
+  inset: 4% 12% 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--heat-color, var(--accent)) 16%, transparent), transparent);
+  pointer-events: none;
+}
+/* Sombra en el piso */
+.sil-hero-stage::after {
+  content: "";
+  position: absolute;
+  left: 30%; right: 30%; bottom: 0;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,.28), transparent);
+  pointer-events: none;
+}
+.sil-hero-stage.flip-out { transform: perspective(900px) rotateY(90deg); opacity: .3; }
+.sil-hero-stage.flip-in { transform: perspective(900px) rotateY(-90deg); opacity: .3; transition: none; }
+.sil-hero .sil-container { max-width: none; }
+.sil-hero .sil-container svg {
+  position: relative;
+  width: auto;
+  height: min(52vh, 480px);
+  max-width: 100%;
+  aspect-ratio: 400 / 750;
+  margin: 0 auto;
+}
+.sil-hero-views {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sil-hero-views button {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 16px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.sil-hero-views button.active {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+/* Músculo tocado: los demás se apagan un poco */
+#gymtrack-silhouette.has-selection .sil-piece[data-zone]:not(.is-selected) { opacity: .45; }
+.sil-piece.is-selected {
+  stroke: var(--heat-color, var(--accent));
+  stroke-width: 3;
+}
+.sil-piece.is-selected:not(.is-heat) { fill: color-mix(in oklab, var(--heat-color, var(--accent)) 30%, var(--sil-idle)); }
+
+/* Los músculos se encienden, de más a menos trabajado */
+@keyframes silLight {
+  0%   { fill: var(--sil-idle, #3a4048); }
+  55%  { stroke: color-mix(in oklab, var(--heat-color, var(--accent)) 65%, #fff); }
+}
+.sil-lighting .sil-piece.is-heat {
+  animation: silLight .6s ease-out both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.sil-lighting-slow .sil-piece.is-heat {
+  animation-duration: .8s;
+  animation-delay: calc(250ms + var(--i, 0) * 120ms);
+}
+
+/* Ficha del músculo */
+.sil-detail { margin: 10px 0 4px; }
+.sil-hint { text-align: center; font-size: 13px; margin: 4px 0; }
+.sil-detail.open {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--heat-color, var(--accent));
+  border-radius: 12px;
+  padding: 12px 14px;
+  animation: silDetailIn .22s ease-out;
+}
+@keyframes silDetailIn { from { opacity: 0; transform: translateY(6px); } }
+.sil-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.sil-detail-head h3 { margin: 0; font-size: 17px; }
+.sil-detail-head h3 small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.sil-detail-close {
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 22px; line-height: 1; width: 32px; height: 32px; margin: -6px -8px 0 0; cursor: pointer;
+}
+.sil-detail-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 6px; }
+.sil-detail-stats > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sil-detail-stats span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sil-detail-stats b { font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sil-detail-stats b.sil-detail-ago { font-size: 17px; padding-top: 4px; }
+.sil-detail-stats small { font-size: 12px; color: var(--muted); }
+.sil-detail-parts, .sil-detail-best { font-size: 12px; margin: 2px 0; }
+.sil-detail h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sil-detail-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sil-detail-ex li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; }
+.sil-detail-ex li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sil-detail-ex li small { flex: none; color: var(--muted); font-size: 12px; }
+.sil-detail-empty { font-size: 13px; margin: 2px 0; }
+.sil-detail-more { margin-top: 8px; color: var(--accent); font-weight: 600; padding: 4px 0; }
+.sil-hero .sil-muscles li, .sil-hero .strength-list li { cursor: pointer; }
+
+/* Resumen al terminar un entreno */
+.sil-recap {
+  position: fixed; inset: 0; z-index: 1000;
+  display: grid; place-items: center;
+  padding: 16px;
+  background: rgba(0,0,0,.55);
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.sil-recap.open { opacity: 1; }
+.sil-recap.closing { opacity: 0; }
+.sil-recap-box {
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  transform: translateY(12px) scale(.98);
+  transition: transform .22s ease;
+}
+.sil-recap.open .sil-recap-box { transform: none; }
+.sil-recap-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--heat-color, var(--accent)); }
+.sil-recap-box h2 { margin: 2px 0 2px; font-size: 20px; }
+.sil-recap-meta { margin: 0 0 6px; font-size: 13px; }
+.sil-recap-bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0 8px; }
+.sil-recap-bodies .sil-container svg { height: min(40vh, 330px); width: auto; max-width: 100%; aspect-ratio: 400 / 750; margin: 0 auto; }
+.sil-recap .sil-muscles { text-align: left; margin-bottom: 14px; }
+.sil-recap-done { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sil-hero-stage, .sil-recap, .sil-recap-box { transition: none; }
+  .sil-lighting .sil-piece.is-heat, .sil-detail.open { animation: none; }
+}
+/* Series / Fuerza */
+.sil-hero .sil-mode-toggle {
+  display: inline-flex; padding: 3px; gap: 2px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 99px;
+}
+.sil-hero .sil-mode-toggle button {
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 99px; cursor: pointer;
+  min-height: 32px;
+}
+.sil-hero .sil-mode-toggle button.active { background: var(--accent); color: var(--accent-contrast, #111); }

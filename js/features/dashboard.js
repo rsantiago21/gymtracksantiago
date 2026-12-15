@@ -1,6 +1,6 @@
 // =========================================================
 // js/features/dashboard.js
-// Dashboard: 4 tarjetas principales + radar muscular + 4 tarjetas tipo Hevy + series por grupo + últimos entrenos.
+// Dashboard: silueta (body/hero.js) + resumen de la semana + 4 tarjetas principales + radar muscular + 4 tarjetas tipo Hevy + series por grupo + últimos entrenos.
 // =========================================================
 import { $, esc, fmtDateLong, kgToDisplay, unitLabel, lastNDays, inRange, daysBetween, startOfWeek } from '../core/utils.js';
 import { workSets } from '../core/set-kind.js';
@@ -9,11 +9,7 @@ import { findExerciseByName } from '../core/utils.js';
 import { displayName } from './workout/exercise-guide.js';
 import { state } from '../core/state.js';
 import { drawRadar } from '../charts/radar.js';
-import { renderSilhouette } from '../body/silhouette.js';
-import { setsByZone, normalizeHeat, heatSummaryHtml, zoneSetsText } from '../body/heatmap.js';
-import {
-  computeStrengthScores, strengthHeat, strengthGroupForZone, STRENGTH_GROUPS, STRENGTH_DAYS
-} from './body/strength-score.js';
+import { renderSilHero } from './body/hero.js';
 
 const RADAR_LABELS = {
   chest:'Pecho', back:'Espalda', legs:'Piernas',
@@ -22,8 +18,8 @@ const RADAR_LABELS = {
 const RADAR_ORDER = ['back','chest','legs','core','arms','shoulders'];
 
 export function renderDashboard() {
+  renderSilHero();   // la silueta, pieza central de Inicio
   renderWeekSummary();
-  renderDashboardSilhouette();   // <-- NUEVO
   renderTopCards();
   renderRadar();
   renderStatsCards();
@@ -83,148 +79,6 @@ function renderWeekSummary() {
       <div class="week-sum-stat"><span>Volumen</span><b>${vol.toLocaleString('es-CR')} ${unit}</b>${deltaHtml(c.volume, p.volume, { pct: true })}</div>
     </div>
     <p class="week-sum-note">${recText}</p>`;
-}
-
-// =========================================================
-// Silueta con heatmap
-// =========================================================
-let dashSilhouetteView = 'front';
-const SIL_MODE_KEY = 'gymtrack_sil_mode';
-let dashSilMode = (() => {
-  try { return localStorage.getItem(SIL_MODE_KEY) === 'strength' ? 'strength' : 'sets'; } catch { return 'sets'; }
-})();
-
-function bindSilModeToggle() {
-  const box = document.getElementById('dashboardSilMode');
-  if (!box) return;
-  box.querySelectorAll('[data-sil-mode]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.silMode === dashSilMode);
-    btn.onclick = () => {
-      if (dashSilMode === btn.dataset.silMode) return;
-      dashSilMode = btn.dataset.silMode;
-      try { localStorage.setItem(SIL_MODE_KEY, dashSilMode); } catch { /* sin almacenamiento */ }
-      renderDashboardSilhouette();
-    };
-  });
-}
-
-function renderDashboardSilhouette() {
-  const container = document.getElementById('dashboardSilhouette');
-  if (!container) return;
-  bindSilModeToggle();
-  if (dashSilMode === 'strength') return renderStrengthSilhouette(container);
-
-  const sub = document.getElementById('dashboardSilSub');
-  if (sub) sub.textContent = 'Últimos 7 días';
-  document.getElementById('dashboardStrengthTotal')?.classList.add('hidden');
-
-  const totals = setsByZone(
-    state.db.workouts,
-    state.db.exerciseAnatomy,
-    state.db.exercises,
-    { days: 7 }
-  );
-  const heat = normalizeHeat(totals);
-
-  const list = document.getElementById('dashboardSilMuscles');
-  const note = document.getElementById('dashboardSilNote');
-  if (list) list.innerHTML = heatSummaryHtml(totals, { emptyText: 'Todavía no hay series en los últimos 7 días.' });
-  if (note) note.textContent = Object.keys(heat).length ? 'Tocá un músculo para ver sus series.' : '';
-
-  renderSilhouette(container, {
-    view: dashSilhouetteView,
-    mode: 'heat',
-    heat,
-    onZoneTap: (zone, _label, sub) => {
-      if (note) note.textContent = zoneSetsText(totals, sub || zone);
-    },
-    onViewChange: (v) => {
-      dashSilhouetteView = v;
-      renderDashboardSilhouette();
-    }
-  });
-}
-
-// ---------------------------------------------------------
-// Modo "Fuerza": puntaje 0–100 por grupo (strength-score.js)
-// ---------------------------------------------------------
-function fmtKg(kg) {
-  return `${String(kgToDisplay(kg)).replace('.', ',')} ${unitLabel()}`;
-}
-
-function strengthGroupText(res, groupId) {
-  const g = STRENGTH_GROUPS.find(x => x.id === groupId);
-  const s = res.groups[groupId];
-  if (!g) return '';
-  if (!s) return `${g.label}: sin datos (no hay ejercicios con peso que lo trabajen en ${STRENGTH_DAYS} días)`;
-  const best = s.best ? ` · mejor: ${s.best.name}, ${fmtKg(s.best.e1rm)} máx. estimado` : '';
-  return res.relative
-    ? `${g.label}: ${s.score} de 100 comparado con tu grupo más fuerte${best}`
-    : `${g.label}: ${s.score} · ${s.label}${best}`;
-}
-
-function renderStrengthSilhouette(container) {
-  const res = computeStrengthScores({
-    workouts: state.db.workouts,
-    anatomy: state.db.exerciseAnatomy,
-    exercises: state.db.exercises,
-    bodyweightLogs: state.db.bodyweight,
-    sex: state.db.userProfile?.sex || null
-  });
-  const heat = strengthHeat(res);
-  const has = Object.keys(res.groups).length > 0;
-
-  const sub = document.getElementById('dashboardSilSub');
-  if (sub) sub.textContent = `Puntaje de fuerza · últimos ${STRENGTH_DAYS} días`;
-
-  const total = document.getElementById('dashboardStrengthTotal');
-  if (total) {
-    total.classList.toggle('hidden', !has);
-    total.innerHTML = !has ? '' : res.relative
-      ? `<p class="muted">Registrá tu peso corporal en Progreso para ver tu nivel. Por ahora se comparan tus músculos entre sí.</p>`
-      : `<div class="strength-overall"><b>${res.overall}</b><span>${esc(res.overallLabel)}</span></div>
-         <p class="muted">Puntaje general de ${Object.keys(res.groups).length} de ${STRENGTH_GROUPS.length} grupos · 60 = intermedio. Aproximado: tu máximo estimado comparado con tu peso (${fmtKg(res.bodyweight)}).</p>`;
-  }
-
-  const list = document.getElementById('dashboardSilMuscles');
-  if (list) {
-    if (!has) {
-      list.innerHTML = '<p class="muted sil-empty">Todavía no hay ejercicios con peso en los últimos 90 días para calcular el puntaje.</p>';
-    } else {
-      const rows = STRENGTH_GROUPS
-        .map(g => ({ g, s: res.groups[g.id] }))
-        .sort((a, b) => (b.s?.score ?? -1) - (a.s?.score ?? -1));
-      list.innerHTML = `<ul class="strength-list">${rows.map(({ g, s }) => `
-        <li data-zone="${g.zones[0]}" class="${s ? '' : 'is-empty'}">
-          <span class="strength-name">${esc(g.label)}${s?.label ? `<small>${esc(s.label)}</small>` : ''}</span>
-          <span class="strength-track"><i style="width:${s ? Math.max(3, s.score) : 0}%"></i></span>
-          <b>${s ? s.score : '—'}</b>
-        </li>`).join('')}</ul>`;
-      list.querySelectorAll('li[data-zone]').forEach(li => {
-        li.onclick = () => {
-          const note = document.getElementById('dashboardSilNote');
-          if (note) note.textContent = strengthGroupText(res, strengthGroupForZone(li.dataset.zone));
-        };
-      });
-    }
-  }
-
-  const note = document.getElementById('dashboardSilNote');
-  if (note) note.textContent = has ? 'Tocá un músculo para ver su puntaje.' : '';
-
-  renderSilhouette(container, {
-    view: dashSilhouetteView,
-    mode: 'heat',
-    heat,
-    onZoneTap: (zone, _label, subZone) => {
-      const g = strengthGroupForZone(subZone || zone) || strengthGroupForZone(zone);
-      if (note && g) note.textContent = strengthGroupText(res, g);
-    },
-    onViewChange: (v) => {
-      dashSilhouetteView = v;
-      renderDashboardSilhouette();
-    }
-  });
 }
 
 // =========================================================

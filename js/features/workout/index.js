@@ -258,6 +258,10 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
 
     if (_onSaved) { try { await _onSaved(); } catch (err) { console.warn(err); } }
     showHome();
+    // La silueta con los músculos de este entreno encendiéndose
+    import('../body/recap.js')
+      .then(({ showWorkoutRecap }) => showWorkoutRecap({ name, blocks, durationMinutes }))
+      .catch(err => console.warn(err));
     if (queued) {
       alert('Sin señal: tu entreno quedó guardado en el teléfono y se sube solo cuando vuelva la conexión.');
     }

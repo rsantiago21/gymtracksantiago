@@ -22,7 +22,7 @@ import { referenceFor } from './reference-anatomy.js';
 import { guideFor } from '../workout/exercise-guide.js';
 
 // Índice exercise_id → [{ zone, pct }]
-function indexAnatomy(anatomy) {
+export function indexAnatomy(anatomy) {
   const out = {};
   (anatomy || []).forEach(row => {
     if (!row || !row.zone_id) return;
