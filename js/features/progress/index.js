@@ -20,6 +20,7 @@ import { renderApneaProgress } from '../apnea/index.js';
 let _onDataChanged = null;
 let _onRepeatWorkout = null;
 let progressView = 'front';
+const moreOpen = { metrics: false, history: false };
 
 export function initProgress({ onDataChanged, onRepeatWorkout } = {}) {
   _onDataChanged = onDataChanged || null;
@@ -67,9 +68,7 @@ function renderCuerpo() {
   if (!container) return;
 
   container.innerHTML = `
-    <div class="panel sil-panel">
-      <div id="progressSilhouette" class="sil-container"></div>
-    </div>
+    <div id="bwSummary" class="bw-summary"></div>
 
     <div class="progress-actions">
       <button class="ghost-btn" id="openAddWeight" type="button">
@@ -89,26 +88,33 @@ function renderCuerpo() {
       </button>
     </div>
 
-    <div class="metrics-grid">
-      <div class="metric"><span>IMC</span><b id="metricBMI">—</b><small class="metric-hint">Índice de masa corporal</small></div>
-      <div class="metric"><span>TMI</span><b id="metricTMI">—</b><small class="metric-hint">Índice de masa triponderal</small></div>
-      <div class="metric"><span>TMB</span><b id="metricBMR">—</b><small class="metric-hint">kcal en reposo (Mifflin)</small></div>
-      <div class="metric"><span>TDEE</span><b id="metricTDEE">—</b><small class="metric-hint">kcal con actividad</small></div>
-      <div class="metric"><span>% grasa (US Navy)</span><b id="metricBF">—</b></div>
-      <div class="metric"><span>Riesgo cintura</span><b id="metricWaistRisk" class="metric-risk">—</b></div>
-    </div>
-
     <div id="bwChart" class="chart-wrap"></div>
 
-    <div class="panel-head" style="margin-top:18px">
-      <h2 style="font-size:15px">Historial de peso</h2>
-      <div class="bw-last">
-        <b id="bwLast">—</b>
-        <small id="bwDate" class="muted">Sin registros</small>
-      </div>
+    <div class="panel sil-panel" style="margin-top:14px">
+      <div id="progressSilhouette" class="sil-container"></div>
     </div>
-    <div id="bwList" class="scroll-list"></div>
+
+    <details class="prog-more" id="progMetricsMore"${moreOpen.metrics ? ' open' : ''}>
+      <summary><span>Métricas del cuerpo</span><small>IMC, TMB, TDEE, cintura</small></summary>
+      <div class="metrics-grid">
+        <div class="metric"><span>IMC</span><b id="metricBMI">—</b><small class="metric-hint">Índice de masa corporal</small></div>
+        <div class="metric"><span>TMI</span><b id="metricTMI">—</b><small class="metric-hint">Índice de masa triponderal</small></div>
+        <div class="metric"><span>TMB</span><b id="metricBMR">—</b><small class="metric-hint">kcal en reposo (Mifflin)</small></div>
+        <div class="metric"><span>TDEE</span><b id="metricTDEE">—</b><small class="metric-hint">kcal con actividad</small></div>
+        <div class="metric"><span>% grasa (US Navy)</span><b id="metricBF">—</b><small class="metric-hint">Calculado con tus medidas</small></div>
+        <div class="metric"><span>Riesgo cintura</span><b id="metricWaistRisk" class="metric-risk">—</b></div>
+      </div>
+    </details>
+
+    <details class="prog-more" id="progHistoryMore"${moreOpen.history ? ' open' : ''}>
+      <summary><span>Historial de peso</span><small id="bwCount"></small></summary>
+      <div id="bwList" class="scroll-list"></div>
+    </details>
   `;
+
+  // Recordar qué secciones quedaron abiertas al volver a pintar
+  $('#progMetricsMore')?.addEventListener('toggle', e => { moreOpen.metrics = e.target.open; });
+  $('#progHistoryMore')?.addEventListener('toggle', e => { moreOpen.history = e.target.open; });
 
   renderSilhouetteCuerpo();
   renderBodyweightCard(_onDataChanged);
