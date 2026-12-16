@@ -212,6 +212,10 @@ function buildDock() {
           <button type="button" class="primary dock-finish">Finalizar</button>
         </div>
       </div>
+
+      <button type="button" class="dock-routine" aria-label="Ver u ocultar la rutina completa">
+        <span class="dock-routine-show">☰ Ver rutina</span><span class="dock-routine-hide">▾ Ocultar rutina</span>
+      </button>
     </div>`;
   document.body.appendChild(dock);
 
@@ -251,6 +255,10 @@ function buildDock() {
     queueRefresh();
   };
   dock.querySelector('.dock-finish').onclick = () => _finalize && _finalize();
+  // Teléfono: abre o cierra el panel con todos los ejercicios y series
+  dock.querySelector('.dock-routine').onclick = () => {
+    document.dispatchEvent(new CustomEvent('gymtrack:sheet', { detail: { toggle: true } }));
+  };
 }
 
 let lastTouchedCard = null;
@@ -352,6 +360,10 @@ function refresh() {
   // Entreno abierto pero estás en otra sección: barrita para volver.
   const showAway = cards.length > 0 && !$('#workout').classList.contains('active');
 
+  // Al empezar a entrenar, la lista de ejercicios queda guardada (se abre con "Ver rutina")
+  if (showMain && !document.body.classList.contains('dock-full')) {
+    document.dispatchEvent(new CustomEvent('gymtrack:sheet', { detail: { up: false } }));
+  }
   dock.classList.toggle('hidden', !showMain && !showRest && !showAway);
   dock.classList.toggle('rest-only', !showMain);
   dock.classList.toggle('away', showAway);

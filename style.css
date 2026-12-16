@@ -3239,15 +3239,22 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
    (js/core/stage-widgets.js). Lo de cada sección sube desde abajo en un
    panel semitransparente que se arrastra con el dedo.
    ========================================================= */
-.body-stage, .sheet-handle { display: none; }
+.body-stage, .sheet-handle, .dock-routine { display: none; }
 
 @media (max-width:640px){
   body.stage-on{
     --stage-safe-top: max(var(--safe-top), 12px);
     /* alto real de la barra de abajo (lo mide body-stage.js) */
     --stage-nav: var(--stage-nav-h, calc(var(--bottom-nav-h) + var(--safe-bottom) - 8px));
-    --peek-h: 58px;
+    --peek-h: 72px;
     --sheet-up-top: calc(var(--app-height, 100dvh) * .30);
+    --dock-room: 0px;
+  }
+  /* Con el panel del entreno (o el descanso) abierto, va justo encima de la barra
+     y el escenario se achica para que la silueta no quede debajo */
+  body.stage-on.has-dock{
+    --dock-bottom: calc(var(--stage-nav) + 6px);
+    --dock-room: calc(var(--dock-h) + 12px);
   }
   body.stage-on main > header{ display: none; }
 
@@ -3255,7 +3262,7 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   body.stage-on .body-stage{
     display: flex; flex-direction: column;
     position: fixed; left: 0; right: 0; top: 0;
-    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--peek-h));
+    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-room) - var(--peek-h));
     padding-top: var(--stage-safe-top);
     z-index: 5;
     background: var(--bg);
@@ -3294,8 +3301,8 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     width: 92px; max-width: 26vw; box-sizing: border-box;
     display: flex; flex-direction: column; gap: 2px;
     padding: 7px 9px;
-    border: 1px solid var(--line); border-radius: 14px;
-    background: color-mix(in srgb, var(--panel) 72%, transparent);
+    border: 0; border-radius: 14px;
+    background: color-mix(in srgb, var(--panel) 55%, transparent);
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
     color: var(--text);
   }
@@ -3351,7 +3358,7 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   /* --- Panel que sube desde abajo, semitransparente, encima de la barra --- */
   body.stage-on main{
     position: fixed; left: 0; right: 0;
-    top: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--peek-h));
+    top: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-room) - var(--peek-h));
     bottom: var(--stage-nav);
     height: auto; max-height: none;
     margin: 0; width: 100%;
@@ -3359,9 +3366,9 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     background: color-mix(in srgb, var(--bg) 70%, transparent);
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
-    border-top: 1px solid var(--line);
+    border-top: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
     border-radius: 22px 22px 0 0;
-    box-shadow: 0 -10px 30px rgba(0,0,0,.3);
+    box-shadow: 0 -10px 30px rgba(0,0,0,.3), 0 -1px 14px color-mix(in oklab, var(--accent) 22%, transparent);
     z-index: 6;
     overflow-y: hidden;
     overscroll-behavior: contain;
@@ -3369,21 +3376,36 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   }
   body.stage-on main.is-dragging{ transition: none; }
   body.stage-on.sheet-up main{ top: var(--sheet-up-top); overflow-y: auto; }
-  /* Con el panel del entreno abajo, la manija queda encima de él */
-  body.stage-on.has-dock:not(.sheet-up) main{
-    top: max(var(--sheet-up-top),
-      calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-h) - 66px));
+  /* Entrenando: la silueta usa todo el alto hasta el cuadro del entreno y la
+     lista de ejercicios queda guardada; se abre con "Ver rutina" */
+  body.stage-on.dock-full .body-stage{
+    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-room));
   }
+  body.stage-on.dock-full:not(.sheet-up) main{
+    top: calc(var(--app-height, 100dvh) - var(--stage-nav));
+    border-top-color: transparent; box-shadow: none;
+    pointer-events: none;
+  }
+  body.stage-on .dock-routine{
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 42px; margin-top: 10px;
+    border: 0; border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent); font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .dock-routine-hide{ display: none; }
+  body.sheet-up .dock-routine-show{ display: none; }
+  body.sheet-up .dock-routine-hide{ display: inline; }
   body.stage-on main .panel,
   body.stage-on main .card{
     background: color-mix(in srgb, var(--panel) 78%, transparent);
   }
   /* Franja grande de arriba del panel: se toca o se arrastra */
   body.stage-on .sheet-handle{
-    display: flex; align-items: center; justify-content: center; gap: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
     position: sticky; top: 0; z-index: 4;
     width: calc(100% + 32px); margin: 0 -16px 6px;
-    min-height: 58px; padding: 18px 16px 12px;
+    min-height: 70px; padding: 20px 16px 10px;
     border: 0; border-radius: 22px 22px 0 0;
     background: transparent; color: var(--text);
     font-size: 15px; font-weight: 700; cursor: grab;
@@ -3394,10 +3416,26 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   }
   .sheet-grip{
     position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
-    width: 44px; height: 5px; border-radius: 9px; background: var(--muted); opacity: .55;
+    width: 52px; height: 5px; border-radius: 9px; background: var(--accent); opacity: .8;
   }
-  .sheet-chev{ color: var(--muted); font-size: 14px; transition: transform .25s; }
-  body.sheet-up .sheet-chev{ transform: rotate(180deg); }
+  .sheet-text{ display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+  .sheet-hint{ font-size: 12px; font-weight: 500; color: var(--muted); }
+  body.sheet-up .sheet-hint{ display: none; }
+  .sheet-chev{
+    display: grid; place-items: center;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent); font-size: 16px; font-weight: 800;
+    transition: transform .25s;
+    animation: sheetNudge 2.4s ease-in-out infinite;
+  }
+  body.sheet-up .sheet-chev{ transform: rotate(180deg); animation: none; }
+  @keyframes sheetNudge{
+    0%, 60%, 100%{ translate: 0 0; }
+    70%{ translate: 0 -5px; }
+    80%{ translate: 0 0; }
+    88%{ translate: 0 -3px; }
+  }
 
   /* Lo que ya muestra la silueta fija no se repite en el panel */
   body.stage-on .sil-hero-wrap,
@@ -3414,4 +3452,5 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 
 @media (max-width:640px) and (prefers-reduced-motion: reduce){
   body.stage-on main{ transition: none; }
+  .sheet-chev{ animation: none; }
 }
