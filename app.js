@@ -18,6 +18,7 @@ import {
   loadWorkoutIntoLog, addExerciseRow, addRoutineExercises, showHome, renderRoutinesLens
 } from './js/features/workout/index.js';
 import { initBodyStage, syncPage } from './js/core/body-stage.js';
+import { renderStageWidgets } from './js/core/stage-widgets.js';
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
@@ -94,6 +95,7 @@ function renderAll() {
   renderRoutines();
   renderRoutinesLens();
   renderExercises();
+  renderStageWidgets();
   if ($('#progress').classList.contains('active')) renderProgress();
   if ($('#workout').classList.contains('active')) renderWorkout();
 }

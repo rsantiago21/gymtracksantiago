@@ -1,34 +1,34 @@
 // =========================================================
 // js/core/body-stage.js
 // Teléfono: la silueta queda grande y centrada, del mismo tamaño y en el
-// mismo lugar en Inicio, Entrenar, Progreso y Rutinas. Los botones de las
-// secciones van alrededor del cuerpo (en vez de la barra de abajo) y lo de
-// cada sección sube desde abajo en un panel semitransparente.
-// Tocar la sección que ya está activa (o la manija) sube o baja el panel.
-// La silueta es la misma de Inicio (body/hero.js): este módulo solo la
-// cambia de lugar. Cada sección le pone su "lente" (qué se pinta).
+// mismo lugar en Inicio, Entrenar, Progreso y Rutinas. Las secciones se
+// cambian con la barra de abajo de siempre. Alrededor del cuerpo van datos
+// rápidos y botones de cada sección (js/core/stage-widgets.js), y lo demás
+// sube desde abajo en un panel semitransparente.
+// El panel se sube o se baja arrastrándolo desde cualquier parte de su
+// borde de arriba, tocando ese borde, tocando la sección activa en la
+// barra o tocando el espacio libre alrededor de la silueta.
 // En computadora y tablet todo queda como antes.
 // =========================================================
 import { nav } from './nav.js';
 import { renderSilHero, setStageMode, setStagePage } from '../features/body/hero.js';
+import { renderStageWidgets } from './stage-widgets.js';
 
 const MQ = '(max-width:640px)';
 const TITLES = {
   dashboard: 'Inicio', workout: 'Entrenar', progress: 'Progreso',
   routines: 'Rutinas', exercises: 'Ejercicios'
 };
-const ORBIT = [
-  { page: 'dashboard', ico: '⌂', label: 'Inicio',   pos: 'p1' },
-  { page: 'workout',   ico: '＋', label: 'Entrenar', pos: 'p2' },
-  { page: 'progress',  ico: '↗', label: 'Progreso', pos: 'p3' },
-  { page: 'routines',  ico: '▦', label: 'Rutinas',  pos: 'p4' }
-];
+const GRAB = 64;          // alto (px) de la franja de arriba del panel que sirve para arrastrar
+const DRAG_MIN = 8;       // px antes de tomarlo como arrastre y no como toque
 
 let stage = null;
 let handle = null;
 let on = false;
 let page = 'dashboard';
 let home = null;   // dónde estaban la silueta y los botones Frente/Espalda
+
+function isUp() { return document.body.classList.contains('sheet-up'); }
 
 function build() {
   stage = document.createElement('div');
@@ -37,30 +37,30 @@ function build() {
   stage.innerHTML = `
     <div class="stage-bar">
       <div class="brand stage-brand"><svg class="logo-mark" aria-hidden="true"><use href="#gt-logo"/></svg>GYM<span>TRACK</span></div>
-      <button type="button" class="stage-more" data-page="more" aria-label="Más">⋯</button>
+      <button type="button" class="stage-more" aria-label="Más">⋯</button>
     </div>
     <div class="stage-body">
-      <div class="stage-orbit" aria-hidden="true"></div>
       <div class="stage-glow" aria-hidden="true"></div>
       <div class="stage-slot" id="stageSlot"></div>
-      ${ORBIT.map(o => `
-        <button type="button" class="stage-btn ${o.pos}" data-page="${o.page}">
-          <i aria-hidden="true">${o.ico}</i><span>${o.label}</span>
-        </button>`).join('')}
+      <div class="stage-widgets" id="stageWidgets">
+        <div class="stage-widget tl" data-slot="tl" hidden></div>
+        <div class="stage-widget tr" data-slot="tr" hidden></div>
+        <div class="stage-widget bl" data-slot="bl" hidden></div>
+        <div class="stage-widget br" data-slot="br" hidden></div>
+      </div>
       <div class="stage-tip" id="stageTip" role="status" aria-live="polite"></div>
     </div>
     <div class="stage-foot">
       <span class="stage-lens" id="stageLens"></span>
       <span class="stage-views" id="stageViewsSlot"></span>
     </div>`;
-  stage.querySelectorAll('[data-page]').forEach(b => {
-    b.onclick = () => {
-      if (b.dataset.page === page && b.classList.contains('stage-btn')) {
-        setSheetUp(!document.body.classList.contains('sheet-up'));
-      } else {
-        nav(b.dataset.page);
-      }
-    };
+  stage.querySelector('.stage-more').onclick = () => nav('more');
+
+  // Con el panel arriba, tocar el espacio libre (no un músculo ni un botón) lo baja
+  stage.addEventListener('click', e => {
+    if (!isUp()) return;
+    if (e.target.closest('.sil-piece[data-zone], button, .stage-widget, .stage-views')) return;
+    setSheetUp(false);
   });
 
   const app = document.querySelector('.app') || document.body;
@@ -72,25 +72,81 @@ function build() {
   handle.className = 'sheet-handle';
   handle.setAttribute('aria-expanded', 'false');
   handle.innerHTML = `<span class="sheet-grip" aria-hidden="true"></span><span class="sheet-title" id="sheetTitle">Inicio</span><span class="sheet-chev" aria-hidden="true">⌃</span>`;
-  handle.onclick = () => setSheetUp(!document.body.classList.contains('sheet-up'));
+  handle.addEventListener('click', () => {
+    if (handle._dragged) { handle._dragged = false; return; }
+    setSheetUp(!isUp());
+  });
   const main = document.querySelector('main');
   main?.insertBefore(handle, main.firstChild);
+  if (main) bindDrag(main);
 
-  // Deslizar la hoja con el dedo: hacia arriba la sube, hacia abajo la baja
-  let y0 = null;
-  handle.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
-  handle.addEventListener('touchend', e => {
-    if (y0 == null) return;
-    const dy = e.changedTouches[0].clientY - y0;
-    y0 = null;
-    if (Math.abs(dy) > 30) {
-      setSheetUp(dy < 0);
-      handle._skipClick = true;
-      setTimeout(() => { handle._skipClick = false; }, 400);
-    }
+  // Tocar la sección activa en la barra de abajo sube o baja el panel
+  document.querySelector('.bottom-nav')?.addEventListener('click', e => {
+    const b = e.target.closest('button[data-page]');
+    if (!on || !b || b.dataset.page === 'more') return;
+    if (b.dataset.page === page) setSheetUp(!isUp());
+  }, true);
+}
+
+// ---------------------------------------------------------
+// Arrastrar el panel con el dedo
+// - Abajo: se arrastra desde cualquier parte de lo que se ve.
+// - Arriba: desde la franja de arriba, o desde cualquier parte si el
+//   contenido ya está al principio y el dedo va hacia abajo.
+// ---------------------------------------------------------
+function bindDrag(main) {
+  let y0 = 0, x0 = 0, t0 = 0, top0 = 0, dragging = false, armed = false, fromGrab = false;
+
+  main.addEventListener('touchstart', e => {
+    if (!on || e.touches.length !== 1) { armed = false; return; }
+    const t = e.touches[0];
+    const r = main.getBoundingClientRect();
+    fromGrab = (t.clientY - r.top) <= GRAB;
+    armed = !isUp() || fromGrab || main.scrollTop <= 0;
+    dragging = false;
+    y0 = t.clientY; x0 = t.clientX; t0 = Date.now(); top0 = r.top;
   }, { passive: true });
-  const click = handle.onclick;
-  handle.onclick = (e) => { if (!handle._skipClick) click(e); };
+
+  main.addEventListener('touchmove', e => {
+    if (!armed) return;
+    const t = e.touches[0];
+    const dy = t.clientY - y0, dx = t.clientX - x0;
+    if (!dragging) {
+      if (Math.abs(dy) < DRAG_MIN || Math.abs(dy) < Math.abs(dx)) return;
+      // Arriba y con el dedo hacia arriba fuera de la franja: es scroll del contenido
+      if (isUp() && !fromGrab && dy < 0) { armed = false; return; }
+      dragging = true;
+      main.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    const minTop = 40;
+    const maxTop = window.innerHeight - 40;
+    main.style.top = Math.max(minTop, Math.min(maxTop, top0 + dy)) + 'px';
+  }, { passive: false });
+
+  const end = e => {
+    if (!armed) return;
+    armed = false;
+    if (!dragging) return;
+    dragging = false;
+    main.classList.remove('is-dragging');
+    main.style.top = '';
+    const t = e.changedTouches?.[0];
+    const dy = t ? t.clientY - y0 : 0;
+    const v = dy / Math.max(1, Date.now() - t0);          // px por ms
+    const goUp = v < -0.3 ? true : v > 0.3 ? false : dy < 0;
+    if (Math.abs(dy) > 24 || Math.abs(v) > 0.3) setSheetUp(goUp);
+    if (handle) handle._dragged = true;
+    setTimeout(() => { if (handle) handle._dragged = false; }, 350);
+  };
+  main.addEventListener('touchend', end, { passive: true });
+  main.addEventListener('touchcancel', end, { passive: true });
+
+  // Panel abajo: tocar cualquier parte de lo que se ve lo sube
+  main.addEventListener('click', e => {
+    if (!on || isUp() || e.target.closest('#sheetHandle')) return;
+    setSheetUp(true);
+  });
 }
 
 function setSheetUp(up) {
@@ -117,6 +173,13 @@ function moveOut() {
   if (views) home.viewsParent.insertBefore(views, home.viewsNext && home.viewsNext.parentNode === home.viewsParent ? home.viewsNext : null);
 }
 
+// Alto real de la barra de abajo, para que el escenario y el panel queden justo encima
+function measureNav() {
+  const bar = document.querySelector('.bottom-nav');
+  const h = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+  if (h > 0) document.documentElement.style.setProperty('--stage-nav-h', h + 'px');
+}
+
 function apply(match, { initial = false } = {}) {
   on = !!match;
   if (on) {
@@ -127,16 +190,16 @@ function apply(match, { initial = false } = {}) {
     setSheetUp(false);
   }
   document.body.classList.toggle('stage-on', on);
+  if (on) { measureNav(); window.requestAnimationFrame?.(measureNav); }
   setStageMode(on);
   paintPage();
   if (!initial) { try { renderSilHero(); } catch (e) { console.warn(e); } }
 }
 
 function paintPage() {
-  if (!stage) return;
-  stage.querySelectorAll('.stage-btn').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   const t = document.getElementById('sheetTitle');
   if (t) t.textContent = TITLES[page] || 'Inicio';
+  if (on) renderStageWidgets(page);
 }
 
 // Llamar cada vez que cambia la sección
@@ -178,6 +241,9 @@ export function initBodyStage() {
   page = active?.id || 'dashboard';
   setStagePage(page);
   apply(mq ? mq.matches : false, { initial: true });
+  window.addEventListener('resize', () => { if (on) measureNav(); });
+  const bar = document.querySelector('.bottom-nav');
+  if (bar && typeof ResizeObserver === 'function') new ResizeObserver(() => { if (on) measureNav(); }).observe(bar);
   if (mq) {
     const onChange = e => apply(e.matches);
     if (mq.addEventListener) mq.addEventListener('change', onChange);

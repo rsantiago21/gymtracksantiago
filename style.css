@@ -3234,28 +3234,28 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 /* =========================================================
    Silueta fija (teléfono) — js/core/body-stage.js
    La silueta grande y centrada, siempre en el mismo lugar en todas las
-   secciones, con los botones de las secciones alrededor. Lo de cada
-   sección sube desde abajo en un panel semitransparente, así se sigue
-   viendo el cuerpo detrás.
+   secciones. Las secciones se cambian con la barra de abajo. Alrededor
+   del cuerpo van datos rápidos y botones de cada sección
+   (js/core/stage-widgets.js). Lo de cada sección sube desde abajo en un
+   panel semitransparente que se arrastra con el dedo.
    ========================================================= */
 .body-stage, .sheet-handle { display: none; }
 
 @media (max-width:640px){
   body.stage-on{
-    --bottom-nav-h: 0px;
     --stage-safe-top: max(var(--safe-top), 12px);
-    --peek-h: calc(58px + var(--safe-bottom));
-    --sheet-up-top: calc(var(--app-height, 100dvh) * .34);
-    --dock-bottom: calc(var(--safe-bottom) + 8px);
+    /* alto real de la barra de abajo (lo mide body-stage.js) */
+    --stage-nav: var(--stage-nav-h, calc(var(--bottom-nav-h) + var(--safe-bottom) - 8px));
+    --peek-h: 58px;
+    --sheet-up-top: calc(var(--app-height, 100dvh) * .30);
   }
-  body.stage-on .bottom-nav,
   body.stage-on main > header{ display: none; }
 
-  /* --- Escenario: ocupa toda la pantalla menos la manija de abajo --- */
+  /* --- Escenario: entre la barra de arriba y la manija del panel --- */
   body.stage-on .body-stage{
     display: flex; flex-direction: column;
     position: fixed; left: 0; right: 0; top: 0;
-    height: calc(var(--app-height, 100dvh) - var(--peek-h));
+    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--peek-h));
     padding-top: var(--stage-safe-top);
     z-index: 5;
     background: var(--bg);
@@ -3272,7 +3272,6 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer;
   }
   .stage-body{ position: relative; flex: 1; min-height: 0; }
-  .stage-orbit{ display: none; }
   .stage-glow{
     position: absolute; inset: 6% 18% 6%; border-radius: 50%;
     background: radial-gradient(closest-side, color-mix(in oklab, var(--heat-color, var(--accent)) 14%, transparent), transparent);
@@ -3287,35 +3286,53 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     height: 100%; width: auto; max-width: 100%;
     aspect-ratio: 400 / 750; margin: 0 auto;
   }
-  /* Botones en los huecos al lado de la cabeza y de las piernas */
-  .stage-btn{
-    position: absolute; z-index: 2;
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    min-width: 60px; padding: 0;
-    border: 0; background: none; cursor: pointer;
-    font-size: 11px; font-weight: 650; color: var(--muted);
+
+  /* --- Datos y botones alrededor del cuerpo --- */
+  .stage-widgets{ position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .stage-widget{
+    position: absolute; pointer-events: auto;
+    width: 92px; max-width: 26vw; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 7px 9px;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: color-mix(in srgb, var(--panel) 72%, transparent);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    color: var(--text);
   }
-  .stage-btn i{
-    display: grid; place-items: center;
-    width: 48px; height: 48px; border-radius: 50%;
-    border: 1px solid var(--line);
+  .stage-widget[hidden]{ display: none; }
+  .stage-widget.tl{ left: 8px;  top: 1%; }
+  .stage-widget.tr{ right: 8px; top: 1%; align-items: flex-end; text-align: right; }
+  .stage-widget.bl{ left: 8px;  top: 58%; }
+  .stage-widget.br{ right: 8px; top: 58%; align-items: flex-end; text-align: right; }
+  .sw-label{ font-size: 10.5px; color: var(--muted); font-weight: 600; line-height: 1.2; }
+  .sw-val{
+    max-width: 100%; font-size: 19px; font-weight: 800; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sw-sub{ font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+  .sw-ring{ display: block; margin-bottom: 2px; color: var(--text); }
+  .sw-bars{ display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 30px; margin: 3px 0 1px; }
+  .stage-widget.tr .sw-bars, .stage-widget.br .sw-bars{ justify-content: flex-end; }
+  .sw-bars i{ flex: 1; max-width: 8px; min-height: 2px; border-radius: 3px; background: var(--line); }
+  .sw-bars i.on{ background: color-mix(in srgb, var(--accent) 80%, transparent); }
+  .stage-widget.is-btn{
+    min-height: 52px; align-items: center; justify-content: center; text-align: center;
+    gap: 3px; cursor: pointer;
     background: color-mix(in srgb, var(--panel) 85%, transparent);
-    font-style: normal; font-size: 19px; color: var(--text);
-    transition: background .2s, border-color .2s, box-shadow .2s, color .2s;
+    font-size: 12px; font-weight: 700; line-height: 1.15;
+    -webkit-tap-highlight-color: transparent;
   }
-  .stage-btn.active{ color: var(--text); }
-  .stage-btn.active i{
+  .stage-widget.is-btn .sw-ico{ font-size: 18px; line-height: 1; }
+  .stage-widget.is-primary{
     background: var(--accent); border-color: var(--accent); color: var(--bg);
-    box-shadow: 0 0 22px color-mix(in oklab, var(--accent) 45%, transparent);
+    box-shadow: 0 0 18px color-mix(in oklab, var(--accent) 40%, transparent);
   }
-  .stage-btn.p1{ left: 8px;  top: 2%; }
-  .stage-btn.p2{ right: 8px; top: 2%; }
-  .stage-btn.p3{ left: 8px;  top: 68%; }
-  .stage-btn.p4{ right: 8px; top: 68%; }
+  .stage-widget.is-btn:active{ transform: scale(.97); }
+
   .stage-tip{
     position: absolute; left: 50%; top: 1%; z-index: 3;
     transform: translateX(-50%);
-    max-width: calc(100% - 150px);
+    max-width: calc(100% - 210px);
     background: var(--panel); border: 1px solid var(--accent);
     border-radius: 12px; padding: 6px 12px;
     font-size: 13px; text-align: center;
@@ -3323,21 +3340,22 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   }
   .stage-tip.show{ opacity: 1; }
   .stage-foot{
-    flex: none; min-height: 40px;
+    flex: none; min-height: 36px;
     display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
-    gap: 4px 8px; padding: 0 12px 6px;
+    gap: 4px 8px; padding: 0 12px 4px;
   }
   .stage-lens{ font-size: 13px; color: var(--muted); text-align: center; }
   .stage-views .sil-hero-views{ margin: 0; gap: 2px; border: 1px solid var(--line); border-radius: 99px; padding: 2px; }
   .stage-views .sil-hero-views button{ border: 0; padding: 5px 12px; font-size: 12px; }
 
-  /* --- Panel que sube desde abajo, semitransparente --- */
+  /* --- Panel que sube desde abajo, semitransparente, encima de la barra --- */
   body.stage-on main{
     position: fixed; left: 0; right: 0;
-    top: calc(var(--app-height, 100dvh) - var(--peek-h)); bottom: 0;
+    top: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--peek-h));
+    bottom: var(--stage-nav);
     height: auto; max-height: none;
     margin: 0; width: 100%;
-    padding: 0 16px calc(var(--safe-bottom) + 24px);
+    padding: 0 16px 24px;
     background: color-mix(in srgb, var(--bg) 70%, transparent);
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
@@ -3346,33 +3364,37 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     box-shadow: 0 -10px 30px rgba(0,0,0,.3);
     z-index: 6;
     overflow-y: hidden;
+    overscroll-behavior: contain;
     transition: top .32s cubic-bezier(.2,.8,.2,1);
   }
+  body.stage-on main.is-dragging{ transition: none; }
   body.stage-on.sheet-up main{ top: var(--sheet-up-top); overflow-y: auto; }
   /* Con el panel del entreno abajo, la manija queda encima de él */
   body.stage-on.has-dock:not(.sheet-up) main{
     top: max(var(--sheet-up-top),
-      calc(var(--app-height, 100dvh) - var(--dock-bottom) - var(--dock-h) - 60px));
+      calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-h) - 66px));
   }
   body.stage-on main .panel,
   body.stage-on main .card{
     background: color-mix(in srgb, var(--panel) 78%, transparent);
   }
+  /* Franja grande de arriba del panel: se toca o se arrastra */
   body.stage-on .sheet-handle{
     display: flex; align-items: center; justify-content: center; gap: 8px;
     position: sticky; top: 0; z-index: 4;
     width: calc(100% + 32px); margin: 0 -16px 6px;
-    min-height: 56px; padding: 16px 16px 10px;
+    min-height: 58px; padding: 18px 16px 12px;
     border: 0; border-radius: 22px 22px 0 0;
     background: transparent; color: var(--text);
-    font-size: 15px; font-weight: 700; cursor: pointer;
+    font-size: 15px; font-weight: 700; cursor: grab;
+    touch-action: none;
   }
   body.stage-on.sheet-up .sheet-handle{
     background: color-mix(in srgb, var(--bg) 82%, transparent);
   }
   .sheet-grip{
-    position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
-    width: 40px; height: 5px; border-radius: 9px; background: var(--muted); opacity: .5;
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 44px; height: 5px; border-radius: 9px; background: var(--muted); opacity: .55;
   }
   .sheet-chev{ color: var(--muted); font-size: 14px; transition: transform .25s; }
   body.sheet-up .sheet-chev{ transform: rotate(180deg); }

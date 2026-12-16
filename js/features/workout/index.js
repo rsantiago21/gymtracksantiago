@@ -10,6 +10,7 @@ import { LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES } from '../body/muscle-map.
 import { openMusclePicker, openZoneExercises } from '../body/muscle-sheet.js';
 import { setPageLens } from '../body/hero.js';
 import { showStageTip } from '../../core/body-stage.js';
+import { refreshStageWidgets } from '../../core/stage-widgets.js';
 import {
   saveDraft, clearDraft, getDraft, restoreDraft, initDraft, getStartedAt, getElapsedMs
 } from './draft.js';
@@ -398,6 +399,7 @@ function logLens() {
 export function refreshWorkoutLens() {
   const inLog = !$('#workoutLog')?.classList.contains('hidden');
   setPageLens('workout', inLog ? logLens() : homeLens);
+  refreshStageWidgets('workout');
 }
 
 document.addEventListener('gymtrack:focus', () => refreshWorkoutLens());
@@ -983,6 +985,8 @@ function updateWorkoutSummary() {
     if (cardioMin) parts.push(`${cardioMin} min cardio`);
     el.textContent = parts.join(' · ');
   }
+  // Los datos alrededor de la silueta (teléfono) se actualizan con esto
+  document.dispatchEvent(new CustomEvent('gymtrack:summary', { detail: { totalSets, totalVol, cardioMin } }));
 }
 
 // Pinta el nombre corto + nombre técnico + miniatura en una tarjeta.
