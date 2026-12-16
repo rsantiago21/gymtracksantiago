@@ -479,6 +479,11 @@ function markCurrent(row) {
   const card = row ? row.closest('.exercise-card') : null;
   $$('#exerciseLog .exercise-card.is-current-card').forEach(c => { if (c !== card) c.classList.remove('is-current-card'); });
   if (card && !card.classList.contains('is-current-card')) card.classList.add('is-current-card');
+  // Avisa cuando cambia el ejercicio actual (la silueta fija lo pinta)
+  if (card !== markCurrent._card) {
+    markCurrent._card = card;
+    document.dispatchEvent(new CustomEvent('gymtrack:focus'));
+  }
 }
 
 // Atenúa la lista de arriba para que el panel y la serie actual resalten.
