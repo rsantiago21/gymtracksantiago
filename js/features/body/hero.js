@@ -20,6 +20,7 @@ import {
   computeStrengthScores, strengthHeat, strengthGroupForZone, STRENGTH_GROUPS, STRENGTH_DAYS
 } from './strength-score.js';
 import { displayName } from '../workout/exercise-guide.js';
+import { nav } from '../../core/nav.js';
 
 const MODE_KEY = 'gymtrack_sil_mode';
 const DETAIL_DAYS = 90;        // de cuánto atrás salen "último día" y los ejercicios
@@ -58,6 +59,52 @@ const ui = {
 
 // Datos calculados una vez por render
 let data = null;
+
+// ---------------------------------------------------------
+// Escenario fijo (teléfono): la misma silueta, del mismo tamaño y en el
+// mismo lugar, en todas las secciones (js/core/body-stage.js). Cada
+// sección le pone su "lente": qué se pinta y qué pasa al tocar un músculo.
+// Inicio usa lo de siempre (series o fuerza y la ficha del músculo).
+// ---------------------------------------------------------
+const lenses = {};            // página → { key, label, opts }
+let stageMode = false;
+let stagePage = 'dashboard';
+
+export function setStageMode(on) { stageMode = !!on; }
+
+export function setPageLens(page, lens) {
+  const prev = lenses[page];
+  lenses[page] = lens || null;
+  if (!stageMode || page !== stagePage) return;
+  if (prev && lens && prev.key && prev.key === lens.key) return;
+  redrawStage(false);
+}
+
+export function setStagePage(page) {
+  const changed = page !== stagePage;
+  stagePage = page;
+  if (stageMode && changed) redrawStage(true);
+}
+
+function activeLens() {
+  return stageMode && stagePage !== 'dashboard' ? (lenses[stagePage] || null) : null;
+}
+
+function redrawStage(animate) {
+  if (!document.getElementById('dashboardSilhouette') || !state.db?.workouts) return;
+  if (!data) data = computeData();
+  draw({ animate });
+}
+
+function setLensText(text) {
+  const el = document.getElementById('stageLens');
+  if (el) el.textContent = text || '';
+}
+
+// Puntaje de fuerza como mapa de calor (para Progreso).
+export function strengthHeatNow() {
+  return strengthHeat(computeData().strength);
+}
 
 function computeData() {
   const workouts = state.db.workouts || [];
@@ -407,13 +454,30 @@ function paintSide() {
 function draw({ animate = false } = {}) {
   const container = document.getElementById('dashboardSilhouette');
   if (!container) return;
+  const lens = activeLens();
+  if (lens) {
+    ui.handle = renderSilhouette(container, {
+      ...lens.opts,
+      view: ui.view,
+      showToggle: false,
+      onViewChange: (v) => flipTo(v)
+    });
+    setLensText(lens.label);
+    paintViewTabs();
+    if (animate) lightUp(ui.handle);
+    return;
+  }
+  setLensText(ui.mode === 'strength' ? `Fuerza · últimos ${STRENGTH_DAYS} días` : 'Series · últimos 7 días');
   const heat = ui.mode === 'strength' ? strengthHeat(data.strength) : normalizeHeat(data.totals);
   ui.handle = renderSilhouette(container, {
     view: ui.view,
     mode: 'heat',
     heat,
     showToggle: false,
-    onZoneTap: (zone, _label, sub) => openDetail(sub || zone),
+    onZoneTap: (zone, _label, sub) => {
+      if (stageMode && stagePage !== 'dashboard') nav('dashboard');
+      openDetail(sub || zone);
+    },
     onViewChange: (v) => flipTo(v)
   });
   paintSelection();

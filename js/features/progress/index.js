@@ -16,6 +16,7 @@ import { updateCalcFab } from '../../core/nav.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { renderApneaProgress } from '../apnea/index.js';
+import { setPageLens } from '../body/hero.js';
 
 let _onDataChanged = null;
 let _onRepeatWorkout = null;
@@ -48,11 +49,46 @@ export async function renderProgress() {
 
   // Contenido
   const mode = state.settings.progressMode || 'cuerpo';
+  setProgressLens(mode);
   if (mode === 'cuerpo') renderCuerpo();
   else if (mode === 'apnea') renderApneaProgress($('#progressBody'));
   else renderEjercicios();
 
   updateCalcFab();
+}
+
+// Silueta fija (teléfono): en Progreso pinta lo mismo que la silueta de
+// esta pantalla y al tocar un músculo abre su progreso.
+function setProgressLens(mode) {
+  const heatSig = (h) => Object.entries(h).map(([z, v]) => z + ':' + (+v).toFixed(2)).join(',');
+  if (mode === 'cuerpo') {
+    const heat = computeGeneralHeat();
+    setPageLens('progress', {
+      key: 'cuerpo|' + heatSig(heat),
+      label: 'Tocá una zona para ver tus medidas',
+      opts: {
+        mode: 'heat',
+        heat,
+        onZoneTap: (zone, _l, sub) => {
+          const generalId = generalZoneForMuscle(sub || zone) || generalZoneForMuscle(zone);
+          if (generalId) openZoneModal(generalId, null, { mode: 'cuerpo' });
+        }
+      }
+    });
+  } else if (mode === 'ejercicios') {
+    const heat = computeHeat(state.db.workouts, state.db.exerciseAnatomy, state.db.exercises, { days: 7 });
+    setPageLens('progress', {
+      key: 'ejercicios|' + heatSig(heat),
+      label: 'Tocá un músculo para ver sus ejercicios',
+      opts: {
+        mode: 'heat',
+        heat,
+        onZoneTap: (zone, _l, sub) => openZoneModal(sub || zone, null, { mode: 'ejercicios' })
+      }
+    });
+  } else {
+    setPageLens('progress', null);
+  }
 }
 
 async function saveProgressMode() {

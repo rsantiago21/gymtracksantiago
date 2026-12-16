@@ -15,8 +15,9 @@ import { initCalculator } from './js/features/calculator.js';
 import {
   initWorkout, renderWorkout, newWorkout, getDraft,
   checkWorkoutDraft, hideWorkoutDraft,
-  loadWorkoutIntoLog, addExerciseRow, addRoutineExercises, showHome
+  loadWorkoutIntoLog, addExerciseRow, addRoutineExercises, showHome, renderRoutinesLens
 } from './js/features/workout/index.js';
+import { initBodyStage, syncPage } from './js/core/body-stage.js';
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
@@ -91,6 +92,7 @@ async function refresh() {
 function renderAll() {
   renderDashboard();
   renderRoutines();
+  renderRoutinesLens();
   renderExercises();
   if ($('#progress').classList.contains('active')) renderProgress();
   if ($('#workout').classList.contains('active')) renderWorkout();
@@ -127,6 +129,8 @@ function hideSplash() {
       onPageChange: (page, opts = {}) => {
         syncHistoryButton(page);
         if (page === 'progress') renderProgress();
+        if (page === 'routines') renderRoutinesLens();
+        syncPage(page);
         if (page === 'workout') checkWorkoutDraft();
         else hideWorkoutDraft();
         if (opts.rerenderAll) {
@@ -136,6 +140,7 @@ function hideSplash() {
       }
     });
 
+    initBodyStage();
     initCalculator();
     initAuth();
 

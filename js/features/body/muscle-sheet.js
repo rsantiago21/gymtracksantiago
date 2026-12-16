@@ -41,6 +41,14 @@ function renderPickerSilhouette() {
 }
 
 // ---------------------------------------------------------
+// Abre directo la lista de ejercicios de una zona (silueta fija)
+// ---------------------------------------------------------
+export function openZoneExercises(zoneId, label, onPick) {
+  _onPick = onPick || null;
+  openMuscleSheetForZone(zoneId, label);
+}
+
+// ---------------------------------------------------------
 // Sheet con los ejercicios de esa zona
 // ---------------------------------------------------------
 function openMuscleSheetForZone(zoneId, pieceLabel) {

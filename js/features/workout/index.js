@@ -7,13 +7,16 @@ import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import { LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES } from '../body/muscle-map.js';
-import { openMusclePicker } from '../body/muscle-sheet.js';
+import { openMusclePicker, openZoneExercises } from '../body/muscle-sheet.js';
+import { setPageLens } from '../body/hero.js';
+import { showStageTip } from '../../core/body-stage.js';
 import {
   saveDraft, clearDraft, getDraft, restoreDraft, initDraft, getStartedAt, getElapsedMs
 } from './draft.js';
 import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openGuideSheet, norm } from './exercise-guide.js';
 import { initGymDock } from './gym-dock.js';
-import { setsByZone, setsByZoneForBlocks, normalizeHeat, heatSummaryHtml, zoneSetsText } from '../body/heatmap.js';
+import { setsByZone, setsByZoneForBlocks, normalizeHeat, heatSummaryHtml, zoneSetsText, exerciseShares, indexAnatomy } from '../body/heatmap.js';
+import { zoneLabel } from '../body/muscle-map.js';
 import { activePlan, targetsFor } from '../routine-plan.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
@@ -350,12 +353,54 @@ export function showHome() {
   $('#workoutHome').classList.remove('hidden');
   $('#workoutLog').classList.add('hidden');
   renderHome();
+  refreshWorkoutLens();
 }
 
 export function showLog() {
   $('#workoutHome').classList.add('hidden');
   $('#workoutLog').classList.remove('hidden');
+  refreshWorkoutLens();
 }
+
+// ---------------------------------------------------------
+// Silueta fija (teléfono): qué pinta en Entrenar.
+// - Sin entreno abierto: lo mismo que la silueta de esta pantalla.
+// - Con entreno abierto: los músculos del ejercicio que estás haciendo.
+//   Tocar un músculo abre sus ejercicios para agregar uno.
+// ---------------------------------------------------------
+let homeLens = null;
+
+function currentCard() {
+  return $('#exerciseLog .exercise-card.is-current-card')
+    || $$('#exerciseLog .exercise-card').find(c => c.querySelector('.set-row:not(.done)'))
+    || $('#exerciseLog .exercise-card');
+}
+
+function logLens() {
+  const card = currentCard();
+  const name = card?.dataset.exercise || '';
+  const ex = name ? findExercise(name) : null;
+  let heat = {};
+  if (ex) {
+    const shares = exerciseShares(ex.id, ex, indexAnatomy(state.db.exerciseAnatomy)) || {};
+    heat = normalizeHeat(shares);
+  }
+  const pickZone = (zone, label, sub) => {
+    openZoneExercises(sub || zone, label || zoneLabel(sub || zone), n => addExerciseRow(n, { prefill: true }));
+  };
+  return {
+    key: `log|${name}|${Object.keys(heat).length}`,
+    label: ex ? `Ahora: ${displayName(ex)}` : 'Tocá un músculo para agregar un ejercicio',
+    opts: { mode: 'heat', heat, onZoneTap: pickZone }
+  };
+}
+
+export function refreshWorkoutLens() {
+  const inLog = !$('#workoutLog')?.classList.contains('hidden');
+  setPageLens('workout', inLog ? logLens() : homeLens);
+}
+
+document.addEventListener('gymtrack:focus', () => refreshWorkoutLens());
 
 let homeSilhouetteView = 'front';
 
@@ -465,6 +510,16 @@ function renderHomeSilhouette(todayRoutines) {
   }
   const heat = normalizeHeat(totals);
 
+  homeLens = {
+    key: `home|${title}|${Object.entries(totals).map(([z, v]) => z + ':' + (+v).toFixed(2)).join(',')}`,
+    label: title,
+    opts: {
+      mode: 'heat',
+      heat,
+      onZoneTap: (zone, _label, sub) => showStageTip(zoneSetsText(totals, sub || zone, unit))
+    }
+  };
+
   const head = document.getElementById('workoutSilHead');
   if (head) head.innerHTML = `<h2>${title}</h2><p class="muted">${subtitle}</p>`;
   const list = document.getElementById('workoutSilMuscles');
@@ -513,6 +568,23 @@ export function checkWorkoutDraft() {
       showHome();
     }
   }
+  refreshWorkoutLens();
+}
+
+// Silueta fija en Rutinas: lo que trabajan todas tus rutinas en una semana.
+export function renderRoutinesLens() {
+  const routines = state.db.routines || [];
+  const totals = setsByZoneForBlocks(plannedBlocks(routines), state.db.exerciseAnatomy || [], state.db.exercises || []);
+  const heat = normalizeHeat(totals);
+  setPageLens('routines', {
+    key: 'routines|' + Object.entries(totals).map(([z, v]) => z + ':' + (+v).toFixed(2)).join(','),
+    label: routines.length ? 'Lo que trabajan tus rutinas' : 'Creá una rutina para ver qué trabaja',
+    opts: {
+      mode: 'heat',
+      heat,
+      onZoneTap: (zone, _l, sub) => showStageTip(zoneSetsText(totals, sub || zone, 'series'))
+    }
+  });
 }
 
 export function hideWorkoutDraft() {}
