@@ -3298,9 +3298,9 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   .stage-widgets{ position: absolute; inset: 0; pointer-events: none; z-index: 2; }
   .stage-widget{
     position: absolute; pointer-events: auto;
-    width: 92px; max-width: 26vw; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 2px;
-    padding: 7px 9px;
+    width: min(112px, 28vw); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 8px 10px;
     border: 0; border-radius: 14px;
     background: color-mix(in srgb, var(--panel) 55%, transparent);
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
@@ -3309,27 +3309,28 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   .stage-widget[hidden]{ display: none; }
   .stage-widget.tl{ left: 8px;  top: 1%; }
   .stage-widget.tr{ right: 8px; top: 1%; align-items: flex-end; text-align: right; }
-  .stage-widget.bl{ left: 8px;  top: 58%; }
-  .stage-widget.br{ right: 8px; top: 58%; align-items: flex-end; text-align: right; }
-  .sw-label{ font-size: 10.5px; color: var(--muted); font-weight: 600; line-height: 1.2; }
+  .stage-widget.bl{ left: 8px;  top: 62%; }
+  .stage-widget.br{ right: 8px; top: 62%; align-items: flex-end; text-align: right; }
+  .sw-label{ font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.2; }
   .sw-val{
-    max-width: 100%; font-size: 19px; font-weight: 800; line-height: 1.15;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 100%; font-size: 23px; font-weight: 800; line-height: 1.12;
+    overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .sw-sub{ font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+  .sw-sub{ font-size: 12px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
   .sw-ring{ display: block; margin-bottom: 2px; color: var(--text); }
-  .sw-bars{ display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 30px; margin: 3px 0 1px; }
+  .sw-bars{ display: flex; align-items: flex-end; gap: 4px; width: 100%; height: 38px; margin: 4px 0 2px; }
   .stage-widget.tr .sw-bars, .stage-widget.br .sw-bars{ justify-content: flex-end; }
-  .sw-bars i{ flex: 1; max-width: 8px; min-height: 2px; border-radius: 3px; background: var(--line); }
+  .sw-bars i{ flex: 1; max-width: 10px; min-height: 2px; border-radius: 3px; background: var(--line); }
   .sw-bars i.on{ background: color-mix(in srgb, var(--accent) 80%, transparent); }
   .stage-widget.is-btn{
-    min-height: 52px; align-items: center; justify-content: center; text-align: center;
-    gap: 3px; cursor: pointer;
+    min-height: 60px; align-items: center; justify-content: center; text-align: center;
+    gap: 4px; cursor: pointer;
     background: color-mix(in srgb, var(--panel) 85%, transparent);
-    font-size: 12px; font-weight: 700; line-height: 1.15;
+    font-size: 14px; font-weight: 700; line-height: 1.15;
     -webkit-tap-highlight-color: transparent;
   }
-  .stage-widget.is-btn .sw-ico{ font-size: 18px; line-height: 1; }
+  .stage-widget.is-btn .sw-ico{ font-size: 21px; line-height: 1; }
   .stage-widget.is-primary{
     background: var(--accent); border-color: var(--accent); color: var(--bg);
     box-shadow: 0 0 18px color-mix(in oklab, var(--accent) 40%, transparent);
@@ -3339,7 +3340,7 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   .stage-tip{
     position: absolute; left: 50%; top: 1%; z-index: 3;
     transform: translateX(-50%);
-    max-width: calc(100% - 210px);
+    max-width: calc(100% - 250px);
     background: var(--panel); border: 1px solid var(--accent);
     border-radius: 12px; padding: 6px 12px;
     font-size: 13px; text-align: center;
@@ -3462,3 +3463,25 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   body.stage-on main{ transition: none; }
   .sheet-chev{ animation: none; }
 }
+
+/* =========================================================
+   Ordenar ejercicios del entreno
+   ========================================================= */
+.reorder-btn{ margin-top: 8px; padding: 8px 12px; font-size: 14px; }
+.reorder-btn.hidden{ display: none; }
+.reorder-hint{ margin: 0 0 10px; font-size: 14px; }
+.reorder-list{ list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; }
+.reorder-row{
+  display: grid; grid-template-columns: 28px 1fr 48px 48px; align-items: center; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2, var(--panel));
+}
+.reorder-row.is-current{ border-color: var(--accent); }
+.reorder-n{
+  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  font-size: 13px; font-weight: 800;
+}
+.reorder-name{ display: flex; flex-direction: column; min-width: 0; font-weight: 700; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.reorder-name small{ font-weight: 500; font-size: 12px; color: var(--muted); }
+.reorder-move{ width: 48px; height: 44px; padding: 0; font-size: 16px; border-radius: 10px; }
+.reorder-move[disabled]{ opacity: .25; }
