@@ -174,10 +174,17 @@ async function coachErrorText(err) {
   try {
     if (res && typeof res.clone === 'function') {
       const txt = await res.clone().text();
-      try { const j = JSON.parse(txt); detail = j.error || j.message || j.msg || ''; } catch { detail = txt; }
+      try {
+        const j = JSON.parse(txt);
+        // La función puede mandar el motivo real aparte (p. ej. lo que dijo Gemini).
+        const more = [j.detail, j.details, j.reason, j.status, j.code]
+          .map(v => (v && typeof v === 'object') ? (v.message || JSON.stringify(v)) : v)
+          .filter(Boolean).join(' · ');
+        detail = [j.error?.message || j.error || j.message || j.msg, more].filter(Boolean).join(' — ');
+      } catch { detail = txt; }
     }
   } catch { /* sin detalle */ }
-  detail = String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  detail = String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 260);
   if (status === 401 || status === 403) return 'Tu sesión venció. Cerrá sesión y volvé a entrar, y probá de nuevo.';
   if (status === 404) return 'El coach no está instalado en el servidor (falta la función "ai-chat" en Supabase).';
   if (status) return `El coach respondió con un error (${status}${detail ? ': ' + detail : ''}). Probá de nuevo en un rato.`;
