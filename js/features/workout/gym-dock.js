@@ -5,8 +5,9 @@
 //    botones grandes − / + para peso y reps, y "✓ Serie hecha".
 //  - Temporizador de descanso que arranca solo al marcar una serie.
 //    Usa la hora de fin (no un contador), así sigue bien aunque bloquees
-//    la pantalla o cambies de app. Suena y vibra al terminar; con la
-//    pantalla bloqueada suena gracias a rest-alarm.js.
+//    la pantalla o cambies de app. Al terminar vibra, destella y da un
+//    pitido corto que se mezcla con la música (no la pausa ni corta
+//    llamadas). Sonar con la pantalla bloqueada es opcional (rest-alarm.js).
 //  - Reloj del entreno y opción de mantener la pantalla encendida.
 //  - Fuera de Entrenar (Inicio, Progreso…), con un entreno abierto, el panel
 //    queda como una barrita "Entreno en curso" que al tocarla vuelve.
@@ -24,7 +25,7 @@ import {
 } from './draft.js';
 import {
   startRestAlarm, stopRestAlarm, alarmCoversEnd, notifyRestDone,
-  lockAlarmEnabled, askNotificationsOnce
+  lockAlarmEnabled, askNotificationsOnce, useMixingAudio, canMixAudio
 } from './rest-alarm.js';
 import {
   initActiveNotice, activeNoticeEnabled, setWorkoutBadge, clearActiveNotice
@@ -116,8 +117,17 @@ export function initGymDock({ finalize, openGuide } = {}) {
     queueRefresh();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { tick(); syncWakeLock(); }
+    if (document.hidden) return;
+    // Si no hay un descanso corriendo, que no quede ningún audio armado.
+    if (!rest || rest.pausedLeft != null || rest.endAt <= Date.now()) stopRestAlarm();
+    tick(); syncWakeLock();
   });
+
+  // El ajuste viejo venía encendido por defecto; se borra (ahora es lockAlarmOn).
+  if (state.settings && 'lockAlarm' in state.settings) {
+    delete state.settings.lockAlarm;
+    saveLocalSettings();
+  }
 
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 'px');
@@ -506,7 +516,7 @@ function openDockMenu() {
       </button>
       <button type="button" class="secondary dock-menu-item ${lockAlarm ? 'on' : ''}" data-act="lockAlarm" aria-pressed="${lockAlarm}">
         <span class="dock-menu-ico" aria-hidden="true">🔔</span>
-        <span>Avisar con pantalla bloqueada<small class="dock-menu-sub">Pausa la música de otras apps durante el descanso</small></span>
+        <span>Avisar con pantalla bloqueada<small class="dock-menu-sub">Puede pausar tu música o cortar una llamada durante el descanso</small></span>
         <span class="dock-menu-state">${lockAlarm ? 'Sí' : 'No'}</span>
       </button>
       <button type="button" class="secondary dock-menu-item ${activeNotice ? 'on' : ''}" data-act="activeNotice" aria-pressed="${activeNotice}">
@@ -529,9 +539,9 @@ function openDockMenu() {
           return;
         }
         if (act === 'lockAlarm') {
-          state.settings.lockAlarm = !lockAlarmEnabled();
+          state.settings.lockAlarmOn = !lockAlarmEnabled();
           saveLocalSettings(); saveSettings();
-          if (state.settings.lockAlarm) {
+          if (state.settings.lockAlarmOn) {
             askNotificationsOnce(true);
             if (rest && rest.endAt > Date.now()) startRestAlarm(rest);
           } else stopRestAlarm();
@@ -851,9 +861,18 @@ function openRestPicker() {
   });
 }
 
-// Sonido + vibración al terminar el descanso.
+// Sonido + vibración + destello al terminar el descanso.
+// El pitido solo suena si se puede mezclar con la música: en iPhone hace
+// falta el ajuste de sesión de audio "ambient" (iOS 16.4+); en un iPhone
+// más viejo el audio web pausaría la música, así que ahí no hay pitido.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function beepAllowed() { return !IS_IOS || canMixAudio(); }
+
 function unlockAudio() {
+  if (!beepAllowed()) return;
   try {
+    useMixingAudio();
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
   } catch {}
@@ -862,7 +881,12 @@ function unlockAudio() {
 // soundCovered: la pista del aviso ya está pitando; solo vibrar.
 function alertDone(soundCovered = false) {
   if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 450]);
-  if (soundCovered || !audioCtx) return;
+  dock.classList.remove('rest-flash');
+  void dock.offsetWidth;            // reiniciar la animación
+  dock.classList.add('rest-flash');
+  setTimeout(() => dock.classList.remove('rest-flash'), 1600);
+  if (soundCovered || !audioCtx || !beepAllowed()) return;
+  useMixingAudio();
   try {
     const t0 = audioCtx.currentTime;
     [0, 0.25, 0.5].forEach((d, i) => {

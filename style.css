@@ -2315,6 +2315,10 @@ body.has-dock .coach-fab{bottom:calc(var(--dock-bottom) + var(--dock-h) + 10px)}
 .gym-dock.rest-done .dock-rest-time b,
 .gym-dock.rest-done .dock-rest-time small{color:var(--accent-contrast)}
 .gym-dock.rest-done .dock-rest-bar{display:none}
+/* Destello al terminar el descanso (aviso visual, sin sonido obligatorio) */
+.gym-dock.rest-flash .dock-rest{animation:restFlash .4s ease-in-out 0s 4 alternate}
+@keyframes restFlash{from{filter:brightness(1)}to{filter:brightness(1.6);box-shadow:0 0 0 4px var(--accent)}}
+@media (prefers-reduced-motion:reduce){.gym-dock.rest-flash .dock-rest{animation:none}}
 
 .rest-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .rest-preset{min-height:48px;font-weight:700}

@@ -1,6 +1,6 @@
 // =========================================================
 // js/features/workout/rest-alarm.js
-// Aviso de fin de descanso que suena con la pantalla bloqueada.
+// Aviso de fin de descanso que suena con la pantalla bloqueada (opcional).
 //
 // Con la pantalla bloqueada el teléfono congela la página y los
 // temporizadores no corren, así que el pitido no se puede "programar".
@@ -8,13 +8,15 @@
 // pista de audio con silencio exactamente igual al descanso y los pitidos
 // al final, y se pone a sonar. El propio reproductor del teléfono marca el
 // tiempo, sin depender de que la página esté despierta.
-//  - Android (Chrome) e iPhone (iOS 15.4 o más nuevo) siguen el audio con
-//    la pantalla bloqueada. En la pantalla bloqueada se ve "Descanso" con
-//    su barra de progreso.
-//  - Contra: como cualquier audio, pausa la música de otra app (Spotify,
-//    etc.). Por eso se puede apagar en ⋯ › "Avisar con pantalla bloqueada".
-//  - Si hay permiso, además se muestra una notificación al terminar
-//    (Android siempre; iPhone solo con la app instalada).
+//  - Contra: como cualquier audio, toma el control del sonido del teléfono:
+//    pausa la música de otras apps y en iPhone puede cortar una llamada.
+//    Por eso va APAGADO por defecto y se activa en ⋯ › "Avisar con
+//    pantalla bloqueada". Sin esto, la app avisa con vibración, un pitido
+//    corto que se mezcla con la música (si el teléfono lo permite) y la
+//    notificación.
+//  - Si el teléfono corta la pista (llamada, otra app de música), se
+//    desarma del todo para que no vuelva a sonar sola al volver a la app.
+// Nada de audio arranca al abrir la app: solo al marcar una serie.
 // =========================================================
 import { state } from '../../core/state.js';
 
@@ -26,8 +28,27 @@ let audio = null;
 let audioUrl = null;
 let plannedEndAt = 0;
 
+// Ajuste nuevo (lockAlarmOn) para que quede apagado también para quien ya
+// tenía la app: el viejo "lockAlarm" venía encendido por defecto.
 export function lockAlarmEnabled() {
-  return state.settings.lockAlarm !== false;   // encendido por defecto
+  return state.settings.lockAlarmOn === true;   // apagado por defecto
+}
+
+// Tipo de sesión de audio (iPhone, iOS 16.4+). "ambient" se mezcla con la
+// música y no corta llamadas; "playback" es el que sigue con la pantalla
+// bloqueada pero interrumpe lo demás.
+export function canMixAudio() {
+  return 'audioSession' in navigator;
+}
+function setAudioSession(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
+}
+// Para los pitidos cortos con la app abierta: que se mezclen.
+export function useMixingAudio() {
+  if (!alarmPlaying()) setAudioSession('ambient');
+}
+function alarmPlaying() {
+  return !!audio && !audio.paused && !!audioUrl;
 }
 
 // ¿La pista está sonando y va a pitar al final de este descanso?
@@ -38,7 +59,7 @@ export function alarmCoversEnd(endAt) {
 // Llamar SIEMPRE desde un toque (✓ serie, +15, −15, elegir tiempo):
 // los teléfonos solo dejan empezar audio después de un toque.
 export function startRestAlarm({ endAt, label = '' }) {
-  if (!lockAlarmEnabled()) { stopRestAlarm(); return; }
+  if (!lockAlarmEnabled()) { stopRestAlarm(); askNotificationsOnce(); return; }
   const seconds = (endAt - Date.now()) / 1000;
   if (!(seconds > 1)) { stopRestAlarm(); return; }
   try {
@@ -47,8 +68,12 @@ export function startRestAlarm({ endAt, label = '' }) {
       audio = new Audio();
       audio.preload = 'auto';
       audio.setAttribute('playsinline', '');
-      audio.addEventListener('ended', clearMediaSession);
+      // Pausa que no pedimos (llamada, otra app, fin de la pista): desarmar
+      // para que el teléfono no la reanude solo al volver a la app.
+      audio.addEventListener('pause', () => { if (audio.paused) stopRestAlarm(); });
+      audio.addEventListener('ended', () => stopRestAlarm());
     }
+    setAudioSession('playback');
     const oldUrl = audioUrl;
     audioUrl = URL.createObjectURL(blob);
     audio.src = audioUrl;
@@ -72,6 +97,7 @@ export function stopRestAlarm() {
   }
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
   clearMediaSession();
+  setAudioSession('ambient');
 }
 
 // Notificación de "descanso terminado" (se ve en la pantalla bloqueada).
