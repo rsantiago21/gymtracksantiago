@@ -1,9 +1,10 @@
 // =========================================================
 // js/core/body-stage.js
-// Teléfono: la silueta queda fija arriba, del mismo tamaño y en el mismo
-// lugar en Inicio, Entrenar, Progreso y Rutinas. Los botones de las
+// Teléfono: la silueta queda grande y centrada, del mismo tamaño y en el
+// mismo lugar en Inicio, Entrenar, Progreso y Rutinas. Los botones de las
 // secciones van alrededor del cuerpo (en vez de la barra de abajo) y lo de
-// cada sección va en una hoja que se puede subir.
+// cada sección sube desde abajo en un panel semitransparente.
+// Tocar la sección que ya está activa (o la manija) sube o baja el panel.
 // La silueta es la misma de Inicio (body/hero.js): este módulo solo la
 // cambia de lugar. Cada sección le pone su "lente" (qué se pinta).
 // En computadora y tablet todo queda como antes.
@@ -52,7 +53,15 @@ function build() {
       <span class="stage-lens" id="stageLens"></span>
       <span class="stage-views" id="stageViewsSlot"></span>
     </div>`;
-  stage.querySelectorAll('[data-page]').forEach(b => { b.onclick = () => nav(b.dataset.page); });
+  stage.querySelectorAll('[data-page]').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.page === page && b.classList.contains('stage-btn')) {
+        setSheetUp(!document.body.classList.contains('sheet-up'));
+      } else {
+        nav(b.dataset.page);
+      }
+    };
+  });
 
   const app = document.querySelector('.app') || document.body;
   app.insertBefore(stage, app.firstChild);
@@ -135,7 +144,6 @@ export function syncPage(p) {
   if (p === 'more') return;
   page = p;
   paintPage();
-  if (on) setSheetUp(false);
   setStagePage(p);
 }
 
@@ -150,6 +158,19 @@ export function showStageTip(text) {
 }
 
 export function stageActive() { return on; }
+
+// Sube el panel y deja a la vista un elemento (por ejemplo, la ficha de un músculo)
+export function revealInSheet(el) {
+  if (!on) return;
+  setSheetUp(true);
+  const main = document.querySelector('main');
+  if (!main || !el) return;
+  setTimeout(() => {
+    const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 64;
+    main.scrollTo?.({ top: Math.max(0, top), behavior: 'smooth' });
+  }, 340);
+}
+document.addEventListener('gymtrack:reveal', e => revealInSheet(e.detail?.el));
 
 export function initBodyStage() {
   const mq = window.matchMedia ? window.matchMedia(MQ) : null;

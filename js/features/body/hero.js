@@ -276,7 +276,7 @@ function paintSelection() {
   });
 }
 
-function openDetail(zone) {
+function openDetail(zone, { reveal = true } = {}) {
   const key = detailKey(zone);
   const box = document.getElementById('silHeroDetail');
   if (!box) return;
@@ -292,6 +292,11 @@ function openDetail(zone) {
     });
   };
   paintSelection();
+  // Teléfono con la silueta fija: la ficha está en el panel de abajo
+  if (stageMode) {
+    if (reveal) document.dispatchEvent(new CustomEvent('gymtrack:reveal', { detail: { el: box } }));
+    return;
+  }
   // Que la ficha quede a la vista sin saltos bruscos
   if (!reduceMotion()) {
     const r = box.getBoundingClientRect();
@@ -512,7 +517,7 @@ export function renderSilHero() {
       const key = ui.selected;
       ui.selected = null;
       box.classList.remove('open');
-      openDetail(key);
+      openDetail(key, { reveal: false });
     } else {
       box.innerHTML = hintHtml();
     }
