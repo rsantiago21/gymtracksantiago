@@ -25,14 +25,14 @@ function stat(label, value, sub = '') {
 }
 
 function ring(label, current, goal) {
-  const size = 46, stroke = 5, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const size = 56, stroke = 6, r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const pct = Math.min(1, current / Math.max(1, goal));
   return {
     html: `<svg class="sw-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${stroke}"
           stroke-dasharray="${pct * c} ${c}" stroke-linecap="round" transform="rotate(-90 ${size / 2} ${size / 2})"/>
-        <text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="13" font-weight="700">${current}</text>
+        <text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="16" font-weight="800">${current}</text>
       </svg><span class="sw-label">${esc(label)}</span><small class="sw-sub">${current} de ${goal}</small>`,
     aria: `${label}: ${current} de ${goal}`
   };

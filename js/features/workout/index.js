@@ -134,6 +134,9 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
+  // Cambiar el orden de los ejercicios del entreno
+  $('#reorderExercises').onclick = openReorderModal;
+
   // Botón "Añadir ejercicio" del log
   $('#addExercise').onclick = () => {
     openExercisePickerModal({
@@ -985,8 +988,52 @@ function updateWorkoutSummary() {
     if (cardioMin) parts.push(`${cardioMin} min cardio`);
     el.textContent = parts.join(' · ');
   }
+  $('#reorderExercises')?.classList.toggle('hidden', $$('#exerciseLog .exercise-card').length < 2);
   // Los datos alrededor de la silueta (teléfono) se actualizan con esto
   document.dispatchEvent(new CustomEvent('gymtrack:summary', { detail: { totalSets, totalVol, cardioMin } }));
+}
+
+// ---------------------------------------------------------
+// Ordenar ejercicios: lista con ▲ ▼ que mueve las tarjetas del entreno.
+// ---------------------------------------------------------
+function openReorderModal() {
+  const cards = () => $$('#exerciseLog .exercise-card');
+  if (cards().length < 2) return;
+  modal('Ordenar ejercicios', `
+    <p class="muted reorder-hint">Tocá las flechas para subir o bajar cada ejercicio.</p>
+    <ol class="reorder-list" id="reorderList"></ol>
+    <div class="actions"><button class="primary" id="reorderDone" type="button">Listo</button></div>`, () => {
+    const list = $('#reorderList');
+    const paint = (focus) => {
+      const all = cards();
+      list.innerHTML = all.map((c, i) => {
+        const rows = c.querySelectorAll('.set-row').length;
+        const done = c.querySelectorAll('.set-row.done').length;
+        const name = c.querySelector('.exercise-name')?.textContent || c.dataset.exercise || 'Ejercicio';
+        return `<li class="reorder-row${c.classList.contains('is-current-card') ? ' is-current' : ''}" data-i="${i}">
+          <span class="reorder-n">${i + 1}</span>
+          <span class="reorder-name">${esc(name)}<small>${done}/${rows} series</small></span>
+          <button type="button" class="secondary reorder-move" data-dir="-1" aria-label="Subir ${esc(name)}" ${i === 0 ? 'disabled' : ''}>▲</button>
+          <button type="button" class="secondary reorder-move" data-dir="1" aria-label="Bajar ${esc(name)}" ${i === all.length - 1 ? 'disabled' : ''}>▼</button>
+        </li>`;
+      }).join('');
+      if (focus) list.querySelector(`.reorder-row[data-i="${focus.i}"] .reorder-move[data-dir="${focus.dir}"]:not([disabled])`)?.focus();
+    };
+    list.onclick = (e) => {
+      const b = e.target.closest('.reorder-move');
+      if (!b || b.disabled) return;
+      const i = +b.closest('.reorder-row').dataset.i;
+      const dir = +b.dataset.dir;
+      const all = cards();
+      const card = all[i], other = all[i + dir];
+      if (!card || !other) return;
+      if (dir < 0) other.before(card); else other.after(card);
+      updateWorkoutSummary();
+      paint({ i: i + dir, dir });
+    };
+    $('#reorderDone').onclick = () => $('#modal').classList.add('hidden');
+    paint();
+  });
 }
 
 // Pinta el nombre corto + nombre técnico + miniatura en una tarjeta.

@@ -3,9 +3,9 @@
 // Chat con Gemini vía Edge Function "ai-chat" en Supabase.
 // =========================================================
 import { $ } from '../core/utils.js';
-import { decodeSetNote } from '../core/set-kind.js';
 import { state } from '../core/state.js';
 import { supabase } from '../../supabase-client.js';
+import { USE_SUPABASE } from '../../config.js';
 
 // Tipo de serie para el coach (va como etiqueta en la nota).
 const KIND_TXT = { warmup: ' (calentamiento)', drop: ' (drop set)', failure: ' (al fallo)' };
@@ -47,6 +47,17 @@ export function initCoach() {
     appendMsg('user', text);
     history.push({ role: 'user', text });
 
+    if (!USE_SUPABASE) {
+      appendMsg('assistant', '⚠️ El coach necesita que inicies sesión con tu cuenta (en modo local no hay conexión).');
+      history.pop();
+      return;
+    }
+    if (navigator.onLine === false) {
+      appendMsg('assistant', '⚠️ No hay internet. Probá de nuevo cuando tengas señal.');
+      history.pop();
+      return;
+    }
+
     isSending = true;
     $('#coachSend').disabled = true;
 
@@ -66,7 +77,9 @@ export function initCoach() {
     } catch (err) {
       typing.remove();
       console.error('[coach] error:', err);
-      appendMsg('assistant', '⚠️ No pude conectar con el coach. Intenta de nuevo.');
+      // Lo que se envió no tuvo respuesta: se saca del historial para reintentar.
+      if (history[history.length - 1]?.role === 'user') history.pop();
+      appendMsg('assistant', '⚠️ ' + await coachErrorText(err));
     } finally {
       isSending = false;
       $('#coachSend').disabled = false;
@@ -102,9 +115,10 @@ function appendMsg(cls, text) {
 function buildUserContext() {
   const db = state.db || {};
   const lines = [];
+  const day = d => String(d || '').slice(0, 10);
 
-  const p = db.user_profile?.[0];
-  if (p) {
+  const p = db.userProfile;
+  if (p && (p.sex || p.birthdate || p.height_cm || p.goal)) {
     lines.push(
       `Perfil: ${p.sex ?? '?'}, ${ageFrom(p.birthdate) ?? '?'} años, ` +
       `${p.height_cm ?? '?'}cm, actividad ${p.activity_level ?? '?'}, ` +
@@ -112,59 +126,63 @@ function buildUserContext() {
     );
   }
 
-  const bw = (db.bodyweight_logs || [])
+  const bw = (db.bodyweight || [])
     .slice()
-    .sort((a, b) => String(b.measured_at).localeCompare(String(a.measured_at)))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 5);
   if (bw.length) {
-    lines.push(
-      'Peso (últimos 5): ' +
-        bw.map(x => `${String(x.measured_at).slice(0, 10)}: ${x.weight_kg}kg`).join(', ')
-    );
+    lines.push('Peso (últimos 5): ' + bw.map(x => `${day(x.date)}: ${x.weight}kg`).join(', '));
   }
 
   if (db.routines?.length) {
     lines.push('Rutinas:');
     for (const r of db.routines) {
-      const exs = (db.routine_exercises || [])
-        .filter(re => re.routine_id === r.id)
-        .sort((a, b) => a.position - b.position)
-        .map(re => (db.exercises || []).find(e => e.id === re.exercise_id)?.name)
-        .filter(Boolean);
-      lines.push(
-        `  • ${r.name}${r.scheduled_day ? ` (${r.scheduled_day})` : ''}: ${exs.join(', ')}`
-      );
+      const exs = (r.ex || []).map(e => typeof e === 'string' ? e : e?.name).filter(Boolean);
+      lines.push(`  • ${r.name}${r.scheduled_day ? ` (${r.scheduled_day})` : ''}: ${exs.join(', ')}`);
     }
   }
 
   const recent = (db.workouts || [])
     .slice()
-    .sort((a, b) => String(b.performed_at).localeCompare(String(a.performed_at)))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 5);
   if (recent.length) {
     lines.push('Últimos entrenamientos:');
     for (const w of recent) {
-      const sets = (db.workout_sets || []).filter(s => s.workout_id === w.id);
-      const byEx = {};
-      for (const s of sets) {
-        const name = (db.exercises || []).find(e => e.id === s.exercise_id)?.name ?? '?';
-        (byEx[name] ||= []).push(`${s.weight_kg ?? 0}kg×${s.reps ?? '?'}${KIND_TXT[decodeSetNote(s.note).kind] || ''}`);
-      }
-      const detail = Object.entries(byEx)
-        .map(([n, arr]) => `${n}: ${arr.join('/')}`)
-        .join(' | ');
-      lines.push(`  • ${String(w.performed_at).slice(0, 10)} ${w.name}: ${detail}`);
+      const detail = (w.ex || []).map(b => {
+        const sets = (b.sets || []).map(st =>
+          `${st.w ?? st.kg ?? 0}kg×${st.reps ?? '?'}${KIND_TXT[st.kind] || ''}`);
+        return `${b.name}: ${sets.join('/')}`;
+      }).join(' | ');
+      lines.push(`  • ${day(w.date)} ${w.name}: ${detail}`);
     }
   }
 
-  const g = db.user_goals?.[0];
-  if (g) {
-    lines.push(
-      `Objetivos: peso ${g.target_weight_kg ?? '?'}kg, grasa ${g.target_body_fat_pct ?? '?'}%.`
-    );
+  const g = db.userGoals;
+  if (g && (g.target_weight_kg != null || g.target_body_fat_pct != null)) {
+    lines.push(`Objetivos: peso ${g.target_weight_kg ?? '?'}kg, grasa ${g.target_body_fat_pct ?? '?'}%.`);
   }
 
   return lines.join('\n');
+}
+
+// Mensaje claro cuando el coach no responde, con el motivo si se sabe.
+async function coachErrorText(err) {
+  const res = err?.context;
+  let status = res?.status;
+  let detail = '';
+  try {
+    if (res && typeof res.clone === 'function') {
+      const txt = await res.clone().text();
+      try { const j = JSON.parse(txt); detail = j.error || j.message || j.msg || ''; } catch { detail = txt; }
+    }
+  } catch { /* sin detalle */ }
+  detail = String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  if (status === 401 || status === 403) return 'Tu sesión venció. Cerrá sesión y volvé a entrar, y probá de nuevo.';
+  if (status === 404) return 'El coach no está instalado en el servidor (falta la función "ai-chat" en Supabase).';
+  if (status) return `El coach respondió con un error (${status}${detail ? ': ' + detail : ''}). Probá de nuevo en un rato.`;
+  if (err?.name === 'FunctionsFetchError') return 'No pude conectar con el servidor del coach. Revisá tu internet y probá de nuevo.';
+  return `No pude conectar con el coach${err?.message ? ' (' + String(err.message).slice(0, 120) + ')' : ''}. Probá de nuevo.`;
 }
 
 function ageFrom(birth) {
