@@ -71,7 +71,7 @@ function build() {
   handle.id = 'sheetHandle';
   handle.className = 'sheet-handle';
   handle.setAttribute('aria-expanded', 'false');
-  handle.innerHTML = `<span class="sheet-grip" aria-hidden="true"></span><span class="sheet-title" id="sheetTitle">Inicio</span><span class="sheet-chev" aria-hidden="true">⌃</span>`;
+  handle.innerHTML = `<span class="sheet-grip" aria-hidden="true"></span><span class="sheet-chev" aria-hidden="true">⌃</span><span class="sheet-text"><span class="sheet-title" id="sheetTitle">Inicio</span><small class="sheet-hint">Deslizá hacia arriba para ver más</small></span>`;
   handle.addEventListener('click', () => {
     if (handle._dragged) { handle._dragged = false; return; }
     setSheetUp(!isUp());
@@ -104,6 +104,7 @@ function bindDrag(main) {
     fromGrab = (t.clientY - r.top) <= GRAB;
     armed = !isUp() || fromGrab || main.scrollTop <= 0;
     dragging = false;
+    if (handle) handle._dragged = false;
     y0 = t.clientY; x0 = t.clientX; t0 = Date.now(); top0 = r.top;
   }, { passive: true });
 
@@ -234,6 +235,12 @@ export function revealInSheet(el) {
   }, 340);
 }
 document.addEventListener('gymtrack:reveal', e => revealInSheet(e.detail?.el));
+// Abrir o cerrar el panel desde otro lado (por ejemplo, "Ver rutina" en el entreno)
+document.addEventListener('gymtrack:sheet', e => {
+  if (!on) return;
+  const d = e.detail || {};
+  setSheetUp(d.toggle ? !isUp() : !!d.up);
+});
 
 export function initBodyStage() {
   const mq = window.matchMedia ? window.matchMedia(MQ) : null;
