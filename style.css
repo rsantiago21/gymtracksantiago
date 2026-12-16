@@ -3386,6 +3386,14 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     border-top-color: transparent; box-shadow: none;
     pointer-events: none;
   }
+  /* "Ver rutina": la lista sube por encima del cuadro del entreno, completa */
+  body.stage-on.dock-full.sheet-up main{ z-index: 50; }
+  body.stage-on.dock-full.sheet-up #workoutLog{ padding-bottom: 24px; }
+  /* Con el panel arriba, los datos de abajo se esconden en vez de quedar cortados */
+  body.stage-on .stage-widget.bl,
+  body.stage-on .stage-widget.br{ transition: opacity .2s; }
+  body.stage-on.sheet-up .stage-widget.bl,
+  body.stage-on.sheet-up .stage-widget.br{ opacity: 0; pointer-events: none; }
   body.stage-on .dock-routine{
     display: flex; align-items: center; justify-content: center;
     width: 100%; min-height: 42px; margin-top: 10px;
