@@ -3525,3 +3525,45 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   .sw-pop-list li span{ color: var(--muted); }
   @keyframes swPopIn{ from{ opacity: 0; transform: scale(.92); } to{ opacity: 1; transform: none; } }
 }
+
+/* =========================================
+   Comida (prueba) — modal desde Progreso
+   ========================================= */
+.food-open-btn{padding:8px 12px;min-height:36px;font-size:13px}
+.food-box{width:min(480px,100%)}
+.food-box h2{margin:0}
+.food-sub{margin:2px 0 0;font-size:12px}
+.food-daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 12px}
+.food-daynav .icon-btn{font-size:22px;line-height:1}
+.food-daynav .icon-btn:disabled{opacity:.35;cursor:default}
+.food-daylabel{flex:1;background:none;border:0;color:var(--text);font-size:16px;font-weight:700;cursor:pointer;text-transform:capitalize;min-height:44px}
+.food-totals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.food-total{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.food-total > span{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.food-total b{display:block;font-size:26px;line-height:1.15;color:var(--text);margin-top:2px}
+.food-total b small{font-size:13px;color:var(--muted);font-weight:600}
+.food-total > small{display:block;margin-top:2px;font-size:12px}
+.food-bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.food-bar span{display:block;height:100%;background:var(--accent);border-radius:4px}
+.food-goals-toggle{margin:6px 0 2px;padding-left:0}
+.food-form{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.food-goals{border-top:0;margin-top:4px;padding-top:0}
+.food-form label{display:grid;gap:4px;min-width:0}
+.food-form .input{width:100%;box-sizing:border-box;font-size:16px}
+.food-form-title{margin:0;font-size:15px}
+.food-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.food-form-actions{display:flex;gap:8px}
+.food-form-actions button{flex:1}
+.food-error{margin:0;color:var(--danger);font-size:13px}
+.food-recent{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.food-recent .ghost-btn-sm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.food-list{margin-top:14px;border-top:1px solid var(--line)}
+.food-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.food-item.editing{background:var(--panel2);border-radius:8px;padding:10px 8px}
+.food-item-info{min-width:0;display:grid;gap:2px}
+.food-item-info b{overflow-wrap:anywhere}
+.food-item-actions{display:flex;gap:6px;flex:none}
+.food-del{font-size:16px;line-height:1;padding:6px 10px}
+.food-del:hover{border-color:var(--danger)!important;color:var(--danger)!important}
+.food-empty{text-align:center;padding:14px 0;margin:0}
+.food-del.confirm{border-color:var(--danger);color:var(--danger);font-size:12px;font-weight:700}

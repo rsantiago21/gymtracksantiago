@@ -47,6 +47,13 @@ export async function renderProgress() {
   const profileBtn = $('#openProfile');
   if (profileBtn) profileBtn.onclick = () => openProfileModal();
 
+  // Comida (prueba): solo se abre desde este botón
+  const foodBtn = $('#openFoodLog');
+  if (foodBtn) foodBtn.onclick = async () => {
+    const { openFoodLog } = await import('../food/index.js');
+    openFoodLog();
+  };
+
   // Contenido
   const mode = state.settings.progressMode || 'cuerpo';
   setProgressLens(mode);
