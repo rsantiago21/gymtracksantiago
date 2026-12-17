@@ -12,7 +12,7 @@
 // =========================================================
 import { nav } from './nav.js';
 import { renderSilHero, setStageMode, setStagePage } from '../features/body/hero.js';
-import { renderStageWidgets } from './stage-widgets.js';
+import { renderStageWidgets, closePop } from './stage-widgets.js';
 
 const MQ = '(max-width:640px)';
 const TITLES = {
@@ -151,6 +151,7 @@ function bindDrag(main) {
 }
 
 function setSheetUp(up) {
+  if (up) closePop();
   document.body.classList.toggle('sheet-up', !!up);
   handle?.setAttribute('aria-expanded', up ? 'true' : 'false');
   if (!up) document.querySelector('main')?.scrollTo?.({ top: 0 });

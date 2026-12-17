@@ -20,31 +20,40 @@ const click = (sel) => () => document.querySelector(sel)?.click();
 // ---------------------------------------------------------
 // Piezas
 // ---------------------------------------------------------
+// Un valor largo (p. ej. el nombre de una rutina) va más chico; completo se ve
+// al tocarlo, en el globo.
 function stat(label, value, sub = '') {
-  return { html: `<span class="sw-label">${esc(label)}</span><b class="sw-val">${esc(String(value))}</b>${sub ? `<small class="sw-sub">${esc(sub)}</small>` : ''}` };
+  const v = String(value);
+  const long = v.length > 7 ? ' is-long' : '';
+  return {
+    html: `<span class="sw-label">${esc(label)}</span><b class="sw-val${long}">${esc(v)}</b>${sub ? `<small class="sw-sub">${esc(sub)}</small>` : ''}`,
+    detail: { title: label, value: v, sub }
+  };
 }
 
 function ring(label, current, goal) {
-  const size = 56, stroke = 6, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const size = 64, stroke = 7, r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const pct = Math.min(1, current / Math.max(1, goal));
   return {
     html: `<svg class="sw-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${stroke}"
           stroke-dasharray="${pct * c} ${c}" stroke-linecap="round" transform="rotate(-90 ${size / 2} ${size / 2})"/>
-        <text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="16" font-weight="800">${current}</text>
+        <text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" fill="currentColor" font-size="19" font-weight="800">${current}</text>
       </svg><span class="sw-label">${esc(label)}</span><small class="sw-sub">${current} de ${goal}</small>`,
-    aria: `${label}: ${current} de ${goal}`
+    aria: `${label}: ${current} de ${goal}`,
+    detail: { title: label, value: `${current} de ${goal}`, sub: current >= goal ? '¡Meta cumplida esta semana!' : `Te faltan ${goal - current} esta semana` }
   };
 }
 
-function bars(label, values, sub = '') {
+function bars(label, values, sub = '', names = []) {
   const max = Math.max(1, ...values);
   return {
     html: `<span class="sw-label">${esc(label)}</span>
       <span class="sw-bars" aria-hidden="true">${values.map(v => `<i style="height:${Math.max(6, Math.round((v / max) * 100))}%" class="${v ? 'on' : ''}"></i>`).join('')}</span>
       ${sub ? `<small class="sw-sub">${esc(sub)}</small>` : ''}`,
-    aria: `${label}: ${values.join(', ')}`
+    aria: `${label}: ${values.join(', ')}`,
+    detail: { title: label, sub, lines: values.map((v, i) => [names[i] || String(i + 1), v]) }
   };
 }
 
@@ -59,6 +68,25 @@ const workouts = () => state.db.workouts || [];
 
 function setsOf(w) {
   return (w.ex || []).reduce((a, b) => a + workSets(b).length, 0);
+}
+
+const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function dayNames(days) {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    out.push(i === 0 ? 'Hoy' : DAY_SHORT[d.getDay()]);
+  }
+  return out;
+}
+function weekNames(weeks) {
+  const out = [];
+  const start = startOfWeek(new Date());
+  for (let i = weeks - 1; i >= 0; i--) {
+    const d = new Date(start); d.setDate(d.getDate() - 7 * i);
+    out.push(i === 0 ? 'Esta semana' : `Semana del ${d.getDate()}/${d.getMonth() + 1}`);
+  }
+  return out;
 }
 
 function setsPerDay(days) {
@@ -127,7 +155,7 @@ function widgetsFor(page) {
       tl: ring('Meta semanal', thisWeek, goal),
       tr: stat('Racha', `${streak}`, streak === 1 ? 'semana' : 'semanas'),
       bl: stat('Series', per.reduce((a, b) => a + b, 0), 'últimos 7 días'),
-      br: bars('Esta semana', per, 'series por día')
+      br: bars('Esta semana', per, 'series por día', dayNames(7))
     };
   }
 
@@ -172,7 +200,7 @@ function widgetsFor(page) {
       tl: stat('Peso', lastW ? kgToDisplay(lastW.weight) : '—', lastW ? sub : 'sin registros'),
       tr: stat('Meta', goal ? kgToDisplay(goal) : '—', goal ? unit : 'sin meta'),
       bl: stat('Entrenos', month, 'últimos 30 días'),
-      br: bars('Series', setsPerWeek(6), 'por semana')
+      br: bars('Series', setsPerWeek(6), 'por semana', weekNames(6))
     };
   }
 
@@ -197,6 +225,7 @@ export function renderStageWidgets(page = lastPage) {
   lastPage = page;
   const box = document.getElementById('stageWidgets');
   if (!box) return;
+  closePop();
   let w = {};
   try { w = widgetsFor(page); } catch (e) { console.warn(e); }
   SLOTS.forEach(slot => {
@@ -212,6 +241,13 @@ export function renderStageWidgets(page = lastPage) {
       el.tabIndex = 0;
       el.onclick = (e) => { e.stopPropagation(); def.onClick(); };
       el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); def.onClick(); } };
+    } else if (def.detail) {
+      // Un dato se toca para ver el texto completo en un globo.
+      el.classList.add('is-tap');
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.onclick = (e) => { e.stopPropagation(); togglePop(el, def.detail); };
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePop(el, def.detail); } };
     } else {
       el.removeAttribute('role');
       el.removeAttribute('tabindex');
@@ -221,6 +257,47 @@ export function renderStageWidgets(page = lastPage) {
     if (def.aria) el.setAttribute('aria-label', def.aria); else el.removeAttribute('aria-label');
   });
 }
+
+// ---------------------------------------------------------
+// Globo con el texto completo de un dato
+// ---------------------------------------------------------
+let popFor = null;
+
+export function closePop() {
+  document.getElementById('swPop')?.remove();
+  document.querySelectorAll('.stage-widget.is-open').forEach(w => w.classList.remove('is-open'));
+  popFor = null;
+}
+
+function togglePop(el, d) {
+  if (popFor === el) { closePop(); return; }
+  closePop();
+  const box = el.parentElement;
+  const slot = el.dataset.slot || '';
+  const pop = document.createElement('div');
+  pop.id = 'swPop';
+  pop.className = `sw-pop ${slot.endsWith('r') ? 'from-right' : 'from-left'}`;
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', d.title);
+  pop.innerHTML = `<span class="sw-pop-title">${esc(d.title)}</span>`
+    + (d.value ? `<b class="sw-pop-val">${esc(d.value)}</b>` : '')
+    + (d.lines ? `<ul class="sw-pop-list">${d.lines.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(String(v))}</b></li>`).join('')}</ul>` : '')
+    + (d.sub ? `<small class="sw-pop-sub">${esc(d.sub)}</small>` : '');
+  pop.onclick = (e) => { e.stopPropagation(); closePop(); };
+  box.appendChild(pop);
+  // Debajo del dato si es de arriba; encima si es de abajo.
+  const top = slot.startsWith('t');
+  if (top) pop.style.top = `${el.offsetTop + el.offsetHeight + 6}px`;
+  else pop.style.bottom = `${box.clientHeight - el.offsetTop + 6}px`;
+  el.classList.add('is-open');
+  popFor = el;
+}
+
+// Tocar en cualquier otro lado cierra el globo.
+document.addEventListener('click', (e) => {
+  if (popFor && !e.target.closest('#swPop, .stage-widget.is-open')) closePop();
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && popFor) closePop(); });
 
 document.addEventListener('gymtrack:summary', e => {
   summary = { ...summary, ...(e.detail || {}) };
