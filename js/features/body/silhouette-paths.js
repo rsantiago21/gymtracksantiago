@@ -3,8 +3,9 @@
 // SVG del cuerpo, limpio, con data-zone y data-label en cada pieza.
 // =========================================================
 
+// viewBox desde x=-12: el cuerpo va de 2 a 374, así su eje (188) queda en el centro.
 export const SILHOUETTE_SVG = `
-<svg id="gymtrack-silhouette" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 750" preserveAspectRatio="xMidYMid meet">
+<svg id="gymtrack-silhouette" xmlns="http://www.w3.org/2000/svg" viewBox="-12 0 400 750" preserveAspectRatio="xMidYMid meet">
 
   <!-- ========================================================= -->
   <!-- VISTA FRONTAL -->
