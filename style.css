@@ -3590,3 +3590,32 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .food-calc b{font-size:15px;color:var(--text)}
 .food-calc span{font-size:11px;color:var(--muted)}
 .food-calc div:first-child b{color:var(--accent)}
+
+/* =========================================
+   Metas diarias (calorías y proteína) — js/features/food/targets.js
+   ========================================= */
+.tg-modal{z-index:160}
+.tg-card{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.tg-card.on{border-color:var(--accent)}
+.tg-card-text{min-width:0;display:grid;gap:2px}
+.tg-card-text b{font-size:14px}
+.tg-card-text small{font-size:12px;overflow-wrap:anywhere}
+.tg-card .ghost-btn-sm{flex:none}
+.tg-seg-row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:10px 0 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:4px}
+.tg-seg{border:0;background:none;color:var(--muted);min-height:40px;border-radius:7px;font-weight:700;font-size:14px;cursor:pointer}
+.tg-seg.active{background:var(--accent);color:var(--accent-contrast,#000)}
+.tg-activity{display:grid;gap:4px;margin-bottom:12px}
+.tg-activity .input{width:100%;box-sizing:border-box;font-size:16px}
+.tg-method{margin:12px 0 6px;font-size:13px;font-weight:600}
+.tg-steps{margin:0 0 8px;padding-left:20px;display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.tg-steps b{color:var(--text)}
+.tg-note{font-size:12px;margin:6px 0}
+.tg-using{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--accent)}
+.tg-use{width:100%;margin-top:10px}
+.tg-missing p{margin:6px 0}
+.tg-missing .secondary{margin-top:6px}
+.tg-add-scan{padding-left:0;margin-top:4px}
+.tg-scans{margin-top:6px}
+.tg-scan-form{border-top:0;padding-top:4px;margin-top:4px}
+.tg-scan-form input[type=date]{min-height:44px}
+.tg-disclaimer{margin-top:14px}
