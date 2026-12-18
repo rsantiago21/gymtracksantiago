@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-18-comida-tiempos';
+const VERSION = 'gt-2026-12-18-comida-progreso';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -74,6 +74,7 @@ const SHELL = [
   'js/features/exercises.js',
   'js/features/food/foods.js',
   'js/features/food/index.js',
+  'js/features/food/overview.js',
   'js/features/food/targets.js',
   'js/features/food/usda.js',
   'js/features/history.js',

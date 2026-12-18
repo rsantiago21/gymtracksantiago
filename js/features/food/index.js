@@ -121,6 +121,68 @@ function itemCopy(e) {
   };
 }
 
+// ---------- Resúmenes (Inicio y Progreso) ----------
+// Totales de un día y metas del día (calculadas o a mano)
+export function foodDaySummary(day = todayLocalISO()) {
+  const data = loadFood();
+  const items = data.entries.filter(e => e.date === day)
+    .sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
+  const sum = k => items.reduce((s, e) => s + (+e[k] || 0), 0);
+  const goals = effectiveGoals(data.goals || {});
+  return {
+    day, items, meals: groupByMeal(items), goals,
+    protein_g: sum('protein_g'), kcal: sum('kcal'), carbs_g: sum('carbs_g'), fat_g: sum('fat_g')
+  };
+}
+
+// Proteína y kcal de los últimos n días (el último es hoy)
+export function foodLastDays(n = 7) {
+  const data = loadFood();
+  const today = todayLocalISO();
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = shiftDate(today, -i);
+    const items = data.entries.filter(e => e.date === d);
+    out.push({
+      day: d,
+      protein_g: items.reduce((s, e) => s + (+e.protein_g || 0), 0),
+      kcal: items.reduce((s, e) => s + (+e.kcal || 0), 0),
+      count: items.length
+    });
+  }
+  return out;
+}
+
+// Alimentos recientes y comidas guardadas para anotar con un toque
+export function foodQuickPicks() {
+  const data = loadFood();
+  return { recent: recentFoods(data.entries, 8), saved: data.saved };
+}
+
+// Anota de nuevo un alimento reciente (mismos gramos) o una comida guardada
+export function quickAdd({ entryId, savedId, meal, day = todayLocalISO() }) {
+  const data = loadFood();
+  const m = cleanMeal(meal) || guessMeal(Date.now());
+  const now = Date.now();
+  let items = [];
+  if (entryId) {
+    const e = data.entries.find(x => x.id === entryId);
+    if (e) items = [itemCopy(e)];
+  } else if (savedId) {
+    const t = data.saved.find(x => x.id === savedId);
+    if (t) items = t.items.map(itemCopy);
+  }
+  if (!items.length) return 0;
+  items.forEach((it, i) => data.entries.push({ id: newId(), date: day, ...it, meal: m, created_at: now + i }));
+  saveFood(data);
+  notifyFood();
+  return items.length;
+}
+
+function notifyFood() {
+  document.dispatchEvent(new CustomEvent('gymtrack:food'));
+}
+
 // ---------- Salud (Apple Health) ----------
 const r1 = n => Math.round((+n || 0) * 10) / 10;
 
@@ -191,7 +253,7 @@ function recentFoods(entries, limit = 6) {
 }
 
 // ---------- Modal ----------
-export function openFoodLog() {
+export function openFoodLog(opts = {}) {
   document.getElementById('foodModal')?.remove();
 
   let day = todayLocalISO();
@@ -204,7 +266,7 @@ export function openFoodLog() {
   let grams = '';
   let usda = { state: 'idle', query: '', foods: [], error: '' };
   let usdaAbort = null;
-  let meal = guessMeal(Date.now()); // tiempo donde se anota lo próximo
+  let meal = opts.meal ? mealOf({ meal: opts.meal }) : guessMeal(Date.now()); // tiempo donde se anota lo próximo
   let mealOther = false;     // escribiendo un tiempo con otro nombre
   let savingMeal = null;     // tiempo que se está guardando en "Mis comidas"
   let savedEdit = false;     // modo borrar en "Mis comidas"
@@ -225,7 +287,7 @@ export function openFoodLog() {
     </div>`;
   document.body.appendChild(modal);
 
-  const close = () => { usdaAbort?.abort(); modal.remove(); };
+  const close = () => { usdaAbort?.abort(); modal.remove(); notifyFood(); };
   modal.querySelector('[data-close]').onclick = close;
   modal.onclick = e => { if (e.target === modal) close(); };
 
@@ -251,12 +313,18 @@ export function openFoodLog() {
           </div>
           ${editing ? '' : '<button type="button" class="ghost-btn-sm" data-act="unpick">Cambiar</button>'}
         </div>
-        <label class="food-grams"><span class="muted">¿Cuántos gramos comiste?</span>
-          <input id="fpGrams" class="input" type="text" inputmode="decimal" data-numeric="decimal" placeholder="100" value="${esc(grams)}">
-        </label>
+        <div class="food-grams">
+          <span class="muted">¿Cuántos gramos comiste?</span>
+          <div class="food-stepper">
+            <button type="button" class="food-step" data-step="-10" aria-label="10 gramos menos">−</button>
+            <input id="fpGrams" class="input" type="text" inputmode="decimal" data-numeric="decimal" placeholder="100" value="${esc(grams)}" aria-label="Gramos">
+            <span class="food-step-unit muted">g</span>
+            <button type="button" class="food-step" data-step="10" aria-label="10 gramos más">+</button>
+          </div>
+        </div>
         <div class="food-chips">
           ${unit ? `<button type="button" class="ghost-btn-sm" data-grams="${unit[1]}">${esc(unit[0])} (${unit[1]} g)</button>` : ''}
-          ${[100, 150, 200].map(gm => `<button type="button" class="ghost-btn-sm" data-grams="${gm}">${gm} g</button>`).join('')}
+          ${[50, 100, 150, 200, 250].map(gm => `<button type="button" class="ghost-btn-sm" data-grams="${gm}">${gm} g</button>`).join('')}
         </div>
         <div class="food-calc" id="fpCalc">${calcHtml(m)}</div>
       </div>`;
@@ -494,8 +562,8 @@ export function openFoodLog() {
       ${idle ? savedHtml(data.saved) : ''}
       ${idle && recent.length ? `
         <div class="food-recent">
-          <span class="muted">Repetir:</span>
-          ${recent.map(r => `<button type="button" class="ghost-btn-sm" data-recent="${esc(r.id)}">${esc(r.name)}</button>`).join('')}
+          <span class="muted">Un toque para repetir:</span>
+          ${recent.map(r => `<button type="button" class="ghost-btn-sm" data-recent="${esc(r.id)}">${esc(r.name)}${r.grams ? ' · ' + fmtNum(r.grams) + ' g' : ''}</button>`).join('')}
         </div>` : ''}
 
       <div class="food-list">
@@ -700,6 +768,17 @@ export function openFoodLog() {
       return;
     }
 
+    if (btn.dataset.step) {
+      const cur = parseNum(grams) || 0;
+      const next = Math.max(0, Math.round((cur + +btn.dataset.step) / 5) * 5);
+      grams = String(next);
+      const inp = content.querySelector('#fpGrams');
+      if (inp) inp.value = grams;
+      const calc = content.querySelector('#fpCalc');
+      if (calc && picked) calc.innerHTML = calcHtml(macrosFor(picked, next));
+      return;
+    }
+
     if (btn.dataset.grams) {
       grams = btn.dataset.grams;
       const inp = content.querySelector('#fpGrams');
@@ -710,6 +789,9 @@ export function openFoodLog() {
     }
 
     if (btn.dataset.recent) {
+      // Un toque lo anota igual que la última vez, en el tiempo elegido.
+      // Si hay que cambiar los gramos, se toca Editar en la lista.
+      if (quickAdd({ entryId: btn.dataset.recent, meal, day })) { render(); return; }
       const r = loadFood().entries.find(x => x.id === btn.dataset.recent);
       if (!r) return;
       if (r.food) {
@@ -888,4 +970,5 @@ export function openFoodLog() {
   });
 
   render();
+  if (opts.focus === 'search') focusSoon('#fsQuery');
 }

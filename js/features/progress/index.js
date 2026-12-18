@@ -1,6 +1,6 @@
 // =========================================================
 // js/features/progress/index.js
-// Progreso: toggle Cuerpo / Ejercicios.
+// Progreso: un solo lugar para seguir todo: Cuerpo / Ejercicios / Comida / Apnea.
 // =========================================================
 import { $, $$, esc, todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
@@ -17,6 +17,7 @@ import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { renderApneaProgress } from '../apnea/index.js';
 import { setPageLens } from '../body/hero.js';
+import { refreshStageWidgets } from '../../core/stage-widgets.js';
 
 let _onDataChanged = null;
 let _onRepeatWorkout = null;
@@ -47,22 +48,26 @@ export async function renderProgress() {
   const profileBtn = $('#openProfile');
   if (profileBtn) profileBtn.onclick = () => openProfileModal();
 
-  // Comida (prueba): solo se abre desde este botón
-  const foodBtn = $('#openFoodLog');
-  if (foodBtn) foodBtn.onclick = async () => {
-    const { openFoodLog } = await import('../food/index.js');
-    openFoodLog();
-  };
-
   // Contenido
   const mode = state.settings.progressMode || 'cuerpo';
   setProgressLens(mode);
   if (mode === 'cuerpo') renderCuerpo();
   else if (mode === 'apnea') renderApneaProgress($('#progressBody'));
+  else if (mode === 'comida') {
+    const { renderFoodHub } = await import('../food/overview.js');
+    renderFoodHub($('#progressBody'));
+  }
   else renderEjercicios();
 
   updateCalcFab();
+  // Los datos alrededor de la silueta cambian según la pestaña
+  refreshStageWidgets('progress');
 }
+
+// Al anotar o cerrar Comida, Progreso → Comida se actualiza solo
+document.addEventListener('gymtrack:food', () => {
+  if ((state.settings.progressMode || 'cuerpo') === 'comida' && $('#progress')?.classList.contains('active')) renderProgress();
+});
 
 // Silueta fija (teléfono): en Progreso pinta lo mismo que la silueta de
 // esta pantalla y al tocar un músculo abre su progreso.
