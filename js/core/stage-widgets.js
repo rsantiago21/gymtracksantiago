@@ -10,6 +10,7 @@
 import { esc, kgToDisplay, unitLabel, lastNDays, inRange, startOfWeek, daysBetween } from './utils.js';
 import { state, todayDayKey } from './state.js';
 import { workSets } from './set-kind.js';
+import { foodDaySummary, foodLastDays, openFoodLog } from '../features/food/index.js';
 
 const SLOTS = ['tl', 'tr', 'bl', 'br'];
 let lastPage = 'dashboard';
@@ -54,6 +55,26 @@ function bars(label, values, sub = '', names = []) {
       ${sub ? `<small class="sw-sub">${esc(sub)}</small>` : ''}`,
     aria: `${label}: ${values.join(', ')}`,
     detail: { title: label, sub, lines: values.map((v, i) => [names[i] || String(i + 1), v]) }
+  };
+}
+
+// Comida de hoy: proteína grande, calorías abajo y una barrita por meta.
+// Tocarla abre Comida.
+const fnum = n => Math.round(+n || 0).toLocaleString('es-CR');
+function foodSpot() {
+  let s;
+  try { s = foodDaySummary(); } catch { return null; }
+  const g = s.goals || {};
+  const pct = (v, goal) => goal ? Math.min(100, Math.round((v / goal) * 100)) : 0;
+  const mini = (v, goal) => goal ? `<span class="sw-food-bar"><i style="width:${pct(v, goal)}%"></i></span>` : '';
+  return {
+    html: `<span class="sw-label">Comida hoy</span>
+      <b class="sw-val">${fnum(s.protein_g)}<small class="sw-unit"> g</small></b>
+      ${mini(s.protein_g, g.protein_g)}
+      <small class="sw-sub">${fnum(s.kcal)}${g.kcal ? ` de ${fnum(g.kcal)}` : ''} kcal</small>
+      ${mini(s.kcal, g.kcal)}`,
+    aria: `Comida hoy: ${fnum(s.protein_g)} gramos de proteína y ${fnum(s.kcal)} kcal. Tocá para anotar`,
+    onTap: () => openFoodLog({ focus: 'search' })
   };
 }
 
@@ -154,7 +175,7 @@ function widgetsFor(page) {
     return {
       tl: ring('Meta semanal', thisWeek, goal),
       tr: stat('Racha', `${streak}`, streak === 1 ? 'semana' : 'semanas'),
-      bl: stat('Series', per.reduce((a, b) => a + b, 0), 'últimos 7 días'),
+      bl: foodSpot() || stat('Series', per.reduce((a, b) => a + b, 0), 'últimos 7 días'),
       br: bars('Esta semana', per, 'series por día', dayNames(7))
     };
   }
@@ -181,6 +202,21 @@ function widgetsFor(page) {
       tr: button('▦', 'Cargar rutina', click('#homeLoad')),
       bl: last ? stat('Último', last.name || 'Entreno', ago(last.date)) : stat('Último', '—', 'sin registros'),
       br: button('◷', 'Historial', click('#homeHistory'))
+    };
+  }
+
+  if (page === 'progress' && state.settings.progressMode === 'comida') {
+    const days = foodLastDays(7);
+    const s = foodDaySummary();
+    const g = s.goals || {};
+    const kcalLeft = g.kcal ? Math.round(g.kcal - s.kcal) : null;
+    return {
+      tl: foodSpot(),
+      tr: kcalLeft != null
+        ? stat(kcalLeft >= 0 ? 'Te quedan' : 'Te pasaste', fnum(Math.abs(kcalLeft)), 'kcal hoy')
+        : stat('Calorías', fnum(s.kcal), 'hoy'),
+      bl: button('＋', 'Anotar comida', () => openFoodLog({ focus: 'search' }), true),
+      br: bars('Proteína', days.map(d => Math.round(d.protein_g)), 'g por día', dayNames(7))
     };
   }
 
@@ -241,6 +277,12 @@ export function renderStageWidgets(page = lastPage) {
       el.tabIndex = 0;
       el.onclick = (e) => { e.stopPropagation(); def.onClick(); };
       el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); def.onClick(); } };
+    } else if (def.onTap) {
+      el.classList.add('is-tap');
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.onclick = (e) => { e.stopPropagation(); def.onTap(); };
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); def.onTap(); } };
     } else if (def.detail) {
       // Un dato se toca para ver el texto completo en un globo.
       el.classList.add('is-tap');
@@ -304,6 +346,10 @@ document.addEventListener('gymtrack:summary', e => {
   if (lastPage === 'workout') renderStageWidgets('workout');
 });
 document.addEventListener('gymtrack:focus', () => { if (lastPage === 'workout') renderStageWidgets('workout'); });
+// Al anotar comida, se actualiza el dato de Inicio y Progreso
+document.addEventListener('gymtrack:food', () => {
+  if (lastPage === 'dashboard' || lastPage === 'progress') renderStageWidgets(lastPage);
+});
 
 // Repinta solo si esa sección es la que se ve
 export function refreshStageWidgets(page) {
