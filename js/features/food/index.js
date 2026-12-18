@@ -19,6 +19,10 @@ import { effectiveGoals, targetsCardHtml, openTargets } from './targets.js';
 
 const KEY_PREFIX = 'gymtrack_food_v1';
 
+// Atajo de iPhone que anota los números en la app Salud.
+// El nombre tiene que ser exactamente este en la app Atajos.
+export const HEALTH_SHORTCUT = 'GymTrack Salud';
+
 // ---------- Datos ----------
 function storageKey() {
   const uid = state.session?.user?.id || 'local';
@@ -30,10 +34,12 @@ function loadFood() {
     const raw = JSON.parse(localStorage.getItem(storageKey()) || 'null');
     return {
       entries: Array.isArray(raw?.entries) ? raw.entries : [],
-      goals: raw?.goals || { protein_g: null, kcal: null }
+      goals: raw?.goals || { protein_g: null, kcal: null },
+      // Lo ya enviado a Salud por día: { 'AAAA-MM-DD': { protein_g, kcal, prev } }
+      health: raw?.health && typeof raw.health === 'object' ? raw.health : {}
     };
   } catch {
-    return { entries: [], goals: { protein_g: null, kcal: null } };
+    return { entries: [], goals: { protein_g: null, kcal: null }, health: {} };
   }
 }
 
@@ -43,6 +49,31 @@ function saveFood(data) {
 
 function newId() {
   return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// ---------- Salud (Apple Health) ----------
+const r1 = n => Math.round((+n || 0) * 10) / 10;
+
+// Lo que falta mandar a Salud para un día: total del día menos lo ya enviado.
+// Salud solo suma, así que nunca se manda negativo.
+export function healthPending(data, day) {
+  const dayEntries = data.entries.filter(e => e.date === day);
+  const totP = dayEntries.reduce((s, e) => s + (+e.protein_g || 0), 0);
+  const totK = dayEntries.reduce((s, e) => s + (+e.kcal || 0), 0);
+  const sent = data.health?.[day] || { protein_g: 0, kcal: 0 };
+  return {
+    protein_g: Math.max(0, r1(totP - (+sent.protein_g || 0))),
+    kcal: Math.max(0, Math.round(totK - (+sent.kcal || 0))),
+    sent,
+    over: totP < (+sent.protein_g || 0) - 0.05 || totK < (+sent.kcal || 0) - 0.5
+  };
+}
+
+// Abre el atajo con lo que falta, en texto JSON: {"protein":25.5,"kcal":400}
+function shortcutUrl(pending) {
+  const text = JSON.stringify({ protein: pending.protein_g, kcal: pending.kcal });
+  return 'shortcuts://run-shortcut?name=' + encodeURIComponent(HEALTH_SHORTCUT) +
+    '&input=text&text=' + encodeURIComponent(text);
 }
 
 // ---------- Fechas ----------
@@ -272,6 +303,7 @@ export function openFoodLog() {
         </div>
       </div>
       ${hasMacros ? `<p class="muted food-macros">Carbohidratos ${fmtNum(totC)} g · Grasa ${fmtNum(totF)} g</p>` : ''}
+      ${day === today ? healthHtml(data) : ''}
 
       ${targetsCardHtml(data.goals || {})}
 
@@ -312,6 +344,58 @@ export function openFoodLog() {
           </div>`).join('') : `<p class="muted food-empty">No hay comidas anotadas ${day === today ? 'hoy' : 'este día'}.</p>`}
       </div>
     `;
+  }
+
+  function healthHtml(data) {
+    const pend = healthPending(data, todayISO());
+    const sent = pend.sent;
+    const sentAny = (+sent.protein_g || 0) > 0 || (+sent.kcal || 0) > 0;
+    const hasPending = pend.protein_g > 0 || pend.kcal > 0;
+    let note = '';
+    if (pend.over) note = 'Borraste o bajaste algo después de enviarlo. Salud no deja restar desde acá: corregilo en la app Salud.';
+    else if (sentAny && !hasPending) note = `Todo enviado a Salud (${fmtNum(sent.protein_g)} g · ${fmtNum(sent.kcal)} kcal).`;
+    else if (sentAny) note = `Ya en Salud: ${fmtNum(sent.protein_g)} g · ${fmtNum(sent.kcal)} kcal.`;
+    return `
+      <div class="food-health">
+        ${hasPending ? `<button type="button" class="secondary food-health-btn" data-act="health">
+          Enviar a Salud · ${fmtNum(pend.protein_g)} g · ${fmtNum(pend.kcal)} kcal</button>` : ''}
+        ${note ? `<p class="muted food-health-note">${esc(note)}</p>` : ''}
+        ${sent.prev ? '<button type="button" class="ghost-btn-sm food-health-undo" data-act="healthUndo">No llegó a Salud, volver a enviar</button>' : ''}
+      </div>`;
+  }
+
+  function todayISO() { return todayLocalISO(); }
+
+  function sendToHealth() {
+    const data = loadFood();
+    const d = todayISO();
+    const pend = healthPending(data, d);
+    if (!(pend.protein_g > 0 || pend.kcal > 0)) { render(); return; }
+    const before = data.health[d] || { protein_g: 0, kcal: 0 };
+    data.health = { ...data.health };
+    // Se marca como enviado al abrir el atajo (la app no puede saber si terminó).
+    // "prev" permite deshacer si el atajo falló.
+    data.health[d] = {
+      protein_g: r1((+before.protein_g || 0) + pend.protein_g),
+      kcal: Math.round((+before.kcal || 0) + pend.kcal),
+      prev: { protein_g: +before.protein_g || 0, kcal: +before.kcal || 0 }
+    };
+    // Solo se guarda una semana de este registro
+    const cutoff = shiftDate(d, -7);
+    Object.keys(data.health).forEach(k => { if (k < cutoff) delete data.health[k]; });
+    saveFood(data);
+    render();
+    window.location.href = shortcutUrl(pend);
+  }
+
+  function undoHealth() {
+    const data = loadFood();
+    const d = todayISO();
+    const cur = data.health?.[d];
+    if (!cur?.prev) return;
+    data.health = { ...data.health, [d]: { protein_g: cur.prev.protein_g, kcal: cur.prev.kcal } };
+    saveFood(data);
+    render();
   }
 
   function showError(msg) {
@@ -474,6 +558,8 @@ export function openFoodLog() {
     if (act === 'toManual') { mode = 'manual'; picked = null; render(); focusSoon('#ffName'); return; }
     if (act === 'toSearch') { mode = 'search'; render(); focusSoon('#fsQuery'); return; }
     if (act === 'usda') { runUsda(); return; }
+    if (act === 'health') { sendToHealth(); return; }
+    if (act === 'healthUndo') { undoHealth(); return; }
 
     if (act === 'saveGoals') {
       const data = loadFood();
