@@ -3,6 +3,9 @@
 // Comida (prueba): anotar comidas con proteína y calorías y ver
 // el total del día. Se abre solo desde un botón en Progreso.
 //
+// Buscar un alimento (lista propia o base de USDA por internet) y poner
+// los gramos calcula proteína, calorías, carbohidratos y grasa.
+//
 // Por ahora los datos viven en este teléfono (localStorage), así
 // funciona sin cambios en la base de datos. Si la prueba gusta,
 // sql/2026-12-17-comida.sql deja lista una tabla en Supabase para guardarlos
@@ -10,6 +13,8 @@
 // =========================================================
 import { esc, parseNum, todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
+import { BUILTIN_SOURCE, foodById as FOOD_BY_ID, macrosFor, searchFoods } from './foods.js';
+import { getUsdaKey, searchUsda, setUsdaKey } from './usda.js';
 
 const KEY_PREFIX = 'gymtrack_food_v1';
 
@@ -90,7 +95,13 @@ export function openFoodLog() {
   let day = todayLocalISO();
   let editingId = null;
   let goalsOpen = false;
-  let pendingDel = null; // primer toque en × pide confirmar
+  let pendingDel = null;     // primer toque en × pide confirmar
+  let mode = 'search';       // 'search' | 'manual'
+  let query = '';
+  let picked = null;         // alimento elegido (valores por 100 g)
+  let grams = '';
+  let usda = { state: 'idle', query: '', foods: [], error: '' };
+  let usdaAbort = null;
 
   const modal = document.createElement('div');
   modal.className = 'measure-modal food-modal';
@@ -108,11 +119,113 @@ export function openFoodLog() {
     </div>`;
   document.body.appendChild(modal);
 
-  const close = () => modal.remove();
+  const close = () => { usdaAbort?.abort(); modal.remove(); };
   modal.querySelector('[data-close]').onclick = close;
   modal.onclick = e => { if (e.target === modal) close(); };
 
   const content = modal.querySelector('#foodContent');
+
+  function resetForm() {
+    editingId = null; mode = 'search'; query = ''; picked = null; grams = '';
+    usdaAbort?.abort();
+    usda = { state: 'idle', query: '', foods: [], error: '' };
+  }
+
+  // ---------- Partes del formulario ----------
+  function pickedHtml(editing) {
+    const m = macrosFor(picked, parseNum(grams) || 0);
+    const unit = picked.u;
+    return `
+      <div class="food-picked">
+        <div class="food-picked-head">
+          <div>
+            <b>${esc(picked.n)}</b>
+            <small class="muted">Por 100 g: ${fmtNum(picked.p)} g proteína · ${fmtNum(picked.kcal)} kcal</small>
+            <small class="muted food-src">Fuente: ${esc(picked.src || BUILTIN_SOURCE)}${picked.note ? ' · ' + esc(picked.note) : ''}</small>
+          </div>
+          ${editing ? '' : '<button type="button" class="ghost-btn-sm" data-act="unpick">Cambiar</button>'}
+        </div>
+        <label class="food-grams"><span class="muted">¿Cuántos gramos comiste?</span>
+          <input id="fpGrams" class="input" type="text" inputmode="decimal" data-numeric="decimal" placeholder="100" value="${esc(grams)}">
+        </label>
+        <div class="food-chips">
+          ${unit ? `<button type="button" class="ghost-btn-sm" data-grams="${unit[1]}">${esc(unit[0])} (${unit[1]} g)</button>` : ''}
+          ${[100, 150, 200].map(gm => `<button type="button" class="ghost-btn-sm" data-grams="${gm}">${gm} g</button>`).join('')}
+        </div>
+        <div class="food-calc" id="fpCalc">${calcHtml(m)}</div>
+      </div>`;
+  }
+
+  function calcHtml(m) {
+    return `
+      <div><b>${fmtNum(m.protein_g)} g</b><span>proteína</span></div>
+      <div><b>${fmtNum(m.kcal)}</b><span>kcal</span></div>
+      <div><b>${fmtNum(m.carbs_g)} g</b><span>carbos</span></div>
+      <div><b>${fmtNum(m.fat_g)} g</b><span>grasa</span></div>`;
+  }
+
+  function resultsHtml() {
+    const q = query.trim();
+    if (!q) return '<p class="muted food-hint">Escribí un alimento, por ejemplo bistec, arroz o huevo.</p>';
+    const local = searchFoods(q, 8);
+    const row = (f) => `
+      <button type="button" class="food-result" data-pick="${esc(f.id)}">
+        <span>${esc(f.n)}</span>
+        <small class="muted">${fmtNum(f.p)} g prot · ${fmtNum(f.kcal)} kcal /100 g</small>
+      </button>`;
+    let html = local.length ? `<div class="food-results">${local.map(row).join('')}</div>`
+      : '<p class="muted food-hint">No está en la lista rápida.</p>';
+
+    if (usda.state === 'idle' || usda.query !== q) {
+      html += `<button type="button" class="secondary food-usda-btn" data-act="usda">Buscar «${esc(q)}» en USDA (internet)</button>`;
+    } else if (usda.state === 'loading') {
+      html += '<p class="muted food-hint">Buscando en USDA…</p>';
+    } else if (usda.state === 'error') {
+      html += `<p class="food-error">${esc(usda.error)}</p>
+        <button type="button" class="secondary food-usda-btn" data-act="usda">Intentar de nuevo</button>`;
+    } else {
+      html += `<div class="food-usda-head muted">USDA · buscado como “${esc(usda.en)}”</div>`;
+      html += usda.foods.length
+        ? `<div class="food-results">${usda.foods.map(row).join('')}</div>`
+        : '<p class="muted food-hint">USDA no encontró nada. Probá con otra palabra o en inglés.</p>';
+    }
+    return html;
+  }
+
+  function formHtml(editing) {
+    if (mode === 'manual') {
+      return `
+        <h3 class="food-form-title">${editing ? 'Editar comida' : 'Escribir a mano'}</h3>
+        <input id="ffName" class="input" type="text" placeholder="Ej. Batido de proteína" maxlength="80" value="${esc(editing?.name || '')}">
+        <div class="food-form-row">
+          <label><span class="muted">Proteína (g)</span>
+            <input id="ffProt" class="input" type="text" inputmode="decimal" data-numeric="decimal" placeholder="0" value="${editing ? esc(editing.protein_g ?? '') : ''}"></label>
+          <label><span class="muted">Calorías (kcal)</span>
+            <input id="ffKcal" class="input" type="text" inputmode="numeric" data-numeric="integer" placeholder="0" value="${editing ? esc(editing.kcal ?? '') : ''}"></label>
+        </div>
+        <p class="food-error" id="ffError" hidden></p>
+        <div class="food-form-actions">
+          ${editing ? '<button type="button" class="secondary" data-act="cancelEdit">Cancelar</button>'
+                    : '<button type="button" class="secondary" data-act="toSearch">Buscar alimento</button>'}
+          <button type="button" class="primary" data-act="save">${editing ? 'Guardar cambios' : 'Añadir'}</button>
+        </div>`;
+    }
+    if (picked) {
+      return `
+        <h3 class="food-form-title">${editing ? 'Editar comida' : 'Añadir comida'}</h3>
+        ${pickedHtml(editing)}
+        <p class="food-error" id="ffError" hidden></p>
+        <div class="food-form-actions">
+          ${editing ? '<button type="button" class="secondary" data-act="cancelEdit">Cancelar</button>' : ''}
+          <button type="button" class="primary" data-act="save">${editing ? 'Guardar cambios' : 'Añadir'}</button>
+        </div>`;
+    }
+    return `
+      <h3 class="food-form-title">Añadir comida</h3>
+      <input id="fsQuery" class="input" type="search" placeholder="Buscar alimento (bistec, arroz, huevo…)" autocomplete="off" value="${esc(query)}">
+      <div id="fsResults">${resultsHtml()}</div>
+      <button type="button" class="ghost-btn food-manual-link" data-act="toManual">o escribir proteína y calorías a mano</button>`;
+  }
 
   function render() {
     const data = loadFood();
@@ -120,11 +233,12 @@ export function openFoodLog() {
     const dayEntries = data.entries
       .filter(e => e.date === day)
       .sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
-    const totP = dayEntries.reduce((s, e) => s + (+e.protein_g || 0), 0);
-    const totK = dayEntries.reduce((s, e) => s + (+e.kcal || 0), 0);
+    const sum = k => dayEntries.reduce((s, e) => s + (+e[k] || 0), 0);
+    const totP = sum('protein_g'), totK = sum('kcal'), totC = sum('carbs_g'), totF = sum('fat_g');
+    const hasMacros = dayEntries.some(e => e.carbs_g != null || e.fat_g != null);
     const g = data.goals || {};
     const editing = editingId ? data.entries.find(e => e.id === editingId) : null;
-    if (editingId && !editing) editingId = null;
+    if (editingId && !editing) resetForm();
 
     const bar = (val, goal) => {
       if (!goal) return '';
@@ -155,6 +269,7 @@ export function openFoodLog() {
           ${bar(totK, g.kcal)}
         </div>
       </div>
+      ${hasMacros ? `<p class="muted food-macros">Carbohidratos ${fmtNum(totC)} g · Grasa ${fmtNum(totF)} g</p>` : ''}
 
       <button type="button" class="ghost-btn food-goals-toggle" data-act="goals">
         ${g.protein_g || g.kcal ? 'Cambiar metas del día' : 'Poner metas del día (opcional)'}
@@ -165,36 +280,24 @@ export function openFoodLog() {
             <input id="fgProt" class="input" type="text" inputmode="decimal" data-numeric="decimal" value="${g.protein_g ?? ''}"></label>
           <label><span class="muted">Meta calorías (kcal)</span>
             <input id="fgKcal" class="input" type="text" inputmode="numeric" data-numeric="integer" value="${g.kcal ?? ''}"></label>
-          <button type="button" class="primary" data-act="saveGoals">Guardar metas</button>
+          <label><span class="muted">Clave USDA propia (opcional, gratis en api.data.gov)</span>
+            <input id="fgUsda" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Sin clave usa la de prueba" value="${esc(getUsdaKey())}"></label>
+          <button type="button" class="primary" data-act="saveGoals">Guardar</button>
         </div>` : ''}
 
-      <div class="food-form">
-        <h3 class="food-form-title">${editing ? 'Editar comida' : 'Añadir comida'}</h3>
-        <input id="ffName" class="input" type="text" placeholder="Ej. Pollo con arroz" maxlength="80" value="${esc(editing?.name || '')}">
-        <div class="food-form-row">
-          <label><span class="muted">Proteína (g)</span>
-            <input id="ffProt" class="input" type="text" inputmode="decimal" data-numeric="decimal" placeholder="0" value="${editing ? esc(editing.protein_g ?? '') : ''}"></label>
-          <label><span class="muted">Calorías (kcal)</span>
-            <input id="ffKcal" class="input" type="text" inputmode="numeric" data-numeric="integer" placeholder="0" value="${editing ? esc(editing.kcal ?? '') : ''}"></label>
-        </div>
-        <p class="food-error" id="ffError" hidden></p>
-        <div class="food-form-actions">
-          ${editing ? '<button type="button" class="secondary" data-act="cancelEdit">Cancelar</button>' : ''}
-          <button type="button" class="primary" data-act="save">${editing ? 'Guardar cambios' : 'Añadir'}</button>
-        </div>
-        ${!editing && recent.length ? `
-          <div class="food-recent">
-            <span class="muted">Repetir:</span>
-            ${recent.map(r => `<button type="button" class="ghost-btn-sm" data-recent="${esc(r.id)}">${esc(r.name)}</button>`).join('')}
-          </div>` : ''}
-      </div>
+      <div class="food-form" id="foodForm">${formHtml(editing)}</div>
+      ${!editing && !picked && mode === 'search' && !query && recent.length ? `
+        <div class="food-recent">
+          <span class="muted">Repetir:</span>
+          ${recent.map(r => `<button type="button" class="ghost-btn-sm" data-recent="${esc(r.id)}">${esc(r.name)}</button>`).join('')}
+        </div>` : ''}
 
       <div class="food-list">
         ${dayEntries.length ? dayEntries.map(e => `
           <div class="food-item${e.id === editingId ? ' editing' : ''}">
             <div class="food-item-info">
               <b>${esc(e.name || 'Comida')}</b>
-              <small class="muted">${fmtNum(e.protein_g)} g proteína · ${fmtNum(e.kcal)} kcal${e.created_at ? ' · ' + esc(fmtTime(e.created_at)) : ''}</small>
+              <small class="muted">${e.grams ? fmtNum(e.grams) + ' g · ' : ''}${fmtNum(e.protein_g)} g proteína · ${fmtNum(e.kcal)} kcal${e.created_at ? ' · ' + esc(fmtTime(e.created_at)) : ''}</small>
             </div>
             <div class="food-item-actions">
               <button type="button" class="ghost-btn-sm" data-edit="${esc(e.id)}">Editar</button>
@@ -213,6 +316,50 @@ export function openFoodLog() {
     el.textContent = msg;
     el.hidden = !msg;
   }
+
+  function focusSoon(sel) {
+    setTimeout(() => content.querySelector(sel)?.focus(), 0);
+  }
+
+  async function runUsda() {
+    const q = query.trim();
+    if (!q) return;
+    usdaAbort?.abort();
+    usdaAbort = new AbortController();
+    usda = { state: 'loading', query: q, foods: [], error: '' };
+    updateResults();
+    try {
+      const r = await searchUsda(q, { signal: usdaAbort.signal });
+      if (usda.query !== q) return;
+      usda = { state: 'done', query: q, en: r.query, foods: r.foods, error: '' };
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      usda = {
+        state: 'error', query: q, foods: [],
+        error: err.code === 'limit'
+          ? 'USDA pausó las búsquedas con la clave de prueba. Probá en un rato o poné tu clave propia en “metas del día”.'
+          : (navigator.onLine === false ? 'Sin internet. La lista rápida sí funciona sin señal.' : 'No se pudo conectar con USDA.')
+      };
+    }
+    updateResults();
+  }
+
+  function updateResults() {
+    const box = content.querySelector('#fsResults');
+    if (box) box.innerHTML = resultsHtml();
+  }
+
+  // ---------- Eventos ----------
+  content.addEventListener('input', (e) => {
+    if (e.target.id === 'fsQuery') {
+      query = e.target.value;
+      updateResults();
+    } else if (e.target.id === 'fpGrams') {
+      grams = e.target.value;
+      const calc = content.querySelector('#fpCalc');
+      if (calc && picked) calc.innerHTML = calcHtml(macrosFor(picked, parseNum(grams) || 0));
+    }
+  });
 
   content.onclick = (e) => {
     const btn = e.target.closest('button');
@@ -233,24 +380,65 @@ export function openFoodLog() {
         const next = shiftDate(day, +btn.dataset.day);
         day = next > today ? today : next;
       }
-      editingId = null;
+      if (editingId) resetForm();
       render();
+      return;
+    }
+
+    if (btn.dataset.pick) {
+      const id = btn.dataset.pick;
+      const f = id.startsWith('usda-') ? usda.foods.find(x => x.id === id) : FOOD_BY_ID(id);
+      if (!f) return;
+      picked = { ...f };
+      grams = picked.u ? String(picked.u[1]) : '100';
+      render();
+      focusSoon('#fpGrams');
+      return;
+    }
+
+    if (btn.dataset.grams) {
+      grams = btn.dataset.grams;
+      const inp = content.querySelector('#fpGrams');
+      if (inp) inp.value = grams;
+      const calc = content.querySelector('#fpCalc');
+      if (calc && picked) calc.innerHTML = calcHtml(macrosFor(picked, +grams));
       return;
     }
 
     if (btn.dataset.recent) {
       const r = loadFood().entries.find(x => x.id === btn.dataset.recent);
       if (!r) return;
-      content.querySelector('#ffName').value = r.name || '';
-      content.querySelector('#ffProt').value = r.protein_g ?? '';
-      content.querySelector('#ffKcal').value = r.kcal ?? '';
+      if (r.food) {
+        picked = { ...r.food };
+        grams = String(r.grams ?? 100);
+        mode = 'search';
+        render();
+        focusSoon('#fpGrams');
+      } else {
+        mode = 'manual';
+        render();
+        content.querySelector('#ffName').value = r.name || '';
+        content.querySelector('#ffProt').value = r.protein_g ?? '';
+        content.querySelector('#ffKcal').value = r.kcal ?? '';
+      }
       return;
     }
 
     if (btn.dataset.edit) {
-      editingId = btn.dataset.edit;
-      render();
-      content.querySelector('#ffName')?.focus();
+      const item = loadFood().entries.find(x => x.id === btn.dataset.edit);
+      if (!item) return;
+      resetForm();
+      editingId = item.id;
+      if (item.food) {
+        picked = { ...item.food };
+        grams = String(item.grams ?? 100);
+        render();
+        focusSoon('#fpGrams');
+      } else {
+        mode = 'manual';
+        render();
+        focusSoon('#ffName');
+      }
       return;
     }
 
@@ -262,14 +450,18 @@ export function openFoodLog() {
       pendingDel = null;
       data.entries = data.entries.filter(x => x.id !== item.id);
       saveFood(data);
-      if (editingId === item.id) editingId = null;
+      if (editingId === item.id) resetForm();
       render();
       return;
     }
 
     const act = btn.dataset.act;
     if (act === 'goals') { goalsOpen = !goalsOpen; render(); return; }
-    if (act === 'cancelEdit') { editingId = null; render(); return; }
+    if (act === 'cancelEdit') { resetForm(); render(); return; }
+    if (act === 'unpick') { picked = null; grams = ''; render(); focusSoon('#fsQuery'); return; }
+    if (act === 'toManual') { mode = 'manual'; picked = null; render(); focusSoon('#ffName'); return; }
+    if (act === 'toSearch') { mode = 'search'; render(); focusSoon('#fsQuery'); return; }
+    if (act === 'usda') { runUsda(); return; }
 
     if (act === 'saveGoals') {
       const data = loadFood();
@@ -277,49 +469,58 @@ export function openFoodLog() {
       const k = parseNum(content.querySelector('#fgKcal').value);
       data.goals = { protein_g: p && p > 0 ? p : null, kcal: k && k > 0 ? Math.round(k) : null };
       saveFood(data);
+      setUsdaKey(content.querySelector('#fgUsda').value);
       goalsOpen = false;
       render();
       return;
     }
 
-    if (act === 'save') {
+    if (act === 'save') saveEntry();
+  };
+
+  function saveEntry() {
+    const data = loadFood();
+    let row;
+
+    if (mode !== 'manual' && picked) {
+      const gm = parseNum(grams);
+      if (!gm || gm <= 0) { showError('Poné cuántos gramos comiste.'); return; }
+      const m = macrosFor(picked, gm);
+      const food = { id: picked.id, n: picked.n, p: picked.p, c: picked.c, f: picked.f, kcal: picked.kcal,
+        src: picked.src || BUILTIN_SOURCE, ...(picked.u ? { u: picked.u } : {}), ...(picked.note ? { note: picked.note } : {}) };
+      row = { name: picked.n, grams: Math.round(gm * 10) / 10, ...m, food };
+    } else if (mode === 'manual') {
       const name = content.querySelector('#ffName').value.trim();
       const prot = parseNum(content.querySelector('#ffProt').value);
       const kcal = parseNum(content.querySelector('#ffKcal').value);
       if (!name && prot == null && kcal == null) { showError('Escribí qué comiste o sus números.'); return; }
       if ((prot != null && prot < 0) || (kcal != null && kcal < 0)) { showError('Los números no pueden ser negativos.'); return; }
-
-      const data = loadFood();
-      if (editingId) {
-        const idx = data.entries.findIndex(x => x.id === editingId);
-        if (idx >= 0) {
-          data.entries[idx] = {
-            ...data.entries[idx],
-            name: name || 'Comida',
-            protein_g: prot ?? 0,
-            kcal: kcal != null ? Math.round(kcal) : 0
-          };
-        }
-        editingId = null;
-      } else {
-        data.entries.push({
-          id: newId(),
-          date: day,
-          name: name || 'Comida',
-          protein_g: prot ?? 0,
-          kcal: kcal != null ? Math.round(kcal) : 0,
-          created_at: Date.now()
-        });
-      }
-      saveFood(data);
-      render();
+      row = { name: name || 'Comida', protein_g: prot ?? 0, kcal: kcal != null ? Math.round(kcal) : 0,
+        grams: null, carbs_g: null, fat_g: null, food: null };
+    } else {
+      return;
     }
-  };
 
-  // Enter en el formulario = Añadir / Guardar
+    if (editingId) {
+      const idx = data.entries.findIndex(x => x.id === editingId);
+      if (idx >= 0) data.entries[idx] = { ...data.entries[idx], ...row };
+    } else {
+      data.entries.push({ id: newId(), date: day, ...row, created_at: Date.now() });
+    }
+    saveFood(data);
+    resetForm();
+    render();
+  }
+
+  // Enter = buscar en USDA (en el buscador) o Añadir / Guardar
   content.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
-    if (!e.target.closest('.food-form') || e.target.closest('.food-goals')) return;
+    if (e.target.id === 'fsQuery') {
+      e.preventDefault();
+      if (query.trim()) runUsda();
+      return;
+    }
+    if (!e.target.closest('#foodForm')) return;
     e.preventDefault();
     content.querySelector('[data-act="save"]')?.click();
   });
