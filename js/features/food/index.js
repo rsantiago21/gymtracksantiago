@@ -15,6 +15,7 @@ import { esc, parseNum, todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { BUILTIN_SOURCE, foodById as FOOD_BY_ID, macrosFor, searchFoods } from './foods.js';
 import { getUsdaKey, searchUsda, setUsdaKey } from './usda.js';
+import { effectiveGoals, targetsCardHtml, openTargets } from './targets.js';
 
 const KEY_PREFIX = 'gymtrack_food_v1';
 
@@ -236,7 +237,8 @@ export function openFoodLog() {
     const sum = k => dayEntries.reduce((s, e) => s + (+e[k] || 0), 0);
     const totP = sum('protein_g'), totK = sum('kcal'), totC = sum('carbs_g'), totF = sum('fat_g');
     const hasMacros = dayEntries.some(e => e.carbs_g != null || e.fat_g != null);
-    const g = data.goals || {};
+    // Metas calculadas (targets.js) si están en automático; si no, las manuales
+    const g = effectiveGoals(data.goals || {});
     const editing = editingId ? data.entries.find(e => e.id === editingId) : null;
     if (editingId && !editing) resetForm();
 
@@ -271,8 +273,10 @@ export function openFoodLog() {
       </div>
       ${hasMacros ? `<p class="muted food-macros">Carbohidratos ${fmtNum(totC)} g · Grasa ${fmtNum(totF)} g</p>` : ''}
 
+      ${targetsCardHtml(data.goals || {})}
+
       <button type="button" class="ghost-btn food-goals-toggle" data-act="goals">
-        ${g.protein_g || g.kcal ? 'Cambiar metas del día' : 'Poner metas del día (opcional)'}
+        ${g.auto ? 'Poner metas a mano' : g.protein_g || g.kcal ? 'Cambiar metas del día' : 'Poner metas del día (opcional)'}
       </button>
       ${goalsOpen ? `
         <div class="food-form food-goals">
@@ -457,6 +461,14 @@ export function openFoodLog() {
 
     const act = btn.dataset.act;
     if (act === 'goals') { goalsOpen = !goalsOpen; render(); return; }
+    if (act === 'targets') {
+      openTargets({
+        isAuto: () => effectiveGoals(loadFood().goals || {}).auto,
+        onUse: () => { const d = loadFood(); d.goals = { ...d.goals, auto: true }; saveFood(d); },
+        onClose: render
+      });
+      return;
+    }
     if (act === 'cancelEdit') { resetForm(); render(); return; }
     if (act === 'unpick') { picked = null; grams = ''; render(); focusSoon('#fsQuery'); return; }
     if (act === 'toManual') { mode = 'manual'; picked = null; render(); focusSoon('#ffName'); return; }
@@ -467,7 +479,11 @@ export function openFoodLog() {
       const data = loadFood();
       const p = parseNum(content.querySelector('#fgProt').value);
       const k = parseNum(content.querySelector('#fgKcal').value);
-      data.goals = { protein_g: p && p > 0 ? p : null, kcal: k && k > 0 ? Math.round(k) : null };
+      const newP = p && p > 0 ? p : null, newK = k && k > 0 ? Math.round(k) : null;
+      // Si las metas eran las calculadas y no se cambiaron, siguen en automático
+      const eff = effectiveGoals(data.goals || {});
+      const keepAuto = eff.auto && newP === eff.protein_g && newK === eff.kcal;
+      data.goals = { protein_g: newP, kcal: newK, auto: keepAuto };
       saveFood(data);
       setUsdaKey(content.querySelector('#fgUsda').value);
       goalsOpen = false;
