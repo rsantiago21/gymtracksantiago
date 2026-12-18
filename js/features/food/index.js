@@ -6,6 +6,10 @@
 // Buscar un alimento (lista propia o base de USDA por internet) y poner
 // los gramos calcula proteína, calorías, carbohidratos y grasa.
 //
+// Los alimentos se agrupan por tiempo de comida (Desayuno, Almuerzo,
+// Merienda, Cena u otro nombre), con total por tiempo y por día. Un tiempo
+// se puede guardar en "Mis comidas" para repetirlo con un toque.
+//
 // Por ahora los datos viven en este teléfono (localStorage), así
 // funciona sin cambios en la base de datos. Si la prueba gusta,
 // sql/2026-12-17-comida.sql deja lista una tabla en Supabase para guardarlos
@@ -36,10 +40,12 @@ function loadFood() {
       entries: Array.isArray(raw?.entries) ? raw.entries : [],
       goals: raw?.goals || { protein_g: null, kcal: null },
       // Lo ya enviado a Salud por día: { 'AAAA-MM-DD': { protein_g, kcal, prev } }
-      health: raw?.health && typeof raw.health === 'object' ? raw.health : {}
+      health: raw?.health && typeof raw.health === 'object' ? raw.health : {},
+      // Comidas guardadas para repetir: [{ id, name, items: [...], created_at }]
+      saved: Array.isArray(raw?.saved) ? raw.saved : []
     };
   } catch {
-    return { entries: [], goals: { protein_g: null, kcal: null }, health: {} };
+    return { entries: [], goals: { protein_g: null, kcal: null }, health: {}, saved: [] };
   }
 }
 
@@ -49,6 +55,70 @@ function saveFood(data) {
 
 function newId() {
   return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// ---------- Tiempos de comida ----------
+// "at" es la hora típica, solo para ordenar los tiempos en el día.
+export const MEALS = [
+  { name: 'Desayuno', at: 8 },
+  { name: 'Almuerzo', at: 12.5 },
+  { name: 'Merienda', at: 16 },
+  { name: 'Cena', at: 19.5 }
+];
+
+const hourOf = ts => { const d = ts ? new Date(ts) : new Date(); return d.getHours() + d.getMinutes() / 60; };
+
+// Tiempo según la hora (para lo anotado antes de que existieran los tiempos)
+export function guessMeal(ts) {
+  const h = hourOf(ts);
+  if (h < 4) return 'Cena';
+  if (h < 10.5) return 'Desayuno';
+  if (h < 15) return 'Almuerzo';
+  if (h < 18) return 'Merienda';
+  return 'Cena';
+}
+
+const cleanMeal = name => {
+  const v = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  return v.charAt(0).toLocaleUpperCase('es') + v.slice(1);
+};
+
+export function mealOf(e) {
+  const m = cleanMeal(e?.meal);
+  if (!m) return guessMeal(e?.created_at);
+  const std = MEALS.find(x => x.name.toLowerCase() === m.toLowerCase());
+  return std ? std.name : m;
+}
+
+// Agrupa los alimentos del día por tiempo, en orden del día
+export function groupByMeal(dayEntries) {
+  const groups = new Map();
+  dayEntries.forEach(e => {
+    const name = mealOf(e);
+    const key = name.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { name, items: [] });
+    groups.get(key).items.push(e);
+  });
+  const sum = (items, k) => items.reduce((s, e) => s + (+e[k] || 0), 0);
+  return [...groups.values()].map(g => {
+    const std = MEALS.find(x => x.name === g.name);
+    const first = Math.min(...g.items.map(e => e.created_at || Infinity));
+    return {
+      ...g,
+      // Algo anotado de madrugada va al final del día
+      at: std ? std.at : (Number.isFinite(first) ? (h => h < 4 ? h + 24 : h)(hourOf(first)) : 24),
+      protein_g: sum(g.items, 'protein_g'),
+      kcal: sum(g.items, 'kcal')
+    };
+  }).sort((a, b) => a.at - b.at);
+}
+
+// Lo que se copia de un alimento al guardar o repetir una comida
+function itemCopy(e) {
+  return {
+    name: e.name, grams: e.grams ?? null, protein_g: +e.protein_g || 0, kcal: +e.kcal || 0,
+    carbs_g: e.carbs_g ?? null, fat_g: e.fat_g ?? null, food: e.food || null
+  };
 }
 
 // ---------- Salud (Apple Health) ----------
@@ -134,6 +204,10 @@ export function openFoodLog() {
   let grams = '';
   let usda = { state: 'idle', query: '', foods: [], error: '' };
   let usdaAbort = null;
+  let meal = guessMeal(Date.now()); // tiempo donde se anota lo próximo
+  let mealOther = false;     // escribiendo un tiempo con otro nombre
+  let savingMeal = null;     // tiempo que se está guardando en "Mis comidas"
+  let savedEdit = false;     // modo borrar en "Mis comidas"
 
   const modal = document.createElement('div');
   modal.className = 'measure-modal food-modal';
@@ -227,7 +301,7 @@ export function openFoodLog() {
   function formHtml(editing) {
     if (mode === 'manual') {
       return `
-        <h3 class="food-form-title">${editing ? 'Editar comida' : 'Escribir a mano'}</h3>
+        <h3 class="food-form-title">${editing ? 'Editar alimento' : 'Escribir a mano'}</h3>
         <input id="ffName" class="input" type="text" placeholder="Ej. Batido de proteína" maxlength="80" value="${esc(editing?.name || '')}">
         <div class="food-form-row">
           <label><span class="muted">Proteína (g)</span>
@@ -244,7 +318,7 @@ export function openFoodLog() {
     }
     if (picked) {
       return `
-        <h3 class="food-form-title">${editing ? 'Editar comida' : 'Añadir comida'}</h3>
+        <h3 class="food-form-title">${editing ? 'Editar alimento' : 'Añadir alimento'}</h3>
         ${pickedHtml(editing)}
         <p class="food-error" id="ffError" hidden></p>
         <div class="food-form-actions">
@@ -253,10 +327,103 @@ export function openFoodLog() {
         </div>`;
     }
     return `
-      <h3 class="food-form-title">Añadir comida</h3>
+      <h3 class="food-form-title">Añadir alimento</h3>
       <input id="fsQuery" class="input" type="search" placeholder="Buscar alimento (bistec, arroz, huevo…)" autocomplete="off" value="${esc(query)}">
       <div id="fsResults">${resultsHtml()}</div>
       <button type="button" class="ghost-btn food-manual-link" data-act="toManual">o escribir proteína y calorías a mano</button>`;
+  }
+
+  // Fila "En: Desayuno · Almuerzo · Merienda · Cena · + Otro"
+  function mealRowHtml(groups) {
+    if (mealOther) {
+      return `
+        <div class="food-meals" id="fmMeals">
+          <input id="fmOther" class="input" type="text" maxlength="30" placeholder="Nombre, ej. Pre-entreno" autocomplete="off">
+          <button type="button" class="primary" data-act="otherOk">OK</button>
+          <button type="button" class="ghost-btn-sm" data-act="otherCancel" aria-label="Cancelar">×</button>
+        </div>`;
+    }
+    const names = MEALS.map(m => m.name);
+    const has = n => names.some(x => x.toLowerCase() === n.toLowerCase());
+    groups.forEach(g => { if (!has(g.name)) names.push(g.name); });
+    if (!has(meal)) names.push(meal);
+    return `
+      <div class="food-meals" id="fmMeals">
+        <span class="muted">En:</span>
+        ${names.map(n => `<button type="button" class="ghost-btn-sm food-meal-chip${n.toLowerCase() === meal.toLowerCase() ? ' active' : ''}" data-meal="${esc(n)}">${esc(n)}</button>`).join('')}
+        <button type="button" class="ghost-btn-sm food-meal-chip" data-act="otherMeal">+ Otro</button>
+      </div>`;
+  }
+
+  function updateMealRow() {
+    const box = content.querySelector('#fmMeals');
+    if (!box) return;
+    const groups = groupByMeal(loadFood().entries.filter(e => e.date === day));
+    box.outerHTML = mealRowHtml(groups);
+  }
+
+  function itemHtml(e) {
+    return `
+      <div class="food-item${e.id === editingId ? ' editing' : ''}">
+        <div class="food-item-info">
+          <b>${esc(e.name || 'Comida')}</b>
+          <small class="muted">${e.grams ? fmtNum(e.grams) + ' g · ' : ''}${fmtNum(e.protein_g)} g proteína · ${fmtNum(e.kcal)} kcal</small>
+        </div>
+        <div class="food-item-actions">
+          <button type="button" class="ghost-btn-sm" data-edit="${esc(e.id)}">Editar</button>
+          ${pendingDel === e.id
+            ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del="${esc(e.id)}">¿Borrar?</button>`
+            : `<button type="button" class="ghost-btn-sm food-del" data-del="${esc(e.id)}" aria-label="Borrar">×</button>`}
+        </div>
+      </div>`;
+  }
+
+  function groupHtml(g) {
+    const key = g.name.toLowerCase();
+    const delKey = 'meal:' + key;
+    return `
+      <section class="food-meal">
+        <div class="food-meal-head">
+          <div class="food-meal-title">
+            <b>${esc(g.name)}</b>
+            <small class="muted">${fmtNum(g.protein_g)} g proteína · ${fmtNum(g.kcal)} kcal</small>
+          </div>
+          <div class="food-item-actions">
+            <button type="button" class="ghost-btn-sm" data-add-meal="${esc(g.name)}" aria-label="Añadir a ${esc(g.name)}">+</button>
+            <button type="button" class="ghost-btn-sm" data-save-meal="${esc(g.name)}">Guardar</button>
+            ${pendingDel === delKey
+              ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del-meal="${esc(g.name)}">¿Borrar todo?</button>`
+              : `<button type="button" class="ghost-btn-sm food-del" data-del-meal="${esc(g.name)}" aria-label="Borrar ${esc(g.name)} completo">×</button>`}
+          </div>
+        </div>
+        ${savingMeal === key ? `
+          <div class="food-save-meal">
+            <label><span class="muted">Guardar en “Mis comidas” para repetirla otro día</span>
+              <input id="fsmName" class="input" type="text" maxlength="40" value="${esc(g.name)}"></label>
+            <div class="food-form-actions">
+              <button type="button" class="secondary" data-act="saveMealCancel">Cancelar</button>
+              <button type="button" class="primary" data-act="saveMealOk" data-meal-name="${esc(g.name)}">Guardar</button>
+            </div>
+          </div>` : ''}
+        ${g.items.map(itemHtml).join('')}
+      </section>`;
+  }
+
+  function savedHtml(saved) {
+    if (!saved.length) return '';
+    return `
+      <div class="food-recent food-saved">
+        <span class="muted">Mis comidas:</span>
+        ${saved.map(t => {
+          const kcal = Math.round(t.items.reduce((s, i) => s + (+i.kcal || 0), 0));
+          if (!savedEdit) return `<button type="button" class="ghost-btn-sm" data-use-tpl="${esc(t.id)}">${esc(t.name)} · ${kcal} kcal</button>`;
+          const k = 'tpl:' + t.id;
+          return pendingDel === k
+            ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">¿Borrar ${esc(t.name)}?</button>`
+            : `<button type="button" class="ghost-btn-sm food-del" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">${esc(t.name)} ×</button>`;
+        }).join('')}
+        <button type="button" class="ghost-btn-sm food-saved-edit" data-act="savedEdit">${savedEdit ? 'Listo' : 'Editar'}</button>
+      </div>`;
   }
 
   function render() {
@@ -280,6 +447,8 @@ export function openFoodLog() {
     };
 
     const recent = recentFoods(data.entries);
+    const groups = groupByMeal(dayEntries);
+    const idle = !editing && !picked && mode === 'search' && !query;
 
     content.innerHTML = `
       <div class="food-daynav">
@@ -321,27 +490,17 @@ export function openFoodLog() {
           <button type="button" class="primary" data-act="saveGoals">Guardar</button>
         </div>` : ''}
 
-      <div class="food-form" id="foodForm">${formHtml(editing)}</div>
-      ${!editing && !picked && mode === 'search' && !query && recent.length ? `
+      <div class="food-form" id="foodForm">${mealRowHtml(groups)}${formHtml(editing)}</div>
+      ${idle ? savedHtml(data.saved) : ''}
+      ${idle && recent.length ? `
         <div class="food-recent">
           <span class="muted">Repetir:</span>
           ${recent.map(r => `<button type="button" class="ghost-btn-sm" data-recent="${esc(r.id)}">${esc(r.name)}</button>`).join('')}
         </div>` : ''}
 
       <div class="food-list">
-        ${dayEntries.length ? dayEntries.map(e => `
-          <div class="food-item${e.id === editingId ? ' editing' : ''}">
-            <div class="food-item-info">
-              <b>${esc(e.name || 'Comida')}</b>
-              <small class="muted">${e.grams ? fmtNum(e.grams) + ' g · ' : ''}${fmtNum(e.protein_g)} g proteína · ${fmtNum(e.kcal)} kcal${e.created_at ? ' · ' + esc(fmtTime(e.created_at)) : ''}</small>
-            </div>
-            <div class="food-item-actions">
-              <button type="button" class="ghost-btn-sm" data-edit="${esc(e.id)}">Editar</button>
-              ${pendingDel === e.id
-                ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del="${esc(e.id)}">¿Borrar?</button>`
-                : `<button type="button" class="ghost-btn-sm food-del" data-del="${esc(e.id)}" aria-label="Borrar">×</button>`}
-            </div>
-          </div>`).join('') : `<p class="muted food-empty">No hay comidas anotadas ${day === today ? 'hoy' : 'este día'}.</p>`}
+        ${groups.length ? groups.map(groupHtml).join('')
+          : `<p class="muted food-empty">No hay comidas anotadas ${day === today ? 'hoy' : 'este día'}.</p>`}
       </div>
     `;
   }
@@ -455,10 +614,67 @@ export function openFoodLog() {
 
     // Cualquier otro toque cancela el "¿Borrar?" pendiente
     // (sin volver a pintar, para no borrar lo escrito en el formulario)
-    if (pendingDel && btn.dataset.del !== pendingDel) {
+    const dk = delKeyOf(btn);
+    if (pendingDel && dk !== pendingDel) {
       const c = content.querySelector('.food-del.confirm');
-      if (c) { c.classList.remove('confirm'); c.textContent = '×'; c.setAttribute('aria-label', 'Borrar'); }
+      if (c) { c.classList.remove('confirm'); c.textContent = c.dataset.label || '×'; }
       pendingDel = null;
+    }
+
+    if (btn.dataset.meal) {
+      meal = mealOf({ meal: btn.dataset.meal });
+      mealOther = false;
+      updateMealRow();
+      return;
+    }
+
+    if (btn.dataset.addMeal) {
+      if (editingId) resetForm();
+      meal = mealOf({ meal: btn.dataset.addMeal });
+      mealOther = false;
+      render();
+      content.querySelector('#foodForm')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      focusSoon(picked ? '#fpGrams' : mode === 'manual' ? '#ffName' : '#fsQuery');
+      return;
+    }
+
+    if (btn.dataset.saveMeal) {
+      savingMeal = btn.dataset.saveMeal.toLowerCase();
+      render();
+      focusSoon('#fsmName');
+      return;
+    }
+
+    if (btn.dataset.useTpl) {
+      const data = loadFood();
+      const t = data.saved.find(x => x.id === btn.dataset.useTpl);
+      if (!t) return;
+      const now = Date.now();
+      t.items.forEach((it, i) => {
+        data.entries.push({ id: newId(), date: day, ...itemCopy(it), meal, created_at: now + i });
+      });
+      saveFood(data);
+      render();
+      return;
+    }
+
+    if (btn.dataset.delTpl || btn.dataset.delMeal) {
+      if (pendingDel !== dk) { pendingDel = dk; render(); return; }
+      pendingDel = null;
+      const data = loadFood();
+      if (btn.dataset.delTpl) {
+        data.saved = data.saved.filter(x => x.id !== btn.dataset.delTpl);
+        if (!data.saved.length) savedEdit = false;
+      } else {
+        const key = btn.dataset.delMeal.toLowerCase();
+        const gone = data.entries.filter(x => x.date === day && mealOf(x).toLowerCase() === key).map(x => x.id);
+        data.entries = data.entries.filter(x => !gone.includes(x.id));
+        if (gone.includes(editingId)) resetForm();
+        if (savingMeal === key) savingMeal = null;
+      }
+      saveFood(data);
+      render();
+      return;
     }
 
     if (btn.dataset.day) {
@@ -517,6 +733,8 @@ export function openFoodLog() {
       if (!item) return;
       resetForm();
       editingId = item.id;
+      meal = mealOf(item);
+      mealOther = false;
       if (item.food) {
         picked = { ...item.food };
         grams = String(item.grams ?? 100);
@@ -558,6 +776,18 @@ export function openFoodLog() {
     if (act === 'toManual') { mode = 'manual'; picked = null; render(); focusSoon('#ffName'); return; }
     if (act === 'toSearch') { mode = 'search'; render(); focusSoon('#fsQuery'); return; }
     if (act === 'usda') { runUsda(); return; }
+    if (act === 'otherMeal') { mealOther = true; updateMealRow(); focusSoon('#fmOther'); return; }
+    if (act === 'otherCancel') { mealOther = false; updateMealRow(); return; }
+    if (act === 'otherOk') {
+      const v = cleanMeal(content.querySelector('#fmOther')?.value);
+      if (v) meal = mealOf({ meal: v });
+      mealOther = false;
+      updateMealRow();
+      return;
+    }
+    if (act === 'savedEdit') { savedEdit = !savedEdit; render(); return; }
+    if (act === 'saveMealCancel') { savingMeal = null; render(); return; }
+    if (act === 'saveMealOk') { saveMealTemplate(btn.dataset.mealName); return; }
     if (act === 'health') { sendToHealth(); return; }
     if (act === 'healthUndo') { undoHealth(); return; }
 
@@ -579,6 +809,32 @@ export function openFoodLog() {
 
     if (act === 'save') saveEntry();
   };
+
+  function delKeyOf(btn) {
+    if (btn.dataset.del) return btn.dataset.del;
+    if (btn.dataset.delTpl) return 'tpl:' + btn.dataset.delTpl;
+    if (btn.dataset.delMeal) return 'meal:' + btn.dataset.delMeal.toLowerCase();
+    return null;
+  }
+
+  // Guarda los alimentos de un tiempo del día en "Mis comidas".
+  // Si ya hay una con el mismo nombre, se reemplaza.
+  function saveMealTemplate(groupName) {
+    const data = loadFood();
+    const key = String(groupName || '').toLowerCase();
+    const items = data.entries
+      .filter(e => e.date === day && mealOf(e).toLowerCase() === key)
+      .sort((a, b) => (a.created_at || 0) - (b.created_at || 0))
+      .map(itemCopy);
+    if (!items.length) { savingMeal = null; render(); return; }
+    const name = (content.querySelector('#fsmName')?.value || '').trim().replace(/\s+/g, ' ').slice(0, 40) || groupName;
+    const tpl = { id: newId(), name, items, created_at: Date.now() };
+    const others = data.saved.filter(t => t.name.toLowerCase() !== name.toLowerCase());
+    data.saved = [tpl, ...others].slice(0, 20);
+    saveFood(data);
+    savingMeal = null;
+    render();
+  }
 
   function saveEntry() {
     const data = loadFood();
@@ -603,6 +859,8 @@ export function openFoodLog() {
       return;
     }
 
+    row.meal = cleanMeal(meal) || guessMeal(Date.now());
+
     if (editingId) {
       const idx = data.entries.findIndex(x => x.id === editingId);
       if (idx >= 0) data.entries[idx] = { ...data.entries[idx], ...row };
@@ -622,6 +880,8 @@ export function openFoodLog() {
       if (query.trim()) runUsda();
       return;
     }
+    if (e.target.id === 'fmOther') { e.preventDefault(); content.querySelector('[data-act="otherOk"]')?.click(); return; }
+    if (e.target.id === 'fsmName') { e.preventDefault(); content.querySelector('[data-act="saveMealOk"]')?.click(); return; }
     if (!e.target.closest('#foodForm')) return;
     e.preventDefault();
     content.querySelector('[data-act="save"]')?.click();

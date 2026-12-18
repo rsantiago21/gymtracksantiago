@@ -3623,3 +3623,22 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .tg-scan-form{border-top:0;padding-top:4px;margin-top:4px}
 .tg-scan-form input[type=date]{min-height:44px}
 .tg-disclaimer{margin-top:14px}
+
+/* Comida: tiempos de comida (Desayuno, Almuerzo…) y "Mis comidas" */
+.food-meals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.food-meals .input{flex:1;min-width:0;width:auto}
+.food-meals .primary{min-height:40px;padding:0 14px}
+.food-meal-chip.active{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast,#000);font-weight:700}
+.food-saved{margin-top:10px}
+.food-saved-edit{border-style:dashed}
+.food-list{border-top:0}
+.food-meal{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:4px 12px;background:var(--panel2)}
+.food-meal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.food-meal-title{min-width:0;display:grid;gap:2px}
+.food-meal-title b{font-size:15px;overflow-wrap:anywhere}
+.food-meal-title small{font-size:12px}
+.food-meal .food-item:last-child{border-bottom:0}
+.food-meal .food-item.editing{background:var(--panel)}
+.food-save-meal{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.food-save-meal label{display:grid;gap:4px}
+.food-save-meal .input{width:100%;box-sizing:border-box;font-size:16px}
