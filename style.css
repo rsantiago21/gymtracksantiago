@@ -1436,34 +1436,66 @@ select{
 /* =========================================
    Splash
    ========================================= */
+/* Intro: la silueta aparece y se enciende de pies a cabeza (js/core/splash.js).
+   Fondo siempre negro; al terminar se desvanece hacia Inicio con el tema real. */
 #splash{
+  --splash-accent:#0ee8e1;
   position:fixed;inset:0;z-index:9999;background:#000000;
-  display:grid;place-items:center;transition:opacity .35s ease;
+  display:grid;place-items:center;overflow:hidden;
+  transition:opacity .4s ease;
 }
 #splash.hidden{opacity:0;pointer-events:none}
-.splash-inner{text-align:center}
-.splash-logo{
-  font-weight:900;letter-spacing:2px;font-size:32px;
-  opacity:0;transform:translateY(6px);
-  animation:splashLogoIn .45s ease forwards;
+#splash .splash-body{
+  grid-area:1/1;
+  width:min(58vw,300px,calc(46vh * 400 / 750 * 2));
+  opacity:0;transform:scale(.82) translateY(12px);
+  transition:transform .4s ease;
 }
-.splash-logo span{color:#0ee8e1;}
-.splash-mark{
-  width:96px;height:56px;margin:0 auto 16px;color:#0ee8e1;
-  opacity:0;transform:translateY(6px);
-  animation:splashLogoIn .45s ease forwards;
+#splash .splash-body svg{width:100%;height:auto;display:block;overflow:visible}
+#splash .splash-glow{
+  grid-area:1/1;
+  width:min(90vw,520px);aspect-ratio:1/1.5;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--splash-accent) 34%,transparent),transparent);
+  opacity:0;transform:scale(.7);
 }
-.splash-line{
-  width:120px;height:2px;margin:14px auto 0;
-  background:var(--line);border-radius:2px;overflow:hidden;
+#splash .sil-piece{
+  fill:#15191e;stroke:#000;stroke-width:1.5;stroke-linejoin:round;transition:none;
 }
-.splash-line:after{
-  content:'';display:block;height:100%;width:0;
-  background:#0ee8e1; 
-  animation:splashLine 0.45s ease .15s forwards;
+#splash .sil-piece.sil-hair{stroke:none}
+#splash.splash-go .splash-body{
+  animation:splashPop .45s cubic-bezier(.2,1.35,.4,1) forwards,
+            splashHalo .9s ease .15s forwards;
 }
-@keyframes splashLogoIn{to{opacity:1;transform:translateY(0)}}
-@keyframes splashLine{to{width:100%}}
+#splash.splash-go .splash-glow{animation:splashGlow .9s ease .2s forwards}
+#splash.splash-go .sil-piece{animation:splashLight .5s ease var(--d,.3s) forwards}
+#splash.splash-go .sil-piece.sil-decor{animation-name:splashLightDecor}
+/* Toque: salta al final de la animación */
+#splash.splash-skip .splash-body,
+#splash.splash-skip .splash-glow,
+#splash.splash-skip .sil-piece{animation-duration:.01s !important;animation-delay:0s !important}
+#splash.hidden .splash-body{transform:scale(1.08)}
+
+@keyframes splashPop{to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes splashHalo{
+  0%{filter:drop-shadow(0 0 0 transparent)}
+  65%{filter:drop-shadow(0 0 16px color-mix(in oklab,var(--splash-accent) 75%,transparent))}
+  100%{filter:drop-shadow(0 0 9px color-mix(in oklab,var(--splash-accent) 45%,transparent))}
+}
+@keyframes splashGlow{
+  0%{opacity:0;transform:scale(.7)}
+  60%{opacity:1;transform:scale(1.02)}
+  100%{opacity:.75;transform:scale(1)}
+}
+@keyframes splashLight{
+  0%{fill:#15191e}
+  45%{fill:var(--splash-accent)}
+  100%{fill:color-mix(in oklab,var(--splash-accent) 42%,#2a2f36)}
+}
+@keyframes splashLightDecor{
+  0%{fill:#15191e}
+  45%{fill:color-mix(in oklab,var(--splash-accent) 70%,#2a2f36)}
+  100%{fill:color-mix(in oklab,var(--splash-accent) 22%,#20252b)}
+}
 
 /* =========================================
    Tablet ≤900px
@@ -1648,6 +1680,11 @@ select{
 @media(prefers-reduced-motion:reduce){
   *{animation:none !important;transition:none !important}
   #splash.hidden{opacity:0}
+  /* Sin animación: la silueta ya encendida, sin moverse */
+  #splash .splash-body{opacity:1;transform:none;filter:drop-shadow(0 0 9px color-mix(in oklab,var(--splash-accent) 45%,transparent))}
+  #splash .splash-glow{opacity:.75;transform:none}
+  #splash .sil-piece{fill:color-mix(in oklab,var(--splash-accent) 42%,#2a2f36)}
+  #splash .sil-piece.sil-decor{fill:color-mix(in oklab,var(--splash-accent) 22%,#20252b)}
 }
 
 /* =========================================

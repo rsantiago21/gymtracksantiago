@@ -1,6 +1,8 @@
 // =========================================================
 // GymTrack — app.js
 // =========================================================
+// La intro va primero: así se ve la silueta mientras carga lo demás.
+import { splashReady, removeSplash } from './js/core/splash.js';
 import { USE_SUPABASE } from './config.js';
 import './js/core/safe-bottom.js';
 import * as SB from './supabase-client.js';
@@ -19,6 +21,7 @@ import {
 } from './js/features/workout/index.js';
 import { initBodyStage, syncPage } from './js/core/body-stage.js';
 import { renderStageWidgets } from './js/core/stage-widgets.js';
+import { silhouetteBody } from './js/features/body/silhouette.js';
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
@@ -100,13 +103,6 @@ function renderAll() {
   if ($('#workout').classList.contains('active')) renderWorkout();
 }
 
-function hideSplash() {
-  const s = $('#splash');
-  if (s) {
-    s.classList.add('hidden');
-    setTimeout(() => s.remove(), 400);
-  }
-}
 
 (async function init() {
   try {
@@ -215,15 +211,12 @@ function hideSplash() {
     // El <html> arranca en data-theme="black" (ver index.html) y el splash
     // siempre se ve negro. El tema real del usuario entra en finishInit().
 
-    const splashStart = Date.now();
     const finishInit = () => {
       // Aplicar tema + acento justo antes de quitar el splash:
       // cuando el splash se desvanece, la app ya está con el tema correcto.
       applyAllSettings();
-
-      const elapsed = Date.now() - splashStart;
-      const wait = Math.max(0, 500 - elapsed);
-      setTimeout(hideSplash, wait);
+      // La intro dura un mínimo (ver js/core/splash.js) y un toque la salta.
+      splashReady({ body: silhouetteBody(), accent: state.settings?.accent });
     };
 
     if (!USE_SUPABASE) {
@@ -301,8 +294,7 @@ function hideSplash() {
     }
   } catch (err) {
     console.error('INIT FALLÓ:', err);
-    const s = document.getElementById('splash');
-    if (s) s.remove();
+    removeSplash();
   }
 })();
 
