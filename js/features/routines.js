@@ -10,7 +10,8 @@ import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
 import { openMusclePicker, initMusclePicker } from './body/muscle-sheet.js';
-import { $, $$, esc, normalizeForSearch, activeExercises } from '../core/utils.js';
+import { openExercisePicker } from './exercise-picker.js';
+import { $, $$, esc } from '../core/utils.js';
 import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, deletePlan, currentPhase } from './routine-plan.js';
 
 let _onDataChanged = null;
@@ -97,13 +98,14 @@ export function openRoutineModal(existing = null, index = -1) {
   const existingPlan = isEdit ? getPlan(existing.id) : null;
   const planDraft = existingPlan ? structuredClone(existingPlan) : newPlan();
 
+  const DAY_SHORT = { monday:'L', tuesday:'M', wednesday:'X', thursday:'J', friday:'V', saturday:'S', sunday:'D' };
   // Días ordenados: lunes a domingo
   const orderedDays = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 
   const dayCheckboxes = orderedDays.map(k => `
     <label class="day-check">
       <input type="checkbox" data-day="${k}" ${initialDays.includes(k) ? 'checked' : ''}>
-      <span>${DAY_LABELS[k]}</span>
+      <span title="${DAY_LABELS[k]}" aria-label="${DAY_LABELS[k]}">${DAY_SHORT[k]}</span>
     </label>
   `).join('');
 
@@ -113,19 +115,15 @@ export function openRoutineModal(existing = null, index = -1) {
        <label class="muted" for="rtTitle">Título de la rutina</label>
        <input id="rtTitle" name="gt-search-routine" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 
-       <label class="muted">Días programados</label>
+       <label class="muted">Qué días la hacés</label>
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
 
-       <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span><small class="rt-hint">Arrastrá los puntitos o usá las flechas para cambiar el orden</small></label>
+       <div class="rt-sec-head"><span>Ejercicios <span id="rtCount"></span></span><small class="rt-hint" id="rtHint" hidden>Arrastrá ⠿ para cambiar el orden</small></div>
        <div id="rtList" class="routine-builder"></div>
 
-       <div class="rt-add">
-  <input id="rtSearch" name="gt-exercise-search" type="search" inputmode="search" enterkeyhint="search" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Buscar ejercicio para añadir">
-  <div id="rtResults" class="rt-results hidden"></div>
-</div>
-<button class="secondary" id="rtMusclePicker" type="button" style="margin-top:8px">
-  Por músculo
-</button>
+       <button type="button" class="rt-add-btn" id="rtAddEx">
+         <span class="rt-add-plus" aria-hidden="true">＋</span> Agregar ejercicios
+       </button>
 
        <div id="rtPlan" class="rt-plan">${planEditorHtml(planDraft)}</div>
 
@@ -142,7 +140,7 @@ export function openRoutineModal(existing = null, index = -1) {
       const renderBuilder = () => {
         const list = $('#rtList');
         if (!localState.length) {
-          list.innerHTML = '<div class="empty" style="padding:14px 0;font-size:13px">Aún no has añadido ejercicios.</div>';
+          list.innerHTML = '<div class="rt-empty">Todavía no hay ejercicios. Tocá «Agregar ejercicios» para elegirlos.</div>';
         } else {
           list.innerHTML = localState.map((name, i) => {
             const ex = findExercise(name);
@@ -161,6 +159,7 @@ export function openRoutineModal(existing = null, index = -1) {
           }).join('');
         }
         $('#rtCount').textContent = localState.length ? `(${localState.length})` : '';
+        $('#rtHint').hidden = localState.length < 2;
         planEditor?.renderRefs();
 
         $$('#rtList .rt-move').forEach(btn => {
@@ -210,60 +209,19 @@ export function openRoutineModal(existing = null, index = -1) {
         });
       };
 
-      const renderResults = (query) => {
-        const q = query.trim().toLowerCase();
-        const results = $('#rtResults');
-
-        if (!q) {
-          results.classList.add('hidden');
-          results.innerHTML = '';
-          return;
-        }
-
-        const matches = activeExercises()
-  .filter(e => normalizeForSearch(e.name).includes(q))
-  .slice(0, 8);
-
-        if (!matches.length) {
-          results.innerHTML = '<div class="rt-noresults">Sin resultados</div>';
-          results.classList.remove('hidden');
-          return;
-        }
-
-        results.innerHTML = matches.map(e => `
-          <button class="rt-result" data-name="${esc(e.name)}" type="button">
-            <span>${esc(e.name)}</span>
-            ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
-          </button>
-        `).join('');
-        results.classList.remove('hidden');
-
-        $$('#rtResults .rt-result').forEach(btn => {
-          btn.onclick = () => {
-            const name = btn.dataset.name;
-            if (!localState.includes(name)) localState.push(name);
-            $('#rtSearch').value = '';
-            renderResults('');
-            renderBuilder();
-            $('#rtSearch').focus();
-          };
-        });
-      };
-
       planEditor = bindPlanEditor($('#rtPlan'), planDraft, () => localState);
       renderBuilder();   // al editar, mostrar ya los ejercicios de la rutina (con su orden)
 
-      $('#rtSearch').oninput = (e) => renderResults(e.target.value);
-      $('#rtSearch').onfocus = (e) => renderResults(e.target.value);
-      // Botón "Por músculo"
-      $('#rtMusclePicker').onclick = () => {
-        openMusclePicker({
-          onPick: (name) => {
-            if (!localState.includes(name)) localState.push(name);
-            renderBuilder();
-          }
-        });
+      const addNames = (names) => {
+        names.forEach(n => { if (!localState.includes(n)) localState.push(n); });
+        renderBuilder();
       };
+      const openSilhouette = () => openMusclePicker({ onPick: (name) => addNames([name]) });
+      $('#rtAddEx').onclick = () => openExercisePicker({
+        already: localState,
+        onDone: addNames,
+        onSilhouette: openSilhouette
+      });
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
           $('#ok').onclick = async () => {
