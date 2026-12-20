@@ -26,6 +26,7 @@ import { renderApneaHomeCard } from '../apnea/index.js';
 import { normKind } from '../../core/set-kind.js';
 import { openSetKindMenu, paintSetNumbers } from './set-kind-menu.js';
 import { refreshHistoryHints, paintBump } from './history-hints.js';
+import './pr-flash.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;

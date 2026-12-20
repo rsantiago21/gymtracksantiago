@@ -4158,3 +4158,22 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .gym-dock.has-sets .dock-done{ min-height: 46px; }
 .gym-dock.has-sets .dock-kind{ min-height: 46px; }
 .gym-dock.has-sets .dock-routine{ min-height: 40px; margin-top: 6px; }
+
+/* Récord: los músculos del ejercicio brillan un momento en la silueta */
+@keyframes prFlash{
+  0%, 100%{ filter: none; }
+  20%, 60%{ filter: brightness(1.7) drop-shadow(0 0 0 transparent); }
+  40%, 80%{ filter: brightness(1.15); }
+}
+.sil-piece.pr-flash{ animation: prFlash 2.2s ease-in-out; }
+@media (prefers-reduced-motion: reduce){ .sil-piece.pr-flash{ animation: none; filter: brightness(1.4); } }
+
+/* Resumen de la semana */
+.progress-head{ display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.week-recap-btn{
+  border: 0; border-radius: 99px; padding: 8px 14px; min-height: 36px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 700;
+}
+.week-skip{ display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; text-align: center; font-size: 14px; }
+.week-skip span{ color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }

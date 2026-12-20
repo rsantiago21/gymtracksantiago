@@ -3,7 +3,8 @@
 // Al terminar un entreno: la silueta de frente y de espalda con los
 // músculos de ese entreno encendiéndose uno tras otro, y un resumen corto.
 // =========================================================
-import { esc } from '../../core/utils.js';
+import { esc, startOfWeek } from '../../core/utils.js';
+import { LEGACY_GROUP_TO_ZONES } from './muscle-map.js';
 import { workSets } from '../../core/set-kind.js';
 import { state } from '../../core/state.js';
 import { renderSilhouette } from './silhouette.js';
@@ -24,7 +25,7 @@ function lightOrder(handles) {
   return zones.length;
 }
 
-export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], durationMinutes = null } = {}) {
+export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], durationMinutes = null, eyebrow = 'Entreno terminado', extraHtml = '', meta = '' } = {}) {
   const totals = setsByZoneForBlocks(blocks, state.db.exerciseAnatomy, state.db.exercises);
   if (!Object.keys(totals).length) return;   // nada que pintar (p. ej. solo cardio sin músculos)
   const heat = normalizeHeat(totals);
@@ -35,17 +36,18 @@ export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], duration
   const box = document.createElement('div');
   box.className = 'sil-recap';
   box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', 'Entreno terminado');
+  box.setAttribute('aria-label', eyebrow);
   box.innerHTML = `
     <div class="sil-recap-box">
-      <p class="sil-recap-eyebrow">Entreno terminado</p>
+      <p class="sil-recap-eyebrow">${esc(eyebrow)}</p>
       <h2>${esc(name)}</h2>
-      <p class="muted sil-recap-meta">${blocks.length} ${blocks.length === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} ${sets === 1 ? 'serie' : 'series'}${mins ? ` · ${mins} min` : ''}</p>
+      <p class="muted sil-recap-meta">${meta ? esc(meta) : `${blocks.length} ${blocks.length === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} ${sets === 1 ? 'serie' : 'series'}${mins ? ` · ${mins} min` : ''}`}</p>
       <div class="sil-recap-bodies">
         <div class="sil-container" data-recap="front"></div>
         <div class="sil-container" data-recap="back"></div>
       </div>
       ${heatSummaryHtml(totals)}
+      ${extraHtml}
       <button type="button" class="primary sil-recap-done">Listo</button>
     </div>`;
   document.body.appendChild(box);
@@ -65,4 +67,62 @@ export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], duration
   box.querySelector('.sil-recap-done').onclick = close;
   box.onclick = e => { if (e.target === box) close(); };
   requestAnimationFrame(() => box.classList.add('open'));
+}
+
+// ---------------------------------------------------------
+// Resumen de la semana: qué músculos trabajaste (en la silueta, con
+// series) y qué grupos te saltaste. Los domingos se abre solo una vez;
+// cualquier día se abre desde Progreso.
+// ---------------------------------------------------------
+const WEEK_GROUPS = ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Piernas', 'Glúteos', 'Core'];
+
+export function weekBlocks(now = new Date()) {
+  const from = startOfWeek(now).getTime();
+  const ws = (state.db.workouts || []).filter(w => new Date(w.date).getTime() >= from);
+  return { workouts: ws, blocks: ws.flatMap(w => w.ex || []) };
+}
+
+export function showWeekRecap() {
+  const { workouts, blocks } = weekBlocks();
+  const totals = blocks.length ? setsByZoneForBlocks(blocks, state.db.exerciseAnatomy, state.db.exercises) : {};
+  const hit = z => (totals[z] || 0) + (z === 'chest' ? (totals.chest_upper || 0) + (totals.chest_mid || 0) + (totals.chest_lower || 0) : 0);
+  const skipped = WEEK_GROUPS.filter(g => !(LEGACY_GROUP_TO_ZONES[g] || []).some(z => hit(z) >= 1));
+  const sets = blocks.reduce((a, b) => a + workSets(b).length, 0);
+  const skippedHtml = skipped.length
+    ? `<p class="week-skip"><span>Te saltaste</span><b>${skipped.map(esc).join(' · ')}</b></p>`
+    : '<p class="week-skip"><b>Trabajaste todos los grupos esta semana.</b></p>';
+  if (!Object.keys(totals).length) {
+    document.querySelector('.sil-recap')?.remove();
+    const box = document.createElement('div');
+    box.className = 'sil-recap';
+    box.setAttribute('role', 'dialog');
+    box.innerHTML = `<div class="sil-recap-box">
+      <p class="sil-recap-eyebrow">Tu semana</p>
+      <h2>Todavía no entrenaste esta semana</h2>
+      <p class="muted sil-recap-meta">Cuando entrenes, tus músculos se van a encender acá.</p>
+      <button type="button" class="primary sil-recap-done">Listo</button></div>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector('.sil-recap-done').onclick = close;
+    box.onclick = e => { if (e.target === box) close(); };
+    requestAnimationFrame(() => box.classList.add('open'));
+    return;
+  }
+  showWorkoutRecap({
+    name: 'Resumen de la semana',
+    eyebrow: 'Tu semana',
+    blocks,
+    meta: `${workouts.length} ${workouts.length === 1 ? 'entreno' : 'entrenos'} · ${sets} ${sets === 1 ? 'serie' : 'series'}`,
+    extraHtml: skippedHtml
+  });
+}
+
+// Domingo: se abre solo, una vez por semana, si entrenaste algo
+export function maybeShowSundayRecap(now = new Date()) {
+  if (now.getDay() !== 0) return;
+  const key = startOfWeek(now).toISOString().slice(0, 10);
+  try { if (localStorage.getItem('gymtrack_weekRecap') === key) return; } catch { return; }
+  if (!weekBlocks(now).blocks.length) return;
+  try { localStorage.setItem('gymtrack_weekRecap', key); } catch { /* sin guardar */ }
+  setTimeout(() => { if (!document.querySelector('.sil-recap, #modal:not(.hidden)')) showWeekRecap(); }, 2600);
 }
