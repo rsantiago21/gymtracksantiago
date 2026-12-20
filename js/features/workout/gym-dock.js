@@ -236,6 +236,7 @@ function buildDock() {
       queueRefresh();
       return;
     }
+    if (document.body.classList.contains('stage-on')) return;
     minimized = !minimized; queueRefresh();
   };
   dock.querySelector('.dock-toggle').onclick = () => { minimized = !minimized; queueRefresh(); };
@@ -413,6 +414,9 @@ function setRowValue(row, cls, val) {
 // Render
 // ---------------------------------------------------------
 function refresh() {
+  // Teléfono con la silueta fija: durante el entreno la silueta queda chica
+  // arriba y el cuadro usa el resto de la pantalla, así que no se minimiza.
+  if (document.body.classList.contains('stage-on')) minimized = false;
   const onLog = $('#workout').classList.contains('active') && !$('#workoutLog').classList.contains('hidden');
   const cards = $$('#exerciseLog .exercise-card');
   const showMain = onLog && cards.length > 0;

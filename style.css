@@ -4177,3 +4177,78 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 }
 .week-skip{ display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; text-align: center; font-size: 14px; }
 .week-skip span{ color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+
+/* =========================================================
+   Entrenando (teléfono): al tocar Empezar la silueta se achica arriba,
+   con los músculos del ejercicio actual encendidos, y el resto de la
+   pantalla queda para el ejercicio y sus series. Al terminar vuelve la
+   silueta grande de siempre.
+   ========================================================= */
+@media (max-width:640px){
+  body.stage-on{ --stage-mini: 176px; }
+  body.stage-on .body-stage{ transition: height .4s cubic-bezier(.2,.8,.2,1); }
+  body.stage-on.dock-full .body-stage{
+    height: calc(var(--stage-safe-top) + 48px + var(--stage-mini));
+  }
+  body.stage-on.dock-full .stage-foot{ display: none; }
+  /* Sin velo: el cuadro ya no tapa nada */
+  body.stage-on.dock-full::after{ display: none; }
+
+  /* Datos y botones a los costados del cuerpo chico, más compactos */
+  body.stage-on.dock-full .stage-widget{
+    width: min(150px, 37vw); min-height: 0; padding: 4px 12px; gap: 2px;
+  }
+  body.stage-on.dock-full .stage-widget.tl,
+  body.stage-on.dock-full .stage-widget.tr{ top: 6px; }
+  body.stage-on.dock-full .stage-widget.bl,
+  body.stage-on.dock-full .stage-widget.br{ top: auto; bottom: 6px; opacity: 1; pointer-events: auto; }
+  body.stage-on.dock-full .sw-label{ font-size: 12px; }
+  body.stage-on.dock-full .sw-val{ font-size: 18px; }
+  body.stage-on.dock-full .sw-val.is-long{ font-size: 15px; }
+  body.stage-on.dock-full .sw-sub{ font-size: 12px; }
+  body.stage-on.dock-full .stage-widget.is-btn{ flex-direction: row; align-items: center; gap: 8px; font-size: 15px; }
+  body.stage-on.dock-full .stage-widget.br.is-btn{ justify-content: flex-end; }
+  body.stage-on.dock-full .stage-widget.is-btn .sw-ico{ font-size: 22px; }
+  body.stage-on.dock-full .stage-widget.is-primary .sw-ico{ font-size: 26px; }
+  body.stage-on.dock-full .stage-tip{
+    top: auto; bottom: 0; max-width: calc(100% - 24px); white-space: nowrap;
+  }
+
+  /* El cuadro del entreno ocupa todo lo de abajo de la silueta */
+  body.stage-on.dock-full .gym-dock{
+    top: calc(var(--stage-safe-top) + 48px + var(--stage-mini) + 6px);
+    display: flex; flex-direction: column;
+    animation: dockRise .4s cubic-bezier(.2,.8,.2,1);
+  }
+  body.stage-on.dock-full .gym-dock .dock-rest{ flex: none; }
+  body.stage-on.dock-full .gym-dock .dock-main{
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+  }
+  body.stage-on.dock-full .gym-dock .dock-main > *{ flex: none; }
+  body.stage-on.dock-full .gym-dock .dock-toggle{ display: none; }
+  body.stage-on.dock-full .gym-dock .dock-title{ cursor: default; }
+  body.stage-on.dock-full .gym-dock.has-sets .dock-title b{ font-size: 19px; }
+  /* Las series ya no van apretadas: la lista toma el espacio libre */
+  body.stage-on.dock-full .gym-dock .dock-sets{
+    flex: 1 1 auto; min-height: 84px; max-height: none; margin-top: 8px;
+  }
+  body.stage-on.dock-full .gym-dock .dock-set-pick{ min-height: 44px; }
+  body.stage-on.dock-full .gym-dock .dock-set-v{ font-size: 17px; }
+  body.stage-on.dock-full .gym-dock .dock-set-n{ font-size: 14px; }
+  body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 36px; height: 36px; font-size: 16px; }
+  body.stage-on.dock-full .gym-dock .dock-empty{ flex: 1 1 auto; justify-content: flex-end; }
+  body.stage-on.dock-full .gym-dock.has-sets .dock-step{ min-height: 52px; width: 50px; }
+  body.stage-on.dock-full .gym-dock.has-sets .dock-done,
+  body.stage-on.dock-full .gym-dock.has-sets .dock-kind{ min-height: 52px; }
+  body.stage-on.dock-full .gym-dock .dock-routine{ margin-top: 8px; }
+  /* Sin lista de series, los controles quedan abajo, cerca del dedo */
+  body.stage-on.dock-full .gym-dock .dock-sets.hidden ~ .dock-body{ margin-top: auto; }
+}
+@keyframes dockRise{
+  from{ opacity: 0; translate: 0 24px; }
+  to{ opacity: 1; translate: 0 0; }
+}
+@media (max-width:640px) and (prefers-reduced-motion: reduce){
+  body.stage-on .body-stage{ transition: none; }
+  body.stage-on.dock-full .gym-dock{ animation: none; }
+}
