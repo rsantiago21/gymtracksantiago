@@ -110,8 +110,8 @@ export function openRoutineModal(existing = null, index = -1) {
   modal(
     isEdit ? 'Editar rutina' : 'Nueva rutina',
     `<div class="form">
-       <label class="muted" for="rtTitle">Nombre de la rutina</label>
-       <input id="rtTitle" name="gt-routine-title" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+       <label class="muted" for="rtTitle">Título de la rutina</label>
+       <input id="rtTitle" name="gt-search-routine" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 
        <label class="muted">Días programados</label>
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
