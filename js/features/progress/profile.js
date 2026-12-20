@@ -38,6 +38,9 @@ const DEFAULT_GOALS_BY_OBJ = {
   mobility:        { chest:6,  back:6,  legs:6,  shoulders:3, core:3, arms:2 }
 };
 
+// Límite razonable de series por semana para cada grupo
+const GOAL_MAX_SETS = 30;
+
 const MUSCLE_LABELS = {
   chest:'Pecho', back:'Espalda', legs:'Piernas',
   shoulders:'Hombros', core:'Core', arms:'Brazos'
@@ -97,11 +100,19 @@ export function openProfileModal() {
         <label class="muted">Sesiones por semana</label>
         <input id="pfWeeklySessions" class="input" type="number" min="1" step="1" value="${state.settings.weeklySessionGoal || 5}">
 
-        <div class="profile-section-title">Metas semanales por grupo (series)</div>
-        ${Object.keys(MUSCLE_LABELS).map(k => `
-          <label class="muted">${MUSCLE_LABELS[k]}</label>
-          <input class="input training-goal" data-group="${k}" type="number" min="0" step="1" value="${goals[k] ?? ''}">
-        `).join('')}
+        <div class="profile-section-title pf-goal-title">
+          <span>Meta semanal (series por grupo)</span>
+          <button type="button" class="pf-goal-edit-btn" id="pfGoalEdit">Editar</button>
+        </div>
+        <div class="pf-goal-view" id="pfGoalView"></div>
+        <div class="pf-goal-edit hidden" id="pfGoalEditBox">
+          ${Object.keys(MUSCLE_LABELS).map(k => `
+            <label class="muted">${MUSCLE_LABELS[k]}</label>
+            <input class="input training-goal" data-group="${k}" type="number" min="0" max="${GOAL_MAX_SETS}" step="1" inputmode="numeric" value="${goals[k] ?? ''}">
+          `).join('')}
+          <p class="pf-goal-note">Entre 0 y ${GOAL_MAX_SETS} series por semana en cada grupo.</p>
+          <button type="button" class="secondary pf-goal-reset" id="pfGoalReset">Volver a las del objetivo</button>
+        </div>
 
         <button class="primary" id="pfSave" type="button">Guardar</button>
       </div>
@@ -111,14 +122,43 @@ export function openProfileModal() {
   modal.querySelector('[data-close]').onclick = () => modal.remove();
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
 
-  // Al cambiar el objetivo, sugerir metas por defecto
-  modal.querySelector('#pfGoal').onchange = e => {
-    const sug = DEFAULT_GOALS_BY_OBJ[e.target.value];
-    if (!sug) return;
-    modal.querySelectorAll('.training-goal').forEach(inp => {
-      inp.value = sug[inp.dataset.group] ?? '';
-    });
+  // Meta semanal: se ve como lista; «Editar» abre los números (con límite)
+  const goalInputs = () => [...modal.querySelectorAll('.training-goal')];
+  const clampGoal = inp => {
+    if (inp.value === '') return;
+    const v = Math.round(+inp.value);
+    inp.value = isNaN(v) ? '' : String(Math.max(0, Math.min(GOAL_MAX_SETS, v)));
   };
+  const paintGoalView = () => {
+    const rows = goalInputs().map(inp => {
+      const label = MUSCLE_LABELS[inp.dataset.group];
+      const v = inp.value === '' ? '—' : `${inp.value} ${+inp.value === 1 ? 'serie' : 'series'}`;
+      return `<div class="pf-goal-row"><span>${label}</span><b>${v}</b></div>`;
+    }).join('');
+    modal.querySelector('#pfGoalView').innerHTML = rows;
+  };
+  const applyGoalDefaults = () => {
+    const sug = DEFAULT_GOALS_BY_OBJ[modal.querySelector('#pfGoal').value];
+    if (!sug) return;
+    goalInputs().forEach(inp => { inp.value = sug[inp.dataset.group] ?? ''; });
+    paintGoalView();
+  };
+  goalInputs().forEach(inp => {
+    inp.onchange = () => { clampGoal(inp); paintGoalView(); };
+    inp.onblur = () => { clampGoal(inp); paintGoalView(); };
+  });
+  modal.querySelector('#pfGoalEdit').onclick = () => {
+    const box = modal.querySelector('#pfGoalEditBox');
+    const editing = box.classList.toggle('hidden') === false;
+    modal.querySelector('#pfGoalView').classList.toggle('hidden', editing);
+    modal.querySelector('#pfGoalEdit').textContent = editing ? 'Listo' : 'Editar';
+    if (!editing) { goalInputs().forEach(clampGoal); paintGoalView(); }
+  };
+  modal.querySelector('#pfGoalReset').onclick = applyGoalDefaults;
+  paintGoalView();
+
+  // Al cambiar el objetivo, poner las metas del objetivo
+  modal.querySelector('#pfGoal').onchange = applyGoalDefaults;
 
   modal.querySelector('#pfSave').onclick = async () => {
     const profile = {
@@ -131,6 +171,8 @@ export function openProfileModal() {
 
     const newGoals = {};
     modal.querySelectorAll('.training-goal').forEach(inp => {
+      clampGoal(inp);
+      if (inp.value === '') return;
       const v = +inp.value;
       if (!isNaN(v) && v >= 0) newGoals[inp.dataset.group] = v;
     });
