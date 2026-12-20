@@ -417,6 +417,7 @@ function logLens() {
   };
   return {
     key: `log|${name}|${Object.keys(heat).length}`,
+    autoFace: true,
     label: ex ? `Ahora: ${displayName(ex)}` : 'Tocá un músculo para agregar un ejercicio',
     opts: { mode: 'heat', heat, onZoneTap: pickZone }
   };

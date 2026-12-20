@@ -342,6 +342,19 @@ function lightUp(handle) {
 // ---------------------------------------------------------
 // Giro frente/espalda
 // ---------------------------------------------------------
+// Cuánto calor de un mapa cae en un lado (frente o espalda) de la silueta dibujada
+function heatOnView(heat, view) {
+  const svg = ui.handle?.svg;
+  if (!svg || !heat) return 0;
+  const keys = Object.keys(heat).filter(k => heat[k] > 0);
+  let sum = 0;
+  svg.querySelectorAll(`[data-view="${view}"] .sil-piece[data-zone]`).forEach(el => {
+    const z = el.dataset.zone;
+    keys.forEach(k => { if (k === z || k.startsWith(z + '_')) sum += heat[k]; });
+  });
+  return sum;
+}
+
 function flipTo(next) {
   if (ui.flipping || next === ui.view) return;
   const stage = document.getElementById('silHeroStage');
@@ -470,6 +483,14 @@ function draw({ animate = false } = {}) {
     setLensText(lens.label);
     paintViewTabs();
     if (animate) lightUp(ui.handle);
+    // Entrenando: si los músculos del ejercicio están solo del otro lado, gira solo
+    if (lens.autoFace && lens.key !== ui.facedKey) {
+      ui.facedKey = lens.key;
+      const other = ui.view === 'front' ? 'back' : 'front';
+      if (heatOnView(lens.opts.heat, ui.view) === 0 && heatOnView(lens.opts.heat, other) > 0) {
+        setTimeout(() => flipTo(other), 60);
+      }
+    }
     return;
   }
   setLensText(ui.mode === 'strength' ? `Fuerza · últimos ${STRENGTH_DAYS} días` : 'Series · últimos 7 días');
