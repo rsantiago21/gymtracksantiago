@@ -189,8 +189,19 @@ export function buildTestData(now = new Date()) {
   }
   workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  // Rutinas (una por día del plan) con sus ejercicios.
-  const routines = plan.map(p => ({ name: p.name + ROUTINE_SUFFIX, ex: p.slots.map(s => s.ex) }));
+  // Rutinas: una para cada día de la semana (domingo incluido), así
+  // cualquier día hay una rutina "de hoy" para probar el entreno.
+  // Lunes a sábado rotan Empuje/Jalón/Pierna; el domingo es cuerpo completo
+  // con los dos primeros ejercicios de cada día.
+  const WEEK = [['monday', 'Lunes'], ['tuesday', 'Martes'], ['wednesday', 'Miércoles'],
+    ['thursday', 'Jueves'], ['friday', 'Viernes'], ['saturday', 'Sábado']];
+  const routines = WEEK.map(([day, label], i) => {
+    const p = plan[i % plan.length];
+    return { name: `${label} · ${p.name}${ROUTINE_SUFFIX}`, day, tmpl: p.name, ex: p.slots.map(s => s.ex) };
+  });
+  const full = [];
+  plan.forEach(p => p.slots.slice(0, 2).forEach(s => { if (!full.includes(s.ex)) full.push(s.ex); }));
+  routines.push({ name: `Domingo · Cuerpo completo${ROUTINE_SUFFIX}`, day: 'sunday', tmpl: 'Cuerpo completo', ex: full });
 
   // Apnea: récords que mejoran y algunas tablas.
   const apneaRecords = [], apneaSessions = [];
@@ -314,22 +325,19 @@ export async function loadTestData(onProgress = () => {}) {
   if (g.target_body_fat_pct == null) goalPatch.target_body_fat_pct = 14;
   td.goalFields = Object.keys(goalPatch);
 
-  // Días libres para las rutinas de prueba (no se pisan los de tus rutinas).
-  const usedDays = new Set((state.db.routines || []).map(r => r.scheduled_day).filter(Boolean));
-  const freeDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].filter(d => !usedDays.has(d));
-
   // Guardar la lista desde el inicio: si algo falla a la mitad, "Borrar"
   // igual encuentra lo creado (además de las marcas en las filas).
   state.settings.testData = td;
 
-  if (USE_SUPABASE) await saveRemote(data, td, profilePatch, goalPatch, freeDays, onProgress);
-  else saveLocalMode(data, td, profilePatch, goalPatch, freeDays);
+  if (USE_SUPABASE) await saveRemote(data, td, profilePatch, goalPatch, onProgress);
+  else saveLocalMode(data, td, profilePatch, goalPatch);
 
-  // Plan por ciclos en la rutina de Pierna (o la última), con referencias
-  // sacadas de los pesos generados.
-  const legs = td.routines.length ? td.routines[td.routines.length - 1] : null;
-  if (legs) {
-    const routine = data.routines[data.routines.length - 1];
+  // Plan por ciclos en la primera rutina de Pierna (o la primera), con
+  // referencias sacadas de los pesos generados.
+  const legsIdx = Math.max(0, data.routines.findIndex(r => r.tmpl === 'Pierna'));
+  const legs = td.routines[legsIdx] ?? null;
+  if (legs != null) {
+    const routine = data.routines[legsIdx];
     const refs = {};
     routine.ex.forEach(ex => {
       for (let i = data.workouts.length - 1; i >= 0; i--) {
@@ -372,7 +380,7 @@ export async function loadTestData(onProgress = () => {}) {
   };
 }
 
-async function saveRemote(data, td, profilePatch, goalPatch, freeDays, onProgress) {
+async function saveRemote(data, td, profilePatch, goalPatch, onProgress) {
   const { supabase, upsertUserSettings } = await import('../../supabase-client.js');
   const { data: { session } } = await supabase.auth.getSession();
   const uid = session?.user?.id;
@@ -385,7 +393,7 @@ async function saveRemote(data, td, profilePatch, goalPatch, freeDays, onProgres
   for (let i = 0; i < data.routines.length; i++) {
     const r = data.routines[i];
     const { data: row, error } = await supabase.from('routines')
-      .insert({ user_id: uid, name: r.name, scheduled_day: freeDays[i] || null }).select('id').single();
+      .insert({ user_id: uid, name: r.name, scheduled_day: r.day || null }).select('id').single();
     if (error) throw error;
     td.routines.push(row.id);
     const links = r.ex.map((ex, j) => ({ routine_id: row.id, exercise_id: ex.id, position: j + 1 }));
@@ -469,11 +477,11 @@ async function saveRemote(data, td, profilePatch, goalPatch, freeDays, onProgres
   }
 }
 
-function saveLocalMode(data, td, profilePatch, goalPatch, freeDays) {
+function saveLocalMode(data, td, profilePatch, goalPatch) {
   let id = Date.now();
   data.routines.forEach((r, i) => {
     const rid = id++;
-    state.db.routines.push({ id: rid, name: r.name, ex: r.ex, scheduled_day: freeDays[i] || null });
+    state.db.routines.push({ id: rid, name: r.name, ex: r.ex, scheduled_day: r.day || null });
     td.routines.push(rid);
   });
   data.workouts.forEach(w => {
