@@ -270,18 +270,19 @@ export function openFoodLog(opts = {}) {
   let mealOther = false;     // escribiendo un tiempo con otro nombre
   let savingMeal = null;     // tiempo que se está guardando en "Mis comidas"
   let savedEdit = false;     // modo borrar en "Mis comidas"
+  let menuOpen = false;      // ⋯: metas, Salud y anotar a mano
 
   const modal = document.createElement('div');
   modal.className = 'measure-modal food-modal';
   modal.id = 'foodModal';
   modal.innerHTML = `
     <div class="measure-modal-box food-box">
-      <div class="panel-head">
-        <div>
-          <h2>Comida</h2>
-          <p class="muted food-sub">Prueba · se guarda en este teléfono</p>
+      <div class="panel-head food-head">
+        <h2>Comida</h2>
+        <div class="food-head-btns">
+          <button class="food-menu-btn" type="button" data-menu aria-label="Más opciones: metas, Salud, anotar a mano">⋯</button>
+          <button class="close" type="button" data-close aria-label="Cerrar">×</button>
         </div>
-        <button class="close" type="button" data-close aria-label="Cerrar">×</button>
       </div>
       <div id="foodContent"></div>
     </div>`;
@@ -289,6 +290,7 @@ export function openFoodLog(opts = {}) {
 
   const close = () => { usdaAbort?.abort(); modal.remove(); notifyFood(); };
   modal.querySelector('[data-close]').onclick = close;
+  modal.querySelector('[data-menu]').onclick = () => { menuOpen = !menuOpen; goalsOpen = false; render(); };
   modal.onclick = e => { if (e.target === modal) close(); };
 
   const content = modal.querySelector('#foodContent');
@@ -311,7 +313,7 @@ export function openFoodLog(opts = {}) {
             <small class="muted">Por 100 g: ${fmtNum(picked.p)} g proteína · ${fmtNum(picked.kcal)} kcal</small>
             <small class="muted food-src">Fuente: ${esc(picked.src || BUILTIN_SOURCE)}${picked.note ? ' · ' + esc(picked.note) : ''}</small>
           </div>
-          ${editing ? '' : '<button type="button" class="ghost-btn-sm" data-act="unpick">Cambiar</button>'}
+          ${editing ? '' : '<button type="button" class="food-link" data-act="unpick">Cambiar</button>'}
         </div>
         <div class="food-grams">
           <span class="muted">¿Cuántos gramos comiste?</span>
@@ -323,8 +325,8 @@ export function openFoodLog(opts = {}) {
           </div>
         </div>
         <div class="food-chips">
-          ${unit ? `<button type="button" class="ghost-btn-sm" data-grams="${unit[1]}">${esc(unit[0])} (${unit[1]} g)</button>` : ''}
-          ${[50, 100, 150, 200, 250].map(gm => `<button type="button" class="ghost-btn-sm" data-grams="${gm}">${gm} g</button>`).join('')}
+          ${unit ? `<button type="button" class="food-chip" data-grams="${unit[1]}">${esc(unit[0])} (${unit[1]} g)</button>` : ''}
+          ${[50, 100, 150, 200, 250].map(gm => `<button type="button" class="food-chip" data-grams="${gm}">${gm} g</button>`).join('')}
         </div>
         <div class="food-calc" id="fpCalc">${calcHtml(m)}</div>
       </div>`;
@@ -340,7 +342,7 @@ export function openFoodLog(opts = {}) {
 
   function resultsHtml() {
     const q = query.trim();
-    if (!q) return '<p class="muted food-hint">Escribí un alimento, por ejemplo bistec, arroz o huevo.</p>';
+    if (!q) return '';
     const local = searchFoods(q, 8);
     const row = (f) => `
       <button type="button" class="food-result" data-pick="${esc(f.id)}">
@@ -363,13 +365,13 @@ export function openFoodLog(opts = {}) {
         ? `<div class="food-results">${usda.foods.map(row).join('')}</div>`
         : '<p class="muted food-hint">USDA no encontró nada. Probá con otra palabra o en inglés.</p>';
     }
+    html += '<button type="button" class="food-link" data-act="toManual">¿No aparece? Escribí proteína y calorías a mano</button>';
     return html;
   }
 
   function formHtml(editing) {
     if (mode === 'manual') {
       return `
-        <h3 class="food-form-title">${editing ? 'Editar alimento' : 'Escribir a mano'}</h3>
         <input id="ffName" class="input" type="text" placeholder="Ej. Batido de proteína" maxlength="80" value="${esc(editing?.name || '')}">
         <div class="food-form-row">
           <label><span class="muted">Proteína (g)</span>
@@ -386,7 +388,6 @@ export function openFoodLog(opts = {}) {
     }
     if (picked) {
       return `
-        <h3 class="food-form-title">${editing ? 'Editar alimento' : 'Añadir alimento'}</h3>
         ${pickedHtml(editing)}
         <p class="food-error" id="ffError" hidden></p>
         <div class="food-form-actions">
@@ -395,32 +396,31 @@ export function openFoodLog(opts = {}) {
         </div>`;
     }
     return `
-      <h3 class="food-form-title">Añadir alimento</h3>
-      <input id="fsQuery" class="input" type="search" placeholder="Buscar alimento (bistec, arroz, huevo…)" autocomplete="off" value="${esc(query)}">
-      <div id="fsResults">${resultsHtml()}</div>
-      <button type="button" class="ghost-btn food-manual-link" data-act="toManual">o escribir proteína y calorías a mano</button>`;
+      <input id="fsQuery" class="input food-search" type="search" placeholder="🔍 Buscar: bistec, arroz, huevo…" autocomplete="off" value="${esc(query)}">
+      <div id="fsResults">${resultsHtml()}</div>`;
   }
 
-  // Fila "En: Desayuno · Almuerzo · Merienda · Cena · + Otro"
+  // "Añadir a [Desayuno ▾]": el tiempo se elige en una lista del teléfono
   function mealRowHtml(groups) {
     if (mealOther) {
       return `
-        <div class="food-meals" id="fmMeals">
+        <span class="food-meals" id="fmMeals">
           <input id="fmOther" class="input" type="text" maxlength="30" placeholder="Nombre, ej. Pre-entreno" autocomplete="off">
           <button type="button" class="primary" data-act="otherOk">OK</button>
-          <button type="button" class="ghost-btn-sm" data-act="otherCancel" aria-label="Cancelar">×</button>
-        </div>`;
+          <button type="button" class="food-link" data-act="otherCancel" aria-label="Cancelar">×</button>
+        </span>`;
     }
     const names = MEALS.map(m => m.name);
     const has = n => names.some(x => x.toLowerCase() === n.toLowerCase());
     groups.forEach(g => { if (!has(g.name)) names.push(g.name); });
     if (!has(meal)) names.push(meal);
     return `
-      <div class="food-meals" id="fmMeals">
-        <span class="muted">En:</span>
-        ${names.map(n => `<button type="button" class="ghost-btn-sm food-meal-chip${n.toLowerCase() === meal.toLowerCase() ? ' active' : ''}" data-meal="${esc(n)}">${esc(n)}</button>`).join('')}
-        <button type="button" class="ghost-btn-sm food-meal-chip" data-act="otherMeal">+ Otro</button>
-      </div>`;
+      <span class="food-meal-pick" id="fmMeals">
+        <select id="fmSelect" aria-label="Tiempo de comida">
+          ${names.map(n => `<option value="${esc(n)}"${n.toLowerCase() === meal.toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`).join('')}
+          <option value="__other">Otro…</option>
+        </select><span class="food-meal-caret" aria-hidden="true">▾</span>
+      </span>`;
   }
 
   function updateMealRow() {
@@ -433,15 +433,14 @@ export function openFoodLog(opts = {}) {
   function itemHtml(e) {
     return `
       <div class="food-item${e.id === editingId ? ' editing' : ''}">
-        <div class="food-item-info">
+        <button type="button" class="food-item-info" data-edit="${esc(e.id)}" aria-label="Editar ${esc(e.name || 'alimento')}">
           <b>${esc(e.name || 'Comida')}</b>
           <small class="muted">${e.grams ? fmtNum(e.grams) + ' g · ' : ''}${fmtNum(e.protein_g)} g proteína · ${fmtNum(e.kcal)} kcal</small>
-        </div>
+        </button>
         <div class="food-item-actions">
-          <button type="button" class="ghost-btn-sm" data-edit="${esc(e.id)}">Editar</button>
           ${pendingDel === e.id
-            ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del="${esc(e.id)}">¿Borrar?</button>`
-            : `<button type="button" class="ghost-btn-sm food-del" data-del="${esc(e.id)}" aria-label="Borrar">×</button>`}
+            ? `<button type="button" class="food-link food-del confirm" data-del="${esc(e.id)}">¿Borrar?</button>`
+            : `<button type="button" class="food-link food-del" data-del="${esc(e.id)}" aria-label="Borrar">×</button>`}
         </div>
       </div>`;
   }
@@ -457,11 +456,11 @@ export function openFoodLog(opts = {}) {
             <small class="muted">${fmtNum(g.protein_g)} g proteína · ${fmtNum(g.kcal)} kcal</small>
           </div>
           <div class="food-item-actions">
-            <button type="button" class="ghost-btn-sm" data-add-meal="${esc(g.name)}" aria-label="Añadir a ${esc(g.name)}">+</button>
-            <button type="button" class="ghost-btn-sm" data-save-meal="${esc(g.name)}">Guardar</button>
+            <button type="button" class="food-link" data-save-meal="${esc(g.name)}">Guardar</button>
             ${pendingDel === delKey
-              ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del-meal="${esc(g.name)}">¿Borrar todo?</button>`
-              : `<button type="button" class="ghost-btn-sm food-del" data-del-meal="${esc(g.name)}" aria-label="Borrar ${esc(g.name)} completo">×</button>`}
+              ? `<button type="button" class="food-link food-del confirm" data-del-meal="${esc(g.name)}">¿Borrar todo?</button>`
+              : `<button type="button" class="food-link food-del" data-del-meal="${esc(g.name)}" aria-label="Borrar ${esc(g.name)} completo">×</button>`}
+            <button type="button" class="food-plus" data-add-meal="${esc(g.name)}" aria-label="Añadir a ${esc(g.name)}">+</button>
           </div>
         </div>
         ${savingMeal === key ? `
@@ -484,13 +483,13 @@ export function openFoodLog(opts = {}) {
         <span class="muted">Mis comidas:</span>
         ${saved.map(t => {
           const kcal = Math.round(t.items.reduce((s, i) => s + (+i.kcal || 0), 0));
-          if (!savedEdit) return `<button type="button" class="ghost-btn-sm" data-use-tpl="${esc(t.id)}">${esc(t.name)} · ${kcal} kcal</button>`;
+          if (!savedEdit) return `<button type="button" class="food-chip saved" data-use-tpl="${esc(t.id)}">★ ${esc(t.name)} · ${kcal} kcal</button>`;
           const k = 'tpl:' + t.id;
           return pendingDel === k
-            ? `<button type="button" class="ghost-btn-sm food-del confirm" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">¿Borrar ${esc(t.name)}?</button>`
-            : `<button type="button" class="ghost-btn-sm food-del" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">${esc(t.name)} ×</button>`;
+            ? `<button type="button" class="food-chip food-del confirm" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">¿Borrar ${esc(t.name)}?</button>`
+            : `<button type="button" class="food-chip food-del" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">${esc(t.name)} ×</button>`;
         }).join('')}
-        <button type="button" class="ghost-btn-sm food-saved-edit" data-act="savedEdit">${savedEdit ? 'Listo' : 'Editar'}</button>
+        <button type="button" class="food-link food-saved-edit" data-act="savedEdit">${savedEdit ? 'Listo' : 'Editar'}</button>
       </div>`;
   }
 
@@ -518,59 +517,74 @@ export function openFoodLog(opts = {}) {
     const groups = groupByMeal(dayEntries);
     const idle = !editing && !picked && mode === 'search' && !query;
 
+    if (menuOpen) { content.innerHTML = menuHtml(data, g, today); return; }
+
+    const pend = day === today ? healthPending(data, today) : null;
+    const line = (label, val, goal, unit) => `
+      <div class="food-sum-item">
+        <div class="food-sum-top"><b>${fmtNum(val)}</b><span class="muted">${goal ? ` / ${fmtNum(goal)}` : ''} ${unit}</span></div>
+        ${goal ? bar(val, goal) : ''}
+        <small class="muted">${label}</small>
+      </div>`;
+
     content.innerHTML = `
       <div class="food-daynav">
-        <button type="button" class="icon-btn" data-day="-1" aria-label="Día anterior">‹</button>
+        <button type="button" class="food-navbtn" data-day="-1" aria-label="Día anterior">‹</button>
         <button type="button" class="food-daylabel" data-day="today">${esc(dateLabel(day))}</button>
-        <button type="button" class="icon-btn" data-day="1" aria-label="Día siguiente" ${day >= today ? 'disabled' : ''}>›</button>
+        <button type="button" class="food-navbtn" data-day="1" aria-label="Día siguiente" ${day >= today ? 'disabled' : ''}>›</button>
       </div>
 
-      <div class="food-totals">
-        <div class="food-total">
-          <span>Proteína</span>
-          <b>${fmtNum(totP)}<small> g</small></b>
-          ${g.protein_g ? `<small class="muted">de ${fmtNum(g.protein_g)} g</small>` : ''}
-          ${bar(totP, g.protein_g)}
-        </div>
-        <div class="food-total">
-          <span>Calorías</span>
-          <b>${fmtNum(totK)}<small> kcal</small></b>
-          ${g.kcal ? `<small class="muted">de ${fmtNum(g.kcal)} kcal</small>` : ''}
-          ${bar(totK, g.kcal)}
-        </div>
+      <div class="food-sum">
+        ${line('proteína', totP, g.protein_g, 'g')}
+        ${line('calorías', totK, g.kcal, 'kcal')}
       </div>
       ${hasMacros ? `<p class="muted food-macros">Carbohidratos ${fmtNum(totC)} g · Grasa ${fmtNum(totF)} g</p>` : ''}
-      ${day === today ? healthHtml(data) : ''}
+      ${!g.protein_g && !g.kcal ? '<button type="button" class="food-link food-center" data-act="openMenuGoals">Poner metas del día</button>' : ''}
+      ${pend && (pend.protein_g > 0 || pend.kcal > 0) ? `<button type="button" class="food-link food-center" data-act="health">Enviar a Salud ›</button>` : ''}
 
-      ${targetsCardHtml(data.goals || {})}
-
-      <button type="button" class="ghost-btn food-goals-toggle" data-act="goals">
-        ${g.auto ? 'Poner metas a mano' : g.protein_g || g.kcal ? 'Cambiar metas del día' : 'Poner metas del día (opcional)'}
-      </button>
-      ${goalsOpen ? `
-        <div class="food-form food-goals">
-          <label><span class="muted">Meta proteína (g)</span>
-            <input id="fgProt" class="input" type="text" inputmode="decimal" data-numeric="decimal" value="${g.protein_g ?? ''}"></label>
-          <label><span class="muted">Meta calorías (kcal)</span>
-            <input id="fgKcal" class="input" type="text" inputmode="numeric" data-numeric="integer" value="${g.kcal ?? ''}"></label>
-          <label><span class="muted">Clave USDA propia (opcional, gratis en api.data.gov)</span>
-            <input id="fgUsda" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Sin clave usa la de prueba" value="${esc(getUsdaKey())}"></label>
-          <button type="button" class="primary" data-act="saveGoals">Guardar</button>
-        </div>` : ''}
-
-      <div class="food-form" id="foodForm">${mealRowHtml(groups)}${formHtml(editing)}</div>
+      <div class="food-form" id="foodForm">
+        <div class="food-add-head"><span>${editing ? 'Editar en' : 'Añadir a'}</span>${mealRowHtml(groups)}</div>
+        ${formHtml(editing)}
+      </div>
       ${idle ? savedHtml(data.saved) : ''}
       ${idle && recent.length ? `
         <div class="food-recent">
-          <span class="muted">Un toque para repetir:</span>
-          ${recent.map(r => `<button type="button" class="ghost-btn-sm" data-recent="${esc(r.id)}">${esc(r.name)}${r.grams ? ' · ' + fmtNum(r.grams) + ' g' : ''}</button>`).join('')}
+          <span class="muted">Repetir:</span>
+          ${recent.map(r => `<button type="button" class="food-chip" data-recent="${esc(r.id)}">${esc(r.name)}${r.grams ? ' · ' + fmtNum(r.grams) + ' g' : ''}</button>`).join('')}
         </div>` : ''}
 
       <div class="food-list">
         ${groups.length ? groups.map(groupHtml).join('')
-          : `<p class="muted food-empty">No hay comidas anotadas ${day === today ? 'hoy' : 'este día'}.</p>`}
+          : `<p class="muted food-empty">Todavía no anotaste nada ${day === today ? 'hoy' : 'este día'}.</p>`}
       </div>
     `;
+  }
+
+  // ⋯: lo que no se usa en cada comida
+  function menuHtml(data, g, today) {
+    return `
+      <div class="food-menu">
+        <button type="button" class="food-link food-back" data-act="closeMenu">‹ Volver</button>
+        <h3>Metas del día</h3>
+        ${targetsCardHtml(data.goals || {})}
+        <button type="button" class="food-menu-row" data-act="goals">
+          ${g.auto ? 'Poner metas a mano' : g.protein_g || g.kcal ? 'Cambiar metas a mano' : 'Poner metas a mano'}<span>›</span>
+        </button>
+        ${goalsOpen ? `
+          <div class="food-form food-goals">
+            <label><span class="muted">Meta proteína (g)</span>
+              <input id="fgProt" class="input" type="text" inputmode="decimal" data-numeric="decimal" value="${g.protein_g ?? ''}"></label>
+            <label><span class="muted">Meta calorías (kcal)</span>
+              <input id="fgKcal" class="input" type="text" inputmode="numeric" data-numeric="integer" value="${g.kcal ?? ''}"></label>
+            <label><span class="muted">Clave USDA propia (opcional, gratis en api.data.gov)</span>
+              <input id="fgUsda" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Sin clave usa la de prueba" value="${esc(getUsdaKey())}"></label>
+            <button type="button" class="primary" data-act="saveGoals">Guardar</button>
+          </div>` : ''}
+        ${day === today ? `<h3>Salud de iPhone</h3>${healthHtml(data)}` : ''}
+        <h3>Otras formas de anotar</h3>
+        <button type="button" class="food-menu-row" data-act="toManual">Escribir proteína y calorías a mano<span>›</span></button>
+        <p class="muted food-menu-note">Por ahora todo se guarda en este teléfono.</p>
+      </div>`;
   }
 
   function healthHtml(data) {
@@ -582,6 +596,7 @@ export function openFoodLog(opts = {}) {
     if (pend.over) note = 'Borraste o bajaste algo después de enviarlo. Salud no deja restar desde acá: corregilo en la app Salud.';
     else if (sentAny && !hasPending) note = `Todo enviado a Salud (${fmtNum(sent.protein_g)} g · ${fmtNum(sent.kcal)} kcal).`;
     else if (sentAny) note = `Ya en Salud: ${fmtNum(sent.protein_g)} g · ${fmtNum(sent.kcal)} kcal.`;
+    else if (!hasPending) note = 'Cuando anotes comida de hoy, la podés enviar a Salud.';
     return `
       <div class="food-health">
         ${hasPending ? `<button type="button" class="secondary food-health-btn" data-act="health">
@@ -665,6 +680,12 @@ export function openFoodLog(opts = {}) {
   }
 
   // ---------- Eventos ----------
+  content.addEventListener('change', (e) => {
+    if (e.target.id !== 'fmSelect') return;
+    if (e.target.value === '__other') { mealOther = true; updateMealRow(); focusSoon('#fmOther'); return; }
+    meal = mealOf({ meal: e.target.value });
+  });
+
   content.addEventListener('input', (e) => {
     if (e.target.id === 'fsQuery') {
       query = e.target.value;
@@ -845,6 +866,8 @@ export function openFoodLog(opts = {}) {
 
     const act = btn.dataset.act;
     if (act === 'goals') { goalsOpen = !goalsOpen; render(); return; }
+    if (act === 'closeMenu') { menuOpen = false; goalsOpen = false; render(); return; }
+    if (act === 'openMenuGoals') { menuOpen = true; goalsOpen = false; render(); return; }
     if (act === 'targets') {
       openTargets({
         isAuto: () => effectiveGoals(loadFood().goals || {}).auto,
@@ -855,7 +878,7 @@ export function openFoodLog(opts = {}) {
     }
     if (act === 'cancelEdit') { resetForm(); render(); return; }
     if (act === 'unpick') { picked = null; grams = ''; render(); focusSoon('#fsQuery'); return; }
-    if (act === 'toManual') { mode = 'manual'; picked = null; render(); focusSoon('#ffName'); return; }
+    if (act === 'toManual') { menuOpen = false; mode = 'manual'; picked = null; render(); focusSoon('#ffName'); return; }
     if (act === 'toSearch') { mode = 'search'; render(); focusSoon('#fsQuery'); return; }
     if (act === 'usda') { runUsda(); return; }
     if (act === 'otherMeal') { mealOther = true; updateMealRow(); focusSoon('#fmOther'); return; }
@@ -885,6 +908,7 @@ export function openFoodLog(opts = {}) {
       saveFood(data);
       setUsdaKey(content.querySelector('#fgUsda').value);
       goalsOpen = false;
+      menuOpen = false;
       render();
       return;
     }

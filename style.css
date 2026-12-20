@@ -3716,3 +3716,75 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .fh-avg{margin:8px 0 0;font-size:12px}
 .fh-open{width:100%;min-height:44px}
 @media (max-width:600px){ .progress-toggle{max-width:100%;overflow-x:auto} .progress-toggle button{padding:8px 11px} }
+
+/* =========================================
+   Comida, versión simple (sin cajas): buscar primero, metas y Salud en ⋯
+   ========================================= */
+.food-head{align-items:center}
+.food-head-btns{display:flex;align-items:center;gap:4px}
+.food-menu-btn{background:none;border:0;color:var(--text);font-size:24px;line-height:1;width:44px;height:44px;border-radius:50%;cursor:pointer}
+.food-menu-btn:active{background:var(--panel2)}
+.food-link{background:none;border:0;padding:6px 4px;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.food-link:active{opacity:.6}
+.food-center{display:block;margin:2px auto 0}
+.food-daynav{margin:4px 0 8px}
+.food-navbtn{background:none;border:0;color:var(--text);font-size:26px;width:44px;height:44px;border-radius:50%;cursor:pointer}
+.food-navbtn:disabled{opacity:.25;cursor:default}
+.food-sum{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 4px}
+.food-sum-item{display:grid;gap:4px;min-width:0}
+.food-sum-top b{font-size:28px;line-height:1.1;color:var(--text)}
+.food-sum-top span{font-size:13px;font-weight:600}
+.food-sum-item small{font-size:12px}
+.food-sum .food-bar{margin-top:2px;height:5px}
+.food-macros{margin:8px 0 0}
+.food-form{border-top:0;margin-top:14px;padding-top:0}
+.food-add-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:16px;font-weight:700}
+.food-meal-pick{position:relative;display:inline-flex;align-items:center;color:var(--accent)}
+.food-meal-pick select{appearance:none;-webkit-appearance:none;background:none;border:0;color:inherit;font:inherit;font-weight:800;padding:4px 18px 4px 0;cursor:pointer}
+.food-meal-caret{position:absolute;right:0;pointer-events:none;font-size:12px}
+.food-meals{display:inline-flex;gap:6px;align-items:center;flex:1;min-width:0}
+.food-search{min-height:50px;border-radius:14px!important;font-size:17px!important}
+.food-chip{min-height:38px;padding:7px 12px;border-radius:999px;border:0;background:var(--panel2);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.food-chip.saved{color:var(--accent)}
+.food-chip:active{transform:scale(.97)}
+.food-recent{margin-top:10px}
+.food-result{border:0;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 2px}
+.food-results{gap:0}
+.food-usda-btn{background:none;border:0;color:var(--accent);font-weight:700}
+.food-picked{background:none;border:0;padding:0}
+.food-calc{gap:4px}
+.food-calc div{background:none;border:0;padding:4px 0}
+.food-calc b{font-size:17px}
+.food-step{border:0;background:var(--panel2)}
+.food-list{margin-top:18px}
+.food-meal{border:0;background:none;padding:0;margin-top:14px;border-radius:0}
+.food-meal-head{border-bottom:1px solid var(--line);padding:6px 0}
+.food-meal-title b{font-size:16px}
+.food-meal .food-item.editing{background:var(--panel2);border-radius:10px;padding:10px 8px}
+.food-item{padding:8px 0}
+.food-item-info{background:none;border:0;padding:0;text-align:left;color:var(--text);font:inherit;cursor:pointer;flex:1;min-height:40px}
+.food-item-actions{align-items:center;gap:2px}
+.food-del{font-size:18px;padding:6px 10px;border:0!important}
+.food-del.confirm{color:var(--danger);font-size:12px}
+.food-plus{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-contrast,#000);font-size:20px;font-weight:800;line-height:1;cursor:pointer}
+.food-save-meal{border-bottom:1px solid var(--line)}
+.food-saved-edit{border-style:none}
+.food-menu{display:grid;gap:8px}
+.food-menu h3{margin:14px 0 2px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.food-back{justify-self:start;padding-left:0;font-size:15px;color:var(--text)}
+.food-menu-row{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;padding:0 2px}
+.food-menu-row span{color:var(--muted);font-size:18px}
+.food-menu .tg-card{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;margin-top:0}
+.food-menu .food-health{align-items:stretch}
+.food-menu-note{font-size:12px;margin:14px 0 0;text-align:center}
+
+/* Progreso → Comida, también sin cajas */
+.fh-ring{background:none;border:0;padding:6px 4px}
+.fh-ring-center{top:6px}
+.fh-meals{grid-template-columns:1fr;gap:0}
+.fh-meal{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0;background:none!important;min-height:0;padding:12px 2px}
+.fh-meal.now .fh-meal-top b{color:var(--accent)}
+.fh-chip{border:0;background:var(--panel2)}
+.fh-chip.saved{color:var(--accent)}
+.fh-bar > span{background:none}
+.fh-bar i{min-height:0}
