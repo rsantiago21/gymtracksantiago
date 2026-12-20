@@ -110,7 +110,7 @@ export function saveDraft() {
       startedAt: new Date(_startedAt).toISOString(),
       pausedMs: _pausedMs,
       pausedAt: _pausedAt ? new Date(_pausedAt).toISOString() : null,
-      name: $('#workoutName').value || '',
+      name: $('#workoutTitle').value || '',
       blocks,
       savedAt: new Date().toISOString()
     }));
@@ -149,7 +149,7 @@ export function clearDraft() {
 export function restoreDraft(draft) {
   if (!draft || !draft.blocks?.length) return false;
 
-  $('#workoutName').value = draft.name || ('Entrenamiento ' + fmtDate(new Date()));
+  $('#workoutTitle').value = draft.name || ('Entrenamiento ' + fmtDate(new Date()));
   _startedAt = Date.parse(draft.startedAt || draft.savedAt) || Date.now();
   _pausedMs = +draft.pausedMs || 0;
   _pausedAt = draft.pausedAt ? (Date.parse(draft.pausedAt) || null) : null;

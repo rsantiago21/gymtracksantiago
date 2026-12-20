@@ -110,8 +110,8 @@ export function openRoutineModal(existing = null, index = -1) {
   modal(
     isEdit ? 'Editar rutina' : 'Nueva rutina',
     `<div class="form">
-       <label class="muted" for="rtName">Nombre de la rutina</label>
-       <input id="rtName" name="gt-routine-title" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+       <label class="muted" for="rtTitle">Nombre de la rutina</label>
+       <input id="rtTitle" name="gt-routine-title" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 
        <label class="muted">Días programados</label>
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
@@ -267,7 +267,7 @@ export function openRoutineModal(existing = null, index = -1) {
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
           $('#ok').onclick = async () => {
-  const name = $('#rtName').value.trim();
+  const name = $('#rtTitle').value.trim();
   const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
   const day = checkedDays.length ? checkedDays.join(',') : null;
   if (!name) return alert('Ponle un nombre a la rutina.');

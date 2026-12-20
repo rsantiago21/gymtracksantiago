@@ -212,7 +212,7 @@ export function openExerciseModal(existing = null, index = -1) {
     isEdit ? (isGlobal ? 'Duplicar ejercicio global' : 'Editar ejercicio') : 'Nuevo ejercicio',
     `<div class="form">
        <label class="muted">Nombre</label>
-       <input id="exName" class="input" placeholder="Ej. Press banca" value="${esc(existing?.name || '')}">
+       <input id="exTitle" name="gt-exercise-title" class="input" autocomplete="off" placeholder="Ej. Press banca" value="${esc(existing?.name || '')}">
 
        <label class="muted">Grupo muscular</label>
        <input id="exMuscle" class="input" list="muscleList" placeholder="Ej. Pecho" value="${esc(existing?.muscle_group || '')}">
@@ -352,7 +352,7 @@ export function openExerciseModal(existing = null, index = -1) {
       $('#ok').onclick = async () => {
         const radarVal = $('#exRadar').value;
         const payload = {
-          name: $('#exName').value.trim(),
+          name: $('#exTitle').value.trim(),
           muscle_group: $('#exMuscle').value.trim(),
           radar_group: radarVal === '' ? null : (radarVal === 'none' ? null : radarVal),
           type: $('#exType').value,

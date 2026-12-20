@@ -12,6 +12,7 @@ import { $, initNumericInputs } from './js/core/utils.js';
 import { applyAllSettings, loadLocalSettings, saveLocalSettings } from './js/core/theme.js';
 import { loadLocal } from './js/core/persistence.js';
 import { initUI } from './js/core/ui.js';
+import { initNoAutofill } from './js/core/no-autofill.js';
 import { initNav, nav } from './js/core/nav.js';
 import { initCalculator } from './js/features/calculator.js';
 import {
@@ -108,6 +109,7 @@ function renderAll() {
 (async function init() {
   try {
     initUI();
+    initNoAutofill();
     initCoach();
     initNumericInputs();
 
