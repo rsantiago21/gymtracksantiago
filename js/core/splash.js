@@ -1,24 +1,24 @@
 // =========================================================
 // js/core/splash.js
-// Intro al abrir la app: la silueta aparece y se enciende de pies a
-// cabeza, y luego se desvanece hacia Inicio.
-//  - Solo al abrir la app (el #splash se quita al terminar).
-//  - No frena la carga: los datos cargan en paralelo; la intro dura
-//    como mínimo ~0,85 s y un toque la salta en cuanto la app está lista.
-//  - Con "reducir movimiento" no se anima.
+// Intro al abrir la app (teléfono): la misma silueta de la app se arma
+// pieza por pieza, en su lugar y a su tamaño de siempre, y después
+// aparece lo demás (barra, datos, panel, menú) alrededor. Sin cortes: el
+// cuerpo que se arma es el que se queda en la app.
+//  - Mientras carga, #splash es solo el fondo del tema (sin logo ni nombre).
+//  - No frena la carga: arranca cuando la app ya está lista.
+//  - Un toque lo termina al instante.
+//  - Con "reducir movimiento", sin animación.
+//  - En computadora, sesión cerrada o si algo falla: el fondo se desvanece.
 // Se importa primero en app.js para que corra antes que lo demás.
 // =========================================================
-import { SILHOUETTE_SVG } from '../features/body/silhouette-paths.js';
-import { femaleSilhouetteSvg } from '../features/body/silhouette-female.js';
-
 const LOOK_KEY = 'gymtrack_splash_look';
-const DEFAULT_ACCENT = '#0ee8e1';
-const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const MIN_MS = reduced ? 250 : 850;
+const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-const start = performance.now();
-let ready = false;
-let skipped = false;
+const BUILD_MS = 620;     // reparto de los arranques de las piezas
+const PIECE_MS = 520;     // lo que tarda cada pieza en llegar
+const UI_AT = 700;        // cuándo empieza a aparecer lo demás
+const UI_MS = 420;
+
 let done = false;
 
 function readLook() {
@@ -26,70 +26,132 @@ function readLook() {
   catch { return {}; }
 }
 
-// El fondo de la intro siempre es negro: un acento muy oscuro no se vería.
-function visibleOnBlack(hex) {
-  const h = String(hex || '').replace('#', '');
-  if (!/^[0-9a-f]{6}$/i.test(h)) return false;
-  const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
-    .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.08;
-}
-
-function mount() {
-  const splash = document.getElementById('splash');
-  const holder = splash?.querySelector('.splash-body');
-  if (!holder) return;
-
-  const look = readLook();
-  splash.style.setProperty('--splash-accent', visibleOnBlack(look.accent) ? look.accent : DEFAULT_ACCENT);
-
-  holder.innerHTML = look.body === 'female' ? femaleSilhouetteSvg() : SILHOUETTE_SVG;
-  const svg = holder.querySelector('svg');
-  if (!svg) return;
-  svg.removeAttribute('id'); // no chocar con la silueta real de Inicio
-  svg.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-  svg.querySelector('[data-view="back"]')?.remove();
-  svg.querySelector('[data-view="front"]')?.classList.remove('hidden');
-
-  // Cada pieza se enciende según su altura: de los pies a la cabeza.
-  svg.querySelectorAll('.sil-piece').forEach(el => {
-    let y = 375;
-    try { const b = el.getBBox(); y = b.y + b.height / 2; } catch {}
-    const t = Math.max(0, Math.min(1, 1 - y / 750));
-    el.style.setProperty('--d', (0.18 + t * 0.32).toFixed(3) + 's');
-  });
-
-  splash.classList.add('splash-go');
-  splash.addEventListener('click', () => { skipped = true; splash.classList.add('splash-skip'); tryHide(); });
-}
-
-function tryHide() {
-  if (done || !ready) return;
-  const wait = skipped ? 0 : Math.max(0, MIN_MS - (performance.now() - start));
-  setTimeout(hideNow, wait);
-}
-
-function hideNow() {
-  if (done) return;
-  done = true;
+// Fondo del splash = fondo del tema guardado, así no hay salto de color.
+(function paintSplash() {
   const s = document.getElementById('splash');
   if (!s) return;
+  const { bg } = readLook();
+  if (typeof bg === 'string' && /^(#|rgb)/.test(bg)) s.style.background = bg;
+})();
+
+function removeSplashSoon(fade = true) {
+  const s = document.getElementById('splash');
+  if (!s) return;
+  if (!fade) { s.remove(); return; }
   s.classList.add('hidden');
-  setTimeout(() => s.remove(), 450);
+  setTimeout(() => s.remove(), 320);
 }
 
-// La app ya pintó Inicio con el tema correcto: la intro puede irse.
-// Guarda cuerpo y acento para que la próxima intro salga igual.
-export function splashReady({ body, accent } = {}) {
-  try { localStorage.setItem(LOOK_KEY, JSON.stringify({ body, accent })); } catch {}
-  ready = true;
-  tryHide();
+// La silueta que se queda en pantalla (teléfono)
+function stageSvg() {
+  if (!document.body.classList.contains('stage-on')) return null;
+  const svg = document.querySelector('#stageSlot #dashboardSilhouette svg');
+  if (!svg) return null;
+  const r = svg.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 ? svg : null;
 }
 
-// Si algo falla al arrancar, quitar la intro de inmediato.
+// Cada pieza llega desde un poco más afuera del centro del cuerpo, chica y
+// transparente; primero el tronco, al final manos, pies y cabeza.
+function animatePieces(svg, elapsed) {
+  const pieces = [...svg.querySelectorAll('.sil-view:not(.hidden) .sil-piece')];
+  if (!pieces.length) return [];
+  const CX = 188, CY = 330;
+  const info = pieces.map(el => {
+    let x = CX, y = CY;
+    try { const b = el.getBBox(); x = b.x + b.width / 2; y = b.y + b.height / 2; } catch {}
+    return { el, dx: x - CX, dy: y - CY, dist: Math.hypot(x - CX, y - CY) };
+  });
+  const maxDist = Math.max(1, ...info.map(i => i.dist));
+  return info.map(({ el, dx, dy, dist }) => {
+    const k = dist / maxDist;
+    el.style.transformBox = 'fill-box';
+    el.style.transformOrigin = 'center';
+    const a = el.animate([
+      { opacity: 0, transform: `translate(${(dx * 0.22).toFixed(1)}px, ${(dy * 0.22).toFixed(1)}px) scale(.55)` },
+      { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }
+    ], {
+      duration: PIECE_MS,
+      delay: Math.round(k * BUILD_MS),
+      easing: 'cubic-bezier(.2,.8,.25,1)',
+      fill: 'both'
+    });
+    if (elapsed > 0) a.currentTime = elapsed;
+    a.onfinish = () => { a.cancel(); el.style.transformBox = ''; el.style.transformOrigin = ''; };
+    return a;
+  });
+}
+
+function runIntro(svg) {
+  const root = document.documentElement;
+  const t0 = performance.now();
+  let anims = [];
+  let uiTimer = 0, endTimer = 0, observer = null;
+
+  const finish = () => {
+    clearTimeout(uiTimer); clearTimeout(endTimer);
+    observer?.disconnect();
+    document.removeEventListener('pointerdown', skip, true);
+    anims.forEach(a => { try { a.finish(); } catch {} });
+    root.classList.remove('gt-intro', 'gt-intro-out');
+  };
+  const showUI = () => {
+    if (!root.classList.contains('gt-intro')) return;
+    root.classList.add('gt-intro-out');
+    root.classList.remove('gt-intro');
+    clearTimeout(endTimer);
+    endTimer = setTimeout(finish, UI_MS + 60);
+  };
+  const skip = () => {
+    anims.forEach(a => { try { a.finish(); } catch {} });
+    showUI();
+  };
+
+  root.classList.add('gt-intro');
+  anims = animatePieces(svg, 0);
+  removeSplashSoon(false);   // mismo color de fondo: no se nota
+
+  // Si la app vuelve a pintar la silueta durante el intro, la nueva sigue
+  // la animación en el mismo punto, sin volver a empezar.
+  const holder = document.getElementById('dashboardSilhouette');
+  if (holder && typeof MutationObserver === 'function') {
+    observer = new MutationObserver(() => {
+      const el = performance.now() - t0;
+      const s = holder.querySelector('svg');
+      if (!s || el >= BUILD_MS + PIECE_MS) return;
+      anims = anims.concat(animatePieces(s, el));
+    });
+    observer.observe(holder, { childList: true });
+  }
+
+  document.addEventListener('pointerdown', skip, true);
+  uiTimer = setTimeout(showUI, UI_AT);
+}
+
+// La app ya pintó con el tema correcto. Guarda cuerpo y fondo para que la
+// próxima apertura salga igual, y arranca el intro.
+export function splashReady({ body, accent, intro = true } = {}) {
+  if (done) return;
+  done = true;
+  try {
+    const bg = getComputedStyle(document.body).backgroundColor;
+    localStorage.setItem(LOOK_KEY, JSON.stringify({ body, accent, bg }));
+  } catch {}
+
+  const canAnimate = !reduced && typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+  const svg = intro && canAnimate ? stageSvg() : null;
+  if (!svg) { removeSplashSoon(!reduced); return; }
+  try { runIntro(svg); }
+  catch (e) {
+    console.warn('intro', e);
+    document.documentElement.classList.remove('gt-intro', 'gt-intro-out');
+    removeSplashSoon(false);
+  }
+}
+
+// Si algo falla al arrancar, quitar el splash de inmediato.
 export function removeSplash() {
   done = true;
-  document.getElementById('splash')?.remove();
+  document.documentElement.classList.remove('gt-intro', 'gt-intro-out');
+  removeSplashSoon(false);
 }
-
-try { mount(); } catch (e) { console.warn('splash', e); }
