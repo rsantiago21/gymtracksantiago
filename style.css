@@ -4024,3 +4024,24 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 
 /* Tarjetas que quedan en las páginas, en teléfono y computadora: sin borde */
 .apnea-home-card{ border: 0; background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+/* "Ver rutina" durante el entreno: la lista se ve clara y completa
+   (fondo sólido, más alto y sin atenuar los otros ejercicios) */
+@media (max-width:640px){
+  body.stage-on.dock-full.sheet-up main{
+    top: calc(var(--stage-safe-top) + 8px);
+    background: var(--bg);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  body.stage-on.dock-full.sheet-up #exerciseLog .exercise-card,
+  body.stage-on.dock-full.sheet-up #exerciseLog .exercise-card .set-row{ opacity: 1; }
+  body.stage-on.dock-full.sheet-up main .panel,
+  body.stage-on.dock-full.sheet-up main .card{ background: transparent; }
+  body.stage-on.dock-full.sheet-up #exerciseLog .exercise-card{
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    padding-bottom: 12px; margin-bottom: 12px;
+  }
+  body.stage-on.dock-full.sheet-up #exerciseLog .exercise-card.is-current-card{
+    border-left: 3px solid var(--accent); padding-left: 10px;
+  }
+}
