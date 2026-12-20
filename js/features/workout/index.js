@@ -155,27 +155,49 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     });
   };
 
-  // Cargar rutina (modal normal)
+  // Cargar rutina: lista de rutinas para tocar (sin menú del sistema), interruptores y un botón
   $('#loadRoutine').onclick = () => {
     if (!state.db.routines.length) return alert('No tienes rutinas guardadas.');
+    const today = todayDayKey();
+    const todayIdx = state.db.routines.findIndex(r => r.scheduled_day === today);
+    const order = state.db.routines.map((r, i) => i);
+    if (todayIdx > 0) { order.splice(order.indexOf(todayIdx), 1); order.unshift(todayIdx); }
     modal(
       'Cargar rutina',
-      `<div class="form">
-         <select id="pickRoutine" class="input">
-           <option value="">Seleccionar rutina</option>
-           ${state.db.routines.map((r,i) =>
-             `<option value="${i}">${esc(r.name)}${r.scheduled_day ? ' · ' + DAY_LABELS[r.scheduled_day] : ''} — ${r.ex.length} ejercicios</option>`
-           ).join('')}
-         </select>
-         <label class="muted"><input type="checkbox" id="prefillRoutine" checked> Usar la última sesión de cada ejercicio</label>
-         <label class="muted"><input type="checkbox" id="replaceLog" checked> Reemplazar el log actual</label>
-         <button class="primary" id="ok">Cargar</button>
+      `<div class="load-rt">
+         <div class="load-rt-list" role="radiogroup" aria-label="Rutinas">
+           ${order.map(i => {
+             const r = state.db.routines[i];
+             const n = r.ex.length;
+             const sub = [r.scheduled_day ? DAY_LABELS[r.scheduled_day] : '', `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}`].filter(Boolean).join(' · ');
+             return `<button type="button" class="load-rt-item${i === todayIdx ? ' is-on' : ''}" role="radio" aria-checked="${i === todayIdx}" data-idx="${i}">
+               <span class="load-rt-text"><span class="load-rt-name">${esc(r.name)}</span><span class="load-rt-sub">${esc(sub)}${i === todayIdx ? ' <b>· Hoy</b>' : ''}</span></span>
+               <span class="load-rt-check" aria-hidden="true">✓</span>
+             </button>`;
+           }).join('')}
+         </div>
+         <label class="load-rt-switch"><span>Usar la última sesión de cada ejercicio</span><input type="checkbox" role="switch" id="prefillRoutine" checked></label>
+         <label class="load-rt-switch"><span>Reemplazar el entreno actual</span><input type="checkbox" role="switch" id="replaceLog" checked></label>
+         <button class="primary load-rt-go" id="ok"${todayIdx < 0 ? ' disabled' : ''}>${todayIdx < 0 ? 'Elegí una rutina' : 'Cargar ' + esc(state.db.routines[todayIdx].name)}</button>
        </div>`,
       () => {
-        $('#ok').onclick = () => {
-          const idx = $('#pickRoutine').value;
-          if (idx === '') return;
-          const routine = state.db.routines[+idx];
+        let picked = todayIdx >= 0 ? todayIdx : null;
+        const go = $('#ok');
+        $$('#modalBody .load-rt-item').forEach(btn => {
+          btn.onclick = () => {
+            picked = +btn.dataset.idx;
+            $$('#modalBody .load-rt-item').forEach(b => {
+              const on = b === btn;
+              b.classList.toggle('is-on', on);
+              b.setAttribute('aria-checked', String(on));
+            });
+            go.disabled = false;
+            go.textContent = 'Cargar ' + state.db.routines[picked].name;
+          };
+        });
+        go.onclick = () => {
+          if (picked === null) return;
+          const routine = state.db.routines[picked];
           const prefill = $('#prefillRoutine').checked;
           showLog();
           if ($('#replaceLog').checked) {
