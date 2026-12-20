@@ -110,8 +110,8 @@ export function openRoutineModal(existing = null, index = -1) {
   modal(
     isEdit ? 'Editar rutina' : 'Nueva rutina',
     `<div class="form">
-       <label class="muted">Nombre</label>
-       <input id="rtName" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off">
+       <label class="muted" for="rtName">Nombre de la rutina</label>
+       <input id="rtName" name="gt-routine-title" class="input" placeholder="Ej. Upper A" value="${esc(existing?.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 
        <label class="muted">Días programados</label>
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
@@ -120,7 +120,7 @@ export function openRoutineModal(existing = null, index = -1) {
        <div id="rtList" class="routine-builder"></div>
 
        <div class="rt-add">
-  <input id="rtSearch" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off">
+  <input id="rtSearch" name="gt-exercise-search" type="search" inputmode="search" enterkeyhint="search" class="input" placeholder="Buscar ejercicio para añadir..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Buscar ejercicio para añadir">
   <div id="rtResults" class="rt-results hidden"></div>
 </div>
 <button class="secondary" id="rtMusclePicker" type="button" style="margin-top:8px">
@@ -129,7 +129,7 @@ export function openRoutineModal(existing = null, index = -1) {
 
        <div id="rtPlan" class="rt-plan">${planEditorHtml(planDraft)}</div>
 
-       <div class="actions" style="margin-top:6px">
+       <div class="actions modal-actions">
          <button class="secondary" id="cancelRt" type="button">Cancelar</button>
          <button class="primary" id="ok" type="button">${isEdit ? 'Guardar cambios' : 'Crear rutina'}</button>
 
