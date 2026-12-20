@@ -23,6 +23,42 @@ const click = (sel) => () => document.querySelector(sel)?.click();
 // ---------------------------------------------------------
 // Un valor largo (p. ej. el nombre de una rutina) va más chico; completo se ve
 // al tocarlo, en el globo.
+// Entrenando: el ejercicio actual (el que marca el cuadro de abajo)
+function currentCard() {
+  const cards = [...document.querySelectorAll('#exerciseLog .exercise-card')];
+  return cards.find(c => c.classList.contains('is-current-card'))
+    || cards.find(c => c.querySelector('.set-row:not(.done)')) || null;
+}
+
+// Lo que sigue en la rutina
+function nextExerciseStat() {
+  const cards = [...document.querySelectorAll('#exerciseLog .exercise-card')];
+  if (!cards.length) return null;
+  const cur = currentCard();
+  const from = cur ? cards.indexOf(cur) + 1 : 0;
+  const next = cards.slice(from).find(c => c.querySelector('.set-row:not(.done)'));
+  if (!next) return stat('Sigue', '—', cur ? 'es el último' : 'todo hecho');
+  const sets = next.querySelectorAll('.set-row').length;
+  return stat('Sigue', next.dataset.exercise || 'Ejercicio', `${sets} ${sets === 1 ? 'serie' : 'series'}`);
+}
+
+// Lo que levantaste la última vez en el ejercicio actual (la mejor serie)
+function lastTimeStat() {
+  const cur = currentCard();
+  if (!cur) return null;
+  const prevs = [...cur.querySelectorAll('.set-row')].map(r => {
+    try { return r.dataset.prev ? JSON.parse(r.dataset.prev) : null; } catch { return null; }
+  }).filter(p => p && (p.w || p.reps || p.duration_sec));
+  const ago = cur.dataset.prevAgo || '';
+  if (!prevs.length) return stat('La última vez', '—', 'sin registro');
+  const best = prevs.reduce((a, b) => ((+b.w || 0) * (+b.reps || 1) > (+a.w || 0) * (+a.reps || 1) ? b : a), prevs[0]);
+  let value;
+  if (best.w) value = `${String(kgToDisplay(best.w)).replace('.', ',')} × ${best.reps || '—'}`;
+  else if (best.reps) value = `${best.reps} reps`;
+  else value = `${best.duration_sec} s`;
+  return stat('La última vez', value, best.w ? `${unitLabel()}${ago ? ' · ' + ago : ''}` : (ago || ''));
+}
+
 function stat(label, value, sub = '') {
   const v = String(value);
   const long = v.length > 7 ? ' is-long' : '';
@@ -186,8 +222,8 @@ function widgetsFor(page) {
       const rows = document.querySelectorAll('#exerciseLog .set-row').length;
       const cards = document.querySelectorAll('#exerciseLog .exercise-card').length;
       return {
-        tl: stat('Series', `${summary.totalSets}/${rows}`, `${cards} ejercicios`),
-        tr: stat('Volumen', fmtVol(summary.totalVol), unitLabel()),
+        tl: nextExerciseStat() || stat('Series', `${summary.totalSets}/${rows}`, `${cards} ejercicios`),
+        tr: lastTimeStat() || stat('Volumen', fmtVol(summary.totalVol), unitLabel()),
         bl: button('＋', 'Ejercicio', click('#addExercise')),
         br: button('✓', 'Terminar', click('#finalizeWorkout'), true)
       };
