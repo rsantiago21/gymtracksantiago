@@ -44,6 +44,10 @@ export async function renderProgress() {
     };
   });
 
+  // Resumen de la semana (también se abre solo los domingos)
+  const weekBtn = $('#weekRecapBtn');
+  if (weekBtn) weekBtn.onclick = () => import('../body/recap.js').then(m => m.showWeekRecap());
+
   // Perfil
   const profileBtn = $('#openProfile');
   if (profileBtn) profileBtn.onclick = () => openProfileModal();
