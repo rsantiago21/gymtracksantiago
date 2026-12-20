@@ -209,6 +209,9 @@ export function syncPage(p) {
   page = p;
   paintPage();
   setStagePage(p);
+  // Secciones que se abren desde «Más» (como Ejercicios) no tienen datos alrededor
+  // de la silueta: se muestran con el panel arriba para que se vea que abrieron.
+  if (on && !['dashboard', 'workout', 'progress', 'routines'].includes(p)) setSheetUp(true);
 }
 
 // Mensaje corto encima de la silueta (por ejemplo, las series de un músculo)
