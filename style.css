@@ -4045,3 +4045,52 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
     border-left: 3px solid var(--accent); padding-left: 10px;
   }
 }
+
+/* Perfil: meta semanal como lista, con botón Editar */
+.pf-form > .pf-goal-title{
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.pf-goal-edit-btn{
+  border: 0; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+  border-radius: 99px; padding: 6px 14px; min-height: 32px;
+  font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer;
+}
+.pf-goal-view, .pf-goal-edit{ grid-column: 1 / -1; }
+.pf-goal-view.hidden, .pf-goal-edit.hidden{ display: none; }
+.pf-goal-row{
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 0; font-size: 15px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.pf-goal-row b{ font-weight: 700; }
+.pf-goal-edit{
+  display: grid; grid-template-columns: 1fr minmax(100px, 40%); align-items: center; gap: 0 12px;
+}
+.pf-goal-edit > label.muted{
+  margin: 0; padding: 12px 0; font-size: 15px; font-weight: 500; color: var(--text);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.pf-goal-edit > .input{
+  background-color: transparent; border-radius: 0; border-width: 0 0 1px;
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+  text-align: right; padding: 12px 0; font-weight: 700;
+}
+.pf-goal-note{ grid-column: 1 / -1; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.pf-goal-reset{ grid-column: 1 / -1; margin-top: 8px; }
+
+/* Botón × de cerrar: más grande y rojo, igual en todas las ventanas */
+.close, button.close{
+  min-width: 48px; min-height: 48px; font-size: 32px; line-height: 1; font-weight: 400;
+  color: var(--danger, #e5484d) !important;
+  background: transparent; border: 0; border-radius: 99px; cursor: pointer;
+}
+.close:active{ background: color-mix(in srgb, var(--danger, #e5484d) 14%, transparent); }
+
+/* Acerca de: filas limpias, sin cajas */
+.about .about-meta{ background: transparent; border: 0; padding: 0; gap: 0; }
+.about .about-meta > div{
+  display: flex; justify-content: space-between; gap: 12px; padding: 12px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.about .about-meta > div:last-child{ border-bottom: 0; }
+.about .about-meta > div > span:last-child{ font-weight: 600; text-align: right; overflow-wrap: anywhere; }
