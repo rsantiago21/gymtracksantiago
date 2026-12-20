@@ -3256,7 +3256,8 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   body.stage-on .body-stage{
     display: flex; flex-direction: column;
     position: fixed; left: 0; right: 0; top: 0;
-    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-room) - var(--peek-h));
+    /* Mismo alto siempre (con o sin entreno), así la silueta nunca cambia de tamaño */
+    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--peek-h));
     padding-top: var(--stage-safe-top);
     z-index: 5;
     background: var(--bg);
@@ -3378,9 +3379,6 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   body.stage-on.sheet-up main{ top: var(--sheet-up-top); overflow-y: auto; }
   /* Entrenando: la silueta usa todo el alto hasta el cuadro del entreno y la
      lista de ejercicios queda guardada; se abre con "Ver rutina" */
-  body.stage-on.dock-full .body-stage{
-    height: calc(var(--app-height, 100dvh) - var(--stage-nav) - var(--dock-room));
-  }
   body.stage-on.dock-full:not(.sheet-up) main{
     top: calc(var(--app-height, 100dvh) - var(--stage-nav));
     border-top-color: transparent; box-shadow: none;
@@ -3793,3 +3791,144 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .load-rt-switch input:checked::after{ transform: translateX(20px); }
 .load-rt-go{ margin-top: 8px; width: 100%; border-radius: 99px; min-height: 50px; font-size: 16px; }
 .load-rt-go:disabled{ opacity: .45; }
+
+
+/* =========================================================
+   Estilo nuevo en todas las pantallas (sin cajas de borde):
+   campos suaves, botones en píldora, interruptores, días en
+   chips y ventanas con esquinas grandes. Mismo comportamiento.
+   ========================================================= */
+.input, select, textarea{
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border: 1px solid transparent; border-radius: 12px;
+}
+.input:focus, select:focus, textarea:focus{
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.primary, .secondary{ border-radius: 99px; }
+.secondary{
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  border: 0;
+}
+.modal-box, .measure-modal-box{
+  border: 0; border-radius: 22px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+}
+.sheet-panel{ border: 0; }
+.modal-box .panel, .modal-box .card,
+.measure-modal-box .panel, .measure-modal-box .card,
+.sheet-panel .panel, .sheet-panel .card{
+  background: transparent; border: 0;
+}
+.form > label.muted{ font-size: 13px; font-weight: 600; margin-bottom: -6px; }
+
+/* Casillas sueltas (opciones sí/no) como interruptores */
+.form label.muted:has(> input[type="checkbox"]),
+.apnea-check, .plan-toggle{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: var(--text); font-size: 15px; margin: 0; cursor: pointer;
+}
+.form label.muted > input[type="checkbox"],
+.apnea-check > input[type="checkbox"],
+#planEnabled{
+  -webkit-appearance: none; appearance: none; flex: none; margin: 0;
+  order: 2; position: relative; width: 48px; height: 28px; border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  cursor: pointer; transition: background .2s;
+}
+.form label.muted > input[type="checkbox"]::after,
+.apnea-check > input[type="checkbox"]::after,
+#planEnabled::after{
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s;
+}
+.form label.muted > input[type="checkbox"]:checked,
+.apnea-check > input[type="checkbox"]:checked,
+#planEnabled:checked{ background: var(--accent); }
+.form label.muted > input[type="checkbox"]:checked::after,
+.apnea-check > input[type="checkbox"]:checked::after,
+#planEnabled:checked::after{ transform: translateX(20px); }
+
+/* Días de la rutina: chips que se encienden */
+.days-grid{
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 0; background: transparent; border: 0;
+}
+.day-check{
+  min-height: 38px; padding: 8px 14px; border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  font-weight: 600; font-size: 14px;
+}
+.day-check input[type="checkbox"]{ position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.day-check:has(input:checked){ background: var(--accent); color: var(--accent-contrast); }
+
+/* Lista de ejercicios del editor de rutina: filas sin caja, con agarre */
+.routine-builder{
+  gap: 0; padding: 0; background: transparent; border: 0; border-radius: 0;
+  max-height: 320px;
+}
+.rt-item{
+  background: transparent; border: 0; border-radius: 0; padding: 8px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  gap: 8px; touch-action: pan-y;
+}
+.rt-item:last-child{ border-bottom: 0; }
+.rt-item.is-dragging{
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.22);
+}
+.rt-grip{
+  flex: none; display: grid; place-items: center; width: 28px; height: 40px;
+  color: var(--muted); cursor: grab; touch-action: none;
+}
+.rt-num{ background: transparent; color: var(--accent); font-size: 13px; }
+.rt-move, .rt-remove{
+  width: 34px; height: 34px; border: 0; background: transparent; color: var(--muted);
+  display: grid; place-items: center; padding: 0; border-radius: 99px;
+}
+.rt-move:hover:not(:disabled){ border: 0; }
+.rt-move:disabled{ opacity: .25; }
+.rt-hint{ display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.rt-results{ border: 0; border-radius: 14px; }
+.ln-ico{ display: block; }
+.dock-menu-ico{ display: grid; place-items: center; }
+
+/* Botones de dos o tres opciones (por ejemplo Sexo y Silueta en Perfil) */
+.seg{
+  display: flex; gap: 4px; padding: 4px; border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.seg button{
+  flex: 1; min-height: 38px; border: 0; border-radius: 99px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 600; font-size: 14px;
+  cursor: pointer;
+}
+.seg button.on{ background: var(--accent); color: var(--accent-contrast); }
+
+/* Perfil: filas con el nombre a la izquierda y el valor a la derecha */
+.pf-form{
+  grid-template-columns: 1fr minmax(120px, 52%); align-items: center;
+  gap: 0 12px;
+}
+.pf-form > label.muted{
+  margin: 0; padding: 14px 0; font-size: 15px; font-weight: 500; color: var(--text);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.pf-form > .input, .pf-form > select, .pf-form > .seg{
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.pf-form > .input, .pf-form > select{
+  background-color: transparent; border-radius: 0; border-width: 0 0 1px;
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+  text-align: right; padding: 14px 0; font-weight: 600;
+}
+.pf-form > select{ padding-right: 24px; background-position: right 0 center; text-align-last: right; }
+.pf-form > .input:focus, .pf-form > select:focus{ border-color: var(--accent); background-color: transparent; }
+.pf-form > .seg{ border-bottom: 0; margin: 6px 0; }
+.pf-form > .profile-section-title{
+  grid-column: 1 / -1; margin: 22px 0 2px; border: 0;
+  font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+}
+.pf-form > #pfSave{ grid-column: 1 / -1; margin-top: 20px; }

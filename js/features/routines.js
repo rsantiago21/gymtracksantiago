@@ -4,6 +4,7 @@
 // ========================================================= 
 
 import { state, DAY_KEYS, DAY_LABELS } from '../core/state.js';
+import { icon } from '../core/icons.js';
 import { modal } from '../core/ui.js';
 import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
@@ -115,7 +116,7 @@ export function openRoutineModal(existing = null, index = -1) {
        <label class="muted">Días programados</label>
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
 
-       <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span></label>
+       <label class="muted">Ejercicios <span id="rtCount" class="muted" style="font-weight:400"></span><small class="rt-hint">Arrastrá los puntitos o usá las flechas para cambiar el orden</small></label>
        <div id="rtList" class="routine-builder"></div>
 
        <div class="rt-add">
@@ -147,13 +148,14 @@ export function openRoutineModal(existing = null, index = -1) {
             const ex = findExercise(name);
             return `
               <div class="rt-item" data-idx="${i}">
+                <span class="rt-grip" data-idx="${i}" title="Arrastrar para ordenar" aria-label="Arrastrar para ordenar">${icon('grip', 20)}</span>
                 <span class="rt-num">${i + 1}</span>
                 <span class="rt-name">${esc(name)}</span>
                 ${ex?.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
                 <div class="rt-item-actions">
-                  <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir">▲</button>
-                  <button class="rt-move" data-dir="down" data-idx="${i}" ${i === localState.length - 1 ? 'disabled' : ''} title="Bajar">▼</button>
-                  <button class="danger rt-remove" data-idx="${i}" title="Quitar">×</button>
+                  <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir" aria-label="Subir">${icon('up', 18)}</button>
+                  <button class="rt-move" data-dir="down" data-idx="${i}" ${i === localState.length - 1 ? 'disabled' : ''} title="Bajar" aria-label="Bajar">${icon('down', 18)}</button>
+                  <button class="danger rt-remove" data-idx="${i}" title="Quitar" aria-label="Quitar">${icon('close', 18)}</button>
                 </div>
               </div>`;
           }).join('');
@@ -169,6 +171,35 @@ export function openRoutineModal(existing = null, index = -1) {
             if (j < 0 || j >= localState.length) return;
             [localState[i], localState[j]] = [localState[j], localState[i]];
             renderBuilder();
+          };
+        });
+        // Arrastrar desde los puntitos para cambiar el orden
+        $$('#rtList .rt-grip').forEach(grip => {
+          grip.onpointerdown = ev => {
+            const row = grip.closest('.rt-item');
+            const listEl = $('#rtList');
+            if (!row || !listEl) return;
+            ev.preventDefault();
+            grip.setPointerCapture?.(ev.pointerId);
+            row.classList.add('is-dragging');
+            const move = e => {
+              const rows = [...listEl.querySelectorAll('.rt-item:not(.is-dragging)')];
+              const after = rows.find(el => {
+                const b = el.getBoundingClientRect();
+                return e.clientY < b.top + b.height / 2;
+              });
+              if (after) listEl.insertBefore(row, after); else listEl.appendChild(row);
+            };
+            const up = () => {
+              grip.onpointermove = null; grip.onpointerup = null; grip.onpointercancel = null;
+              row.classList.remove('is-dragging');
+              const order = [...listEl.querySelectorAll('.rt-item')].map(el => localState[+el.dataset.idx]);
+              localState.splice(0, localState.length, ...order);
+              renderBuilder();
+            };
+            grip.onpointermove = move;
+            grip.onpointerup = up;
+            grip.onpointercancel = up;
           };
         });
         $$('#rtList .rt-remove').forEach(btn => {
@@ -220,6 +251,7 @@ export function openRoutineModal(existing = null, index = -1) {
       };
 
       planEditor = bindPlanEditor($('#rtPlan'), planDraft, () => localState);
+      renderBuilder();   // al editar, mostrar ya los ejercicios de la rutina (con su orden)
 
       $('#rtSearch').oninput = (e) => renderResults(e.target.value);
       $('#rtSearch').onfocus = (e) => renderResults(e.target.value);

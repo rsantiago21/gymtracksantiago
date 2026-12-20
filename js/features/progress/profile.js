@@ -3,6 +3,7 @@
 // Modal de perfil (sexo, edad, altura, actividad, objetivo) + metas musculares.
 // =========================================================
 import { $ } from '../../core/utils.js';
+import { segmentSelect } from '../../core/ui.js';
 import { state } from '../../core/state.js';
 import { saveLocal } from '../../core/persistence.js';
 import { saveSettings } from '../../core/theme.js';
@@ -56,12 +57,12 @@ export function openProfileModal() {
   const modal = document.createElement('div');
   modal.className = 'measure-modal';
   modal.innerHTML = `
-    <div class="measure-modal-box">
+    <div class="measure-modal-box pf-box">
       <div class="panel-head">
         <h2>Perfil</h2>
         <button class="close" type="button" data-close>×</button>
       </div>
-      <div class="form">
+      <div class="form pf-form">
         <label class="muted">Sexo</label>
         <select id="pfSex" class="input">
           <option value="">—</option>
@@ -113,6 +114,8 @@ export function openProfileModal() {
       </div>
     </div>`;
   document.body.appendChild(modal);
+  segmentSelect(modal.querySelector('#pfSex'));
+  segmentSelect(modal.querySelector('#pfBody'));
   modal.querySelector('[data-close]').onclick = () => modal.remove();
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
 

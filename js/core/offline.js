@@ -255,7 +255,7 @@ function renderPill() {
   let text = '';
   if (pending.length) {
     const n = pending.length;
-    text = (withError ? '⚠ ' : '☁ ') + (n === 1 ? '1 entreno por subir' : `${n} entrenos por subir`);
+    text = (withError ? 'Error · ' : '') + (n === 1 ? '1 entreno por subir' : `${n} entrenos por subir`);
     if (_flushing) text = 'Subiendo entreno…';
   } else if (offline) {
     text = 'Sin señal · lo que registres se guarda en el teléfono';
