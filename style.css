@@ -4094,3 +4094,38 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 }
 .about .about-meta > div:last-child{ border-bottom: 0; }
 .about .about-meta > div > span:last-child{ font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+/* Cuadro del entreno: series del ejercicio actual siempre a la vista */
+.dock-sets{
+  list-style: none; margin: 8px 0 0; padding: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 168px; overflow-y: auto; overscroll-behavior: contain;
+}
+.dock-sets.hidden{ display: none; }
+.dock-set{
+  display: flex; align-items: center; gap: 8px;
+  border-radius: 12px; padding: 0 4px 0 0;
+}
+.dock-set.is-now{ background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dock-set-pick{
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  min-height: 38px; padding: 0 10px; border: 0; background: transparent; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.dock-set-n{
+  flex: none; width: 22px; text-align: center; font-size: 13px; font-weight: 800; color: var(--muted);
+}
+.dock-set-v{
+  flex: 1; min-width: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dock-set.is-plan .dock-set-v{ color: var(--muted); font-weight: 600; }
+.dock-set.kind-warmup .dock-set-n{ color: #f5a524; }
+.dock-set.kind-drop .dock-set-n, .dock-set.kind-failure .dock-set-n{ color: var(--danger, #e5484d); }
+.dock-set-ok{
+  flex: none; width: 34px; height: 34px; border-radius: 99px; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted);
+  font-size: 16px; font-weight: 900; display: grid; place-items: center;
+}
+.dock-set.is-done .dock-set-ok{ background: var(--accent); color: var(--accent-contrast); }
+.dock-set.is-done .dock-set-v{ text-decoration: none; }

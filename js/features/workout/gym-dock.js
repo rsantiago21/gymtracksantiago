@@ -195,6 +195,8 @@ function buildDock() {
         </div>
       </div>
 
+      <ol class="dock-sets" aria-label="Series del ejercicio"></ol>
+
       <button type="button" class="dock-resume hidden">▶ Reanudar entreno</button>
 
       <div class="dock-body">
@@ -263,6 +265,54 @@ function buildDock() {
   dock.querySelector('.dock-routine').onclick = () => {
     document.dispatchEvent(new CustomEvent('gymtrack:sheet', { detail: { toggle: true } }));
   };
+}
+
+// Series del ejercicio actual, siempre a la vista en el cuadro (peso × reps y ✓)
+function renderDockSets(card, row) {
+  const list = dock.querySelector('.dock-sets');
+  if (!list) return;
+  if (!card) { list.innerHTML = ''; list.classList.add('hidden'); return; }
+  const val = (r, sel) => {
+    const inp = r.querySelector(sel);
+    if (!inp) return { v: '', plan: false };
+    if (inp.value) return { v: inp.value, plan: false };
+    const ph = inp.getAttribute('placeholder') || '';
+    return /\d/.test(ph) ? { v: ph, plan: true } : { v: '', plan: false };
+  };
+  const rows = [...card.querySelectorAll('.set-row')];
+  list.innerHTML = rows.map((r, i) => {
+    const num = (r.querySelector('.set-num')?.textContent || '').trim() || String(i + 1);
+    let main, plan;
+    if (r.classList.contains('cardio-row')) {
+      const m = val(r, '.duration-min'), k = val(r, '.distance');
+      main = [m.v && `${m.v} min`, k.v && `${k.v} km`].filter(Boolean).join(' · ') || '—';
+      plan = m.plan || k.plan;
+    } else if (r.querySelector('.duration')) {
+      const d = val(r, '.duration'); main = d.v ? `${d.v} seg` : '—'; plan = d.plan;
+    } else {
+      const w = val(r, '.weight'), rp = val(r, '.reps');
+      main = (w.v || rp.v) ? `${w.v ? w.v + ' ' + unitLabel() : '—'} × ${rp.v || '—'}` : '—';
+      plan = w.plan || rp.plan;
+    }
+    const done = r.classList.contains('done');
+    const kind = r.dataset.kind && r.dataset.kind !== 'normal' ? ` kind-${esc(r.dataset.kind)}` : '';
+    return `<li class="dock-set${done ? ' is-done' : ''}${r === row ? ' is-now' : ''}${plan && !done ? ' is-plan' : ''}${kind}" data-i="${i}">
+      <button type="button" class="dock-set-pick" data-i="${i}" aria-label="Ir a la serie ${esc(num)}">
+        <span class="dock-set-n">${esc(num)}</span><span class="dock-set-v">${esc(main)}</span>
+      </button>
+      <button type="button" class="dock-set-ok" data-i="${i}" aria-label="${done ? 'Desmarcar' : 'Marcar'} serie ${esc(num)}">✓</button>
+    </li>`;
+  }).join('');
+  list.classList.remove('hidden');
+  list.querySelectorAll('.dock-set-pick').forEach(b => {
+    b.onclick = () => {
+      const r = rows[+b.dataset.i];
+      if (r && !r.classList.contains('done')) { currentRow = r; queueRefresh(); }
+    };
+  });
+  list.querySelectorAll('.dock-set-ok').forEach(b => {
+    b.onclick = () => { rows[+b.dataset.i]?.querySelector('.check-btn')?.click(); queueRefresh(); };
+  });
 }
 
 let lastTouchedCard = null;
@@ -386,6 +436,7 @@ function refresh() {
 
   const row = targetRow();
   markCurrent(row);
+  renderDockSets(row ? row.closest('.exercise-card') : null, row);
 
   { const pb = dock.querySelector('.dock-pause'); const pz = isPaused();
     pb.innerHTML = icon(pz ? 'play' : 'pause', 18);
