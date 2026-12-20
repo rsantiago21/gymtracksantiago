@@ -215,8 +215,8 @@ function renderAll() {
       // Aplicar tema + acento justo antes de quitar el splash:
       // cuando el splash se desvanece, la app ya está con el tema correcto.
       applyAllSettings();
-      // La intro dura un mínimo (ver js/core/splash.js) y un toque la salta.
-      splashReady({ body: silhouetteBody(), accent: state.settings?.accent });
+      // Intro: la silueta de la app se arma y lo demás aparece alrededor (js/core/splash.js).
+      splashReady({ body: silhouetteBody(), accent: state.settings?.accent, intro: !USE_SUPABASE || !!state.session });
     };
 
     if (!USE_SUPABASE) {
