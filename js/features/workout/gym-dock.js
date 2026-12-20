@@ -189,7 +189,8 @@ function buildDock() {
           <small class="dock-prev hidden"></small>
         </button>
         <div class="dock-side">
-          <button type="button" class="dock-icon dock-more" aria-label="Más opciones" title="Calculadora, coach y pantalla">⋯</button>
+          <button type="button" class="dock-icon dock-pause" aria-label="Pausar entreno" title="Pausar entreno">${icon('pause', 18)}</button>
+          <button type="button" class="dock-icon dock-discard" aria-label="Descartar entreno" title="Descartar entreno">${icon('close', 18)}</button>
           <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">▾</button>
         </div>
       </div>
@@ -241,7 +242,9 @@ function buildDock() {
     const ex = card ? findExerciseByName(card.dataset.exercise) : null;
     if (ex && _openGuide) _openGuide(ex);
   };
-  dock.querySelector('.dock-more').onclick = openDockMenu;
+  // Solo dos acciones en el cuadro: pausar/reanudar y descartar (el resto está en Ajustes)
+  dock.querySelector('.dock-pause').onclick = () => { if (isPaused()) resumeWorkout(); else pauseWorkout(); queueRefresh(); };
+  dock.querySelector('.dock-discard').onclick = () => discardWorkout();
   dock.querySelector('.dock-away').onclick = goToWorkout;
   dock.querySelector('.dock-resume').onclick = () => resumeWorkout();
   dock.querySelector('.dock-done').onclick = completeCurrent;
@@ -384,7 +387,10 @@ function refresh() {
   const row = targetRow();
   markCurrent(row);
 
-  dock.querySelector('.dock-more').classList.toggle('on', !!state.settings.keepAwake);
+  { const pb = dock.querySelector('.dock-pause'); const pz = isPaused();
+    pb.innerHTML = icon(pz ? 'play' : 'pause', 18);
+    pb.setAttribute('aria-label', pz ? 'Reanudar entreno' : 'Pausar entreno');
+    pb.title = pb.getAttribute('aria-label'); pb.classList.toggle('on', pz); }
   dock.querySelector('.dock-toggle').textContent = minimized ? '▴' : '▾';
   dock.classList.toggle('paused', isPaused());
   dock.querySelector('.dock-resume').classList.toggle('hidden', !isPaused());
@@ -504,90 +510,34 @@ function setFocus(on) {
   document.body.classList.toggle('dock-focus', on);
 }
 
-// Menú "⋯" del panel: calculadora, coach y pantalla encendida.
-function openDockMenu() {
-  const awake = !!state.settings.keepAwake;
-  const lockAlarm = lockAlarmEnabled();
-  const activeNotice = activeNoticeEnabled();
-  const paused = isPaused();
-  modal('Opciones', `
-    <div class="dock-menu">
-      <button type="button" class="secondary dock-menu-item ${paused ? 'on' : ''}" data-act="pause" aria-pressed="${paused}">
-        <span class="dock-menu-ico" aria-hidden="true">${icon(paused ? 'play' : 'pause')}</span>
-        <span>${paused ? 'Reanudar entreno' : 'Pausar entreno'}<small class="dock-menu-sub">${paused ? 'El reloj sigue desde donde quedó' : 'Detiene el reloj y el descanso'}</small></span>
-      </button>
-      <button type="button" class="secondary dock-menu-item dock-menu-danger" data-act="discard">
-        <span class="dock-menu-ico" aria-hidden="true">${icon('close')}</span>
-        <span>Descartar entreno<small class="dock-menu-sub">Borra lo de hoy sin guardarlo</small></span>
-      </button>
-      <div class="dock-menu-sep" role="separator"></div>
-      <button type="button" class="secondary dock-menu-item" data-act="calc">
-        <span class="dock-menu-ico" aria-hidden="true">${icon('calc')}</span><span>Calculadora</span>
-      </button>
-      <button type="button" class="secondary dock-menu-item" data-act="coach">
-        <span class="dock-menu-ico" aria-hidden="true">${icon('star')}</span><span>Coach IA</span>
-      </button>
-      <button type="button" class="secondary dock-menu-item ${awake ? 'on' : ''}" data-act="awake" aria-pressed="${awake}">
-        <span class="dock-menu-ico" aria-hidden="true">${icon('sun')}</span>
-        <span>Mantener pantalla encendida</span>
-        <span class="dock-menu-state">${awake ? 'Sí' : 'No'}</span>
-      </button>
-      <button type="button" class="secondary dock-menu-item ${lockAlarm ? 'on' : ''}" data-act="lockAlarm" aria-pressed="${lockAlarm}">
-        <span class="dock-menu-ico" aria-hidden="true">${icon('bell')}</span>
-        <span>Avisar con pantalla bloqueada<small class="dock-menu-sub">Puede pausar tu música o cortar una llamada durante el descanso</small></span>
-        <span class="dock-menu-state">${lockAlarm ? 'Sí' : 'No'}</span>
-      </button>
-      <button type="button" class="secondary dock-menu-item ${activeNotice ? 'on' : ''}" data-act="activeNotice" aria-pressed="${activeNotice}">
-        <span class="dock-menu-ico" aria-hidden="true">${icon('pin')}</span>
-        <span>Aviso de entreno en curso<small class="dock-menu-sub">Notificación al salir de la app y número en el ícono</small></span>
-        <span class="dock-menu-state">${activeNotice ? 'Sí' : 'No'}</span>
-      </button>
-    </div>`, () => {
-    $$('#modalBody .dock-menu-item').forEach(b => {
-      b.onclick = () => {
-        const act = b.dataset.act;
-        if (act === 'pause') {
-          closeModal();
-          if (isPaused()) resumeWorkout(); else pauseWorkout();
-          return;
-        }
-        if (act === 'discard') {
-          closeModal();
-          discardWorkout();
-          return;
-        }
-        if (act === 'lockAlarm') {
-          state.settings.lockAlarmOn = !lockAlarmEnabled();
-          saveLocalSettings(); saveSettings();
-          if (state.settings.lockAlarmOn) {
-            askNotificationsOnce(true);
-            if (rest && rest.endAt > Date.now()) startRestAlarm(rest);
-          } else stopRestAlarm();
-          closeModal();
-          return;
-        }
-        if (act === 'activeNotice') {
-          state.settings.activeNotice = !activeNoticeEnabled();
-          saveLocalSettings(); saveSettings();
-          if (state.settings.activeNotice) askNotificationsOnce(true);
-          else clearActiveNotice();
-          queueRefresh();
-          closeModal();
-          return;
-        }
-        if (act === 'awake') {
-          state.settings.keepAwake = !state.settings.keepAwake;
-          saveLocalSettings(); saveSettings();
-          syncWakeLock(); queueRefresh();
-          closeModal();
-          return;
-        }
-        closeModal();
-        if (act === 'calc') $('#calcFab')?.click();
-        if (act === 'coach') $('#coachFab')?.click();
-      };
-    });
-  });
+// Ajustes del entreno (antes en el menú ⋯ del cuadro; ahora en Más > Ajustes)
+export function workoutPrefs() {
+  return {
+    awake: !!state.settings.keepAwake,
+    lockAlarm: lockAlarmEnabled(),
+    activeNotice: activeNoticeEnabled()
+  };
+}
+
+export function setWorkoutPref(key, on) {
+  if (key === 'lockAlarm') {
+    state.settings.lockAlarmOn = !!on;
+    saveLocalSettings(); saveSettings();
+    if (on) {
+      askNotificationsOnce(true);
+      if (rest && rest.endAt > Date.now()) startRestAlarm(rest);
+    } else stopRestAlarm();
+  } else if (key === 'activeNotice') {
+    state.settings.activeNotice = !!on;
+    saveLocalSettings(); saveSettings();
+    if (on) askNotificationsOnce(true);
+    else clearActiveNotice();
+    queueRefresh();
+  } else if (key === 'awake') {
+    state.settings.keepAwake = !!on;
+    saveLocalSettings(); saveSettings();
+    syncWakeLock(); queueRefresh();
+  }
 }
 
 // ---------------------------------------------------------

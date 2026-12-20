@@ -218,6 +218,13 @@ function renderSettingsPanel() {
     </div>
 
     <div class="settings-section">
+      <h3>Durante el entreno</h3>
+      <label class="settings-switch"><span><b>Mantener pantalla encendida</b></span><input type="checkbox" role="switch" data-wpref="awake"></label>
+      <label class="settings-switch"><span><b>Avisar con pantalla bloqueada</b><small>Puede pausar tu música o cortar una llamada durante el descanso</small></span><input type="checkbox" role="switch" data-wpref="lockAlarm"></label>
+      <label class="settings-switch"><span><b>Aviso de entreno en curso</b><small>Notificación al salir de la app y número en el ícono</small></span><input type="checkbox" role="switch" data-wpref="activeNotice"></label>
+    </div>
+
+    <div class="settings-section">
       <h3>Unidades</h3>
       <div class="settings-row">
         <div>
@@ -275,6 +282,15 @@ function renderSettingsPanel() {
       $$('#moreBody [data-units]').forEach(x => x.classList.toggle('active', x.dataset.units === state.settings.units));
       if (_onPageChange) _onPageChange(currentPage(), { rerenderAll: true });
     };
+  });
+
+  // Durante el entreno (pantalla encendida, aviso bloqueado, aviso en curso)
+  import('../features/workout/gym-dock.js').then(m => {
+    const prefs = m.workoutPrefs();
+    $$('#moreBody [data-wpref]').forEach(inp => {
+      inp.checked = !!prefs[inp.dataset.wpref];
+      inp.onchange = () => m.setWorkoutPref(inp.dataset.wpref, inp.checked);
+    });
   });
 
   // Cambiar contraseña
