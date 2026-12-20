@@ -204,7 +204,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
           if ($('#replaceLog').checked) {
             clearDraft();
             $('#exerciseLog').innerHTML = '';
-            $('#workoutName').value = routine.name + ' — ' + fmtDate(new Date());
+            $('#workoutTitle').value = routine.name + ' — ' + fmtDate(new Date());
           }
           addRoutineExercises(routine, { prefill });
           $('#modal').classList.add('hidden');
@@ -247,7 +247,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   });
   if (!blocks.length) return alert('Marca al menos una serie con ✓ antes de finalizar.');
 
-  const name = $('#workoutName').value || 'Entrenamiento';
+  const name = $('#workoutTitle').value || 'Entrenamiento';
   const startedAt = getStartedAt();
   const durationMinutes = startedAt ? getElapsedMs() / 60000 : null;   // sin las pausas
 
@@ -470,7 +470,7 @@ function renderHome() {
       clearDraft();
       showLog();
       $('#exerciseLog').innerHTML = '';
-      $('#workoutName').value = todayRoutines.map(r => r.name).join(' + ') + ' — ' + fmtDate(new Date());
+      $('#workoutTitle').value = todayRoutines.map(r => r.name).join(' + ') + ' — ' + fmtDate(new Date());
       todayRoutines.forEach(r => addRoutineExercises(r, { prefill: true }));
     };
   } else {
@@ -619,7 +619,7 @@ export function renderRoutinesLens() {
 export function hideWorkoutDraft() {}
 
 export function newWorkout() {
-  $('#workoutName').value = 'Entrenamiento ' + fmtDate(new Date());
+  $('#workoutTitle').value = 'Entrenamiento ' + fmtDate(new Date());
   $('#exerciseLog').innerHTML = '';
   updateWorkoutSummary();
   clearDraft();
@@ -779,7 +779,7 @@ export function addExerciseRow(name = '', opts = {}) {
 export function loadWorkoutIntoLog(w) {
   showLog();
   newWorkout();
-  $('#workoutName').value = w.name + ' — ' + fmtDate(new Date());
+  $('#workoutTitle').value = w.name + ' — ' + fmtDate(new Date());
   (w.ex || []).forEach(block => {
     addExerciseRow(block.name, { prefill: false });
     const card = [...$$('#exerciseLog .exercise-card')].pop();
