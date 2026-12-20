@@ -4137,3 +4137,24 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 }
 .stage-timer.is-paused{ color: var(--muted); }
 .stage-timer.is-paused::before{ content: "En pausa · "; font-size: 13px; font-weight: 600; }
+
+/* Cuadro del entreno sin datos repetidos y más bajo: el reloj queda solo
+   arriba, "Anterior" ya está en "La última vez" y la serie actual se ve
+   en la lista. Así la silueta y los datos de arriba siguen a la vista. */
+.gym-dock.has-sets .dock-sub-row,
+.gym-dock.has-sets .dock-prev,
+.gym-dock.has-sets .dock-target{ display: none !important; }
+.gym-dock.has-sets .dock-head{ padding: 8px 10px; }
+.gym-dock.has-sets .dock-thumb{ width: 48px; height: 48px; }
+.gym-dock.has-sets .dock-title b{ font-size: 17px; -webkit-line-clamp: 1; }
+.gym-dock.has-sets .dock-side{ flex-direction: row; gap: 6px; }
+.gym-dock.has-sets .dock-icon{ width: 40px; height: 40px; min-height: 40px; }
+.dock-sets{ max-height: 124px; margin-top: 6px; }
+.dock-set-pick{ min-height: 34px; }
+.dock-set-ok{ width: 30px; height: 30px; font-size: 14px; }
+.gym-dock.has-sets .dock-body{ margin-top: 8px; gap: 8px; }
+.gym-dock.has-sets .dock-step{ min-height: 46px; width: 44px; font-size: 22px; }
+.gym-dock.has-sets .dock-val input{ font-size: 22px; }
+.gym-dock.has-sets .dock-done{ min-height: 46px; }
+.gym-dock.has-sets .dock-kind{ min-height: 46px; }
+.gym-dock.has-sets .dock-routine{ min-height: 40px; margin-top: 6px; }
