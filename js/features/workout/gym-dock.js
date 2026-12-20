@@ -785,6 +785,14 @@ function tick() {
   clock.textContent = started && onLog
     ? (paused ? '⏸ ' : '⏱ ') + fmtClock(getElapsedMs() / 1000) + (paused ? ' · En pausa' : '')
     : '';
+  // Reloj del entreno arriba a la derecha, a la altura del logo
+  const st = document.getElementById('stageTimer');
+  if (st) {
+    const show = !!(started && document.body.classList.contains('dock-full'));
+    st.textContent = show ? fmtClock(getElapsedMs() / 1000) : '';
+    st.classList.toggle('is-paused', show && paused);
+    st.hidden = !show;
+  }
   if (dock.classList.contains('away')) {
     const ac = dock.querySelector('.dock-away-clock');
     const t = started ? (paused ? '⏸ ' : '') + fmtClock(getElapsedMs() / 1000) : '';

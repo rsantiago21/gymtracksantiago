@@ -37,6 +37,7 @@ function build() {
   stage.innerHTML = `
     <div class="stage-bar">
       <div class="brand stage-brand"><svg class="logo-mark" aria-hidden="true"><use href="#gt-logo"/></svg>GYM<span>TRACK</span></div>
+      <span class="stage-timer" id="stageTimer" aria-label="Tiempo de entreno" hidden></span>
     </div>
     <div class="stage-body">
       <div class="stage-glow" aria-hidden="true"></div>

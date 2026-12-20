@@ -4129,3 +4129,11 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 }
 .dock-set.is-done .dock-set-ok{ background: var(--accent); color: var(--accent-contrast); }
 .dock-set.is-done .dock-set-v{ text-decoration: none; }
+
+/* Reloj del entreno arriba a la derecha, a la altura del logo */
+.stage-timer{
+  font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .5px;
+  color: var(--text);
+}
+.stage-timer.is-paused{ color: var(--muted); }
+.stage-timer.is-paused::before{ content: "En pausa · "; font-size: 13px; font-weight: 600; }
