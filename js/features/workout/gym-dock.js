@@ -271,6 +271,7 @@ function buildDock() {
 function renderDockSets(card, row) {
   const list = dock.querySelector('.dock-sets');
   if (!list) return;
+  dock.classList.toggle('has-sets', !!card);
   if (!card) { list.innerHTML = ''; list.classList.add('hidden'); return; }
   const val = (r, sel) => {
     const inp = r.querySelector(sel);
@@ -304,6 +305,11 @@ function renderDockSets(card, row) {
     </li>`;
   }).join('');
   list.classList.remove('hidden');
+  // La serie actual siempre a la vista dentro de la lista
+  const now = list.querySelector('.dock-set.is-now');
+  if (now && list.scrollHeight > list.clientHeight) {
+    list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - list.clientHeight / 2 + now.offsetHeight / 2);
+  }
   list.querySelectorAll('.dock-set-pick').forEach(b => {
     b.onclick = () => {
       const r = rows[+b.dataset.i];
