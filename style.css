@@ -3490,7 +3490,9 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 
 /* App instalada: la barra de arriba nunca queda debajo de la hora */
 @media (max-width:640px) and (display-mode: standalone){
-  body.stage-on{ --stage-safe-top: max(var(--safe-top), 47px); }
+  /* iOS difumina la franja de arriba (debajo de la hora); bajamos la barra
+     para que el logo y el botón de los tres puntos queden fuera de ese difuminado. */
+  body.stage-on{ --stage-safe-top: calc(max(var(--safe-top), 47px) + 34px); }
 }
 
 @media (max-width:640px) and (prefers-reduced-motion: reduce){
@@ -3788,3 +3790,41 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .fh-chip.saved{color:var(--accent)}
 .fh-bar > span{background:none}
 .fh-bar i{min-height:0}
+
+/* Cargar rutina: lista sin cajas, interruptores y botón del mismo estilo */
+.load-rt{ display: flex; flex-direction: column; gap: 6px; }
+.load-rt-list{ display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; margin: 0 -4px 8px; }
+.load-rt-item{
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 12px 4px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  background: transparent; color: var(--text); text-align: left; cursor: pointer;
+  font: inherit; -webkit-tap-highlight-color: transparent;
+}
+.load-rt-item:last-child{ border-bottom: 0; }
+.load-rt-item:active{ opacity: .6; }
+.load-rt-text{ display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.load-rt-name{ font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.load-rt-sub{ font-size: 13px; color: var(--muted); }
+.load-rt-sub b{ color: var(--accent); font-weight: 700; }
+.load-rt-check{ flex: none; font-size: 20px; font-weight: 800; color: var(--accent); opacity: 0; transition: opacity .15s; }
+.load-rt-item.is-on .load-rt-name{ color: var(--accent); }
+.load-rt-item.is-on .load-rt-check{ opacity: 1; }
+.load-rt-switch{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 0; font-size: 15px; color: var(--text); cursor: pointer;
+}
+.load-rt-switch input{
+  -webkit-appearance: none; appearance: none; flex: none; margin: 0;
+  position: relative; width: 48px; height: 28px; border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 18%, transparent); cursor: pointer;
+  transition: background .2s;
+}
+.load-rt-switch input::after{
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s;
+}
+.load-rt-switch input:checked{ background: var(--accent); }
+.load-rt-switch input:checked::after{ transform: translateX(20px); }
+.load-rt-go{ margin-top: 8px; width: 100%; border-radius: 99px; min-height: 50px; font-size: 16px; }
+.load-rt-go:disabled{ opacity: .45; }
