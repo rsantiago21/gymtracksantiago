@@ -65,15 +65,8 @@ export function openProfileModal() {
       <div class="form pf-form">
         <label class="muted">Sexo</label>
         <select id="pfSex" class="input">
-          <option value="">—</option>
-          <option value="m" ${p.sex === 'm' ? 'selected' : ''}>Masculino</option>
-          <option value="f" ${p.sex === 'f' ? 'selected' : ''}>Femenino</option>
-        </select>
-
-        <label class="muted">Silueta</label>
-        <select id="pfBody" class="input">
-          <option value="male" ${body === 'male' ? 'selected' : ''}>Masculina</option>
-          <option value="female" ${body === 'female' ? 'selected' : ''}>Femenina</option>
+          <option value="m" ${(p.sex || (body === 'female' ? 'f' : 'm')) === 'm' ? 'selected' : ''}>Hombre</option>
+          <option value="f" ${(p.sex || (body === 'female' ? 'f' : 'm')) === 'f' ? 'selected' : ''}>Mujer</option>
         </select>
 
         <label class="muted">Fecha de nacimiento</label>
@@ -115,7 +108,6 @@ export function openProfileModal() {
     </div>`;
   document.body.appendChild(modal);
   segmentSelect(modal.querySelector('#pfSex'));
-  segmentSelect(modal.querySelector('#pfBody'));
   modal.querySelector('[data-close]').onclick = () => modal.remove();
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
 
@@ -143,7 +135,8 @@ export function openProfileModal() {
       if (!isNaN(v) && v >= 0) newGoals[inp.dataset.group] = v;
     });
     state.settings.trainingGoals = newGoals;
-    state.settings.silhouette = modal.querySelector('#pfBody').value === 'female' ? 'female' : 'male';
+    // Un solo ajuste: el sexo decide también la silueta
+    state.settings.silhouette = modal.querySelector('#pfSex').value === 'f' ? 'female' : 'male';
     const weeklyGoal = +modal.querySelector('#pfWeeklySessions').value;
     if (!isNaN(weeklyGoal) && weeklyGoal > 0) {
       state.settings.weeklySessionGoal = weeklyGoal;

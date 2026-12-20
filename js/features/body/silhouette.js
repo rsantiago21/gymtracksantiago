@@ -107,9 +107,12 @@ function chestGradient(pieceMap, heat) {
 // sigue el sexo del perfil.
 // ---------------------------------------------------------
 export function silhouetteBody() {
+  // El sexo del perfil manda; el ajuste guardado queda solo si no hay sexo
+  const sex = state.db?.userProfile?.sex;
+  if (sex === 'f') return 'female';
+  if (sex === 'm') return 'male';
   const pick = state.settings?.silhouette;
-  if (pick === 'female' || pick === 'male') return pick;
-  return state.db?.userProfile?.sex === 'f' ? 'female' : 'male';
+  return pick === 'female' ? 'female' : 'male';
 }
 
 // ---------------------------------------------------------
