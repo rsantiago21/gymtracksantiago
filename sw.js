@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-20-cerrar-sin-subir';
+const VERSION = 'gt-2026-12-20-estilo-nuevo';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -39,6 +39,7 @@ const SHELL = [
   'js/charts/radar.js',
   'js/core/body-metrics.js',
   'js/core/nav.js',
+  'js/core/icons.js',
   'js/core/body-stage.js',
   'js/core/stage-widgets.js',
   'js/core/offline.js',

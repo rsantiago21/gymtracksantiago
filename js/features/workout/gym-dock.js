@@ -16,6 +16,7 @@
 // escribe en sus campos, así el borrador y el resumen siguen funcionando.
 // =========================================================
 import { state } from '../../core/state.js';
+import { icon } from '../../core/icons.js';
 import { $, $$, esc, kgToDisplay, unitLabel, parseNum, findExerciseByName } from '../../core/utils.js';
 import { modal, closeModal } from '../../core/ui.js';
 import { saveSettings, saveLocalSettings } from '../../core/theme.js';
@@ -512,32 +513,32 @@ function openDockMenu() {
   modal('Opciones', `
     <div class="dock-menu">
       <button type="button" class="secondary dock-menu-item ${paused ? 'on' : ''}" data-act="pause" aria-pressed="${paused}">
-        <span class="dock-menu-ico" aria-hidden="true">${paused ? '▶' : '⏸'}</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon(paused ? 'play' : 'pause')}</span>
         <span>${paused ? 'Reanudar entreno' : 'Pausar entreno'}<small class="dock-menu-sub">${paused ? 'El reloj sigue desde donde quedó' : 'Detiene el reloj y el descanso'}</small></span>
       </button>
       <button type="button" class="secondary dock-menu-item dock-menu-danger" data-act="discard">
-        <span class="dock-menu-ico" aria-hidden="true">✕</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon('close')}</span>
         <span>Descartar entreno<small class="dock-menu-sub">Borra lo de hoy sin guardarlo</small></span>
       </button>
       <div class="dock-menu-sep" role="separator"></div>
       <button type="button" class="secondary dock-menu-item" data-act="calc">
-        <span class="dock-menu-ico" aria-hidden="true">▦</span><span>Calculadora</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon('calc')}</span><span>Calculadora</span>
       </button>
       <button type="button" class="secondary dock-menu-item" data-act="coach">
-        <span class="dock-menu-ico" aria-hidden="true">☆</span><span>Coach IA</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon('star')}</span><span>Coach IA</span>
       </button>
       <button type="button" class="secondary dock-menu-item ${awake ? 'on' : ''}" data-act="awake" aria-pressed="${awake}">
-        <span class="dock-menu-ico" aria-hidden="true">☀</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon('sun')}</span>
         <span>Mantener pantalla encendida</span>
         <span class="dock-menu-state">${awake ? 'Sí' : 'No'}</span>
       </button>
       <button type="button" class="secondary dock-menu-item ${lockAlarm ? 'on' : ''}" data-act="lockAlarm" aria-pressed="${lockAlarm}">
-        <span class="dock-menu-ico" aria-hidden="true">🔔</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon('bell')}</span>
         <span>Avisar con pantalla bloqueada<small class="dock-menu-sub">Puede pausar tu música o cortar una llamada durante el descanso</small></span>
         <span class="dock-menu-state">${lockAlarm ? 'Sí' : 'No'}</span>
       </button>
       <button type="button" class="secondary dock-menu-item ${activeNotice ? 'on' : ''}" data-act="activeNotice" aria-pressed="${activeNotice}">
-        <span class="dock-menu-ico" aria-hidden="true">📌</span>
+        <span class="dock-menu-ico" aria-hidden="true">${icon('pin')}</span>
         <span>Aviso de entreno en curso<small class="dock-menu-sub">Notificación al salir de la app y número en el ícono</small></span>
         <span class="dock-menu-state">${activeNotice ? 'Sí' : 'No'}</span>
       </button>

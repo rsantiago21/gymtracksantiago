@@ -453,7 +453,7 @@ function renderHome() {
     focus.innerHTML = `
       <div class="today-card rest-card">
         <div class="today-eyebrow">HOY</div>
-        <div class="today-name">✅ Ya has entrenado hoy</div>
+        <div class="today-name">Ya entrenaste hoy</div>
         <div class="today-ex muted">Puedes ver el historial o descansar. Mañana toca de nuevo.</div>
       </div>`;
   } else if (todayRoutines.length) {

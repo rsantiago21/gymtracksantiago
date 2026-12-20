@@ -48,12 +48,12 @@ export function initCoach() {
     history.push({ role: 'user', text });
 
     if (!USE_SUPABASE) {
-      appendMsg('assistant', '⚠️ El coach necesita que inicies sesión con tu cuenta (en modo local no hay conexión).');
+      appendMsg('assistant', 'El coach necesita que inicies sesión con tu cuenta (en modo local no hay conexión).');
       history.pop();
       return;
     }
     if (navigator.onLine === false) {
-      appendMsg('assistant', '⚠️ No hay internet. Probá de nuevo cuando tengas señal.');
+      appendMsg('assistant', 'No hay internet. Probá de nuevo cuando tengas señal.');
       history.pop();
       return;
     }
@@ -79,7 +79,7 @@ export function initCoach() {
       console.error('[coach] error:', err);
       // Lo que se envió no tuvo respuesta: se saca del historial para reintentar.
       if (history[history.length - 1]?.role === 'user') history.pop();
-      appendMsg('assistant', '⚠️ ' + await coachErrorText(err));
+      appendMsg('assistant', await coachErrorText(err));
     } finally {
       isSending = false;
       $('#coachSend').disabled = false;
