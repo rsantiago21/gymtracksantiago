@@ -25,8 +25,11 @@ function tame(el) {
   if (/email|username|password|one-time-code/.test(ac)) return;
   el.dataset.gtNoFill = '1';
   el.setAttribute('autocomplete', 'off');
-  if (!el.getAttribute('name') || CONTACTISH.test(el.getAttribute('name'))) {
-    el.setAttribute('name', 'gt-field-' + (++n));
+  // Safari ignora autocomplete="off" para los contactos, pero no ofrece
+  // autorrellenar en cuadros cuyo nombre dice "search": todos lo llevan.
+  const name = el.getAttribute('name') || '';
+  if (!/search/i.test(name) || CONTACTISH.test(name)) {
+    el.setAttribute('name', 'gt-search-' + (++n));
   }
   // Gestores de contraseñas de terceros: tampoco ofrecer nada acá
   el.setAttribute('data-1p-ignore', '');

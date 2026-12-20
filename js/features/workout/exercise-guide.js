@@ -453,7 +453,7 @@ export function openGuideSheet(ex, { onChange } = {}) {
        <details class="guide-edit">
          <summary>Cambiar nombre corto o ilustración</summary>
          <div class="form">
-           <label class="muted">Nombre corto (cómo quieres verlo)</label>
+           <label class="muted">Cómo quieres verlo (versión corta)</label>
            <input id="guideAlias" class="input" maxlength="40" placeholder="${esc(g ? g.name : displayName(ex))}" value="${esc(alias)}">
            <label class="muted">Ilustración</label>
            <select id="guidePick" class="input">

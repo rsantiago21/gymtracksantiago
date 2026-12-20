@@ -211,8 +211,8 @@ export function openExerciseModal(existing = null, index = -1) {
   modal(
     isEdit ? (isGlobal ? 'Duplicar ejercicio global' : 'Editar ejercicio') : 'Nuevo ejercicio',
     `<div class="form">
-       <label class="muted">Nombre</label>
-       <input id="exTitle" name="gt-exercise-title" class="input" autocomplete="off" placeholder="Ej. Press banca" value="${esc(existing?.name || '')}">
+       <label class="muted">Ejercicio</label>
+       <input id="exTitle" name="gt-search-exercise-title" class="input" autocomplete="off" placeholder="Ej. Press banca" value="${esc(existing?.name || '')}">
 
        <label class="muted">Grupo muscular</label>
        <input id="exMuscle" class="input" list="muscleList" placeholder="Ej. Pecho" value="${esc(existing?.muscle_group || '')}">
