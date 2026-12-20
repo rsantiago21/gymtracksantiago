@@ -144,7 +144,9 @@ function bindDrag(main) {
 
   // Panel abajo: tocar cualquier parte de lo que se ve lo sube
   main.addEventListener('click', e => {
-    if (!on || isUp() || e.target.closest('#sheetHandle')) return;
+    // Solo un toque real: los botones alrededor de la silueta hacen .click() en
+    // botones de la página, y eso no debe subir el panel (al cerrar quedaba arriba).
+    if (!on || isUp() || !e.isTrusted || e.target.closest('#sheetHandle')) return;
     setSheetUp(true);
   });
 }
