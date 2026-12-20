@@ -3357,18 +3357,18 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   .stage-widget.is-tap{ cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
   .stage-widget.is-tap:active{ transform: scale(.97); }
   .stage-widget.is-open{ background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  /* Botones sin caja: ícono de color + texto, igual que los datos (lo pidió Santiago) */
   .stage-widget.is-btn{
-    align-items: center; justify-content: center; text-align: center;
     gap: 4px; cursor: pointer;
-    background: color-mix(in srgb, var(--panel) 85%, transparent);
-    font-size: 15px; font-weight: 700; line-height: 1.15;
+    background: transparent; box-shadow: none;
+    font-size: 17px; font-weight: 800; line-height: 1.15;
     -webkit-tap-highlight-color: transparent;
   }
-  .stage-widget.is-btn .sw-ico{ font-size: 22px; line-height: 1; }
+  .stage-widget.is-btn .sw-ico{ font-size: 30px; line-height: 1; color: var(--accent); }
   .stage-widget.is-primary{
-    background: var(--accent); border-color: var(--accent); color: var(--accent-contrast);
-    box-shadow: 0 0 18px color-mix(in oklab, var(--accent) 40%, transparent);
+    background: transparent; box-shadow: none; color: var(--text);
   }
+  .stage-widget.is-primary .sw-ico{ font-size: 38px; font-weight: 400; }
   .stage-widget.is-btn:active{ transform: scale(.97); }
 
   .stage-tip{
@@ -3520,12 +3520,8 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .reorder-move{ width: 48px; height: 44px; padding: 0; font-size: 16px; border-radius: 10px; }
 .reorder-move[disabled]{ opacity: .25; }
 
-/* Tema claro: los botones alrededor de la silueta se separan del fondo blanco */
+/* Tema claro: sin sombra de texto alrededor de la silueta */
 @media (max-width:640px){
-  [data-theme="light"] .stage-widget.is-btn:not(.is-primary){
-    background: var(--panel);
-    box-shadow: 0 2px 10px rgba(15, 20, 30, .08);
-  }
   [data-theme="light"] .stage-widget{ text-shadow: none; }
 }
 
