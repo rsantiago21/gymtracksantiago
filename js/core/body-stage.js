@@ -37,7 +37,6 @@ function build() {
   stage.innerHTML = `
     <div class="stage-bar">
       <div class="brand stage-brand"><svg class="logo-mark" aria-hidden="true"><use href="#gt-logo"/></svg>GYM<span>TRACK</span></div>
-      <button type="button" class="stage-more" aria-label="Más">⋯</button>
     </div>
     <div class="stage-body">
       <div class="stage-glow" aria-hidden="true"></div>
@@ -54,7 +53,7 @@ function build() {
       <span class="stage-lens" id="stageLens"></span>
       <span class="stage-views" id="stageViewsSlot"></span>
     </div>`;
-  stage.querySelector('.stage-more').onclick = () => nav('more');
+  // Sin botón ⋯ arriba: «Más» ya está en la barra de abajo (lo pidió Santiago)
 
   // Con el panel arriba, tocar el espacio libre (no un músculo ni un botón) lo baja
   stage.addEventListener('click', e => {
