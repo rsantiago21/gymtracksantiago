@@ -4449,3 +4449,14 @@ body.xp-open{ overflow: hidden; }
 .xp-add{ width: 100%; min-height: 52px; font-size: 16px; }
 .xp-add:disabled{ opacity: .45; }
 @media (prefers-reduced-motion: reduce){ .xp{ animation: none; } }
+
+/* Formularios: la columna nunca crece más que la pantalla. Un nombre de
+   ejercicio largo ensanchaba toda la hoja de "Nueva rutina" y la cortaba
+   a la derecha (y iOS agrandaba algunos textos al verla tan ancha). */
+html{ -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.form{ grid-template-columns: minmax(0, 1fr); }
+.form > *{ min-width: 0; max-width: 100%; }
+.rt-item{ min-width: 0; }
+.xp{ max-width: 100vw; overflow-x: hidden; }
+.xp-chips{ max-width: 100%; }
+.muscle-ex-name{ overflow-wrap: anywhere; }
