@@ -4554,3 +4554,6 @@ aside nav .nav .ln-ico{ margin-right: 6px; }
 @media (prefers-reduced-motion: reduce){
   .tour-hole, .tour-card{ transition: none; }
 }
+
+/* Tutorial: la burbuja nunca más alta que la pantalla */
+.tour-card{ max-height: calc(var(--app-height, 100dvh) - 40px); overflow-y: auto; overflow-wrap: anywhere; box-sizing: border-box; }
