@@ -1722,13 +1722,6 @@ html.gt-intro-out #bodyStage .sil-toggle{
   fill: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.25 + var(--heat, 0) * 0.75) * 100%), color-mix(in oklab, var(--heat-color, var(--accent)) 22%, #fff3e8));
 }
 
-/* Degradado del pecho: mismo tono que .is-heat, una parada por parte. */
-.sil-stop {
-  stop-color: color-mix(in oklab, var(--heat-color, var(--accent)) calc((0.25 + var(--heat, 0) * 0.75) * 100%), color-mix(in oklab, var(--heat-color, var(--accent)) 22%, #fff3e8));
-}
-.sil-stop.is-zero {
-  stop-color: var(--sil-idle, #3a4048);
-}
 
 .sil-view.hidden {
   display: none;
@@ -4499,3 +4492,19 @@ aside nav .nav .ln-ico{ margin-right: 6px; }
 .chev .ln-ico, .sheet-chev .ln-ico{ display: block; }
 .conv-arrow .ln-ico{ display: block; margin: 0 auto; }
 .hs-num .ln-ico{ color: var(--muted); }
+
+/* Pecho: una sola pieza de un color, con líneas finas que le dan forma
+   (lo pidió Santiago: ni degradado ni dividido). Alto, medio y bajo se
+   ven al tocarlo. */
+.sil-chest-lines{
+  fill: none; pointer-events: none;
+  stroke: color-mix(in srgb, var(--bg) 60%, transparent);
+  stroke-width: 1.3; stroke-linecap: round;
+}
+.scp-cap{ margin: 8px 0 4px; font-size: 12px; color: var(--muted); }
+.sil-chest-parts{ display: grid; gap: 6px; margin-bottom: 6px; }
+.scp-row{ display: grid; grid-template-columns: 52px 1fr 36px; align-items: center; gap: 10px; font-size: 14px; }
+.scp-label{ color: var(--muted); font-weight: 600; }
+.scp-bar{ height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
+.scp-bar i{ display: block; height: 100%; border-radius: 99px; background: var(--heat-color, var(--accent)); }
+.scp-val{ text-align: right; font-variant-numeric: tabular-nums; }

@@ -227,11 +227,19 @@ function detailHtml(key) {
     .sort((a, b) => (b.week - a.week) || (b.last - a.last))
     .slice(0, 5);
 
-  const parts = key === 'chest'
-    ? [['chest_upper', 'alto'], ['chest_mid', 'medio'], ['chest_lower', 'bajo']]
-        .filter(([z]) => data.totals[z] > 0)
-        .map(([z, l]) => `${l} ${fmtSets(data.totals[z])}`).join(' · ')
-    : '';
+  // Pecho: alto, medio y bajo, con una barrita cada uno
+  let parts = '';
+  if (key === 'chest') {
+    const rows = [['chest_upper', 'Alto'], ['chest_mid', 'Medio'], ['chest_lower', 'Bajo']]
+      .map(([z, l]) => [l, Math.max(0, data.totals[z] || 0)]);
+    const top = Math.max(...rows.map(r => r[1]), 0);
+    parts = `<p class="scp-cap">Por partes · series en 7 días</p><div class="sil-chest-parts" role="list" aria-label="Pecho por partes, últimos 7 días">${rows.map(([l, v]) => `
+        <div class="scp-row" role="listitem">
+          <span class="scp-label">${l}</span>
+          <span class="scp-bar"><i style="width:${top > 0 ? Math.round((v / top) * 100) : 0}%"></i></span>
+          <b class="scp-val">${fmtSets(v)}</b>
+        </div>`).join('')}</div>`;
+  }
 
   const exHtml = exList.length
     ? `<ul class="sil-detail-ex">${exList.map(e => `
@@ -255,7 +263,7 @@ function detailHtml(key) {
       <div><span>Fuerza</span><b>${strengthVal}</b><small>${esc(strengthSub)}</small></div>
       <div><span>Último día</span><b class="sil-detail-ago">${agoText(last)}</b><small>${last ? last.toLocaleDateString('es-CR', { weekday: 'short', day: 'numeric', month: 'short' }) : `en ${DETAIL_DAYS} días`}</small></div>
     </div>
-    ${parts ? `<p class="muted sil-detail-parts">Pecho ${parts}</p>` : ''}
+    ${parts}
     ${best}
     <h4>Ejercicios</h4>
     ${exHtml}
