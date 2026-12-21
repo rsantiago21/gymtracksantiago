@@ -2,6 +2,7 @@
 // js/core/nav.js
 // Navegación de páginas + bottom nav + sheet "Más".
 // =========================================================
+import { icon } from './icons.js';
 import { $, $$, esc } from './utils.js';
 import { state } from './state.js';
 import { applyTheme, applyAccent, saveSettings } from './theme.js';
@@ -67,11 +68,11 @@ export function updateCalcFab() {
 function buildBottomNav() {
   if ($('.bottom-nav')) return;
   const items = [
-    { page:'dashboard', ico:'⌂', label:'Inicio' },
-    { page:'workout',   ico:'＋', label:'Entrenar' },
-    { page:'progress', ico:'↗', label:'Progreso' },
-    { page:'routines', ico:'▦', label:'Rutinas' },
-    { page:'more',     ico:'⋮', label:'Más' }
+    { page:'dashboard', ico:icon('home', 24), label:'Inicio' },
+    { page:'workout',   ico:icon('plus', 24), label:'Entrenar' },
+    { page:'progress', ico:icon('trend', 24), label:'Progreso' },
+    { page:'routines', ico:icon('grid', 24), label:'Rutinas' },
+    { page:'more',     ico:icon('dots', 24), label:'Más' }
   ];
   const bnav = document.createElement('nav');
   bnav.className = 'bottom-nav';
@@ -251,7 +252,7 @@ function renderSettingsPanel() {
       </div>
     </div>
 
-    <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">← Volver</button>
+    <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">${icon('back', 18)} Volver</button>
   `;
 
   // Tema
@@ -531,7 +532,7 @@ function renderAboutPanel() {
       <p class="muted" style="margin-top:20px;font-size:12px;text-align:center">
         Hecho para uso personal :)
       </p>
-      <button class="secondary" id="aboutBack" style="width:100%;margin-top:16px">← Volver</button>
+      <button class="secondary" id="aboutBack" style="width:100%;margin-top:16px">${icon('back', 18)} Volver</button>
     </div>
   `;
   $('#aboutBack').onclick = renderMoreMenu;

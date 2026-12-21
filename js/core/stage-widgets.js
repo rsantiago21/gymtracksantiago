@@ -7,6 +7,7 @@
 // Los botones solo tocan botones que ya existen en la pantalla, así hacen
 // exactamente lo mismo que antes.
 // =========================================================
+import { icon } from './icons.js';
 import { esc, kgToDisplay, unitLabel, lastNDays, inRange, startOfWeek, daysBetween } from './utils.js';
 import { state, todayDayKey } from './state.js';
 import { workSets } from './set-kind.js';
@@ -224,8 +225,8 @@ function widgetsFor(page) {
       return {
         tl: nextExerciseStat() || stat('Series', `${summary.totalSets}/${rows}`, `${cards} ejercicios`),
         tr: lastTimeStat() || stat('Volumen', fmtVol(summary.totalVol), unitLabel()),
-        bl: button('＋', 'Ejercicio', click('#addExercise')),
-        br: button('✓', 'Terminar', click('#finalizeWorkout'), true)
+        bl: button(icon('plus'), 'Ejercicio', click('#addExercise')),
+        br: button(icon('check'), 'Terminar', click('#finalizeWorkout'), true)
       };
     }
     const today = todayRoutines();
@@ -233,11 +234,11 @@ function widgetsFor(page) {
     const doneToday = last && daysBetween(last.date, new Date()) <= 0 && new Date(last.date).toDateString() === new Date().toDateString();
     return {
       tl: (today.length && !doneToday)
-        ? button('▶', 'Empezar rutina', click('#todayStart'), true)
-        : button('＋', 'Entreno libre', click('#homeRegister'), true),
-      tr: button('▦', 'Cargar rutina', click('#homeLoad')),
+        ? button(icon('play'), 'Empezar rutina', click('#todayStart'), true)
+        : button(icon('plus'), 'Entreno libre', click('#homeRegister'), true),
+      tr: button(icon('list'), 'Cargar rutina', click('#homeLoad')),
       bl: last ? stat('Último', last.name || 'Entreno', ago(last.date)) : stat('Último', '—', 'sin registros'),
-      br: button('◷', 'Historial', click('#homeHistory'))
+      br: button(icon('history'), 'Historial', click('#homeHistory'))
     };
   }
 
@@ -251,7 +252,7 @@ function widgetsFor(page) {
       tr: kcalLeft != null
         ? stat(kcalLeft >= 0 ? 'Te quedan' : 'Te pasaste', fnum(Math.abs(kcalLeft)), 'kcal hoy')
         : stat('Calorías', fnum(s.kcal), 'hoy'),
-      bl: button('＋', 'Anotar comida', () => openFoodLog({ focus: 'search' }), true),
+      bl: button(icon('plus'), 'Anotar comida', () => openFoodLog({ focus: 'search' }), true),
       br: bars('Proteína', days.map(d => Math.round(d.protein_g)), 'g por día', dayNames(7))
     };
   }
@@ -283,7 +284,7 @@ function widgetsFor(page) {
     return {
       tl: stat('Rutinas', routines.length, `${exCount} ejercicios`),
       tr: stat('Hoy', today.length ? today.map(r => r.name).join(' + ') : 'Descanso', today.length ? 'toca' : 'sin rutina'),
-      bl: button('＋', 'Nueva rutina', click('#newRoutine'), true),
+      bl: button(icon('plus'), 'Nueva rutina', click('#newRoutine'), true),
       br: null
     };
   }

@@ -3,6 +3,7 @@
 // Peso corporal + métricas derivadas (IMC, TMB, TDEE, etc.)
 // Solo pinta en los contenedores del nuevo layout.
 // =========================================================
+import { icon } from '../../core/icons.js';
 import { $, $$, esc, fmtDateLong, todayLocalISO, kgToDisplay, unitLabel } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { saveLocal } from '../../core/persistence.js';
@@ -115,7 +116,7 @@ export function renderBodyweightCard(onDataChanged) {
     if (countEl) countEl.textContent = logs.length ? `${logs.length} registros` : '';
     listEl.innerHTML = [...logs].reverse().map(l => `
       <div class="hist-set">
-        <span class="hs-num">⚖</span>
+        <span class="hs-num">${icon('scale', 18)}</span>
         <span class="hs-val">${kgToDisplay(l.weight)} ${unit}</span>
         ${l.body_fat_pct ? `<span class="hs-rpe">${l.body_fat_pct}% grasa</span>` : ''}
         <span class="statline">${fmtDateLong(l.date)}</span>

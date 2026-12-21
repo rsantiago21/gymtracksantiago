@@ -15,6 +15,7 @@
 // sql/2026-12-17-comida.sql deja lista una tabla en Supabase para guardarlos
 // en la cuenta.
 // =========================================================
+import { icon } from '../../core/icons.js';
 import { esc, parseNum, todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { BUILTIN_SOURCE, foodById as FOOD_BY_ID, macrosFor, searchFoods } from './foods.js';
@@ -396,7 +397,7 @@ export function openFoodLog(opts = {}) {
         </div>`;
     }
     return `
-      <input id="fsQuery" class="input food-search" type="search" placeholder="🔍 Buscar: bistec, arroz, huevo…" autocomplete="off" value="${esc(query)}">
+      <input id="fsQuery" class="input food-search" type="search" placeholder="Buscar: bistec, arroz, huevo…" autocomplete="off" value="${esc(query)}">
       <div id="fsResults">${resultsHtml()}</div>`;
   }
 
@@ -483,7 +484,7 @@ export function openFoodLog(opts = {}) {
         <span class="muted">Mis comidas:</span>
         ${saved.map(t => {
           const kcal = Math.round(t.items.reduce((s, i) => s + (+i.kcal || 0), 0));
-          if (!savedEdit) return `<button type="button" class="food-chip saved" data-use-tpl="${esc(t.id)}">★ ${esc(t.name)} · ${kcal} kcal</button>`;
+          if (!savedEdit) return `<button type="button" class="food-chip saved" data-use-tpl="${esc(t.id)}">${icon('star', 14)} ${esc(t.name)} · ${kcal} kcal</button>`;
           const k = 'tpl:' + t.id;
           return pendingDel === k
             ? `<button type="button" class="food-chip food-del confirm" data-del-tpl="${esc(t.id)}" data-label="${esc(t.name)} ×">¿Borrar ${esc(t.name)}?</button>`

@@ -191,13 +191,13 @@ function buildDock() {
         <div class="dock-side">
           <button type="button" class="dock-icon dock-pause" aria-label="Pausar entreno" title="Pausar entreno">${icon('pause', 18)}</button>
           <button type="button" class="dock-icon dock-discard" aria-label="Descartar entreno" title="Descartar entreno">${icon('close', 18)}</button>
-          <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">▾</button>
+          <button type="button" class="dock-icon dock-toggle" aria-label="Minimizar">${icon('down', 20)}</button>
         </div>
       </div>
 
       <ol class="dock-sets" aria-label="Series del ejercicio"></ol>
 
-      <button type="button" class="dock-resume hidden">▶ Reanudar entreno</button>
+      <button type="button" class="dock-resume hidden">${icon('play', 18)} Reanudar entreno</button>
 
       <div class="dock-body">
         <div class="dock-fields"></div>
@@ -205,7 +205,7 @@ function buildDock() {
           <button type="button" class="dock-kind" aria-label="Tipo de serie" title="Tipo de serie: normal, calentamiento, drop set o al fallo">
             <b></b><small></small>
           </button>
-          <button type="button" class="dock-done">✓ Serie hecha</button>
+          <button type="button" class="dock-done">${icon('check', 20)} Serie hecha</button>
         </div>
       </div>
 
@@ -218,7 +218,7 @@ function buildDock() {
       </div>
 
       <button type="button" class="dock-routine" aria-label="Ver u ocultar la rutina completa">
-        <span class="dock-routine-show">☰ Ver rutina</span><span class="dock-routine-hide">▾ Ocultar rutina</span>
+        <span class="dock-routine-show">${icon('list', 18)} Ver rutina</span><span class="dock-routine-hide">${icon('down', 18)} Ocultar rutina</span>
       </button>
     </div>`;
   document.body.appendChild(dock);
@@ -302,7 +302,7 @@ function renderDockSets(card, row) {
       <button type="button" class="dock-set-pick" data-i="${i}" aria-label="Ir a la serie ${esc(num)}">
         <span class="dock-set-n">${esc(num)}</span><span class="dock-set-v">${esc(main)}</span>
       </button>
-      <button type="button" class="dock-set-ok" data-i="${i}" aria-label="${done ? 'Desmarcar' : 'Marcar'} serie ${esc(num)}">✓</button>
+      <button type="button" class="dock-set-ok" data-i="${i}" aria-label="${done ? 'Desmarcar' : 'Marcar'} serie ${esc(num)}">${icon('check', 16)}</button>
     </li>`;
   }).join('');
   list.classList.remove('hidden');
@@ -452,7 +452,7 @@ function refresh() {
     pb.innerHTML = icon(pz ? 'play' : 'pause', 18);
     pb.setAttribute('aria-label', pz ? 'Reanudar entreno' : 'Pausar entreno');
     pb.title = pb.getAttribute('aria-label'); pb.classList.toggle('on', pz); }
-  dock.querySelector('.dock-toggle').textContent = minimized ? '▴' : '▾';
+  dock.querySelector('.dock-toggle').innerHTML = icon(minimized ? 'up' : 'down', 20);
   dock.classList.toggle('paused', isPaused());
   dock.querySelector('.dock-resume').classList.toggle('hidden', !isPaused());
 
@@ -473,7 +473,7 @@ function refresh() {
     sub.textContent = `${$$('#exerciseLog .set-row.done').length} series hechas`;
     tgEl.classList.add('hidden');
     prevEl.classList.add('hidden');
-    thumb.innerHTML = '✓';
+    thumb.innerHTML = icon('check', 26);
     return;
   }
 
@@ -793,7 +793,7 @@ function tick() {
   const onLog = !dock.classList.contains('rest-only');
   const paused = isPaused();
   clock.textContent = started && onLog
-    ? (paused ? '⏸ ' : '⏱ ') + fmtClock(getElapsedMs() / 1000) + (paused ? ' · En pausa' : '')
+    ? fmtClock(getElapsedMs() / 1000) + (paused ? ' · En pausa' : '')
     : '';
   // Reloj del entreno arriba a la derecha, a la altura del logo
   const st = document.getElementById('stageTimer');
@@ -805,7 +805,7 @@ function tick() {
   }
   if (dock.classList.contains('away')) {
     const ac = dock.querySelector('.dock-away-clock');
-    const t = started ? (paused ? '⏸ ' : '') + fmtClock(getElapsedMs() / 1000) : '';
+    const t = started ? (paused ? 'En pausa · ' : '') + fmtClock(getElapsedMs() / 1000) : '';
     if (ac.textContent !== t) ac.textContent = t;
   }
 
