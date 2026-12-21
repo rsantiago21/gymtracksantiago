@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-21-sin-emojis';
+const VERSION = 'gt-2026-12-21-musica-avisos';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -38,6 +38,8 @@ const SHELL = [
   'js/charts/line.js',
   'js/charts/radar.js',
   'js/core/body-metrics.js',
+  'js/core/cue-audio.js',
+  'js/core/push.js',
   'js/core/nav.js',
   'js/core/icons.js',
   'js/core/no-autofill.js',
@@ -209,6 +211,26 @@ async function staleWhileRevalidate(req, cacheName) {
   const res = await update;
   return res || new Response('', { status: 504, statusText: 'Sin conexión' });
 }
+
+// Aviso que manda Supabase con la pantalla bloqueada (js/core/push.js):
+// fin de descanso o cambio de fase en apnea. Suena como notificación,
+// sin pausar la música.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: event.data?.text?.() }; }
+  const title = data.title || 'GymTrack';
+  const opts = {
+    body: data.body || '',
+    tag: data.tag || 'gymtrack-push',
+    renotify: true,
+    silent: false,
+    icon: 'assets/icons/icon-192.png',
+    badge: 'assets/icons/icon-192.png',
+    vibrate: [250, 120, 250, 120, 450],
+    timestamp: Date.now()
+  };
+  event.waitUntil(self.registration.showNotification(title, opts));
+});
 
 // Tocar un aviso ("descanso terminado" o "entreno en curso") abre la app.
 self.addEventListener('notificationclick', (event) => {

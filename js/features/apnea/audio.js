@@ -1,28 +1,99 @@
 // =========================================================
 // js/features/apnea/audio.js
-// Avisos de la sesión de apnea que suenan con la pantalla bloqueada.
+// Avisos de la sesión de apnea.
 //
-// Igual que el aviso de descanso (workout/rest-alarm.js): con la pantalla
-// bloqueada la página se congela, pero el audio sigue. Al empezar (o
-// reanudar) se arma UNA pista con silencio y todos los pitidos de las
-// fases que faltan, y el reproductor del teléfono marca el tiempo.
+// Por defecto NO pausan la música de otras apps:
+//  - App abierta: pitidos cortos y voz que bajan/mezclan la música un
+//    momento (js/core/cue-audio.js).
+//  - Pantalla bloqueada o fuera de la app: notificación a la hora de cada
+//    cambio de fase (js/core/push.js). Al volver se cancelan las que falten.
+// Avisos:
 //  - Empieza a aguantar: un tono largo y grave.
 //  - Empieza a respirar: dos pitidos agudos.
 //  - Faltan 10 s de respiración: un pitido. Últimos 3 s de cada fase: tic.
 //  - Fin de la sesión: tres pitidos largos.
-// Con la pantalla encendida, además, aviso de voz ("Respira", "Aguanta").
+//
+// Si en Ajustes está encendido "Sonido continuo con pantalla bloqueada"
+// (el mismo del descanso), se usa la pista de audio de antes: suena exacto
+// con la pantalla bloqueada, pero pausa la música.
 // =========================================================
+import { unlockCues, playTones, scheduleCues, clearCues, useCueSession, speak as coreSpeak, stopSpeaking } from '../../core/cue-audio.js';
+import { schedulePush, cancelPush } from '../../core/push.js';
+import { lockAlarmEnabled, askNotificationsOnce } from '../workout/rest-alarm.js';
 
 const RATE = 8000;
 const MAX_SECONDS = 50 * 60;
+const PUSH_GROUP = 'apnea';
 
 let audio = null;
 let audioUrl = null;
+let session = null;   // { phases, startOffset, startedAt, mode: 'mix' | 'track' }
+
+const PUSH_TEXT = {
+  hold:    { title: 'Aguanta', body: 'Empieza la apnea' },
+  breathe: { title: 'Respira', body: 'Termina la apnea' },
+  ten:     { title: 'Faltan 10 segundos', body: 'Prepárate para aguantar' },
+  end:     { title: 'Terminaste', body: 'Respira normal' }
+};
 
 // phases: [{ kind:'breathe'|'hold'|'prep'|'open', sec }]
 // startOffset: segundos ya transcurridos de la primera fase.
+// Llamar desde un toque (Empezar, Respiré, Seguir).
 export function startSessionAudio(phases, { startOffset = 0, title = 'Apnea' } = {}) {
   stopSessionAudio();
+  if (lockAlarmEnabled()) {
+    session = { mode: 'track' };
+    startTrack(phases, startOffset, title);
+    return;
+  }
+  session = { mode: 'mix', phases, startOffset, startedAt: Date.now() };
+  unlockCues();
+  askNotificationsOnce();
+  document.addEventListener('visibilitychange', onVisibility);
+  if (document.hidden) goHidden(); else armOnScreen();
+}
+
+export function stopSessionAudio() {
+  document.removeEventListener('visibilitychange', onVisibility);
+  clearCues();
+  cancelPush(PUSH_GROUP);
+  stopTrack();
+  session = null;
+  stopSpeaking();
+}
+
+export function speak(text) { coreSpeak(text); }
+
+function elapsed() {
+  return session.startOffset + (Date.now() - session.startedAt) / 1000;
+}
+
+function armOnScreen() {
+  if (!session || session.mode !== 'mix') return;
+  const { cues } = cueTimes(session.phases, elapsed());
+  scheduleCues(cues.map(c => ({ at: c.at, run: () => playTones(SOUNDS[c.type]) })));
+}
+
+function goHidden() {
+  if (!session || session.mode !== 'mix') return;
+  clearCues();
+  const now = Date.now();
+  const { cues } = cueTimes(session.phases, elapsed());
+  schedulePush(PUSH_GROUP, cues
+    .filter(c => PUSH_TEXT[c.type])
+    .map(c => ({ at: now + c.at * 1000, tag: 'gymtrack-apnea', ...PUSH_TEXT[c.type] })));
+}
+
+function onVisibility() {
+  if (!session) return;
+  if (document.hidden) goHidden();
+  else { cancelPush(PUSH_GROUP); armOnScreen(); }
+}
+
+// ---------------------------------------------------------
+// Modo pista (opcional): suena con la pantalla bloqueada pero pausa la música
+// ---------------------------------------------------------
+function startTrack(phases, startOffset, title) {
   try {
     const { blob, duration } = buildTrack(phases, startOffset);
     if (!duration) return;
@@ -31,6 +102,7 @@ export function startSessionAudio(phases, { startOffset = 0, title = 'Apnea' } =
       audio.preload = 'auto';
       audio.setAttribute('playsinline', '');
     }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     audioUrl = URL.createObjectURL(blob);
     audio.src = audioUrl;
     const p = audio.play();
@@ -41,30 +113,15 @@ export function startSessionAudio(phases, { startOffset = 0, title = 'Apnea' } =
   }
 }
 
-export function stopSessionAudio() {
+function stopTrack() {
+  const had = !!audioUrl;
   if (audio) {
     try { audio.pause(); } catch {}
     audio.removeAttribute('src');
     try { audio.load(); } catch {}
   }
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
-  clearMediaSession();
-  try { window.speechSynthesis?.cancel(); } catch {}
-}
-
-export function speak(text) {
-  try {
-    if (document.hidden) return;
-    const synth = window.speechSynthesis;
-    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-ES';
-    const v = synth.getVoices().find(x => /^es(-|_|$)/i.test(x.lang));
-    if (v) u.voice = v;
-    u.rate = 1.05;
-    synth.speak(u);
-  } catch {}
+  if (had) { clearMediaSession(); useCueSession(); }
 }
 
 // ---------------------------------------------------------

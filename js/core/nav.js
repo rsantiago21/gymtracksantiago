@@ -221,7 +221,8 @@ function renderSettingsPanel() {
     <div class="settings-section">
       <h3>Durante el entreno</h3>
       <label class="settings-switch"><span><b>Mantener pantalla encendida</b></span><input type="checkbox" role="switch" data-wpref="awake"></label>
-      <label class="settings-switch"><span><b>Avisar con pantalla bloqueada</b><small>Puede pausar tu música o cortar una llamada durante el descanso</small></span><input type="checkbox" role="switch" data-wpref="lockAlarm"></label>
+      <label class="settings-switch"><span><b>Avisos de voz</b><small>Al terminar el descanso dice "Descanso terminado". Apagado: pitidos. No pausa tu música</small></span><input type="checkbox" role="switch" data-wpref="voice"></label>
+      <label class="settings-switch"><span><b>Sonido continuo con pantalla bloqueada</b><small>Para descanso y apnea. Más exacto que la notificación, pero pausa tu música y puede cortar una llamada</small></span><input type="checkbox" role="switch" data-wpref="lockAlarm"></label>
       <label class="settings-switch"><span><b>Aviso de entreno en curso</b><small>Notificación al salir de la app y número en el ícono</small></span><input type="checkbox" role="switch" data-wpref="activeNotice"></label>
     </div>
 
