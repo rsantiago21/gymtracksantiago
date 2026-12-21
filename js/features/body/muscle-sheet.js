@@ -9,6 +9,7 @@ import { renderSilhouette } from './silhouette.js';
 import { LEGACY_GROUP_TO_ZONES, zoneLabel } from './muscle-map.js';
 
 let _onPick = null;
+let _onZone = null;      // si está, tocar un músculo avisa la zona en vez de abrir la lista
 let _pickerView = 'front';
 
 // ---------------------------------------------------------
@@ -16,6 +17,7 @@ let _pickerView = 'front';
 // ---------------------------------------------------------
 export function openMusclePicker({ onPick } = {}) {
   _onPick = onPick || null;
+  _onZone = null;
 
   const modal = $('#musclePickerModal');
   if (!modal) return;
@@ -32,12 +34,45 @@ function renderPickerSilhouette() {
     view: _pickerView,
     mode: 'picker',
     activeZones: [],
-    onZoneTap: (zoneId, pieceLabel) => openMuscleSheetForZone(zoneId, pieceLabel),
+    onZoneTap: (zoneId, pieceLabel) => {
+      if (_onZone) {
+        const cb = _onZone;
+        _onZone = null;
+        $('#musclePickerModal')?.classList.add('hidden');
+        cb(zoneId, pieceLabel || zoneLabel(zoneId));
+        return;
+      }
+      openMuscleSheetForZone(zoneId, pieceLabel);
+    },
     onViewChange: (v) => {
       _pickerView = v;
       renderPickerSilhouette();
     }
   });
+}
+
+// ---------------------------------------------------------
+// Silueta para filtrar: tocar un músculo devuelve su zona (selector de ejercicios)
+// ---------------------------------------------------------
+export function openMuscleZonePicker({ onZone } = {}) {
+  const modal = $('#musclePickerModal');
+  if (!modal) return;
+  _onPick = null;
+  _onZone = onZone || null;
+  modal.classList.remove('hidden');
+  renderPickerSilhouette();
+}
+
+// Nombres de los ejercicios que trabajan una zona (y su zona hermana)
+export function zoneExerciseNames(zoneId) {
+  const allEx = state.db.exercises || [];
+  const anatomy = state.db.exerciseAnatomy || [];
+  const hits = allEx.filter(ex => {
+    const rows = anatomy.filter(a => a.exercise_id === ex.id);
+    if (rows.length) return rows.some(a => a.zone_id === zoneId);
+    return (LEGACY_GROUP_TO_ZONES[ex.muscle_group] || []).includes(zoneId);
+  });
+  return [...new Set([...hits, ...getSiblingZones(zoneId)].map(ex => ex.name))];
 }
 
 // ---------------------------------------------------------

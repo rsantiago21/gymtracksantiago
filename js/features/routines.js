@@ -9,7 +9,7 @@ import { modal } from '../core/ui.js';
 import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
-import { openMusclePicker, initMusclePicker } from './body/muscle-sheet.js';
+import { initMusclePicker } from './body/muscle-sheet.js';
 import { openExercisePicker } from './exercise-picker.js';
 import { $, $$, esc } from '../core/utils.js';
 import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, deletePlan, currentPhase } from './routine-plan.js';
@@ -216,11 +216,9 @@ export function openRoutineModal(existing = null, index = -1) {
         names.forEach(n => { if (!localState.includes(n)) localState.push(n); });
         renderBuilder();
       };
-      const openSilhouette = () => openMusclePicker({ onPick: (name) => addNames([name]) });
       $('#rtAddEx').onclick = () => openExercisePicker({
         already: localState,
-        onDone: addNames,
-        onSilhouette: openSilhouette
+        onDone: addNames
       });
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
