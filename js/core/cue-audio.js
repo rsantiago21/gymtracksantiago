@@ -1,0 +1,150 @@
+// =========================================================
+// js/core/cue-audio.js
+// Avisos con la app ABIERTA (apnea y descanso del entreno) que no cortan
+// la música de otras apps.
+//
+//  - Sesión de audio (iPhone, iOS 16.4+): "transient" es la de los sonidos
+//    cortos tipo aviso: suena encima de la música y puede bajarle el
+//    volumen un momento. Si el teléfono no la conoce, "ambient" (se mezcla
+//    sin bajarla). Nunca "playback", que es la que pausa Spotify.
+//  - Pitidos con Web Audio. El contexto se suspende entre aviso y aviso
+//    para que el teléfono no deje la música bajita todo el rato.
+//  - Voz (speechSynthesis): en iPhone baja la música mientras habla y la
+//    vuelve a subir al terminar.
+// Con la pantalla bloqueada nada de esto suena: ahí avisa la notificación
+// (ver js/core/push.js).
+// =========================================================
+
+let ctx = null;
+let suspendTimer = null;
+let timeline = [];   // setTimeout ids de avisos programados
+let unlocked = false;
+
+function setSessionType(type) {
+  try {
+    if (!navigator.audioSession) return false;
+    navigator.audioSession.type = type;
+    return navigator.audioSession.type === type;
+  } catch { return false; }
+}
+
+// Avisos cortos: bajar/mezclar, no pausar.
+export function useCueSession() {
+  if (!setSessionType('transient')) setSessionType('ambient');
+}
+
+export function canMixAudio() {
+  return 'audioSession' in navigator;
+}
+
+// En iPhone sin sesión de audio (iOS viejo) el audio web pausa la música:
+// ahí no hay pitidos, solo vibración, voz y notificación.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export function beepsAllowed() { return !IS_IOS || canMixAudio(); }
+
+function getCtx() {
+  if (ctx) return ctx;
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return null;
+  try { ctx = new C(); } catch { ctx = null; }
+  return ctx;
+}
+
+// Llamar desde un toque (Empezar, ✓ serie): los teléfonos solo dejan
+// arrancar audio después de un toque. Basta una vez: después el contexto
+// se reanuda solo para cada aviso (así marcar una serie no baja la música).
+export function unlockCues() {
+  if (!beepsAllowed() || unlocked) return;
+  useCueSession();
+  const c = getCtx();
+  if (!c) return;
+  unlocked = true;
+  try {
+    const p = c.resume?.();
+    // Un instante de silencio "desbloquea" el audio en iPhone.
+    const b = c.createBuffer(1, 1, 22050);
+    const s = c.createBufferSource();
+    s.buffer = b; s.connect(c.destination); s.start(0);
+    if (p && p.then) p.then(() => scheduleSuspend(0.3)).catch(() => {});
+    else scheduleSuspend(0.3);
+  } catch {}
+}
+
+function scheduleSuspend(afterSec) {
+  clearTimeout(suspendTimer);
+  suspendTimer = setTimeout(() => {
+    try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch {}
+  }, Math.max(0, afterSec) * 1000);
+}
+
+// tones: [{ d: retraso s, f: Hz, len: s }]
+export function playTones(tones, volume = 0.35) {
+  if (!beepsAllowed() || !tones?.length) return;
+  const c = getCtx();
+  if (!c) return;
+  useCueSession();
+  clearTimeout(suspendTimer);
+  const go = () => {
+    try {
+      const t0 = c.currentTime + 0.02;
+      let end = 0;
+      tones.forEach(b => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = 'sine';
+        o.frequency.value = b.f;
+        const s = t0 + b.d;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(volume, s + 0.015);
+        g.gain.setValueAtTime(volume, s + Math.max(0.02, b.len - 0.04));
+        g.gain.exponentialRampToValueAtTime(0.0001, s + b.len);
+        o.connect(g).connect(c.destination);
+        o.start(s);
+        o.stop(s + b.len + 0.02);
+        end = Math.max(end, b.d + b.len);
+      });
+      scheduleSuspend(end + 0.5);
+    } catch {}
+  };
+  try {
+    if (c.state === 'running') go();
+    else { const p = c.resume(); if (p && p.then) p.then(go).catch(() => {}); else go(); }
+  } catch {}
+}
+
+// Programar avisos con la página abierta. cues: [{ at: s desde ahora, run }]
+// Si la pantalla se bloquea los temporizadores se congelan: quien llama
+// debe limpiar al ocultarse y volver a programar al volver.
+export function scheduleCues(cues) {
+  clearCues();
+  cues.forEach(c => {
+    if (!(c.at >= 0)) return;
+    timeline.push(setTimeout(() => { if (!document.hidden) c.run(); }, c.at * 1000));
+  });
+}
+
+export function clearCues() {
+  timeline.forEach(id => clearTimeout(id));
+  timeline = [];
+}
+
+// Voz en español. Solo con la app a la vista.
+export function speak(text) {
+  try {
+    if (document.hidden) return;
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES';
+    const v = synth.getVoices().find(x => /^es(-|_|$)/i.test(x.lang));
+    if (v) u.voice = v;
+    u.rate = 1.05;
+    synth.speak(u);
+  } catch {}
+}
+
+export function stopSpeaking() {
+  try { window.speechSynthesis?.cancel(); } catch {}
+}

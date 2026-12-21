@@ -26,8 +26,10 @@ import {
 } from './draft.js';
 import {
   startRestAlarm, stopRestAlarm, alarmCoversEnd, notifyRestDone,
-  lockAlarmEnabled, askNotificationsOnce, useMixingAudio, canMixAudio
+  lockAlarmEnabled, askNotificationsOnce
 } from './rest-alarm.js';
+import { unlockCues, playTones, speak } from '../../core/cue-audio.js';
+import { schedulePush, cancelPush } from '../../core/push.js';
 import {
   initActiveNotice, activeNoticeEnabled, setWorkoutBadge, clearActiveNotice
 } from './active-notice.js';
@@ -45,7 +47,6 @@ let currentRow = null;
 let minimized = false;
 let rest = null;          // { endAt, total, exId, label, pausedLeft? }
 let tickTimer = null;
-let audioCtx = null;
 let wakeLock = null;
 let refreshQueued = false;
 
@@ -118,7 +119,19 @@ export function initGymDock({ finalize, openGuide } = {}) {
     queueRefresh();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
+    if (document.hidden) {
+      // Pantalla bloqueada: el aviso de fin de descanso llega como
+      // notificación (no pausa la música). Si la pista opcional ya va a
+      // pitar, no hace falta.
+      if (rest && rest.pausedLeft == null && rest.endAt > Date.now() + 1500 && !alarmCoversEnd(rest.endAt)) {
+        schedulePush('rest', [{
+          at: rest.endAt, tag: 'gymtrack-rest', title: 'Descanso terminado',
+          body: rest.label ? `Siguiente serie: ${rest.label}` : 'Siguiente serie'
+        }]);
+      }
+      return;
+    }
+    cancelPush('rest');
     // Si no hay un descanso corriendo, que no quede ningún audio armado.
     if (!rest || rest.pausedLeft != null || rest.endAt <= Date.now()) stopRestAlarm();
     tick(); syncWakeLock();
@@ -575,6 +588,7 @@ function setFocus(on) {
 export function workoutPrefs() {
   return {
     awake: !!state.settings.keepAwake,
+    voice: voiceEnabled(),
     lockAlarm: lockAlarmEnabled(),
     activeNotice: activeNoticeEnabled()
   };
@@ -594,6 +608,11 @@ export function setWorkoutPref(key, on) {
     if (on) askNotificationsOnce(true);
     else clearActiveNotice();
     queueRefresh();
+  } else if (key === 'voice') {
+    state.settings.voiceCues = !!on;
+    saveLocalSettings(); saveSettings();
+    if (on) { unlockCues(); speak('Descanso terminado'); }
+    else { unlockCues(); playTones(REST_TONES); }
   } else if (key === 'awake') {
     state.settings.keepAwake = !!on;
     saveLocalSettings(); saveSettings();
@@ -898,22 +917,16 @@ function openRestPicker() {
   });
 }
 
-// Sonido + vibración + destello al terminar el descanso.
-// El pitido solo suena si se puede mezclar con la música: en iPhone hace
-// falta el ajuste de sesión de audio "ambient" (iOS 16.4+); en un iPhone
-// más viejo el audio web pausaría la música, así que ahí no hay pitido.
-const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
-  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function beepAllowed() { return !IS_IOS || canMixAudio(); }
+// Sonido + vibración + destello al terminar el descanso (app abierta).
+// Voz ("Descanso terminado") o tres pitidos, según Ajustes. Los dos bajan o
+// se mezclan con la música en vez de pausarla (core/cue-audio.js). En un
+// iPhone viejo sin esa opción no hay pitido (pausaría la música).
+const REST_TONES = [{ d: 0, f: 880, len: 0.18 }, { d: 0.25, f: 880, len: 0.18 }, { d: 0.5, f: 1320, len: 0.18 }];
 
-function unlockAudio() {
-  if (!beepAllowed()) return;
-  try {
-    useMixingAudio();
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-  } catch {}
-}
+// Voz por defecto; se apaga en Más › Ajustes.
+function voiceEnabled() { return state.settings.voiceCues !== false; }
+
+function unlockAudio() { unlockCues(); }
 
 // soundCovered: la pista del aviso ya está pitando; solo vibrar.
 function alertDone(soundCovered = false) {
@@ -922,23 +935,9 @@ function alertDone(soundCovered = false) {
   void dock.offsetWidth;            // reiniciar la animación
   dock.classList.add('rest-flash');
   setTimeout(() => dock.classList.remove('rest-flash'), 1600);
-  if (soundCovered || !audioCtx || !beepAllowed()) return;
-  useMixingAudio();
-  try {
-    const t0 = audioCtx.currentTime;
-    [0, 0.25, 0.5].forEach((d, i) => {
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = 'sine';
-      o.frequency.value = i === 2 ? 1320 : 880;
-      g.gain.setValueAtTime(0.0001, t0 + d);
-      g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(t0 + d);
-      o.stop(t0 + d + 0.2);
-    });
-  } catch {}
+  if (soundCovered) return;
+  if (voiceEnabled()) speak(rest?.label ? `Descanso terminado. Siguiente serie: ${rest.label}` : 'Descanso terminado. Siguiente serie');
+  else playTones(REST_TONES);
 }
 
 // ---------------------------------------------------------

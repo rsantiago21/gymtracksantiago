@@ -19,6 +19,8 @@
 // Nada de audio arranca al abrir la app: solo al marcar una serie.
 // =========================================================
 import { state } from '../../core/state.js';
+import { useCueSession, canMixAudio as coreCanMix } from '../../core/cue-audio.js';
+import { ensurePush } from '../../core/push.js';
 
 const RATE = 11025;           // muestras por segundo (suficiente para un pitido)
 const MAX_SECONDS = 15 * 60;  // tope de la pista
@@ -34,18 +36,18 @@ export function lockAlarmEnabled() {
   return state.settings.lockAlarmOn === true;   // apagado por defecto
 }
 
-// Tipo de sesión de audio (iPhone, iOS 16.4+). "ambient" se mezcla con la
-// música y no corta llamadas; "playback" es el que sigue con la pantalla
-// bloqueada pero interrumpe lo demás.
+// Tipo de sesión de audio (iPhone, iOS 16.4+). "transient"/"ambient" bajan
+// o mezclan la música sin cortarla (ver core/cue-audio.js); "playback" es
+// el que sigue con la pantalla bloqueada pero interrumpe lo demás.
 export function canMixAudio() {
-  return 'audioSession' in navigator;
+  return coreCanMix();
 }
 function setAudioSession(type) {
   try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
 }
-// Para los pitidos cortos con la app abierta: que se mezclen.
+// Para los pitidos cortos con la app abierta: que no corten la música.
 export function useMixingAudio() {
-  if (!alarmPlaying()) setAudioSession('ambient');
+  if (!alarmPlaying()) useCueSession();
 }
 function alarmPlaying() {
   return !!audio && !audio.paused && !!audioUrl;
@@ -97,7 +99,7 @@ export function stopRestAlarm() {
   }
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
   clearMediaSession();
-  setAudioSession('ambient');
+  useCueSession();
 }
 
 // Notificación de "descanso terminado" (se ve en la pantalla bloqueada).
@@ -116,13 +118,18 @@ export async function notifyRestDone(label = '') {
   } catch {}
 }
 
-// Pedir permiso de notificaciones una sola vez, en un toque.
+// Pedir permiso de notificaciones una sola vez, en un toque. Con permiso,
+// además deja listo el aviso con pantalla bloqueada (core/push.js).
 export function askNotificationsOnce(force = false) {
   try {
-    if (!('Notification' in window) || Notification.permission !== 'default') return;
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'default') { ensurePush(); return; }
     if (!force && localStorage.getItem(NOTIF_ASKED_KEY)) return;
     localStorage.setItem(NOTIF_ASKED_KEY, '1');
-    Notification.requestPermission().catch(() => {});
+    ensurePush({ ask: true }).then(ok => {
+      // Sin Web Push (p. ej. modo local) igual pedir el permiso de siempre.
+      if (!ok && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    });
   } catch {}
 }
 
