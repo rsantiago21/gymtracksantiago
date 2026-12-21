@@ -10,6 +10,7 @@
 // barra o tocando el espacio libre alrededor de la silueta.
 // En computadora y tablet todo queda como antes.
 // =========================================================
+import { icon } from './icons.js';
 import { nav } from './nav.js';
 import { renderSilHero, setStageMode, setStagePage } from '../features/body/hero.js';
 import { renderStageWidgets, closePop } from './stage-widgets.js';
@@ -71,7 +72,7 @@ function build() {
   handle.id = 'sheetHandle';
   handle.className = 'sheet-handle';
   handle.setAttribute('aria-expanded', 'false');
-  handle.innerHTML = `<span class="sheet-grip" aria-hidden="true"></span><span class="sheet-chev" aria-hidden="true">⌃</span><span class="sheet-text"><span class="sheet-title" id="sheetTitle">Inicio</span><small class="sheet-hint">Deslizá hacia arriba para ver más</small></span>`;
+  handle.innerHTML = `<span class="sheet-grip" aria-hidden="true"></span><span class="sheet-chev" aria-hidden="true">${icon('up', 18)}</span><span class="sheet-text"><span class="sheet-title" id="sheetTitle">Inicio</span><small class="sheet-hint">Deslizá hacia arriba para ver más</small></span>`;
   handle.addEventListener('click', () => {
     if (handle._dragged) { handle._dragged = false; return; }
     setSheetUp(!isUp());

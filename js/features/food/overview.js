@@ -4,6 +4,7 @@
 // calorías), los tiempos de comida con un botón + cada uno, repetir con
 // un toque y los últimos 7 días. Para anotar se abre la ventana de Comida.
 // =========================================================
+import { icon } from '../../core/icons.js';
 import { esc, todayLocalISO } from '../../core/utils.js';
 import { MEALS, guessMeal, foodDaySummary, foodLastDays, foodQuickPicks, quickAdd, openFoodLog } from './index.js';
 
@@ -78,7 +79,7 @@ export function renderFoodHub(container) {
         <div class="fh-quick">
           <h3>Repetir con un toque <small class="muted">· va a ${esc(nowMeal)}</small></h3>
           <div class="fh-chips">
-            ${saved.map(t => `<button type="button" class="fh-chip saved" data-fh-saved="${esc(t.id)}">★ ${esc(t.name)}</button>`).join('')}
+            ${saved.map(t => `<button type="button" class="fh-chip saved" data-fh-saved="${esc(t.id)}">${icon('star', 14)} ${esc(t.name)}</button>`).join('')}
             ${recent.map(r => `<button type="button" class="fh-chip" data-fh-recent="${esc(r.id)}">${esc(r.name)}${r.grams ? ` · ${fmtNum(r.grams)} g` : ''}</button>`).join('')}
           </div>
           <p class="muted fh-toast" id="fhToast" hidden></p>

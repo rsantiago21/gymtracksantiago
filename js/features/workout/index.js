@@ -2,6 +2,7 @@
 // js/features/workout/index.js
 // Log de entrenamiento (estilo Hevy) + pantalla home de Entrenar.
 // =========================================================
+import { icon } from '../../core/icons.js';
 import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, findExerciseByName, activeExercises } from '../../core/utils.js';
 import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
 import { modal } from '../../core/ui.js';
@@ -173,7 +174,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
              const sub = [r.scheduled_day ? DAY_LABELS[r.scheduled_day] : '', `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}`].filter(Boolean).join(' · ');
              return `<button type="button" class="load-rt-item${i === todayIdx ? ' is-on' : ''}" role="radio" aria-checked="${i === todayIdx}" data-idx="${i}">
                <span class="load-rt-text"><span class="load-rt-name">${esc(r.name)}</span><span class="load-rt-sub">${esc(sub)}${i === todayIdx ? ' <b>· Hoy</b>' : ''}</span></span>
-               <span class="load-rt-check" aria-hidden="true">✓</span>
+               <span class="load-rt-check" aria-hidden="true">${icon('check', 16)}</span>
              </button>`;
            }).join('')}
          </div>
@@ -245,7 +246,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     });
     if (sets.length) blocks.push({ exercise_id, name, notes, sets });
   });
-  if (!blocks.length) return alert('Marca al menos una serie con ✓ antes de finalizar.');
+  if (!blocks.length) return alert('Marca al menos una serie como hecha antes de finalizar.');
 
   const name = $('#workoutTitle').value || 'Entrenamiento';
   const startedAt = getStartedAt();
@@ -862,7 +863,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration-min" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phMin}" value="${durSec}">
         <input class="input distance" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phKm}" value="${dist}">
-        <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
+        <button class="check-btn" type="button" aria-label="Completar serie">${icon('check', 18)}</button>
       </div>`;
   }
 
@@ -873,7 +874,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
         <span class="set-prev">${prevText || '—'}</span>
         <input class="input duration" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phDur}" value="${durSec}">
         <input class="input reps-hidden" type="hidden">
-        <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
+        <button class="check-btn" type="button" aria-label="Completar serie">${icon('check', 18)}</button>
       </div>`;
   }
 
@@ -883,7 +884,7 @@ function setRowHtml(s = {}, exerciseType = 'weight', prevSet = null, target = nu
       ${prevCell}
       <input class="input weight" type="text" inputmode="decimal" data-numeric="decimal" placeholder="${phWeight}" value="${weight}">
       <input class="input reps" type="text" inputmode="numeric" data-numeric="integer" placeholder="${phReps}" value="${reps}">
-      <button class="check-btn" type="button" aria-label="Completar serie">✓</button>
+      <button class="check-btn" type="button" aria-label="Completar serie">${icon('check', 18)}</button>
     </div>`;
 }
 
@@ -909,7 +910,7 @@ function bindSetEvents(box) {
       checkBtn.onclick = () => {
         if (row.classList.contains('done')) {
           row.classList.remove('done');
-          checkBtn.textContent = '✓';
+          checkBtn.innerHTML = icon('check', 18);
           updateWorkoutSummary();
           paintBump(box);
           return;
@@ -1037,8 +1038,8 @@ function openReorderModal() {
         return `<li class="reorder-row${c.classList.contains('is-current-card') ? ' is-current' : ''}" data-i="${i}">
           <span class="reorder-n">${i + 1}</span>
           <span class="reorder-name">${esc(name)}<small>${done}/${rows} series</small></span>
-          <button type="button" class="secondary reorder-move" data-dir="-1" aria-label="Subir ${esc(name)}" ${i === 0 ? 'disabled' : ''}>▲</button>
-          <button type="button" class="secondary reorder-move" data-dir="1" aria-label="Bajar ${esc(name)}" ${i === all.length - 1 ? 'disabled' : ''}>▼</button>
+          <button type="button" class="secondary reorder-move" data-dir="-1" aria-label="Subir ${esc(name)}" ${i === 0 ? 'disabled' : ''}>${icon('up', 18)}</button>
+          <button type="button" class="secondary reorder-move" data-dir="1" aria-label="Bajar ${esc(name)}" ${i === all.length - 1 ? 'disabled' : ''}>${icon('down', 18)}</button>
         </li>`;
       }).join('');
       if (focus) list.querySelector(`.reorder-row[data-i="${focus.i}"] .reorder-move[data-dir="${focus.dir}"]:not([disabled])`)?.focus();

@@ -122,7 +122,7 @@ export function openRoutineModal(existing = null, index = -1) {
        <div id="rtList" class="routine-builder"></div>
 
        <button type="button" class="rt-add-btn" id="rtAddEx">
-         <span class="rt-add-plus" aria-hidden="true">＋</span> Agregar ejercicios
+         <span class="rt-add-plus" aria-hidden="true">${icon('plus', 20)}</span> Agregar ejercicios
        </button>
 
        <div id="rtPlan" class="rt-plan">${planEditorHtml(planDraft)}</div>

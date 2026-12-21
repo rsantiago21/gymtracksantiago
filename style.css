@@ -4487,3 +4487,15 @@ html{ -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   border: 0; background: transparent; color: inherit; cursor: pointer;
   width: 30px; height: 30px; border-radius: 50%; font-size: 20px; line-height: 1; padding: 0;
 }
+
+/* Íconos de línea en lugar de emojis y símbolos (Santiago, 21 dic) */
+.ln-ico{ flex: none; }
+button > .ln-ico, span > .ln-ico, p > .ln-ico{ vertical-align: -0.22em; }
+.sw-ico .ln-ico{ width: 1em; height: 1em; vertical-align: 0; stroke-width: 2; }
+.stage-widget.is-primary .sw-ico .ln-ico{ stroke-width: 1.8; }
+.bottom-nav button .ico .ln-ico{ display: block; margin: 0 auto; }
+aside nav .nav .ln-ico{ margin-right: 6px; }
+.check-btn .ln-ico, .dock-set-ok .ln-ico{ stroke-width: 2.6; }
+.chev .ln-ico, .sheet-chev .ln-ico{ display: block; }
+.conv-arrow .ln-ico{ display: block; margin: 0 auto; }
+.hs-num .ln-ico{ color: var(--muted); }

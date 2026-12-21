@@ -3,6 +3,7 @@
 // Apnea: tarjeta en Entrenar, pantalla con tablas CO2/O2 guiadas,
 // prueba de récord, y la sección "Apnea" de Progreso.
 // =========================================================
+import { icon } from '../../core/icons.js';
 import { esc, fmtDate } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { drawLineChart } from '../../charts/line.js';
@@ -534,7 +535,7 @@ function updateRunnerView() {
   if (actions.dataset.key === key) return;
   actions.dataset.key = key;
   const pauseBtn = runner.type === 'record' ? '' :
-    `<button type="button" class="secondary" data-r="pause">${runner.pausedAt ? '▶ Reanudar' : 'Pausa'}</button>`;
+    `<button type="button" class="secondary" data-r="pause">${runner.pausedAt ? icon('play', 16) + ' Reanudar' : 'Pausa'}</button>`;
   let main = '';
   if (ph.kind === 'open') main = `<button type="button" class="primary apnea-big" data-r="breathed">Respiré</button>
       ${runner.contraction == null ? '<button type="button" class="secondary" data-r="contraction">Contracción</button>' : ''}`;

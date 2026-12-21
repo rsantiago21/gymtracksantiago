@@ -15,6 +15,7 @@
 // Todo se guarda en este teléfono (localStorage), sin cambios en
 // Supabase. Perfil y peso salen de lo que la app ya guarda.
 // =========================================================
+import { icon } from '../../core/icons.js';
 import { esc, parseNum, todayLocalISO, kgToDisplay, displayToKg, unitLabel } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { calcBMR, ageFromBirthdate, ACTIVITY_LABELS } from '../../core/body-metrics.js';
@@ -344,7 +345,7 @@ export function openTargets({ onUse, onClose, isAuto } = {}) {
         ${paceHtml(t)}
         ${t.method === 'katch' && daysAgo(t.scan.date) > 90 ? `<p class="muted tg-note">Tu escaneo tiene más de 3 meses; uno nuevo dará números más exactos.</p>` : ''}
         ${auto
-          ? '<p class="tg-using">✓ La sección Comida usa estas metas.</p>'
+          ? '<p class="tg-using">' + icon('check', 16) + ' La sección Comida usa estas metas.</p>'
           : '<button type="button" class="primary tg-use" data-act="use">Usar estas metas en Comida</button>'}
       ` : `
         <div class="tg-missing">

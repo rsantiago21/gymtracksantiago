@@ -2,6 +2,7 @@
 // js/features/history.js
 // Drawer contextual de historial.
 // =========================================================
+import { icon } from '../core/icons.js';
 import { $, esc, fmtDateTime, kgToDisplay, unitLabel } from '../core/utils.js';
 import { normKind, kindInfo, setLabels, workSets } from '../core/set-kind.js';
 import { state } from '../core/state.js';
@@ -124,7 +125,7 @@ function renderHistoryList(workouts) {
               ${cardioMin ? ` · ${cardioMin} min cardio` : ''}
             </div>
           </div>
-          <span class="chev">▸</span>
+          <span class="chev">${icon('right', 18)}</span>
         </button>
         <div class="history-body hidden">
           ${w.ex.map(block => {
@@ -181,7 +182,7 @@ function renderHistoryByExercise() {
             <div class="hh-title">${esc(name)}</div>
             <div class="statline">${sessions.length} sesione${sessions.length === 1 ? '' : 's'}${isCardio ? ' · Cardio' : ''}</div>
           </div>
-          <span class="chev">▸</span>
+          <span class="chev">${icon('right', 18)}</span>
         </button>
         <div class="history-body hidden">
           ${sessions.map(w => {
@@ -221,7 +222,7 @@ function bindHistoryList(container) {
       const body = item.querySelector('.history-body');
       const chev = item.querySelector('.chev');
       const open = !body.classList.toggle('hidden');
-      chev.textContent = open ? '▾' : '▸';
+      chev.innerHTML = icon(open ? 'down' : 'right', 18);
     };
   });
   container.querySelectorAll('[data-repeat-workout]').forEach(b => {
@@ -261,7 +262,7 @@ function bindHistoryByExercise(container) {
       const body = item.querySelector('.history-body');
       const chev = item.querySelector('.chev');
       const open = !body.classList.toggle('hidden');
-      chev.textContent = open ? '▾' : '▸';
+      chev.innerHTML = icon(open ? 'down' : 'right', 18);
     };
   });
 }
