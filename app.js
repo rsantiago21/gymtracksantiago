@@ -103,6 +103,7 @@ function renderAll() {
   if ($('#progress').classList.contains('active')) renderProgress();
   if ($('#workout').classList.contains('active')) renderWorkout();
   if (state.session || !USE_SUPABASE) import('./js/features/body/recap.js').then(m => m.maybeShowSundayRecap()).catch(() => {});
+  if (state.session || !USE_SUPABASE) import('./js/features/tour.js').then(m => m.maybeStartTour()).catch(() => {});
 }
 
 
