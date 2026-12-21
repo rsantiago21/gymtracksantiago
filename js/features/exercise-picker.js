@@ -2,14 +2,14 @@
 // js/features/exercise-picker.js
 // Selector de ejercicios a pantalla completa (lo pidió Santiago: la lista
 // que se abría debajo del buscador quedaba cortada por el teclado).
-// Buscador arriba, filtros por músculo, se tocan varios ejercicios y se
+// Buscador arriba y "Buscar por músculo", que abre la silueta: se toca un
+// músculo y la lista muestra solo sus ejercicios. Se tocan varios y se
 // agregan todos juntos con el botón de abajo.
 // =========================================================
 import { esc, activeExercises } from '../core/utils.js';
+import { openMuscleZonePicker, zoneExerciseNames } from './body/muscle-sheet.js';
 
-const MUSCLE_ORDER = ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo',
-  'Pierna', 'Piernas', 'Cuádriceps', 'Femoral', 'Glúteos', 'Pantorrilla', 'Core', 'Abdomen', 'Cardio', 'Otro'];
-
+const BODY_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M7 8.5h10M12 8.5v6M12 14.5l-3 6.5M12 14.5l3 6.5M7 8.5l-2 5M17 8.5l2 5"/></svg>';
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
 
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -18,20 +18,14 @@ const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
  * @param {object} o
  * @param {string[]} o.already  ejercicios que ya están en la rutina
  * @param {(names:string[]) => void} o.onDone  recibe los nuevos, en el orden en que se tocaron
- * @param {() => void} [o.onSilhouette]  abre el selector de la silueta
  */
-export function openExercisePicker({ already = [], onDone, onSilhouette } = {}) {
+export function openExercisePicker({ already = [], onDone } = {}) {
   const inRoutine = new Set(already.map(n => n.toLowerCase()));
   const picked = [];          // nombres, en orden de toque
-  let muscle = '';
+  let zone = null;            // { label, names:Set } al filtrar por músculo
   let query = '';
 
   const all = activeExercises().slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const groups = [...new Set(all.map(e => e.muscle_group).filter(Boolean))]
-    .sort((a, b) => {
-      const ia = MUSCLE_ORDER.indexOf(a), ib = MUSCLE_ORDER.indexOf(b);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'es');
-    });
 
   const el = document.createElement('div');
   el.className = 'xp';
@@ -50,10 +44,9 @@ export function openExercisePicker({ already = [], onDone, onSilhouette } = {}) 
         inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
       <button type="button" class="xp-clear" aria-label="Borrar búsqueda" hidden>×</button>
     </label>
-    <div class="xp-chips" role="tablist" aria-label="Filtrar por músculo">
-      <button type="button" class="xp-chip on" data-m="">Todos</button>
-      ${groups.map(g => `<button type="button" class="xp-chip" data-m="${esc(g)}">${esc(g)}</button>`).join('')}
-      ${onSilhouette ? '<button type="button" class="xp-chip xp-sil">En la silueta</button>' : ''}
+    <div class="xp-filters">
+      <button type="button" class="xp-muscle">${BODY_ICON}<span>Buscar por músculo</span></button>
+      <span class="xp-zone" hidden><b></b><button type="button" class="xp-zone-x" aria-label="Quitar filtro de músculo">×</button></span>
     </div>
     <div class="xp-list" role="listbox" aria-multiselectable="true"></div>
     <div class="xp-foot">
@@ -87,11 +80,11 @@ export function openExercisePicker({ already = [], onDone, onSilhouette } = {}) 
   const render = () => {
     const q = fold(query);
     const rows = all.filter(e =>
-      (!muscle || e.muscle_group === muscle) &&
+      (!zone || zone.names.has(e.name)) &&
       (!q || fold(e.name).includes(q))
     );
     if (!rows.length) {
-      list.innerHTML = `<div class="xp-empty">No encontré ejercicios${q ? ` con «${esc(query.trim())}»` : ''}.</div>`;
+      list.innerHTML = `<div class="xp-empty">No encontré ejercicios${q ? ` con «${esc(query.trim())}»` : ''}${zone ? ` para ${esc(zone.label)}` : ''}.</div>`;
       return;
     }
     list.innerHTML = rows.map(e => {
@@ -132,19 +125,27 @@ export function openExercisePicker({ already = [], onDone, onSilhouette } = {}) 
   // Al bajar la lista se esconde el teclado, así se ve toda
   list.addEventListener('touchstart', () => { if (document.activeElement === input) input.blur(); }, { passive: true });
 
-  el.querySelectorAll('.xp-chip[data-m]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      muscle = chip.dataset.m;
-      el.querySelectorAll('.xp-chip[data-m]').forEach(c => c.classList.toggle('on', c === chip));
-      list.scrollTop = 0;
-      render();
+  const zoneChip = el.querySelector('.xp-zone');
+  const muscleBtn = el.querySelector('.xp-muscle');
+  const paintZone = () => {
+    zoneChip.hidden = !zone;
+    muscleBtn.classList.toggle('on', !!zone);
+    muscleBtn.querySelector('span').textContent = zone ? 'Otro músculo' : 'Buscar por músculo';
+    if (zone) zoneChip.querySelector('b').textContent = zone.label;
+  };
+  muscleBtn.addEventListener('click', () => {
+    if (document.activeElement === input) input.blur();
+    openMuscleZonePicker({
+      onZone: (zoneId, label) => {
+        zone = { label, names: new Set(zoneExerciseNames(zoneId)) };
+        paintZone();
+        list.scrollTop = 0;
+        render();
+      }
     });
   });
-  el.querySelector('.xp-sil')?.addEventListener('click', () => {
-    const names = picked.slice();
-    close();
-    if (names.length) onDone?.(names);
-    onSilhouette();
+  el.querySelector('.xp-zone-x').addEventListener('click', () => {
+    zone = null; paintZone(); render();
   });
 
   el.querySelector('.xp-cancel').addEventListener('click', close);
