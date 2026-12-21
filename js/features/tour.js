@@ -184,10 +184,31 @@ function place() {
   const top = Math.max(6, r.top - pad), left = Math.max(6, r.left - pad);
   const w = Math.min(vw - left - 6, r.width + pad * 2), h = Math.min(vh - top - 6, r.height + pad * 2);
   Object.assign(hole.style, { top: `${top}px`, left: `${left}px`, width: `${w}px`, height: `${h}px` });
-  // La burbuja va donde haya más lugar: arriba o abajo del botón
-  const below = vh - (top + h), above = top;
-  if (below >= above) { card.style.top = `${Math.min(vh - 40, top + h + 12)}px`; card.style.bottom = 'auto'; }
-  else { card.style.bottom = `${Math.min(vh - 40, vh - top + 12)}px`; card.style.top = 'auto'; }
+  placeCard(card, top, h, vh);
+}
+
+// La burbuja siempre entera en la pantalla: abajo del botón si entra,
+// si no arriba, y si el botón es muy grande (la silueta) va abajo de todo,
+// encima del botón, sin taparse con la hora ni la barra de abajo.
+function safeInsets() {
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(p);
+  const cs = getComputedStyle(p);
+  const r = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+  p.remove();
+  return r;
+}
+function placeCard(card, top, h, vh) {
+  const ins = safeInsets();
+  const st = ins.t + 10;
+  const sb = ins.b + 10;
+  const ch = card.offsetHeight || 200;
+  const below = vh - sb - (top + h + 12);
+  const above = top - 12 - st;
+  if (below >= ch) { card.style.top = `${top + h + 12}px`; card.style.bottom = 'auto'; }
+  else if (above >= ch) { card.style.top = 'auto'; card.style.bottom = `${vh - top + 12}px`; }
+  else { card.style.top = 'auto'; card.style.bottom = `${sb}px`; }
 }
 
 function finish() {
