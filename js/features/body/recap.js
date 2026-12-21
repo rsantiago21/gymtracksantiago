@@ -120,6 +120,8 @@ export function showWeekRecap() {
 // Domingo: se abre solo, una vez por semana, si entrenaste algo
 export function maybeShowSundayRecap(now = new Date()) {
   if (now.getDay() !== 0) return;
+  // Si el tutorial está por salir (o abierto), el resumen espera al próximo inicio
+  try { if (localStorage.getItem('gymtrack_tourDone') !== '1' || document.body.classList.contains('tour-on')) return; } catch {}
   const key = startOfWeek(now).toISOString().slice(0, 10);
   try { if (localStorage.getItem('gymtrack_weekRecap') === key) return; } catch { return; }
   if (!weekBlocks(now).blocks.length) return;

@@ -219,6 +219,14 @@ function renderSettingsPanel() {
     </div>
 
     <div class="settings-section">
+      <h3>Ayuda</h3>
+      <div class="settings-row">
+        <div><b>Tutorial</b><small>Te muestra dónde está cada botón, con voz</small></div>
+        <button type="button" class="secondary" id="replayTour">Ver tutorial</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
       <h3>Durante el entreno</h3>
       <label class="settings-switch"><span><b>Mantener pantalla encendida</b></span><input type="checkbox" role="switch" data-wpref="awake"></label>
       <label class="settings-switch"><span><b>Avisos de voz</b><small>Al terminar el descanso dice "Descanso terminado". Apagado: pitidos. No pausa tu música</small></span><input type="checkbox" role="switch" data-wpref="voice"></label>
@@ -303,6 +311,9 @@ function renderSettingsPanel() {
 
   // Volver
   $('#settingsBack').onclick = renderMoreMenu;
+  $('#replayTour')?.addEventListener('click', () => {
+    import('../features/tour.js').then(m => m.startTour()).catch(() => {});
+  });
 }
 
 // =========================================================
