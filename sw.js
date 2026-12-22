@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-22-fotos-recuperacion';
+const VERSION = 'gt-2026-12-22-entreno-en-blanco-ficha';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -50,6 +50,7 @@ const SHELL = [
   'js/features/progress/records.js',
   'js/core/body-stage.js',
   'js/core/stage-widgets.js',
+  'js/core/long-press.js',
   'js/core/offline.js',
   'js/core/persistence.js',
   'js/core/progression.js',
@@ -100,6 +101,7 @@ const SHELL = [
   'js/features/workout/active-notice.js',
   'js/features/workout/draft.js',
   'js/features/workout/exercise-guide.js',
+  'js/features/workout/exercise-info.js',
   'js/features/workout/gym-dock.js',
   'js/features/workout/history-hints.js',
   'js/features/workout/index.js',

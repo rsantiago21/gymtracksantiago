@@ -4769,3 +4769,76 @@ aside nav .nav .ln-ico{ display: inline-block; vertical-align: -0.22em; }
 .pp-cmp-table td.warn{color:var(--orange);font-weight:700}
 .pp-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .pp-pose{position:relative}
+
+/* =========================================================
+   Entreno en blanco (js/features/workout/index.js)
+   ========================================================= */
+.today-actions{ display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.today-actions .primary{ margin-top: 0; }
+.today-card #restBlank{ align-self: flex-start; }
+
+/* =========================================================
+   Mantener presionado un ejercicio = ficha
+   (js/core/long-press.js y js/features/workout/exercise-info.js)
+   En el iPhone: sin selección de texto, sin menú de copiar y sin la
+   vista previa de las imágenes al mantener el dedo.
+   ========================================================= */
+.lp-list, .lp-list *{
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lp-list img{ pointer-events: none; -webkit-user-drag: none; }
+.lp-list .lp-holding{
+  transform: scale(.98);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  transition: transform .35s ease, background .35s ease;
+}
+.lp-hint{ font-size: 12px; margin: 0; }
+.xp-hint{ flex: none; padding: 0 18px 8px; }
+
+.xi{
+  position: fixed; inset: 0; z-index: 500;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  height: var(--app-height, 100dvh);
+}
+.xi-back{ position: absolute; inset: 0; background: rgba(0, 0, 0, .55); animation: xiFade .2s ease; }
+@keyframes xiFade{ from{ opacity: 0; } to{ opacity: 1; } }
+.xi-sheet{
+  position: relative; max-height: 88%; display: flex; flex-direction: column;
+  background: var(--panel); color: var(--text);
+  border-radius: 20px 20px 0 0; border-top: 1px solid var(--line);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  animation: xpIn .22s ease;
+  width: 100%; max-width: 560px; margin: 0 auto;
+}
+.xi-grab{ width: 40px; height: 5px; border-radius: 99px; margin: 8px auto 0; background: color-mix(in srgb, var(--text) 22%, transparent); }
+.xi-top{ display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px 6px; }
+.xi-titles{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.xi-title{ font-size: 19px; line-height: 1.25; }
+.xi-titles small{ font-size: 12px; }
+.xi-x{
+  flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text);
+  font-size: 22px; line-height: 1; padding: 0;
+}
+.xi-body{ overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px 12px; }
+.xi-anim{ margin: 4px 0 6px; }
+.xi-h{ font-size: 13px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); margin: 16px 0 8px; }
+.xi-muscles{ display: grid; grid-template-columns: 118px 1fr; gap: 14px; align-items: center; }
+.xi-sil{ position: relative; height: 210px; }
+.xi-sil svg{ width: 100%; height: 100%; }
+.xi-sil .sil-toggle{ transform: scale(.8); }
+.xi-mlist{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.xi-mlist li{ display: grid; grid-template-columns: 1fr 34px; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; align-items: center; }
+.xi-mname{ font-size: 14px; font-weight: 600; display: flex; flex-direction: column; min-width: 0; }
+.xi-mname small{ font-size: 11px; font-weight: 400; }
+.xi-pct{ font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; grid-row: 1; grid-column: 2; }
+.xi-bar{ grid-column: 1 / -1; height: 6px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.xi-bar i{ display: block; height: 100%; border-radius: 99px; background: var(--heat-color, var(--accent)); }
+.xi-steps{ margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.45; }
+.xi-hist{ display: flex; flex-direction: column; gap: 8px; }
+.xi-hist div{ display: flex; flex-direction: column; gap: 2px; }
+.xi-hist .muted{ font-size: 12px; }
+.xi-hist b{ font-size: 15px; font-variant-numeric: tabular-nums; }
+.xi-hist-none{ font-size: 14px; margin: 0; }

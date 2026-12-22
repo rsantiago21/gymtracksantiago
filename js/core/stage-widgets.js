@@ -244,9 +244,12 @@ function widgetsFor(page) {
     return {
       tl: (today.length && !doneToday)
         ? button(icon('play'), 'Empezar rutina', click('#todayStart'), true)
-        : button(icon('plus'), 'Entreno libre', click('#homeRegister'), true),
+        : button(icon('plus'), 'Entreno en blanco', click('#homeRegister'), true),
       tr: button(icon('list'), 'Cargar rutina', click('#homeLoad')),
-      bl: last ? stat('Último', last.name || 'Entreno', ago(last.date)) : stat('Último', '—', 'sin registros'),
+      // Con rutina para hoy, el entreno en blanco sigue a mano
+      bl: (today.length && !doneToday)
+        ? button(icon('plus'), 'En blanco', click('#homeRegister'))
+        : last ? stat('Último', last.name || 'Entreno', ago(last.date)) : stat('Último', '—', 'sin registros'),
       br: button(icon('history'), 'Historial', click('#homeHistory'))
     };
   }

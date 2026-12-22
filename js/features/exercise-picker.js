@@ -8,6 +8,7 @@
 // =========================================================
 import { esc, activeExercises } from '../core/utils.js';
 import { openMuscleZonePicker, zoneExerciseNames } from './body/muscle-sheet.js';
+import { enableExerciseInfo } from './workout/exercise-info.js';
 
 const BODY_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M7 8.5h10M12 8.5v6M12 14.5l-3 6.5M12 14.5l3 6.5M7 8.5l-2 5M17 8.5l2 5"/></svg>';
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
@@ -48,6 +49,7 @@ export function openExercisePicker({ already = [], onDone } = {}) {
       <button type="button" class="xp-muscle">${BODY_ICON}<span>Buscar por músculo</span></button>
       <span class="xp-zone" hidden><b></b><button type="button" class="xp-zone-x" aria-label="Quitar filtro de músculo">×</button></span>
     </div>
+    <p class="muted lp-hint xp-hint">Mantené presionado un ejercicio para ver qué trabaja y cómo se hace.</p>
     <div class="xp-list" role="listbox" aria-multiselectable="true"></div>
     <div class="xp-foot">
       <button type="button" class="primary xp-add" disabled>Elegí ejercicios</button>
@@ -59,8 +61,10 @@ export function openExercisePicker({ already = [], onDone } = {}) {
   const input = el.querySelector('.xp-input');
   const clear = el.querySelector('.xp-clear');
   const add = el.querySelector('.xp-add');
+  const stopInfo = enableExerciseInfo(list, '.xp-row');
 
   const close = () => {
+    stopInfo();
     el.remove();
     document.body.classList.remove('xp-open');
   };
