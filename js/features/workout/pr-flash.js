@@ -1,27 +1,19 @@
 // =========================================================
 // js/features/workout/pr-flash.js
-// Récord: al marcar una serie que supera tu mejor marca en ese ejercicio
-// (1RM estimado, como en Progreso), los músculos que trabaja brillan un
-// momento en la silueta y aparece un aviso corto.
+// Récord: al marcar una serie que supera tu mejor marca en ese ejercicio,
+// aparece una celebración corta (récord de peso o de reps), el teléfono
+// vibra y los músculos que trabaja brillan un momento en la silueta.
+// Las reglas de qué es récord están en js/core/records.js.
 // =========================================================
 import { state } from '../../core/state.js';
-import { displayToKg, parseNum, findExerciseByName } from '../../core/utils.js';
+import { displayToKg, parseNum, findExerciseByName, kgToDisplay, unitLabel, esc } from '../../core/utils.js';
 import { indexAnatomy, exerciseShares } from '../body/heatmap.js';
-import { showStageTip } from '../../core/body-stage.js';
+import { classifyRecord, workSetsOf } from '../../core/records.js';
+import { normKind } from '../../core/set-kind.js';
+import { icon } from '../../core/icons.js';
 
-const isWarm = k => k === 'warmup';
-const e1rm = (w, reps) => (+w || 0) * (1 + (+reps || 0) / 30);
-const celebrated = new Map();   // ejercicio -> mejor marca ya celebrada en este entreno
-
-function bestBefore(name) {
-  let best = 0;
-  const key = String(name).trim().toLowerCase();
-  (state.db.workouts || []).forEach(w => (w.ex || []).forEach(b => {
-    if (String(b.name || '').trim().toLowerCase() !== key) return;
-    (b.sets || []).forEach(s => { if (!isWarm(s.kind)) best = Math.max(best, e1rm(s.w, s.reps)); });
-  }));
-  return best;
-}
+const isWarm = k => normKind(k) === 'warmup';
+const fmtW = kg => `${String(kgToDisplay(kg)).replace('.', ',')} ${unitLabel()}`;
 
 function flashZones(name) {
   const ex = findExerciseByName(name);
@@ -37,6 +29,41 @@ function flashZones(name) {
   setTimeout(() => pieces.forEach(el => el.classList.remove('pr-flash')), 2400);
 }
 
+// Tarjeta de celebración en el centro de la pantalla. Se va sola o al tocarla.
+export function showRecordCelebration({ title, name, detail, before }) {
+  document.querySelector('.pr-celebrate')?.remove();
+  const el = document.createElement('div');
+  el.className = 'pr-celebrate';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  const bits = Array.from({ length: 14 }, (_, i) =>
+    `<i style="--a:${Math.round(i * 360 / 14)}deg;--d:${(i % 3) * 60}ms"></i>`).join('');
+  el.innerHTML = `
+    <div class="pr-card">
+      <div class="pr-burst" aria-hidden="true">${bits}</div>
+      <div class="pr-trophy">${icon('trophy', 34)}</div>
+      <div class="pr-title">${esc(title)}</div>
+      <div class="pr-name">${esc(name)}</div>
+      <div class="pr-detail">${esc(detail)}</div>
+      ${before ? `<div class="pr-before">${esc(before)}</div>` : ''}
+    </div>`;
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.onclick = close;
+  document.body.appendChild(el);
+  setTimeout(close, 3200);
+}
+
+function doneSetsInCard(card, except) {
+  const out = [];
+  card.querySelectorAll('.set-row.done').forEach(r => {
+    if (r === except || isWarm(r.dataset.kind)) return;
+    const w = displayToKg(parseNum(r.querySelector('.weight')?.value) || 0) || 0;
+    const reps = parseNum(r.querySelector('.reps')?.value) || 0;
+    if (reps > 0) out.push({ w, reps });
+  });
+  return out;
+}
+
 function checkRow(row) {
   if (!row?.classList.contains('done')) return;
   if (isWarm(row.dataset.kind)) return;
@@ -45,14 +72,30 @@ function checkRow(row) {
   if (!name || card.dataset.type === 'cardio' || card.dataset.type === 'time') return;
   const w = displayToKg(parseNum(row.querySelector('.weight')?.value) || 0) || 0;
   const reps = parseNum(row.querySelector('.reps')?.value) || 0;
-  const now = e1rm(w, reps);
-  if (!(w > 0 && reps > 0)) return;
-  const before = Math.max(bestBefore(name), celebrated.get(name) || 0);
-  if (!(before > 0) || now <= before + 0.01) return;
-  celebrated.set(name, now);
+  if (!(reps > 0)) return;
+  // Si desmarcas y vuelves a marcar la misma serie, no se celebra dos veces
+  const sig = `${w}x${reps}`;
+  if (row.dataset.prDone === sig) return;
+
+  const saved = workSetsOf(state.db.workouts, name);
+  const rec = classifyRecord(w, reps, [...saved, ...doneSetsInCard(card, row)]);
+  if (!rec || !saved.length) return;
+  row.dataset.prDone = sig;
+
+  const detail = w > 0 ? `${fmtW(w)} × ${reps}` : `${reps} reps`;
+  let title, before;
+  if (rec.type === 'weight') {
+    title = '¡Récord de peso!';
+    before = `Antes: ${fmtW(rec.prevW)} × ${rec.prevReps}`;
+  } else {
+    title = '¡Récord de reps!';
+    before = rec.prevReps > 0
+      ? (rec.prevW > 0 ? `Antes: ${fmtW(rec.prevW)} × ${rec.prevReps}` : `Antes: ${rec.prevReps} reps`)
+      : '';
+  }
   flashZones(name);
-  showStageTip(`¡Récord en ${name}!`);
-  try { navigator.vibrate?.(40); } catch { /* sin vibración */ }
+  showRecordCelebration({ title, name, detail, before });
+  try { navigator.vibrate?.([40, 60, 40]); } catch { /* sin vibración */ }
 }
 
 // Después de que la fila quede marcada (el ✓ de la tabla o el del cuadro)
@@ -62,6 +105,3 @@ document.addEventListener('click', e => {
   const row = btn.closest('.set-row');
   setTimeout(() => checkRow(row), 60);
 });
-
-// Al empezar un entreno nuevo, se olvidan los récords celebrados
-document.addEventListener('gymtrack:workout-start', () => celebrated.clear());
