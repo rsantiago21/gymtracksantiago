@@ -194,6 +194,14 @@ export const GUIDES = [
   { key:'abductor', name:'Abductores (abrir piernas)', img:'Thigh_Abductor', muscles:'Glúteo medio',
     m:[['abductor','abduccion','abduction']],
     how:['Sentado en la máquina.','Abre las piernas hacia afuera.','Cierra despacio.'] },
+  // De pie en polea: no hay ilustración libre de esta versión, mejor sin foto
+  // que con la de la máquina sentada.
+  { key:'abductor_cable', name:'Abducción de cadera en polea', img:null, muscles:'Glúteo medio',
+    m:[['abductor','abduccion','abduction'],['polea','cable','standing']],
+    how:['De pie de lado a la polea, tobillera en la pierna de afuera.','Agarrate de la máquina y llevá la pierna hacia afuera, sin inclinar el cuerpo.','Volvé despacio.'] },
+  { key:'adductor_cable', name:'Aducción de cadera en polea', img:'Cable_Hip_Adduction', muscles:'Aductores',
+    m:[['aductor','aduccion','adductor','adduction'],['polea','cable','standing']],
+    how:['De pie de lado a la polea, tobillera en la pierna de adentro.','Agarrate de la máquina y cruzá la pierna por delante de la otra.','Volvé despacio.'] },
   { key:'adductor', name:'Aductores (cerrar piernas)', img:'Thigh_Adductor', muscles:'Aductores',
     m:[['aductor','aduccion','adductor','adduction']],
     how:['Sentado en la máquina.','Junta las piernas.','Abre despacio.'] },
@@ -423,7 +431,7 @@ export function guideThumbHtml(g, cls = '') {
   if (!g || !g.img) return '';
   const [a, b] = guideImages(g);
   return `<span class="ex-anim ${cls}" aria-hidden="true">
-            <img src="${a}" alt="" loading="lazy"><img src="${b}" alt="" loading="lazy">
+            <img src="${a}" alt="" loading="lazy" draggable="false"><img src="${b}" alt="" loading="lazy" draggable="false">
           </span>`;
 }
 

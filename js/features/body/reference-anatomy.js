@@ -92,6 +92,7 @@ export const REFERENCE_ANATOMY = {
   glutebridge:         { glutes:70, hamstrings:20, quads:10 },
   glutekick:           { glutes:80, hamstrings:20 },
   abductor:            { glutes:100 },
+  abductor_cable:      { glutes:100 },
 
   // ---------- Hombros ----------
   ohp:                 { front_delts:50, side_delts:20, triceps_lateral:15, triceps_long:10, traps:5 },

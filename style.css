@@ -4842,3 +4842,20 @@ aside nav .nav .ln-ico{ display: inline-block; vertical-align: -0.22em; }
 .xi-hist .muted{ font-size: 12px; }
 .xi-hist b{ font-size: 15px; font-variant-numeric: tabular-nums; }
 .xi-hist-none{ font-size: 14px; margin: 0; }
+
+/* =========================================================
+   Imágenes que no se arrastran (en el iPhone, mantener el dedo sobre una
+   foto la "levantaba" y quedaba flotando encima de la ficha).
+   ========================================================= */
+img{ -webkit-user-drag: none; user-drag: none; }
+.ex-anim, .ex-anim img{
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ex-anim img{ pointer-events: none; }
+.xi, .xi *{
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
