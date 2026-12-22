@@ -103,6 +103,9 @@ export function saveLocalSettings() {
 }
 
 export async function saveSettings() {
+  // Copia en el teléfono siempre: así el color elegido sale al abrir la app
+  // aunque la nube tarde.
+  try { saveLocalSettings(); } catch {}
   if (USE_SUPABASE) {
     try { await SB.upsertUserSettings(state.settings); }
     catch (e) { console.warn('No se pudo guardar settings', e); }
