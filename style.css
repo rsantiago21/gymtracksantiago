@@ -4676,3 +4676,78 @@ aside nav .nav .ln-ico{ display: inline-block; vertical-align: -0.22em; }
 .rec-cell b{ font-size: 13px; font-variant-numeric: tabular-nums; }
 .rec-empty{ padding: 8px 2px; font-size: 13px; }
 .rec-more{ width: 100%; padding: 8px 0; color: var(--accent); font-weight: 700; background: none; border: 0; font: inherit; cursor: pointer; }
+
+/* =========================================
+   Progreso — Fotos y medidas (js/features/progress/photos.js)
+   ========================================= */
+.pp-card{
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--panel2);margin-top:14px;padding:12px 14px;
+}
+.pp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pp-title{font-weight:700;font-size:14px}
+.pp-sub{color:var(--muted);font-size:12px;margin-top:2px}
+.pp-sub.due{color:var(--orange)}
+.pp-body{margin-top:10px}
+.pp-empty{font-size:13px;margin:6px 0 2px;line-height:1.4}
+.pp-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.pp-thumb{
+  position:relative;flex:none;width:72px;height:96px;padding:0;border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;background:var(--panel);cursor:pointer;color:var(--muted);
+}
+.pp-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.pp-thumb-ph{display:grid;place-items:center;height:100%;font-weight:700;font-size:13px}
+.pp-thumb-date{
+  position:absolute;left:0;right:0;bottom:0;padding:3px 2px;font-size:11px;font-weight:700;
+  color:#fff;background:linear-gradient(transparent,#000a);text-align:center;
+}
+.pp-thumb-n{
+  position:absolute;top:4px;right:4px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;
+  font-size:10px;font-weight:700;line-height:16px;background:#000a;color:#fff;
+}
+.pp-compare-btn{width:100%;margin-top:10px}
+
+.pp-poses{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pp-pose{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.pp-pose-img{
+  width:100%;aspect-ratio:3/4;border:1px dashed var(--line);border-radius:10px;overflow:hidden;
+  display:grid;place-items:center;color:var(--muted);background:var(--panel2);
+}
+.pp-pose.has .pp-pose-img{border-style:solid;border-color:var(--accent)}
+.pp-pose-img img{width:100%;height:100%;object-fit:cover;display:block}
+.pp-pose-label{font-size:12px;color:var(--muted);font-weight:600}
+.pp-note{font-size:12px;line-height:1.4;margin:6px 0 0}
+.pp-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.pp-view-photos{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
+.pp-view-photos figure{margin:0;flex:1 0 46%;min-width:0}
+.pp-view-photos img,.pp-cmp-photos img{width:100%;border-radius:10px;display:block;object-fit:contain;background:#000}
+.pp-view-photos figcaption,.pp-cmp-photos figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:4px;font-weight:600}
+.pp-view-measures{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px}
+.pp-view-measures div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.pp-view-measures span{color:var(--muted)}
+.pp-view-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pp-del.confirm{border-color:var(--danger);color:var(--danger)}
+
+.pp-cmp-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.pp-cmp-pick label{display:flex;flex-direction:column;gap:4px;font-size:12px;min-width:0}
+.pp-cmp-poses{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+.pp-cmp-poses:empty{display:none}
+.pp-chip{
+  border:1px solid var(--line);background:none;color:var(--muted);border-radius:99px;
+  padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;
+}
+.pp-chip.active{border-color:var(--accent);color:var(--accent)}
+.pp-cmp-photos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pp-cmp-photos figure{margin:0;min-width:0}
+.pp-cmp-photos img{aspect-ratio:3/4;object-fit:cover}
+.pp-cmp-none{aspect-ratio:3/4;display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;font-size:12px}
+.pp-cmp-span{font-size:12px;text-align:center;margin:12px 0 6px}
+.pp-cmp-table{width:100%;border-collapse:collapse;font-size:13px}
+.pp-cmp-table th{font-size:11px;color:var(--muted);font-weight:600;text-align:right;padding:4px 2px}
+.pp-cmp-table td{padding:6px 2px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.pp-cmp-table th:first-child,.pp-cmp-table td:first-child{text-align:left;color:var(--muted)}
+.pp-cmp-table td.good{color:var(--green);font-weight:700}
+.pp-cmp-table td.warn{color:var(--orange);font-weight:700}
+.pp-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pp-pose{position:relative}
