@@ -3,6 +3,7 @@
 // Sheet de selección de ejercicios por zona muscular.
 // Reutilizable: callback configurable al elegir un ejercicio.
 // =========================================================
+import { enableExerciseInfo } from '../workout/exercise-info.js';
 import { $, esc } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { renderSilhouette } from './silhouette.js';
@@ -123,6 +124,7 @@ function openMuscleSheetForZone(zoneId, pieceLabel) {
   }
 
   body.innerHTML = html;
+  if (!body.dataset.lp) { body.dataset.lp = '1'; enableExerciseInfo(body, '.muscle-ex-item'); }
 
   body.querySelectorAll('.muscle-ex-item').forEach(item => {
     item.onclick = () => {

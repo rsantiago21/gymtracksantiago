@@ -30,7 +30,7 @@ const STEPS = [
     text: 'Alrededor de la silueta ves datos y botones de cada sección. Tocá un dato para verlo completo.' },
   { page: 'workout', target: ['.stage-widget.is-primary:not([hidden])', '#todayStart', '#homeRegister'],
     title: 'Empezar un entreno',
-    text: 'Tocá acá para empezar el entreno de hoy, o uno libre. Mientras entrenás, la silueta se achica y abajo marcás tus series.' },
+    text: 'Tocá acá para empezar el entreno de hoy, o uno en blanco para ir agregando ejercicios. Mientras entrenás, la silueta se achica y abajo marcás tus series.' },
   { page: 'workout', target: ['.stage-widget.tr:not([hidden])', '#homeLoad'],
     title: 'Cargar una rutina',
     text: 'Acá elegís una de tus rutinas para entrenarla con sus ejercicios ya puestos.' },

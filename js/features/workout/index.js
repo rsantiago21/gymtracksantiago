@@ -28,6 +28,8 @@ import { normKind } from '../../core/set-kind.js';
 import { openSetKindMenu, paintSetNumbers } from './set-kind-menu.js';
 import { refreshHistoryHints, paintBump } from './history-hints.js';
 import './pr-flash.js';
+import { enableExerciseInfo } from './exercise-info.js';
+import { openExercisePicker } from '../exercise-picker.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;
@@ -60,11 +62,13 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
          <input id="exSearch" class="input" placeholder="Buscar ejercicio..." autocomplete="off">
          <div id="exResults" class="rt-results hidden"></div>
        </div>
+       <p class="muted lp-hint">Mantené presionado un ejercicio para ver qué trabaja y cómo se hace.</p>
        <label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>
      </div>`,
     () => {
       const input = $('#exSearch');
       const results = $('#exResults');
+      enableExerciseInfo(results, '.rt-result');
 
       const renderResults = (query) => {
         const q = norm(query).trim();
@@ -132,7 +136,7 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   });
 
   // Home: 3 tarjetas
-  $('#homeRegister').onclick = () => { showLog(); newWorkout(); };
+  $('#homeRegister').onclick = startBlankWorkout;
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
@@ -465,7 +469,10 @@ function renderHome() {
         <div class="today-eyebrow">HOY TOCA</div>
         <div class="today-name">${esc(todayRoutines.map(r => r.name).join(' + '))}</div>
         <div class="today-ex muted">${todayRoutines.flatMap(r => r.ex).map(e => esc(typeof e === 'string' ? e : displayName(e))).join(' · ')}</div>
-        <button class="primary" id="todayStart">Empezar entrenamiento</button>
+        <div class="today-actions">
+          <button class="primary" id="todayStart">Empezar entrenamiento</button>
+          <button class="secondary" id="todayBlank" type="button">Empezar en blanco</button>
+        </div>
       </div>`;
     $('#todayStart').onclick = () => {
       clearDraft();
@@ -474,13 +481,16 @@ function renderHome() {
       $('#workoutTitle').value = todayRoutines.map(r => r.name).join(' + ') + ' — ' + fmtDate(new Date());
       todayRoutines.forEach(r => addRoutineExercises(r, { prefill: true }));
     };
+    $('#todayBlank').onclick = startBlankWorkout;
   } else {
     focus.innerHTML = `
       <div class="today-card rest-card">
         <div class="today-eyebrow">HOY</div>
         <div class="today-name">Día de descanso</div>
-        <div class="today-ex muted">No hay rutina programada para hoy. Puedes registrar un entreno libre o cargar una rutina.</div>
+        <div class="today-ex muted">No hay rutina programada para hoy. Podés empezar un entreno en blanco y agregar ejercicios sobre la marcha, o cargar una rutina.</div>
+        <button class="primary" id="restBlank" type="button">Empezar en blanco</button>
       </div>`;
+    $('#restBlank').onclick = startBlankWorkout;
   }
 
   renderHomeSilhouette(todayRoutines);
@@ -624,6 +634,16 @@ export function newWorkout() {
   $('#exerciseLog').innerHTML = '';
   updateWorkoutSummary();
   clearDraft();
+}
+
+// Entreno en blanco: sin rutina. Abre el entreno vacío y enseguida la lista
+// para elegir ejercicios; después se agregan más con «Buscar ejercicio».
+export function startBlankWorkout() {
+  showLog();
+  newWorkout();
+  openExercisePicker({
+    onDone: names => names.forEach(n => addExerciseRow(n, { prefill: true }))
+  });
 }
 
 // =========================================================
