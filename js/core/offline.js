@@ -286,6 +286,20 @@ function onPillClick() {
 export function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   if (!/^https:|^http:\/\/localhost|^http:\/\/127\./.test(location.href)) return;
+  // Cuando llega una versión nueva, la app se recarga sola para usarla, salvo
+  // con un entreno abierto o escribiendo (entonces espera a la próxima vez).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  const reloadIfSafe = () => {
+    if (reloaded || !hadController) return;
+    if (document.querySelector('#exerciseLog .exercise-card')) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (document.querySelector('#modal:not(.hidden), .xp, .tour')) return;
+    reloaded = true;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', reloadIfSafe);
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('sw.js');
@@ -295,6 +309,11 @@ export function registerServiceWorker() {
       const urls = performance.getEntriesByType('resource').map(e => e.name)
         .filter(u => /^https:\/\/esm\.sh\//.test(u) || u.startsWith(location.origin));
       (reg.active || navigator.serviceWorker.controller)?.postMessage({ type: 'cache-urls', urls });
+      // Buscar una versión nueva cada vez que se vuelve a la app (el iPhone
+      // deja la app abierta en segundo plano y no la recarga solo).
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
     } catch (e) { console.warn('Service worker no registrado', e); }
   });
 }
