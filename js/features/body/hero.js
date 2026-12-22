@@ -20,6 +20,7 @@ import {
   computeStrengthScores, strengthHeat, strengthGroupForZone, STRENGTH_GROUPS, STRENGTH_DAYS
 } from './strength-score.js';
 import { displayName } from '../workout/exercise-guide.js';
+import { computeRecovery, recoveryLevels, readyText, recoveryColor, RECOVERY_HOURS } from './recovery.js';
 import { nav } from '../../core/nav.js';
 
 const MODE_KEY = 'gymtrack_sil_mode';
@@ -39,6 +40,12 @@ function detailKey(zone) { return ZONE_TO_DETAIL[zone] || zone; }
 function detailZones(key) { return DETAIL_GROUPS[key]?.zones || [key]; }
 function detailLabel(key) { return DETAIL_GROUPS[key]?.label || zoneLabel(key); }
 
+// Recuperación de un músculo o grupo: la de su parte menos recuperada
+function recoveryFor(rec, key) {
+  return detailZones(key).map(z => rec?.[z]).filter(Boolean)
+    .reduce((a, r) => (!a || r.pct < a.pct ? r : a), null);
+}
+
 const reduceMotion = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 };
@@ -49,7 +56,10 @@ const reduceMotion = () => {
 const ui = {
   view: 'front',
   mode: (() => {
-    try { return localStorage.getItem(MODE_KEY) === 'strength' ? 'strength' : 'sets'; } catch { return 'sets'; }
+    try {
+      const m = localStorage.getItem(MODE_KEY);
+      return m === 'strength' || m === 'recovery' ? m : 'sets';
+    } catch { return 'sets'; }
   })(),
   selected: null,       // clave de la ficha abierta (zona o grupo)
   lastSig: '',          // para encender la silueta solo cuando algo cambia
@@ -116,7 +126,8 @@ function computeData() {
     bodyweightLogs: state.db.bodyweight,
     sex: state.db.userProfile?.sex || null
   });
-  return { totals, strength, perZone: null };
+  const recovery = computeRecovery(workouts, anatomy, exercises);
+  return { totals, strength, recovery, perZone: null };
 }
 
 // Por músculo: último día, y ejercicios con sus series (se calcula al
@@ -263,11 +274,21 @@ function detailHtml(key) {
       <div><span>Fuerza</span><b>${strengthVal}</b><small>${esc(strengthSub)}</small></div>
       <div><span>Último día</span><b class="sil-detail-ago">${agoText(last)}</b><small>${last ? last.toLocaleDateString('es-CR', { weekday: 'short', day: 'numeric', month: 'short' }) : `en ${DETAIL_DAYS} días`}</small></div>
     </div>
+    ${recoveryLineHtml(key)}
     ${parts}
     ${best}
     <h4>Ejercicios</h4>
     ${exHtml}
     <button type="button" class="textbtn sil-detail-more" data-detail-more>Ver su progreso →</button>`;
+}
+
+function recoveryLineHtml(key) {
+  const r = recoveryFor(data.recovery, key);
+  if (!r) return ui.mode === 'recovery'
+    ? `<p class="sil-detail-rec"><i style="background:${recoveryColor(1)}"></i>Listo · no lo entrenaste en los últimos 7 días</p>`
+    : '';
+  const pct = Math.round(r.pct * 100);
+  return `<p class="sil-detail-rec"><i style="background:${recoveryColor(r.pct)}"></i>${esc(readyText(r))} · ${pct}% recuperado</p>`;
 }
 
 // ---------------------------------------------------------
@@ -328,9 +349,13 @@ function hintHtml() {
 // ---------------------------------------------------------
 function lightUp(handle) {
   if (!handle || reduceMotion()) return;
+  // En recuperación se encienden primero los menos recuperados
+  const val = el => el.classList.contains('is-rec')
+    ? 1 - (+el.style.getPropertyValue('--rec') || 0)
+    : (+el.style.getPropertyValue('--heat') || 0);
   const lit = Object.values(handle.pieceMap)
-    .filter(el => el.classList.contains('is-heat'))
-    .sort((a, b) => (+b.style.getPropertyValue('--heat') || 0) - (+a.style.getPropertyValue('--heat') || 0));
+    .filter(el => el.classList.contains('is-heat') || el.classList.contains('is-rec'))
+    .sort((a, b) => val(b) - val(a));
   // Las piezas de un mismo músculo se encienden juntas
   const order = {};
   let n = 0;
@@ -433,7 +458,15 @@ function paintSide() {
   const list = document.getElementById('dashboardSilMuscles');
   const res = data.strength;
 
-  if (ui.mode === 'sets') {
+  if (ui.mode === 'recovery') {
+    if (sub) sub.textContent = 'Qué músculos ya descansaron y cuáles no';
+    if (total) {
+      total.classList.remove('hidden');
+      total.innerHTML = `<div class="rec-legend" aria-hidden="true"><span class="rec-scale"></span><div><small>Recién entrenado</small><small>Listo</small></div></div>
+        <p class="muted">Los músculos grandes tardan unos ${RECOVERY_HOURS.big / 24} días y los demás unos ${RECOVERY_HOURS.small / 24}. Si los trabajaste poco, se recuperan antes. Los que no entrenaste en 7 días quedan en gris.</p>`;
+    }
+    if (list) list.innerHTML = recoveryListHtml();
+  } else if (ui.mode === 'sets') {
     if (sub) sub.textContent = 'Lo que trabajaste en los últimos 7 días';
     total?.classList.add('hidden');
     if (list) list.innerHTML = heatSummaryHtml(data.totals, { emptyText: 'Todavía no hay series en los últimos 7 días. Cuando entrenés, tus músculos se van a encender acá.' });
@@ -474,6 +507,25 @@ function paintSide() {
   });
 }
 
+// Músculos entrenados en los últimos 7 días, del menos al más recuperado
+function recoveryListHtml() {
+  const seen = {};
+  Object.keys(data.recovery).forEach(z => {
+    const key = detailKey(z);
+    if (!seen[key]) seen[key] = recoveryFor(data.recovery, key);
+  });
+  const rows = Object.entries(seen).sort((a, b) => a[1].pct - b[1].pct || a[1].left - b[1].left);
+  if (!rows.length) return '<p class="muted sil-empty">No entrenaste en los últimos 7 días, así que todo está listo.</p>';
+  const ready = rows.filter(([, r]) => r.left <= 0).length;
+  return `${ready && ready < rows.length ? `<p class="muted rec-ready-count">${ready} de ${rows.length} ya están listos.</p>` : ''}
+    <ul class="strength-list rec-list">${rows.map(([key, r]) => `
+    <li data-zone="${detailZones(key)[0]}" style="--rec-color:${recoveryColor(r.pct)}">
+      <span class="strength-name">${esc(detailLabel(key))}<small>${esc(readyText(r))}</small></span>
+      <span class="strength-track"><i style="width:${Math.max(3, Math.round(r.pct * 100))}%"></i></span>
+      <b>${Math.round(r.pct * 100)}%</b>
+    </li>`).join('')}</ul>`;
+}
+
 // ---------------------------------------------------------
 // Dibujo de la silueta
 // ---------------------------------------------------------
@@ -501,12 +553,15 @@ function draw({ animate = false } = {}) {
     }
     return;
   }
-  setLensText(ui.mode === 'strength' ? `Fuerza · últimos ${STRENGTH_DAYS} días` : 'Series · últimos 7 días');
-  const heat = ui.mode === 'strength' ? strengthHeat(data.strength) : normalizeHeat(data.totals);
+  setLensText(ui.mode === 'strength' ? `Fuerza · últimos ${STRENGTH_DAYS} días`
+    : ui.mode === 'recovery' ? 'Recuperación · hoy' : 'Series · últimos 7 días');
+  const isRec = ui.mode === 'recovery';
+  const heat = ui.mode === 'strength' ? strengthHeat(data.strength) : isRec ? {} : normalizeHeat(data.totals);
   ui.handle = renderSilhouette(container, {
     view: ui.view,
-    mode: 'heat',
+    mode: isRec ? 'recovery' : 'heat',
     heat,
+    recovery: isRec ? recoveryLevels(data.recovery) : {},
     showToggle: false,
     onZoneTap: (zone, _label, sub) => {
       if (stageMode && stagePage !== 'dashboard') nav('dashboard');

@@ -9,6 +9,7 @@ import { state } from '../../core/state.js';
 import {
   ZONES, ZONE_TO_PIECES, PIECE_TO_ZONE,
 } from './muscle-map.js';
+import { recoveryColor } from './recovery.js';
 
 // ---------------------------------------------------------
 // Construye un mapa pieza → elemento SVG, cacheado por root
@@ -38,8 +39,10 @@ function setZoneClass(pieceMap, zoneId, className, on) {
 // ---------------------------------------------------------
 function clearAllStates(pieceMap) {
   Object.values(pieceMap).forEach(el => {
-    el.classList.remove('is-active', 'is-heat', 'is-dim');
+    el.classList.remove('is-active', 'is-heat', 'is-dim', 'is-rec');
     el.style.removeProperty('--heat');
+    el.style.removeProperty('--rec');
+    el.style.removeProperty('--rec-color');
     el.style.removeProperty('fill');
   });
 }
@@ -63,6 +66,27 @@ function applyHeat(pieceMap, heat) {
     if (!el) return;
     el.classList.add('is-heat');
     el.style.setProperty('--heat', String(intensity));
+  });
+}
+
+// ---------------------------------------------------------
+// Pinta la recuperación: { zona: 0..1 } (0 recién entrenado, 1 listo).
+// Si varias zonas comparten una pieza, manda la menos recuperada.
+// ---------------------------------------------------------
+function applyRecovery(pieceMap, rec) {
+  const byPiece = {};
+  Object.entries(rec || {}).forEach(([zoneId, value]) => {
+    const pct = Math.max(0, Math.min(1, +value || 0));
+    (ZONE_TO_PIECES[zoneId] || []).forEach(pid => {
+      byPiece[pid] = pid in byPiece ? Math.min(byPiece[pid], pct) : pct;
+    });
+  });
+  Object.entries(byPiece).forEach(([pid, pct]) => {
+    const el = pieceMap[pid];
+    if (!el) return;
+    el.classList.add('is-rec');
+    el.style.setProperty('--rec', pct.toFixed(3));
+    el.style.setProperty('--rec-color', recoveryColor(pct));
   });
 }
 
@@ -90,9 +114,10 @@ export function silhouetteBody() {
 export function renderSilhouette(container, options = {}) {
   const {
     view = 'front',             // 'front' | 'back'
-    mode = 'heat',              // 'heat' | 'picker' | 'measure'
+    mode = 'heat',              // 'heat' | 'recovery' | 'picker' | 'measure'
     activeZones = [],           // zonas resaltadas (picker)
     heat = {},                  // { zoneId: 0..1 } (heat)
+    recovery = {},              // { zoneId: 0..1 } (recovery: 0 cansado, 1 listo)
     selectedMeasure = null,     // no usado por ahora (measure)
     onZoneTap = null,           // (zoneId) => {}
     onViewChange = null,        // (view) => {}
@@ -118,6 +143,8 @@ const svg = container.querySelector('#gymtrack-silhouette');
   // Aplica estado según modo
   if (mode === 'heat') {
     applyHeat(pieceMap, heat);
+  } else if (mode === 'recovery') {
+    applyRecovery(pieceMap, recovery);
   } else if (mode === 'picker') {
     activeZones.forEach(z => setZoneClass(pieceMap, z, 'is-active', true));
   } else if (mode === 'measure') {
