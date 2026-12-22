@@ -3119,7 +3119,7 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   stroke: var(--heat-color, var(--accent));
   stroke-width: 3;
 }
-.sil-piece.is-selected:not(.is-heat) { fill: color-mix(in oklab, var(--heat-color, var(--accent)) 30%, var(--sil-idle)); }
+.sil-piece.is-selected:not(.is-heat):not(.is-rec) { fill: color-mix(in oklab, var(--heat-color, var(--accent)) 30%, var(--sil-idle)); }
 
 /* Los músculos se encienden, de más a menos trabajado */
 @keyframes silLight {
@@ -3134,6 +3134,24 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   animation-duration: .8s;
   animation-delay: calc(250ms + var(--i, 0) * 120ms);
 }
+
+/* Recuperación: rojo (recién entrenado) → verde (listo) */
+.sil-piece.is-rec { fill: var(--rec-color, var(--sil-idle)); }
+.sil-lighting .sil-piece.is-rec {
+  animation: silLight .6s ease-out both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.rec-legend { margin: 8px 0 4px; }
+.rec-scale {
+  display: block; height: 8px; border-radius: 99px;
+  background: linear-gradient(90deg, hsl(0 72% 48%), hsl(60 72% 48%), hsl(120 72% 48%));
+}
+.rec-legend div { display: flex; justify-content: space-between; margin-top: 3px; }
+.rec-legend small { font-size: 11px; color: var(--muted); }
+.rec-list .strength-track i { background: var(--rec-color, var(--accent)); }
+.rec-ready-count { font-size: 13px; margin: 6px 0 2px; }
+.sil-detail-rec { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 8px 0 2px; }
+.sil-detail-rec i { width: 10px; height: 10px; border-radius: 99px; flex: none; }
 
 /* Ficha del músculo */
 .sil-detail { margin: 10px 0 4px; }
@@ -3204,7 +3222,7 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 
 @media (prefers-reduced-motion: reduce) {
   .sil-hero-stage, .sil-recap, .sil-recap-box { transition: none; }
-  .sil-lighting .sil-piece.is-heat, .sil-detail.open { animation: none; }
+  .sil-lighting .sil-piece.is-heat, .sil-lighting .sil-piece.is-rec, .sil-detail.open { animation: none; }
 }
 /* Series / Fuerza */
 .sil-hero .sil-mode-toggle {
