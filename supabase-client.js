@@ -38,7 +38,7 @@ export function getStoredUser() {
   } catch { return null; }
 }
 export function onAuthChange(cb) {
-  return supabase.auth.onAuthStateChange((_evt, session) => cb(session));
+  return supabase.auth.onAuthStateChange((evt, session) => cb(session, evt));
 }
 
 // ---------- Lectura completa por partes ----------
