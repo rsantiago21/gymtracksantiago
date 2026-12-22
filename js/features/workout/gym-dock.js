@@ -324,6 +324,9 @@ function renderDockSets(card, row) {
   if (now && list.scrollHeight > list.clientHeight) {
     list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - list.clientHeight / 2 + now.offsetHeight / 2);
   }
+  const fade = () => list.classList.toggle('has-more', list.scrollHeight - list.scrollTop - list.clientHeight > 4);
+  list.onscroll = fade;
+  requestAnimationFrame(fade);
   list.querySelectorAll('.dock-set-pick').forEach(b => {
     b.onclick = () => {
       const r = rows[+b.dataset.i];
@@ -538,6 +541,7 @@ function refresh() {
     fields.forEach(f => {
       const el = wrap.querySelector(`[data-cls="${f.cls}"]`);
       const inp = el.querySelector('input');
+      inp.addEventListener('focus', () => { try { inp.select(); } catch {} });
       inp.addEventListener('input', () => {
         const r = targetRow(); if (!r) return;
         setRowValue(r, f.cls, inp.value);

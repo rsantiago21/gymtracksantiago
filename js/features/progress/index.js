@@ -128,7 +128,7 @@ function renderCuerpo() {
           <line x1="12" y1="5" x2="12" y2="19"/>
           <line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
-        <span>Añadir peso</span>
+        <span>Registrar peso</span>
       </button>
       <button class="ghost-btn" id="openGoalWeight" type="button">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -289,7 +289,11 @@ function renderSilhouetteEjercicios() {
 // =========================================================
 // Modal: añadir peso
 // =========================================================
-function openAddWeightModal() {
+// Cualquier parte de la app puede pedir anotar el peso corporal
+// (el dato "Peso" junto a la silueta, el "Peso actual" del resumen).
+document.addEventListener('gymtrack:addWeight', () => openAddWeightModal());
+
+export function openAddWeightModal() {
   const today = todayLocalISO();
   const existing = state.db.bodyweight.find(b => b.date === today) || {};
 
@@ -298,7 +302,7 @@ function openAddWeightModal() {
   modal.innerHTML = `
     <div class="measure-modal-box">
       <div class="panel-head">
-        <h2>Añadir peso</h2>
+        <h2>Registrar peso</h2>
         <button class="close" type="button" data-close>×</button>
       </div>
       <div class="form">
@@ -315,6 +319,7 @@ function openAddWeightModal() {
 
   modal.querySelector('[data-close]').onclick = () => modal.remove();
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
+  setTimeout(() => { try { modal.querySelector('#awWeight').focus(); } catch {} }, 60);
 
   modal.querySelector('#awSave').onclick = async () => {
     const date = modal.querySelector('#awDate').value || today;
