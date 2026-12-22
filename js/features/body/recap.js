@@ -4,7 +4,7 @@
 // músculos de ese entreno encendiéndose uno tras otro, y un resumen corto.
 // =========================================================
 import { esc, startOfWeek } from '../../core/utils.js';
-import { LEGACY_GROUP_TO_ZONES } from './muscle-map.js';
+import { LEGACY_GROUP_TO_ZONES, ZONE_TO_PIECES, zoneLabel } from './muscle-map.js';
 import { workSets } from '../../core/set-kind.js';
 import { state } from '../../core/state.js';
 import { renderSilhouette } from './silhouette.js';
@@ -25,7 +25,55 @@ function lightOrder(handles) {
   return zones.length;
 }
 
-export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], durationMinutes = null, eyebrow = 'Entreno terminado', extraHtml = '', meta = '' } = {}) {
+// ---------------------------------------------------------
+// Estado de cada músculo en la semana (series efectivas). Cambiá los
+// números acá: menos de LOW = poco, de LOW a HIGH = bien, más de HIGH = mucho.
+// ---------------------------------------------------------
+export const WEEK_SET_RANGE = { low: 10, high: 20 };
+const STATUS = {
+  under: { cls: 'st-under', label: 'Poco' },
+  ok:    { cls: 'st-ok',    label: 'Bien' },
+  over:  { cls: 'st-over',  label: 'Mucho' }
+};
+function statusFor(sets) {
+  if (!(sets > 0)) return null;
+  if (sets < WEEK_SET_RANGE.low) return 'under';
+  if (sets > WEEK_SET_RANGE.high) return 'over';
+  return 'ok';
+}
+// Series de una zona; el pecho suma sus tres partes
+function zoneSets(totals, z) {
+  return (totals[z] || 0) + (z === 'chest' ? (totals.chest_upper || 0) + (totals.chest_mid || 0) + (totals.chest_lower || 0) : 0);
+}
+function fmtN(v) { return String(Math.round(v * 2) / 2).replace('.', ','); }
+
+function paintStatus(handle, totals) {
+  const byPiece = {};
+  Object.keys(totals).forEach(z => {
+    const zone = z.startsWith('chest_') ? 'chest' : z;
+    const v = zoneSets(totals, zone);
+    (ZONE_TO_PIECES[zone] || []).forEach(pid => {
+      if (!byPiece[pid] || v > byPiece[pid].v) byPiece[pid] = { v, zone };
+    });
+  });
+  Object.entries(byPiece).forEach(([pid, { v }]) => {
+    const el = handle.pieceMap[pid];
+    const st = statusFor(v);
+    if (el && st) el.classList.add('st-piece', STATUS[st].cls);
+  });
+}
+
+function statusLegendHtml() {
+  const { low, high } = WEEK_SET_RANGE;
+  return `<div class="week-legend" aria-label="Colores">
+      <span><i class="st-under"></i>Poco <small>menos de ${low}</small></span>
+      <span><i class="st-ok"></i>Bien <small>${low} a ${high}</small></span>
+      <span><i class="st-over"></i>Mucho <small>más de ${high}</small></span>
+    </div>
+    <p class="week-tap muted">Tocá un músculo para ver sus series.</p>`;
+}
+
+export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], durationMinutes = null, eyebrow = 'Entreno terminado', extraHtml = '', meta = '', status = false } = {}) {
   const totals = setsByZoneForBlocks(blocks, state.db.exerciseAnatomy, state.db.exercises);
   if (!Object.keys(totals).length) return;   // nada que pintar (p. ej. solo cardio sin músculos)
   const heat = normalizeHeat(totals);
@@ -46,16 +94,29 @@ export function showWorkoutRecap({ name = 'Entrenamiento', blocks = [], duration
         <div class="sil-container" data-recap="front"></div>
         <div class="sil-container" data-recap="back"></div>
       </div>
+      ${status ? statusLegendHtml() : ''}
       ${heatSummaryHtml(totals)}
       ${extraHtml}
       <button type="button" class="primary sil-recap-done">Listo</button>
     </div>`;
   document.body.appendChild(box);
 
+  const onZoneTap = status ? (zone) => {
+    const z = zone.startsWith('chest_') ? 'chest' : zone;
+    const v = zoneSets(totals, z);
+    const st = statusFor(v);
+    const tap = box.querySelector('.week-tap');
+    if (!tap) return;
+    tap.classList.remove('muted');
+    tap.innerHTML = `<b>${esc(zoneLabel(z))}</b>: ${v > 0 ? `${fmtN(v)} ${v === 1 ? 'serie' : 'series'}` : 'sin series'} esta semana${st ? ` · <span class="${STATUS[st].cls}">${STATUS[st].label}</span>` : ''}`;
+  } : null;
   const handles = ['front', 'back'].map(view =>
-    renderSilhouette(box.querySelector(`[data-recap="${view}"]`), { view, mode: 'heat', heat, showToggle: false })
+    renderSilhouette(box.querySelector(`[data-recap="${view}"]`), status
+      ? { view, mode: 'heat', heat: {}, showToggle: false, onZoneTap }
+      : { view, mode: 'heat', heat, showToggle: false })
   );
-  if (!reduceMotion()) {
+  if (status) handles.forEach(h => paintStatus(h, totals));
+  else if (!reduceMotion()) {
     lightOrder(handles);
     handles.forEach(h => h.svg.classList.add('sil-lighting', 'sil-lighting-slow'));
   }
@@ -113,7 +174,8 @@ export function showWeekRecap() {
     eyebrow: 'Tu semana',
     blocks,
     meta: `${workouts.length} ${workouts.length === 1 ? 'entreno' : 'entrenos'} · ${sets} ${sets === 1 ? 'serie' : 'series'}`,
-    extraHtml: skippedHtml
+    extraHtml: skippedHtml,
+    status: true
   });
 }
 
