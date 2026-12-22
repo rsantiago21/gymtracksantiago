@@ -3,7 +3,7 @@
 // Silueta femenina: las mismas piezas (mismos ids, zonas y nombres) que la
 // silueta de siempre, con el contorno cambiado: hombros y cintura más
 // angostos, cadera y glúteos más anchos, piernas algo más finas.
-// Así el mapa de calor, los toques y las líneas del pecho funcionan igual.
+// Así el mapa de calor, y los toques funcionan igual.
 // =========================================================
 import { SILHOUETTE_SVG } from './silhouette-paths.js';
 
