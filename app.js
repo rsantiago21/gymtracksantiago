@@ -51,7 +51,9 @@ async function loadRemote({ fast = false } = {}) {
     const snap = await loadSnapshot(uid);
     if (snap?.db) {
       state.db = overlayPending(snap.db);
-      remote.then(d => { applyRemote(d); renderAll(); }).catch(() => {});
+      // Tema y color guardados en el teléfono (antes llegaban con la nube)
+      state.settings = loadLocalSettings();
+      remote.then(d => { applyRemote(d); applyAllSettings(); renderAll(); }).catch(() => {});
       return;
     }
   }
@@ -66,8 +68,9 @@ async function loadRemote({ fast = false } = {}) {
     } else {
       state.db = overlayPending(snap.db);
       state.offlineData = true;
+      state.settings = loadLocalSettings();
       // Si la red responde más tarde, usar los datos reales.
-      remote.then(d => { applyRemote(d); renderAll(); }).catch(() => {});
+      remote.then(d => { applyRemote(d); applyAllSettings(); renderAll(); }).catch(() => {});
       return;
     }
   }
