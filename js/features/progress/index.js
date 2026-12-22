@@ -8,6 +8,7 @@ import { saveLocal } from '../../core/persistence.js';
 import { renderBodyweightCard } from './bodyweight.js';
 import { initMeasurements } from './measurements.js';
 import { initProfile, openProfileModal } from './profile.js';
+import { initPhotos, photosCardHtml, renderPhotosCard } from './photos.js';
 import { renderSilhouette } from '../body/silhouette.js';
 import { openZoneModal } from '../body/zone-modal.js';
 import { generalZoneForMuscle, GENERAL_ZONES } from '../body/general-zones.js';
@@ -31,6 +32,7 @@ export function initProgress({ onDataChanged, onRepeatWorkout } = {}) {
 
   initMeasurements({ onDataChanged });
   initProfile({ onDataChanged });
+  initPhotos({ onDataChanged });
 }
 
 export async function renderProgress() {
@@ -143,6 +145,8 @@ function renderCuerpo() {
 
     <div id="bwChart" class="chart-wrap"></div>
 
+    ${photosCardHtml()}
+
     <div class="panel sil-panel" style="margin-top:14px">
       <div id="progressSilhouette" class="sil-container"></div>
     </div>
@@ -171,6 +175,7 @@ function renderCuerpo() {
 
   renderSilhouetteCuerpo();
   renderBodyweightCard(_onDataChanged);
+  renderPhotosCard();
 
   container.onclick = (e) => {
     const btn = e.target.closest('button');
