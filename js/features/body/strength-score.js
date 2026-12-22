@@ -54,6 +54,7 @@ export const STANDARDS = {
   calf: { r: 1.5, lower: true }, calf_seated: { r: 1.0, lower: true },
   hipthrust: { r: 1.6, lower: true }, glutebridge: { r: 1.4, lower: true },
   abductor: { r: 1.1, lower: true }, adductor: { r: 1.1, lower: true },
+  abductor_cable: { r: 1.1, lower: true }, adductor_cable: { r: 1.1, lower: true },
   // Hombros
   ohp: { r: 0.65 }, ohp_machine: { r: 0.6 }, ohp_db: { r: 0.27 }, arnold: { r: 0.25 },
   lateral: { r: 0.15 }, frontraise: { r: 0.17 }, reardelt: { r: 0.15 }, facepull: { r: 0.45 },
