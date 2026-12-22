@@ -4573,3 +4573,50 @@ aside nav .nav .ln-ico{ margin-right: 6px; }
 .week-tap .st-under{ color: var(--st-under); font-weight: 700; }
 .week-tap .st-ok{ color: var(--st-ok); font-weight: 700; }
 .week-tap .st-over{ color: var(--st-over); font-weight: 700; }
+
+/* Cuadro del entreno (Santiago, 22 dic): ícono y texto juntos y centrados
+   en los botones, la lista de series avisa cuando hay más abajo y queda
+   claro dónde se pone el peso de la serie. */
+.dock-done .ln-ico, .dock-resume .ln-ico, .dock-routine .ln-ico,
+.reorder-btn .ln-ico, #settingsBack .ln-ico, #aboutBack .ln-ico,
+aside nav .nav .ln-ico{ display: inline-block; vertical-align: -0.22em; }
+.gym-dock .dock-done, .gym-dock .dock-resume{
+  display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1.1;
+}
+.gym-dock .dock-done .ln-ico{ vertical-align: 0; }
+
+.dock-sets.has-more{
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+
+.gym-dock .dock-val{
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--panel2); cursor: text;
+}
+.gym-dock .dock-val:focus-within{
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+@media (max-width:640px){
+  body.stage-on.dock-full .gym-dock .dock-set-pick{ min-height: 36px; }
+  body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 30px; height: 30px; }
+}
+
+/* Registrar el peso corporal desde donde se ve (Santiago, 22 dic) */
+.bw-add-tap{
+  all: unset; box-sizing: border-box; cursor: pointer; display: block; text-align: left;
+  border-radius: 12px; -webkit-tap-highlight-color: transparent;
+}
+.bw-add-tap:active{ opacity: .7; }
+.bw-add-tap:focus-visible{ outline: 2px solid var(--accent); outline-offset: 3px; }
+.bw-sum-empty.bw-add-tap{ display: flex; flex-direction: column; align-items: flex-start; gap: 10px; color: var(--muted); }
+.bw-add-chip{
+  display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; text-transform: none; letter-spacing: 0;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  vertical-align: 1px;
+}
+.bw-sum-empty .bw-add-chip{ margin-left: 0; font-size: 14px; padding: 6px 14px; }
+.sw-add{ display: inline-flex; vertical-align: -1px; color: var(--accent); font-style: normal; }
+.sw-add .ln-ico{ display: block; stroke-width: 2.6; }

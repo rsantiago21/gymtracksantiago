@@ -215,7 +215,8 @@ function renderSummary(logs, goal, unit) {
   if (!el) return;
   const last = logs[logs.length - 1];
   if (!last) {
-    el.innerHTML = `<div class="bw-sum-empty muted">Registrá tu peso para ver tu resumen.</div>`;
+    el.innerHTML = `<button type="button" class="bw-sum-empty bw-add-tap">Registrá tu peso para ver tu resumen <span class="bw-add-chip">+ Registrar peso</span></button>`;
+    el.querySelector('.bw-add-tap').onclick = () => document.dispatchEvent(new CustomEvent('gymtrack:addWeight'));
     return;
   }
 
@@ -284,10 +285,10 @@ function renderSummary(logs, goal, unit) {
 
   el.innerHTML = `
     <div class="bw-sum-main">
-      <div>
-        <span class="bw-sum-label">Peso actual</span>
+      <button type="button" class="bw-add-tap" aria-label="Registrar peso de hoy">
+        <span class="bw-sum-label">Peso actual <span class="bw-add-chip">+ Registrar</span></span>
         <b class="bw-sum-weight">${fmt1(kgToDisplay(last.weight))} <small>${u}</small></b>
-      </div>
+      </button>
       <div class="bw-sum-side">
         <span>${esc(changeHint)}</span>
         <small class="muted">${fmtShort(last.date)}</small>
@@ -304,4 +305,5 @@ function renderSummary(logs, goal, unit) {
         <span>% grasa</span><b>${esc(bfVal)}</b><small>${esc(bfHint)}</small>
       </div>
     </div>`;
+  el.querySelector('.bw-add-tap').onclick = () => document.dispatchEvent(new CustomEvent('gymtrack:addWeight'));
 }

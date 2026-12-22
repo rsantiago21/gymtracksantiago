@@ -60,6 +60,15 @@ function lastTimeStat() {
   return stat('La última vez', value, best.w ? `${unitLabel()}${ago ? ' · ' + ago : ''}` : (ago || ''));
 }
 
+// "Peso" junto a la silueta: se toca para registrar el peso de hoy
+function weightSpot(value, sub) {
+  const s = stat('Peso', value, sub);
+  s.html = s.html.replace('</span>', ` <i class="sw-add">${icon('plus', 12)}</i></span>`);
+  delete s.detail;
+  s.onTap = () => document.dispatchEvent(new CustomEvent('gymtrack:addWeight'));
+  return s;
+}
+
 function stat(label, value, sub = '') {
   const v = String(value);
   const long = v.length > 7 ? ' is-long' : '';
@@ -270,7 +279,7 @@ function widgetsFor(page) {
       sub = `${delta > 0 ? '+' : ''}${delta} ${unit}`;
     }
     return {
-      tl: stat('Peso', lastW ? kgToDisplay(lastW.weight) : '—', lastW ? sub : 'sin registros'),
+      tl: weightSpot(lastW ? kgToDisplay(lastW.weight) : '—', lastW ? sub : 'tocá para anotar'),
       tr: stat('Meta', goal ? kgToDisplay(goal) : '—', goal ? unit : 'sin meta'),
       bl: stat('Entrenos', month, 'últimos 30 días'),
       br: bars('Series', setsPerWeek(6), 'por semana', weekNames(6))
