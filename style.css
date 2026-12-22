@@ -4573,3 +4573,6 @@ aside nav .nav .ln-ico{ margin-right: 6px; }
 .week-tap .st-under{ color: var(--st-under); font-weight: 700; }
 .week-tap .st-ok{ color: var(--st-ok); font-weight: 700; }
 .week-tap .st-over{ color: var(--st-over); font-weight: 700; }
+
+/* Pecho: un solo dibujo, sin borde oscuro alrededor de cada lado */
+#front-chest-left.sil-piece{ stroke-width: 1; }

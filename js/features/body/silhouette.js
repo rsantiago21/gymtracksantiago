@@ -67,7 +67,7 @@ function applyHeat(pieceMap, heat) {
 }
 
 // El pecho es una sola pieza con un solo color (el de la parte más
-// trabajada), sin líneas encima. Alto, medio y bajo se ven al tocarlo,
+// trabajada), sin líneas encima ni raya en el medio (un solo dibujo). Alto, medio y bajo se ven al tocarlo,
 // en la ficha del músculo.
 
 // ---------------------------------------------------------

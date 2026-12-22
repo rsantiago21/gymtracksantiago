@@ -65,8 +65,8 @@ export const SILHOUETTE_SVG = `
 
     <!-- Pecho -->
     <!-- Pecho superior, medio e inferior, separados por el mismo hueco que los demás músculos -->
-    <path class="sil-piece" data-zone="chest" id="front-chest-left" d="M 113 175 L 118 206 L 121 209 L 155 217 L 176 209 L 180 206 L 179 159 L 141 159 Z"/>
-    <path class="sil-piece" data-zone="chest" id="front-chest-right" d="M 195 158 L 193 207 L 217 217 L 254 208 L 264 181 L 263 177 L 233 157 Z"/>
+    <path class="sil-piece" data-zone="chest" id="front-chest-left" d="M 113 175 L 118 206 L 121 209 L 155 217 L 176 209 L 187 212 L 198 209 L 217 217 L 254 208 L 264 181 L 263 177 L 233 157 L 195 158 L 187 159 L 179 159 L 141 159 Z"/>
+    <path class="sil-piece" data-zone="chest" id="front-chest-right" d=""/>
 
     <!-- Hombros frontales (deltoides) -->
     <path class="sil-piece" data-zone="front_delts" id="front-shoulder-left" d="M 105 140 L 94 140 L 78 153 L 76 178 L 80 197 L 84 196 L 105 178 L 101 164 L 106 145 Z"/>
