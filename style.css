@@ -4620,3 +4620,59 @@ aside nav .nav .ln-ico{ display: inline-block; vertical-align: -0.22em; }
 .bw-sum-empty .bw-add-chip{ margin-left: 0; font-size: 14px; padding: 6px 14px; }
 .sw-add{ display: inline-flex; vertical-align: -1px; color: var(--accent); font-style: normal; }
 .sw-add .ln-ico{ display: block; stroke-width: 2.6; }
+
+/* Récords: celebración al superar tu mejor marca */
+.pr-celebrate{
+  position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
+  animation: prFade .2s ease-out; cursor: pointer;
+}
+.pr-celebrate.out{ opacity: 0; transition: opacity .25s; }
+.pr-card{
+  position: relative; min-width: 230px; max-width: 82vw; padding: 22px 26px 18px;
+  border-radius: 22px; text-align: center; background: var(--panel); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent);
+  animation: prPop .45s cubic-bezier(.2,1.4,.4,1);
+}
+.pr-trophy{ color: var(--accent); display: inline-grid; place-items: center; width: 58px; height: 58px;
+  border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); margin-bottom: 8px; }
+.pr-title{ font-size: 20px; font-weight: 800; color: var(--accent); }
+.pr-name{ font-size: 14px; font-weight: 700; margin-top: 4px; }
+.pr-detail{ font-size: 26px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.pr-before{ font-size: 12px; color: var(--muted); margin-top: 4px; }
+.pr-burst{ position: absolute; left: 50%; top: 50px; width: 0; height: 0; pointer-events: none; }
+.pr-burst i{
+  position: absolute; width: 7px; height: 7px; border-radius: 2px; background: var(--accent);
+  transform: rotate(var(--a)) translateY(0); opacity: 0;
+  animation: prBit .9s ease-out var(--d) forwards;
+}
+.pr-burst i:nth-child(3n){ background: #ffd166; }
+.pr-burst i:nth-child(3n+1){ background: #ff6b9a; }
+@keyframes prFade{ from{ opacity: 0; } }
+@keyframes prPop{ from{ transform: scale(.6); opacity: 0; } }
+@keyframes prBit{
+  0%{ opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); }
+  100%{ opacity: 0; transform: rotate(var(--a)) translateY(-95px) scale(.6); }
+}
+@media (prefers-reduced-motion: reduce){
+  .pr-card, .pr-celebrate{ animation: none; }
+  .pr-burst{ display: none; }
+}
+
+/* Récords: lista en Progreso → Ejercicios */
+.rec-panel{ margin-top: 12px; }
+.rec-head{ display: flex; align-items: center; gap: 8px; }
+.rec-head .ln-ico{ color: var(--accent); }
+.rec-search{ width: 100%; margin: 4px 0 10px; }
+.rec-list{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rec-row{ padding: 10px 12px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+.rec-top{ display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rec-name{ font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.rec-top small{ flex: none; font-size: 11px; }
+.rec-cells{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.rec-cell{ display: flex; flex-direction: column; gap: 1px; }
+.rec-cell small{ color: var(--muted); font-size: 11px; }
+.rec-cell b{ font-size: 13px; font-variant-numeric: tabular-nums; }
+.rec-empty{ padding: 8px 2px; font-size: 13px; }
+.rec-more{ width: 100%; padding: 8px 0; color: var(--accent); font-weight: 700; background: none; border: 0; font: inherit; cursor: pointer; }

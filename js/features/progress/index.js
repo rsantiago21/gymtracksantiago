@@ -16,6 +16,7 @@ import { updateCalcFab } from '../../core/nav.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { renderApneaProgress } from '../apnea/index.js';
+import { renderRecordsPanel } from './records.js';
 import { setPageLens } from '../body/hero.js';
 import { refreshStageWidgets } from '../../core/stage-widgets.js';
 
@@ -246,9 +247,11 @@ function renderEjercicios() {
     <div class="panel sil-panel">
       <div id="progressSilhouette" class="sil-container"></div>
     </div>
+    <div id="progressRecords"></div>
   `;
 
   renderSilhouetteEjercicios();
+  renderRecordsPanel(document.getElementById('progressRecords'));
 }
 
 function renderSilhouetteEjercicios() {
