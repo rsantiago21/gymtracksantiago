@@ -4551,3 +4551,25 @@ aside nav .nav .ln-ico{ margin-right: 6px; }
 
 /* Tutorial: la burbuja nunca más alta que la pantalla */
 .tour-card{ max-height: calc(var(--app-height, 100dvh) - 40px); overflow-y: auto; overflow-wrap: anywhere; box-sizing: border-box; }
+
+/* Resumen de la semana: color según el estado de cada músculo
+   (poco = azul, bien = verde, mucho = rojo; sin series = gris) */
+:root{ --st-under: #4c8dff; --st-ok: #2fbf71; --st-over: #ff5147; }
+.sil-piece.st-piece{ transition: fill .3s; }
+.sil-piece.st-under{ fill: var(--st-under); }
+.sil-piece.st-ok{ fill: var(--st-ok); }
+.sil-piece.st-over{ fill: var(--st-over); }
+.week-legend{
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px;
+  margin: 10px 0 4px; font-size: 13px; font-weight: 600;
+}
+.week-legend span{ display: inline-flex; align-items: center; gap: 6px; }
+.week-legend small{ color: var(--muted); font-weight: 500; }
+.week-legend i{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.week-legend i.st-under{ background: var(--st-under); }
+.week-legend i.st-ok{ background: var(--st-ok); }
+.week-legend i.st-over{ background: var(--st-over); }
+.week-tap{ text-align: center; font-size: 14px; margin: 4px 0 8px; min-height: 20px; }
+.week-tap .st-under{ color: var(--st-under); font-weight: 700; }
+.week-tap .st-ok{ color: var(--st-ok); font-weight: 700; }
+.week-tap .st-over{ color: var(--st-over); font-weight: 700; }
