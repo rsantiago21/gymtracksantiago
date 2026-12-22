@@ -41,10 +41,20 @@ import {
 // Datos desde Supabase. Sin señal (o con señal tan mala que no carga) se usa
 // la copia guardada en el teléfono, y si después llegan los datos reales se
 // actualiza la pantalla sola.
-async function loadRemote() {
+async function loadRemote({ fast = false } = {}) {
   const uid = state.session?.user?.id;
   const remote = SB.fetchAll();
   remote.catch(() => {});   // el error se maneja abajo; evita avisos sueltos
+  // Al abrir la app: mostrar ya lo guardado en el teléfono y traer lo de la
+  // nube por detrás. Antes la pantalla quedaba negra hasta que llegaba todo.
+  if (fast) {
+    const snap = await loadSnapshot(uid);
+    if (snap?.db) {
+      state.db = overlayPending(snap.db);
+      remote.then(d => { applyRemote(d); renderAll(); }).catch(() => {});
+      return;
+    }
+  }
   let data = null;
   try {
     data = await (navigator.onLine ? withTimeout(remote, 9000) : Promise.reject(new Error('sin conexión')));
@@ -88,8 +98,8 @@ function applyRemote(data) {
   }
 }
 
-async function refresh() {
-  if (USE_SUPABASE) await loadRemote();
+async function refresh(opts) {
+  if (USE_SUPABASE) await loadRemote(opts);
   else state.db = loadLocal();
   renderAll();
 }
@@ -236,7 +246,13 @@ function renderAll() {
 
     // Detectar cambio real de usuario (evita navegar a dashboard en refresh de token)
     let _lastUserId = null;
-    SB.onAuthChange(async (s) => {
+    let _started = false;
+    SB.onAuthChange(async (s, evt) => {
+      // El arranque ya carga la sesión y los datos: este aviso inicial
+      // solo duplicaba la carga y volvía a pintar todo (un parpadeo).
+      if (evt === 'INITIAL_SESSION' || !_started) return;
+      // Renovar el token no cambia los datos
+      if (evt === 'TOKEN_REFRESHED' && s) { state.session = s; return; }
       const prevUserId = _lastUserId;
       const newUserId = s?.user?.id || null;
       _lastUserId = newUserId;
@@ -271,19 +287,26 @@ function renderAll() {
       }
     });
 
+    const storedUser = SB.getStoredUser();
+    const sessionP = SB.getSession();
+    sessionP.catch(() => {});
     try {
-      state.session = await withTimeout(SB.getSession(), navigator.onLine ? 6000 : 1500);
+      // Con la sesión guardada en el teléfono no hace falta esperar mucho.
+      state.session = await withTimeout(sessionP, !navigator.onLine ? 1500 : storedUser ? 2500 : 6000);
     } catch { state.session = null; }
     if (!state.session) {
-      // Sin señal: entrar con la sesión guardada en el teléfono.
-      const stored = SB.getStoredUser();
-      if (stored) state.session = { user: stored, offline: true };
+      // Sin señal (o lenta): entrar con la sesión guardada en el teléfono.
+      if (storedUser) {
+        state.session = { user: storedUser, offline: true };
+        sessionP.then(s => { if (s && state.session?.offline) state.session = s; }).catch(() => {});
+      }
     }
     _lastUserId = state.session?.user?.id || null;
+    _started = true;
 
     if (state.session) {
       hideAuthScreen();
-      try { await refresh(); }
+      try { await refresh({ fast: true }); }
       catch (e) { console.error(e); renderAll(); }
       const lastPage = localStorage.getItem('gymtrack_lastPage') || 'dashboard';
       nav(lastPage === 'workout' ? 'workout' : 'dashboard');
