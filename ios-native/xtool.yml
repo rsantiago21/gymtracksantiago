@@ -1,0 +1,7 @@
+version: 1
+# Otro ID que la app con la web adentro (ios/), así se pueden tener las dos.
+# Si sale que está ocupado, cambialo por otro único.
+bundleID: com.rsantiago21.gymtrack.nativo
+infoPath: Info.plist
+# Lo crea scripts/copy-icon.sh (copia del ícono de la web).
+iconPath: AppIcon.png

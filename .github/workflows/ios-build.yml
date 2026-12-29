@@ -1,4 +1,4 @@
-# Compila la app de iPhone (carpeta ios/) en una Mac de GitHub, sin firmar,
+# Compila las apps de iPhone (carpetas ios/ e ios-native/) en una Mac de GitHub, sin firmar,
 # solo para comprobar que el código Swift compila. No publica nada.
 name: iPhone app (compilar)
 
@@ -6,11 +6,13 @@ on:
   pull_request:
     paths:
       - 'ios/**'
+      - 'ios-native/**'
       - '.github/workflows/ios-build.yml'
   push:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'ios-native/**'
       - '.github/workflows/ios-build.yml'
   workflow_dispatch:
 
@@ -36,6 +38,22 @@ jobs:
         run: |
           xcodebuild build \
             -scheme GymTrack \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+  build-native:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar Info.plist
+        run: plutil -lint ios-native/Info.plist
+      - name: Compilar la app nativa para iPhone (sin firmar)
+        working-directory: ios-native
+        run: |
+          xcodebuild build \
+            -scheme GymTrackNative \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
