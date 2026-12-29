@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-22-imagen-fija';
+const VERSION = 'gt-2026-12-29-app-iphone';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -40,6 +40,7 @@ const SHELL = [
   'js/core/body-metrics.js',
   'js/core/cue-audio.js',
   'js/core/push.js',
+  'js/core/native.js',
   'js/core/nav.js',
   'js/core/icons.js',
   'js/core/no-autofill.js',

@@ -13,8 +13,12 @@
 // permiso de notificaciones, sesión iniciada y las funciones "push" y
 // "push-send" de supabase/functions instaladas (ver sql/2026-12-21-avisos-push.sql).
 // Si falta algo, simplemente no hay notificación: nada se rompe.
+//
+// En la app de iPhone (ios/) no hace falta nada de eso: los mismos avisos
+// se programan como notificaciones locales del teléfono (ver native.js).
 // =========================================================
 import { SUPABASE_URL, SUPABASE_ANON_KEY, USE_SUPABASE } from '../../config.js';
+import { IS_NATIVE, nativeCall, nativeFire } from './native.js';
 
 const FN_URL = `${SUPABASE_URL}/functions/v1/push`;
 const SENT_KEY = 'gymtrack_push_endpoint';
@@ -31,6 +35,7 @@ function saveGroups() {
 }
 
 export function pushSupported() {
+  if (IS_NATIVE) return true;
   return USE_SUPABASE && 'serviceWorker' in navigator
     && 'PushManager' in window && 'Notification' in window;
 }
@@ -69,6 +74,10 @@ function b64urlToBytes(s) {
 let ensuring = null;
 // ask=true solo desde un toque: puede mostrar el permiso de notificaciones.
 export function ensurePush({ ask = false } = {}) {
+  if (IS_NATIVE) {
+    return nativeCall('notifyPermission', { ask: !!ask })
+      .then(r => !!r?.granted).catch(() => false);
+  }
   if (!pushSupported()) return Promise.resolve(false);
   if (ensuring) return ensuring;
   ensuring = (async () => {
@@ -109,6 +118,7 @@ export function ensurePush({ ask = false } = {}) {
 }
 
 function canSend() {
+  if (IS_NATIVE) return true;
   return pushSupported() && Notification.permission === 'granted'
     && !!localStorage.getItem(SENT_KEY);
 }
@@ -122,11 +132,16 @@ export function schedulePush(group, items) {
     .slice(0, 120)
     .map(i => ({ at: new Date(i.at).toISOString(), title: i.title, body: i.body || '', tag: i.tag || '' }));
   if (!list.length) { cancelPush(group); return; }
+  if (IS_NATIVE) {
+    nativeFire('schedule', { group, items: list.slice(0, 60) });
+    return;
+  }
   scheduled.add(group); saveGroups();
   call({ action: 'schedule', group, items: list }, { keepalive: true }).catch(() => {});
 }
 
 export function cancelPush(group) {
+  if (IS_NATIVE) { nativeFire('cancel', { group }); return; }
   if (!scheduled.has(group)) return;
   scheduled.delete(group); saveGroups();
   call({ action: 'cancel', group }, { keepalive: true }).catch(() => {});

@@ -21,6 +21,7 @@
 import { state } from '../../core/state.js';
 import { useCueSession, canMixAudio as coreCanMix } from '../../core/cue-audio.js';
 import { ensurePush } from '../../core/push.js';
+import { IS_NATIVE } from '../../core/native.js';
 
 const RATE = 11025;           // muestras por segundo (suficiente para un pitido)
 const MAX_SECONDS = 15 * 60;  // tope de la pista
@@ -33,6 +34,9 @@ let plannedEndAt = 0;
 // Ajuste nuevo (lockAlarmOn) para que quede apagado también para quien ya
 // tenía la app: el viejo "lockAlarm" venía encendido por defecto.
 export function lockAlarmEnabled() {
+  // En la app de iPhone no hace falta la pista de audio: el teléfono avisa
+  // con una notificación local que no corta la música.
+  if (IS_NATIVE) return false;
   return state.settings.lockAlarmOn === true;   // apagado por defecto
 }
 
@@ -122,6 +126,12 @@ export async function notifyRestDone(label = '') {
 // además deja listo el aviso con pantalla bloqueada (core/push.js).
 export function askNotificationsOnce(force = false) {
   try {
+    if (IS_NATIVE) {
+      if (!force && localStorage.getItem(NOTIF_ASKED_KEY)) { ensurePush(); return; }
+      localStorage.setItem(NOTIF_ASKED_KEY, '1');
+      ensurePush({ ask: true });
+      return;
+    }
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'default') { ensurePush(); return; }
     if (!force && localStorage.getItem(NOTIF_ASKED_KEY)) return;

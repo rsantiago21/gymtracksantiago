@@ -7,6 +7,7 @@ import { $, $$, esc } from './utils.js';
 import { state } from './state.js';
 import { applyTheme, applyAccent, saveSettings } from './theme.js';
 import { modal } from './ui.js';
+import { webOrigin } from './native.js';
 
 let _onPageChange = null;
 
@@ -358,7 +359,7 @@ function openChangePasswordModal() {
         try {
           const SB = await import('../../supabase-client.js');
           const { error } = await SB.supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + '/reset-password.html'
+            redirectTo: webOrigin() + '/reset-password.html'
           });
           if (error) throw error;
 

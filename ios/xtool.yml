@@ -1,0 +1,10 @@
+version: 1
+# Si al instalar sale que este ID ya está ocupado, cambialo por otro único,
+# por ejemplo com.tunombre.gymtrack
+bundleID: com.rsantiago21.gymtrack
+infoPath: Info.plist
+entitlementsPath: GymTrack.entitlements
+# Estos dos los crea scripts/copy-web.sh (copia de la app web). No editarlos a mano.
+iconPath: AppIcon.png
+resources:
+  - Web
