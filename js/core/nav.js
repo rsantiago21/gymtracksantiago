@@ -109,7 +109,8 @@ const MORE_ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 000-6H9a3 3 0 010-6h7"/>'
 };
 function moreIcon(name) {
   return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MORE_ICONS[name]}</svg>`;
@@ -126,6 +127,11 @@ function renderMoreMenu() {
     : '';
   $('#moreBody').innerHTML = `
     <div class="sheet-nav">
+      <button class="sheet-item" data-more-action="rutas">
+        <span class="si-ico">${moreIcon('route')}</span>
+        <span class="si-label">Rutas</span>
+        <span class="si-chev">›</span>
+      </button>
       <button class="sheet-item" data-more-action="history">
         <span class="si-ico">${moreIcon('clock')}</span>
         <span class="si-label">Historial</span>
@@ -157,7 +163,10 @@ function renderMoreMenu() {
   $$('#moreBody [data-more-action]').forEach(b => {
     b.onclick = () => {
       const action = b.dataset.moreAction;
-      if (action === 'history') {
+      if (action === 'rutas') {
+        closeMoreSheet();
+        import('../features/rutas/index.js').then(m => m.openRutas());
+      } else if (action === 'history') {
         closeMoreSheet();
         import('../features/history.js').then(m => m.openHistoryDrawer('dashboard'));
       } else if (action === 'exercises') {
