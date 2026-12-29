@@ -5,6 +5,7 @@
 import { $ } from '../core/utils.js';
 import { state } from '../core/state.js';
 import * as SB from '../../supabase-client.js';
+import { webOrigin } from '../core/native.js';
 
 export function initAuth() {
   // ---- Submit del formulario (login o signup) ----
@@ -49,7 +50,7 @@ export function initAuth() {
       $('#authMsg').textContent = '';
       try {
         const { error } = await SB.supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + '/reset-password.html'
+          redirectTo: webOrigin() + '/reset-password.html'
         });
         if (error) throw error;
         $('#authMsg').textContent = 'Te enviamos un correo para restablecer tu contraseña.';

@@ -20,6 +20,7 @@ import { esc, parseNum, todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { BUILTIN_SOURCE, foodById as FOOD_BY_ID, macrosFor, searchFoods } from './foods.js';
 import { getUsdaKey, searchUsda, setUsdaKey } from './usda.js';
+import { IS_NATIVE, nativeCall } from '../../core/native.js';
 import { effectiveGoals, targetsCardHtml, openTargets } from './targets.js';
 
 const KEY_PREFIX = 'gymtrack_food_v1';
@@ -614,21 +615,36 @@ export function openFoodLog(opts = {}) {
     const d = todayISO();
     const pend = healthPending(data, d);
     if (!(pend.protein_g > 0 || pend.kcal > 0)) { render(); return; }
-    const before = data.health[d] || { protein_g: 0, kcal: 0 };
-    data.health = { ...data.health };
+    // En la app de iPhone se anota directo en Salud (HealthKit), sin atajo,
+    // y solo se marca como enviado cuando Salud lo aceptó.
+    if (IS_NATIVE) {
+      nativeCall('healthSave', { date: d, protein_g: pend.protein_g, kcal: pend.kcal })
+        .then(r => {
+          if (!r?.ok) throw new Error(r?.error || 'Salud no aceptó los datos');
+          markHealthSent(loadFood(), d, pend, false);
+        })
+        .catch(e => window.alert('No se pudo anotar en Salud: ' + (e?.message || e)));
+      return;
+    }
     // Se marca como enviado al abrir el atajo (la app no puede saber si terminó).
     // "prev" permite deshacer si el atajo falló.
+    markHealthSent(data, d, pend, true);
+    window.location.href = shortcutUrl(pend);
+  }
+
+  function markHealthSent(data, d, pend, keepPrev) {
+    const before = data.health[d] || { protein_g: 0, kcal: 0 };
+    data.health = { ...data.health };
     data.health[d] = {
       protein_g: r1((+before.protein_g || 0) + pend.protein_g),
-      kcal: Math.round((+before.kcal || 0) + pend.kcal),
-      prev: { protein_g: +before.protein_g || 0, kcal: +before.kcal || 0 }
+      kcal: Math.round((+before.kcal || 0) + pend.kcal)
     };
+    if (keepPrev) data.health[d].prev = { protein_g: +before.protein_g || 0, kcal: +before.kcal || 0 };
     // Solo se guarda una semana de este registro
     const cutoff = shiftDate(d, -7);
     Object.keys(data.health).forEach(k => { if (k < cutoff) delete data.health[k]; });
     saveFood(data);
     render();
-    window.location.href = shortcutUrl(pend);
   }
 
   function undoHealth() {

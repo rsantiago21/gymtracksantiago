@@ -13,7 +13,12 @@
 //    vuelve a subir al terminar.
 // Con la pantalla bloqueada nada de esto suena: ahí avisa la notificación
 // (ver js/core/push.js).
+//
+// En la app de iPhone (ios/) los pitidos y la voz los hace Swift: baja el
+// volumen de la música mientras suena el aviso y lo vuelve a subir después,
+// sin pausarla nunca (ver ios/Sources/GymTrack/CueAudio.swift).
 // =========================================================
+import { IS_NATIVE, nativeFire } from './native.js';
 
 let ctx = null;
 let suspendTimer = null;
@@ -30,6 +35,7 @@ function setSessionType(type) {
 
 // Avisos cortos: bajar/mezclar, no pausar.
 export function useCueSession() {
+  if (IS_NATIVE) return;   // la app de iPhone maneja su propio audio
   if (!setSessionType('transient')) setSessionType('ambient');
 }
 
@@ -41,7 +47,7 @@ export function canMixAudio() {
 // ahí no hay pitidos, solo vibración, voz y notificación.
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-export function beepsAllowed() { return !IS_IOS || canMixAudio(); }
+export function beepsAllowed() { return IS_NATIVE || !IS_IOS || canMixAudio(); }
 
 function getCtx() {
   if (ctx) return ctx;
@@ -55,6 +61,7 @@ function getCtx() {
 // arrancar audio después de un toque. Basta una vez: después el contexto
 // se reanuda solo para cada aviso (así marcar una serie no baja la música).
 export function unlockCues() {
+  if (IS_NATIVE) return;   // en la app no hace falta "desbloquear" el audio
   if (!beepsAllowed() || unlocked) return;
   useCueSession();
   const c = getCtx();
@@ -81,6 +88,7 @@ function scheduleSuspend(afterSec) {
 // tones: [{ d: retraso s, f: Hz, len: s }]
 export function playTones(tones, volume = 0.35) {
   if (!beepsAllowed() || !tones?.length) return;
+  if (IS_NATIVE) { nativeFire('tones', { tones, volume }); return; }
   const c = getCtx();
   if (!c) return;
   useCueSession();
@@ -133,6 +141,7 @@ export function clearCues() {
 export function speak(text) {
   try {
     if (document.hidden) return;
+    if (IS_NATIVE) { nativeFire('speak', { text, lang: 'es-ES', rate: 1.05 }); return; }
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
     synth.cancel();
@@ -146,5 +155,6 @@ export function speak(text) {
 }
 
 export function stopSpeaking() {
+  if (IS_NATIVE) { nativeFire('stopSpeaking'); return; }
   try { window.speechSynthesis?.cancel(); } catch {}
 }

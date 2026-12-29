@@ -30,6 +30,7 @@ import {
 } from './rest-alarm.js';
 import { unlockCues, playTones, speak } from '../../core/cue-audio.js';
 import { schedulePush, cancelPush } from '../../core/push.js';
+import { IS_NATIVE, nativeFire } from '../../core/native.js';
 import {
   initActiveNotice, activeNoticeEnabled, setWorkoutBadge, clearActiveNotice
 } from './active-notice.js';
@@ -950,6 +951,7 @@ function alertDone(soundCovered = false) {
 let wakePending = false;
 async function syncWakeLock() {
   const want = !!state.settings.keepAwake && !dock.classList.contains('hidden') && !document.hidden;
+  if (IS_NATIVE) { nativeFire('keepAwake', { on: want }); return; }
   if (!('wakeLock' in navigator) || wakePending) return;
   wakePending = true;
   try {

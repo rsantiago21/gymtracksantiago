@@ -1,0 +1,9 @@
+# Se generan con scripts/copy-web.sh y xtool
+/Web/
+/AppIcon.png
+/.build/
+/xtool/
+/.swiftpm/
+/buildServer.json
+*.ipa
+/build/
