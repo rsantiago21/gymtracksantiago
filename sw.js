@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-29-app-iphone';
+const VERSION = 'gt-2026-12-29-rutas';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -108,6 +108,16 @@ const SHELL = [
   'js/features/workout/index.js',
   'js/features/workout/rest-alarm.js',
   'js/features/workout/set-kind-menu.js',
+  'js/features/rutas/index.js',
+  'js/features/rutas/geo.js',
+  'js/features/rutas/gpx.js',
+  'js/features/rutas/map.js',
+  'js/features/rutas/recorder.js',
+  'js/features/rutas/store.js',
+  'js/features/rutas/sync.js',
+  'js/features/rutas/rutas.css',
+  'assets/vendor/maplibre/maplibre-gl.js',
+  'assets/vendor/maplibre/maplibre-gl.css',
 ];
 
 const SUPABASE_LIB = 'https://esm.sh/@supabase/supabase-js@2';

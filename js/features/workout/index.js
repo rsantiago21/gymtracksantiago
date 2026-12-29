@@ -138,6 +138,8 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
   // Home: 3 tarjetas
   $('#homeRegister').onclick = startBlankWorkout;
   $('#homeLoad').onclick = () => $('#loadRoutine').click();
+  const rutasBtn = $('#homeRutas');
+  if (rutasBtn) rutasBtn.onclick = () => import('../rutas/index.js').then(m => m.openRutas());
   $('#homeHistory').onclick = () => { if (_onRequestHistory) _onRequestHistory(); };
 
   // Cambiar el orden de los ejercicios del entreno
