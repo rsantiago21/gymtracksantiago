@@ -221,9 +221,9 @@ function brand(ctx, cx, y, h, halo = 0) {
     ctx.fill(path);
     if (line) { ctx.lineWidth = line; ctx.stroke(path); }
   };
-  paint(discs, 300, '#ffffff', 730, '#c9d4ff');
+  paint(discs, 318, '#ffffff', 706, '#c9d4ff');
   paint(peaks, 300, '#ffd766', 490, '#ff5f7a', 16);
-  paint(water, 530, '#5b8cff', 728, '#1f2a7a', 16);
+  paint(water, 530, '#5b8cff', 728, '#3a4fd6', 16);
   ctx.restore();
   text(ctx, 'GymTrack', x + lw + gap, y, { size: h, halo });
   ctx.restore();
