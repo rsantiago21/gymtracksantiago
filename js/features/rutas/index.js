@@ -80,6 +80,8 @@ export function closeRutas() {
   root.classList.add('hidden');
   document.documentElement.classList.remove('rt-open');
   destroyMap();
+  // En la pantalla de "listo" no hay nada grabado: al salir se suelta el GPS.
+  if (rec && rec.state === 'idle') { rec.discard(); stopGuide(); rec = null; }
   paintAway();
 }
 
@@ -534,23 +536,71 @@ function profileSvg(route) {
 }
 
 // ---------- Grabar ----------
+// "Nueva ruta" ya no graba al tocarla: abre una pantalla de "listo" con tu
+// posición en el mapa y el deporte; grabar empieza solo con el botón grande
+// Empezar (Santiago, 30 dic). Volver no pide confirmar porque no hay nada grabado.
+const SPORT_KEY = 'gymtrack_rutas_deporte';
 function startNew(onPick) {
-  sheet(`<h3>${onPick ? 'Seguir ruta' : 'Nueva ruta'}</h3>
-    <p class="rt-muted">Elegí el deporte. Esperá a que diga "GPS listo" antes de empezar.</p>
-    <div class="rt-sports">${Object.entries(SPORTS).map(([k, s]) => `<button type="button" data-sport="${k}">${s.label}</button>`).join('')}</div>
-    <button type="button" class="secondary rt-wide" data-close>Cancelar</button>`, el => {
-    el.querySelectorAll('[data-sport]').forEach(b => b.onclick = () => {
-      closeSheet();
-      rec = createRecorder({ sport: b.dataset.sport, onUpdate: renderLive });
-      rec.watch();
-      photoIds.clear();
-      if (onPick) onPick(); else guide = null;
-      showRecord();
-    });
-  });
+  let sport = 'senderismo';
+  try { const v = localStorage.getItem(SPORT_KEY); if (SPORTS[v]) sport = v; } catch {}
+  rec = createRecorder({ sport, onUpdate: renderLive });
+  rec.watch();
+  photoIds.clear();
+  if (onPick) onPick(); else guide = null;
+  showRecord();
+}
+
+function setReadySport(sport) {
+  if (!rec || rec.state !== 'idle' || !SPORTS[sport]) return;
+  rec.sport = sport;
+  rec.autoPause = sportOf(sport).autoPause;
+  try { localStorage.setItem(SPORT_KEY, sport); } catch {}
+  root.querySelectorAll('#rtReadySports button').forEach(b => b.classList.toggle('on', b.dataset.sport === sport));
+}
+
+function leaveReady() {
+  rec?.discard(); stopGuide(); rec = null;
+  showHome();
+}
+
+async function showReady() {
+  screen = 'record';
+  root.innerHTML = `
+    <div class="rt-map rt-map-full" id="rtMap"></div>
+    <button type="button" class="rt-back rt-back-float" id="rtReadyBack">${ico('back')}<span>Rutas</span></button>
+    <button type="button" class="rt-follow on" id="rtFollow" aria-label="Seguir mi posición">${ico('target')}</button>
+    <div class="rt-live rt-ready">
+      <div class="rt-live-top">
+        <b class="rt-ready-title">${guide ? 'Listo para seguir la ruta' : 'Listo para empezar'}</b>
+        <span class="rt-acc" id="rtAcc">Buscando GPS…</span>
+      </div>
+      <div class="rt-filter rt-ready-sports" id="rtReadySports">${Object.entries(SPORTS).map(([k, sp]) => `<button type="button" data-sport="${k}" class="${k === rec.sport ? 'on' : ''}">${sp.label}</button>`).join('')}</div>
+      <button type="button" class="primary rt-big rt-ready-go" id="rtStart">${ico('play', 24)} Empezar</button>
+      <p class="rt-err" id="rtErr" hidden></p>
+    </div>`;
+  root.querySelector('#rtReadyBack').onclick = leaveReady;
+  root.querySelector('#rtFollow').onclick = e => { follow = !follow; e.currentTarget.classList.toggle('on', follow); renderLive(rec); };
+  root.querySelectorAll('#rtReadySports button').forEach(b => b.onclick = () => setReadySport(b.dataset.sport));
+  root.querySelector('#rtStart').onclick = async () => {
+    if (!rec || rec.state !== 'idle') return;
+    await rec.start();
+    if (rec.state === 'idle') { renderLive(rec); return; }   // no arrancó (por ejemplo, sin permiso)
+    showRecord();
+  };
+  renderLive._nW = -1;
+  const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) }, { toggleTop: true });
+  if (m && screen === 'record' && rec) {
+    m.on('dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
+    if (guide) {
+      showGuide(m, guide.route.segments);
+      if (!rec.last) fit(m, bounds(guide.route.segments, guide.route.waypoints));
+    }
+    renderLive(rec);
+  }
 }
 
 async function showRecord() {
+  if (rec && rec.state === 'idle') return showReady();
   screen = 'record';
   root.innerHTML = `
     <div class="rt-map rt-map-full" id="rtMap"></div>
