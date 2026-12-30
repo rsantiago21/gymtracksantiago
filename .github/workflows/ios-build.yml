@@ -93,6 +93,8 @@ jobs:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.simular)
     runs-on: macos-26
     timeout-minutes: 60
+    permissions:
+      contents: write      # solo para dejar las fotos en la rama capturas-nativa/...
     defaults:
       run:
         working-directory: ios-native
@@ -110,6 +112,14 @@ jobs:
       - name: Abrir cada pantalla en el iPhone simulado
         timeout-minutes: 40
         run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas ${{ inputs.pantallas || 'inicio' }}
+      # Las fotos también quedan en una rama aparte, para verlas sin bajar nada.
+      - name: Guardar las fotos en su rama
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          [ -d capturas ] || exit 0
+          cd capturas && git init -q -b fotos . && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Fotos de ${GITHUB_REF_NAME} ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -11,6 +11,7 @@ iconPath: AppIcon.png
 # arma solo, xtool no: por eso va guardado acá (ver AppIntents/LEEME.md).
 resources:
   - AppIntents/Metadata.appintents
+  - ejercicios
 extensions:
   - product: GymTrackWidgets
     infoPath: Widgets-Info.plist

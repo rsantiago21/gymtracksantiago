@@ -34,6 +34,12 @@ make = lambda do |type, name, product, bundle, info|
 end
 app = make.call(:application, 'GymTrackSim', 'GymTrackNative', 'com.rsantiago21.gymtrack.nativo', 'Info.plist')
 ext = make.call(:app_extension, 'GymTrackWidgetsSim', 'GymTrackWidgets', 'com.rsantiago21.gymtrack.nativo.GymTrackWidgets', 'Widgets-Info.plist')
+# Los mismos recursos que copia xtool a la raíz de la app.
+%w[ejercicios].each do |f|
+  ref = proj.main_group.new_reference("../#{f}")
+  ref.last_known_file_type = 'folder'
+  app.resources_build_phase.add_file_reference(ref)
+end
 app.add_dependency(ext)
 embed = app.new_copy_files_build_phase('Embed App Extensions')
 embed.symbol_dst_subfolder_spec = :plug_ins
