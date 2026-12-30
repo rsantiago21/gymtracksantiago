@@ -78,7 +78,7 @@ checks every hour:
   signature lasts 7), it installs again. That leaves 2 days of retries.
 - **New version:** once a day it checks GitHub. If anything that goes into
   the app changed (web files or `ios/` for GymTrack, `ios-native/` for
-  GymTrack N), it builds and installs the new version. If nothing changed it
+  GymTrack nativa), it builds and installs the new version. If nothing changed it
   doesn't build. It installs over the existing app (same bundle ID), so the
   data and sign-in inside the app should stay.
 - It uses the iPhone of the last install, by cable or Wi‑Fi, and the app
@@ -108,7 +108,7 @@ you; you type the code yourself in **Iniciar sesión Apple de nuevo**.
 All in `%LOCALAPPDATA%\GymTrackInstalador\` on your PC:
 
 - `ajustes.json`: path of the Xcode .xip, Apple ID **email**, Ubuntu user
-  name, app picked (GymTrack or GymTrack N). No passwords.
+  name, app picked (GymTrack or GymTrack nativa). No passwords.
 - `estado.json`: date, version (commit) and iPhone of the last install.
 - `apple-id.dat`: only if you saved it, the Apple ID password, **encrypted
   with Windows DPAPI for your Windows user** (only your user on this PC can
