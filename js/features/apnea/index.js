@@ -13,7 +13,7 @@ import {
 import {
   getApnea, addRecord, addSession, deleteItem, savePrefs, savePlanDays, currentRecord, bestRecord
 } from './data.js';
-import { WEEK_DAYS, spreadDays, planStatus } from './plan.js';
+import { WEEK_DAYS, spreadDays, planStatus, nextTable } from './plan.js';
 import { startSessionAudio, stopSessionAudio, speak } from './audio.js';
 
 const TYPE_LABEL = { co2: 'Tabla CO2', o2: 'Tabla O2', record: 'Prueba de récord' };
@@ -102,7 +102,7 @@ function planText(data, rec) {
   const rounds = buildTable(type, rec.sec, data.prefs);
   const meta = `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}`;
   if (st.today) return { state: 'today', type, title: `Hoy toca: ${TYPE_LABEL[type]}`, sub: meta };
-  return { state: 'next', type, title: `Próxima: ${TYPE_LABEL[type]}`, sub: `${when} · ${meta}` };
+  return { state: 'next', type, title: `Próxima: ${TYPE_LABEL[type]}`, sub: `${when} · ${meta}`, when };
 }
 
 // Al volver a la app otro día, "Hoy toca" se pone al día solo.
@@ -330,7 +330,6 @@ function renderTables() {
       ${tableTile('co2', rec, p)}
       ${tableTile('o2', rec, p)}
     </div>
-    ${rec ? '' : '<button type="button" class="primary apnea-start" data-a="record">Hacer la prueba de récord</button>'}
 
     <div class="glass apnea-plan" id="apneaPlan"></div>
 
@@ -355,9 +354,11 @@ function renderTables() {
 
   body().onclick = async (e) => {
     const btn = e.target.closest('[data-a]');
-    if (!btn || btn.disabled) return;
+    if (!btn) return;
     const a = btn.dataset.a;
-    if (a === 'record') renderRecordIntro(renderTables);
+    // Sin récord no hay tiempos: tocar una tabla lleva a medirlo.
+    if (a === 'record' || (a === 'table' && !currentRecord())) renderRecordIntro(renderTables);
+    else if (a === 'manual') openManualRecord(renderTables);
     else if (a === 'table') renderTablePreview(btn.dataset.type);
     else if (a === 'times') setPlanDays(spreadDays(+btn.dataset.n));
     else if (a === 'no-plan') setPlanDays([]);
@@ -388,17 +389,33 @@ function setPlanDays(days) {
   onChange();
 }
 
+// Arriba de Tablas siempre hay un botón grande para hacer una tabla (Santiago,
+// 30 dic: "it's very hidden, there is no button to make a table"). Abre la
+// vista previa; ahí solo el botón Empezar la arranca.
 function paintToday() {
   const data = getApnea();
   const rec = currentRecord(data);
-  const plan = rec ? planText(data, rec) : null;
   const box = body().querySelector('#apneaToday');
-  box.hidden = !plan;
-  if (!plan) { box.innerHTML = ''; return; }
-  const text = `<span class="apnea-home-text"><b class="apnea-home-title">${plan.title}</b><span class="apnea-home-sub muted">${plan.sub}</span></span>`;
-  box.innerHTML = plan.state === 'done'
-    ? `<div class="glass apnea-today is-done">${text}</div>`
-    : `<button type="button" class="glass apnea-today${plan.state === 'today' ? ' is-today' : ''}" data-a="table" data-type="${plan.type}">${text}<span class="apnea-home-chev" aria-hidden="true">›</span></button>`;
+  if (!rec) {
+    box.innerHTML = `${doButton('data-a="record"', 'Hacer la prueba de récord', 'Tus tablas salen de tu récord')}
+      <button type="button" class="textbtn apnea-info-link" data-a="manual">Ya sé mi récord</button>`;
+    return;
+  }
+  const plan = planText(data, rec);
+  if (plan?.state === 'done') {
+    box.innerHTML = `<div class="glass apnea-today is-done"><span class="apnea-home-text"><b class="apnea-home-title">${plan.title}</b><span class="apnea-home-sub muted">${plan.sub}</span></span></div>`;
+    return;
+  }
+  const type = plan?.type || nextTable(data);
+  const rounds = buildTable(type, rec.sec, data.prefs);
+  const sub = `${TYPE_LABEL[type]} · ${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}`;
+  box.innerHTML = doButton(`data-a="table" data-type="${type}"`,
+    plan?.state === 'today' ? 'Hacer la tabla de hoy' : 'Hacer una tabla', sub)
+    + (plan?.state === 'next' ? `<small class="muted apnea-next-day">Tu próximo día: ${plan.when}</small>` : '');
+}
+
+function doButton(attrs, label, sub) {
+  return `<button type="button" class="primary apnea-do" ${attrs}><b>${icon('play', 20)} ${label}</b><small>${sub}</small></button>`;
 }
 
 const DAY_SHORT = { monday: 'L', tuesday: 'M', wednesday: 'X', thursday: 'J', friday: 'V', saturday: 'S', sunday: 'D' };
@@ -419,13 +436,25 @@ function paintPlan() {
       <small class="muted">Una tabla por día, alternando CO2 y O2.</small>` : ''}`;
 }
 
+// La diferencia entre las dos, en una línea. Sale de las rondas reales: con
+// otros ajustes los tiempos pueden no cambiar de una ronda a otra.
+function tableDiff(type, rec, prefs) {
+  const rounds = buildTable(type, rec?.sec || 180, prefs);
+  const a = rounds[0], z = rounds[rounds.length - 1];
+  if (type === 'co2' && z.breathe < a.breathe) return 'Aguantas igual, descansas menos.';
+  if (type === 'o2' && z.hold > a.hold) return 'Descansas igual, aguantas más.';
+  return 'Aguantas y descansas igual.';
+}
+
 function tableTile(type, rec, prefs) {
   const rounds = rec ? buildTable(type, rec.sec, prefs) : [];
   return `
-    <button type="button" class="glass apnea-tile" data-a="table" data-type="${type}" ${rec ? '' : 'disabled'}>
+    <button type="button" class="glass apnea-tile" data-a="table" data-type="${type}">
       <span class="apnea-tile-name">${TYPE_LABEL[type]}</span>
-      <span class="apnea-tile-desc muted">${TRAINS[type]}</span>
+      <span class="apnea-tile-diff">${tableDiff(type, rec, prefs)}</span>
+      <span class="apnea-tile-desc muted">${type === 'co2' ? 'Para las ganas de respirar.' : 'Para aguantar con menos oxígeno.'}</span>
       <span class="apnea-tile-meta">${rec ? `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}` : 'Falta tu récord'}</span>
+      <span class="apnea-tile-go">${rec ? 'Hacer' : 'Medir récord'}</span>
     </button>`;
 }
 
@@ -438,8 +467,8 @@ function prefInput(key, label, value, hint) {
     </label>`;
 }
 
-function openManualRecord() {
-  setHead('Anotar récord', renderMenu);
+function openManualRecord(back = renderMenu) {
+  setHead('Anotar récord', back);
   body().innerHTML = `
     <p class="muted">Si ya sabes tu apnea máxima en seco, escríbela en minutos y segundos (por ejemplo 2:45).</p>
     <div class="form">
@@ -456,7 +485,7 @@ function openManualRecord() {
     }
     await addRecord({ sec, manual: true });
     onChange();
-    renderMenu();
+    back();
   };
 }
 
@@ -476,7 +505,7 @@ function renderTablePreview(type) {
       ${rounds.map((r, i) => `
         <div class="apnea-round"><span>${i + 1}</span><span>${fmtTime(r.breathe)}</span><span><b>${fmtTime(r.hold)}</b></span></div>`).join('')}
     </div>
-    <button type="button" class="primary apnea-start" id="apneaStart">Empezar</button>`;
+    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar</button></div>`;
   body().onclick = null;
   body().querySelector('#apneaStart').onclick = () => startTable(type, rec.sec, rounds);
 }
@@ -494,7 +523,7 @@ function renderRecordIntro(back = renderMenu) {
       <li>Toma aire y aguanta. Marca la primera contracción si quieres.</li>
       <li>Toca <b>Respiré</b> en cuanto respires.</li>
     </ol>
-    <button type="button" class="primary apnea-start" id="apneaStart">Empezar</button>`;
+    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar</button></div>`;
   body().onclick = null;
   body().querySelector('#apneaStart').onclick = () => startRecord(p.prepSec);
 }
@@ -813,7 +842,7 @@ function renderTableResult(s) {
         <div class="apnea-round ${r.held && !r.full ? 'short' : ''}"><span>${i + 1}</span><span>${fmtTime(r.hold)}</span>
           <span><b>${r.held ? fmtTime(r.held) : '—'}</b></span></div>`).join('')}
     </div>
-    <button type="button" class="primary apnea-start" id="apneaDone">Listo</button>`;
+    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaDone">Listo</button></div>`;
   body().querySelector('#apneaDone').onclick = renderTables;
 }
 

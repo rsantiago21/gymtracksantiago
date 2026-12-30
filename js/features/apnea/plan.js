@@ -41,15 +41,23 @@ export function newestPlan(a, b) {
 const isTable = s => s.type === 'co2' || s.type === 'o2';
 const other = type => (type === 'co2' ? 'o2' : 'co2');
 
+const finishedTables = data => (data.sessions || []).filter(s => isTable(s) && !s.stopped);
+
+// La tabla que sigue, haya días elegidos o no.
+export function nextTable(data) {
+  const done = finishedTables(data);
+  return done.length ? other(done[done.length - 1].type) : 'co2';
+}
+
 // null si no hay días elegidos. Si los hay:
 //   { today: 'co2'|'o2'|null, done: 'co2'|'o2'|null, next: { type, inDays, day } }
 // Una tabla que se cortó antes de terminar no cuenta como hecha.
 export function planStatus(data, now = new Date()) {
   const days = normalizePlan(data.plan).days;
   if (!days.length) return null;
-  const finished = (data.sessions || []).filter(s => isTable(s) && !s.stopped);
+  const finished = finishedTables(data);
   const last = finished[finished.length - 1];
-  const turn = last ? other(last.type) : 'co2';
+  const turn = nextTable(data);
   const doneToday = last && new Date(last.date).toDateString() === now.toDateString() ? last.type : null;
   const dow = now.getDay();
   const today = !doneToday && days.includes(DAY_KEYS[dow]) ? turn : null;
