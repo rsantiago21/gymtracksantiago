@@ -182,11 +182,11 @@ final class CompartirModel: ObservableObject {
                 drone?.stop()
                 videoURL = url
                 Haptics.success()
-                if Demo.on { print("Video de \(seconds) s (\(video.rawValue)) hecho en \(Int(Date().timeIntervalSince(began))) s") }
+                if Demo.on { fputs("Video de \(seconds) s (\(video.rawValue)) hecho en \(Int(Date().timeIntervalSince(began))) s\n", stderr) }
             } catch is CancellationError {
                 say(leftApp ? "Se cortó al salir de GymTrack. Tocá Crear video otra vez." : nil)
             } catch {
-                if Demo.on { print("Video: \(error)") }
+                if Demo.on { fputs("Video: \(error)\n", stderr) }
                 say((error as? ShareError)?.message ?? (leftApp ? "Se cortó al salir de GymTrack. Tocá Crear video otra vez." : "No se pudo crear el video. Probá otra vez o con uno más corto."))
             }
             progress = nil; left = nil; videoJob = nil
