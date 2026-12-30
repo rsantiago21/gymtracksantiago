@@ -564,12 +564,3 @@ export function lastPerformanceFor(exerciseName, workouts) {
   return null;
 }
 
-// ---------- Admin: resetear contraseña de otro usuario ----------
-export async function adminResetPassword(targetEmail, newPassword) {
-  const { data, error } = await supabase.functions.invoke('admin-reset-password', {
-    body: { target_email: targetEmail, new_password: newPassword }
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
