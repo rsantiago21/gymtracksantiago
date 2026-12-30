@@ -2,16 +2,25 @@
 
 Rama: `nativa-completa`. Se entrega **una sola versión**, cuando está todo.
 
-## Listo
-- Pantalla bloqueada: ruta y descanso (compila; los botones solo se pueden confirmar en un iPhone real).
-- Base: datos sin señal, sesión, tema y colores, silueta, pantalla principal, entrada.
-
-## En curso
-- Rutas, Cuerpo + Inicio, Entreno, Rutinas + Ejercicios + Historial, Comida + Metas + Salud, Apnea, Progreso, Ajustes + Más + Coach.
+## Listo (compila y tiene pruebas donde se puede)
+- Base, entrada, logo nuevo, Inicio con la silueta, Entrenar y el entreno, Rutinas y su editor, ejercicios, Historial.
+- Comida, Metas, Apnea, Progreso, medidas, Coach, Perfil, Ajustes con colores, Admin, tutorial.
+- Compartir de Rutas: sticker, imagen, video plano y vuelo 3D.
+- Rutas: grabación (GPS + barómetro, copia cada 5 s), seguir con avisos, ruta guardada, importar GPX/KML/KMZ/FIT/GZ/ZIP,
+  mapa de senderos propio con curvas de nivel, zonas sin señal, copia a la cuenta, entrenamiento en Salud.
+- Pantalla bloqueada: ruta y descanso.
 
 ## Falta
-- Compartir en rutas: video 3D tipo dron sobre satélite, con el plano como opción; el crédito del satélite (EOX) queda, chico, en una línea abajo del todo.
-- Prueba completa en el iPhone simulado, README, PR y pasar a main.
+- Terminar de compilar y ver Rutas en el iPhone simulado.
+- Repasar todas las pantallas en los tres temas y con letra grande.
+- README, PR y pasar a main.
+
+## Para después (no está en la web tampoco)
+- Compartir la ubicación en vivo (decisión 28 del plan): necesita una tabla y una página en la web.
+- Contar las rutas como cardio en "Tu semana".
+
+## Solo se puede confirmar en un iPhone real
+- GPS con la pantalla apagada, botones de la pantalla bloqueada, música y voces, cámara, Salud, avisos.
 
 ## Errores conocidos
 - (ninguno anotado)
