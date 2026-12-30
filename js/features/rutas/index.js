@@ -199,15 +199,13 @@ async function showHome() {
       <button type="button" class="rt-glass rt-info-btn" id="rtInfo" aria-label="Información de Rutas">i</button>
       <div class="rt-sync rt-sync-float" id="rtSync" hidden></div>
       <div class="rt-orbit rt-orbit-l">
-        <button type="button" class="rt-orb" id="rtSaved"><span class="rt-glass rt-orb-ico">${ico('list', 22)}<i class="rt-orb-badge" id="rtSavedN" hidden></i></span><span class="rt-orb-lbl">Mis rutas</span></button>
-        <button type="button" class="rt-orb" id="rtImport"><span class="rt-glass rt-orb-ico">${ico('upload', 22)}</span><span class="rt-orb-lbl">Importar</span></button>
+        <button type="button" class="rt-orb" id="rtSaved"><span class="rt-glass rt-orb-ico">${ico('list', 22)}<i class="rt-orb-badge" id="rtSavedN" hidden></i></span><span class="rt-orb-lbl">Abrir ruta</span></button>
         ${IS_NATIVE ? `<button type="button" class="rt-orb" id="rtZones"><span class="rt-glass rt-orb-ico">${ico('download', 22)}</span><span class="rt-orb-lbl">Sin señal</span></button>` : ''}
       </div>
       <button type="button" class="rt-start" id="rtNew">${ico('play', 22)}<span>Nueva ruta</span></button>
       <input type="file" id="rtFile" accept="${ACCEPT}" multiple hidden>
     </div>`;
   bindBack();
-  root.querySelector('#rtImport').onclick = () => root.querySelector('#rtFile').click();
   root.querySelector('#rtFile').onchange = e => importFiles(e.target.files);
   root.querySelector('#rtNew').onclick = () => startNew();
   root.querySelector('#rtSaved').onclick = () => savedSheet();
@@ -243,9 +241,10 @@ function paintSavedCount() {
   b.textContent = routes.length > 99 ? '99+' : String(routes.length);
 }
 
-// Lista de rutas guardadas, en una ventanita
+// "Abrir ruta": importar una nueva o abrir una reciente o guardada
 function savedSheet() {
-  sheet(`<h3>Mis rutas</h3>
+  sheet(`<h3>Abrir ruta</h3>
+    <button type="button" class="secondary rt-wide rt-import-btn" id="rtImport">${ico('upload')} Importar ruta (GPX, KML o FIT)</button>
     <div class="rt-filter" id="rtFilter">
       <button type="button" data-sport="">Todas</button>
       ${Object.entries(SPORTS).map(([k, s]) => `<button type="button" data-sport="${k}">${s.label}</button>`).join('')}
@@ -261,6 +260,7 @@ function savedSheet() {
     });
     mark();
     paintList(homeFilter);
+    el.querySelector('#rtImport').onclick = () => { closeSheet(); root.querySelector('#rtFile')?.click(); };
   });
 }
 
