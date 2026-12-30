@@ -8,8 +8,12 @@
 #   setup [xip]      instala lo que falta (ventana visible: vos escribís la contraseña
 #                    de Ubuntu y el Apple ID; este script no guarda ni escribe ninguno)
 #   appleid          vuelve a correr "xtool setup" para iniciar sesión con el Apple ID
-#   devices          lista los iPhones conectados
-#   install [udid] [app]   baja lo último de GitHub, compila e instala en el iPhone
+#   devices          lista los iPhones conectados por cable (USB) y por Wi-Fi
+#   install [udid] [app] [usb|network]   baja lo último de GitHub, compila e instala
+#   changed [app] [commit]   ¿cambió algo de esa app en GitHub desde ese commit?
+#   authstatus       ¿xtool tiene la sesión de Apple guardada?
+#   relogin <correo> vuelve a iniciar sesión en xtool; la contraseña llega por la
+#                    entrada estándar (nunca como argumento) y no se muestra ni se guarda acá
 #   ipa [carpeta] [app]    crea el .ipa (SideStore) y lo copia a esa carpeta de Windows
 #
 # [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto) o
@@ -195,22 +199,33 @@ prep_build() {
   get_repo || fail "No pude actualizar el código."
 }
 
+dev_line() {   # udid, conexión (USB|WiFi), opción de ideviceinfo ("" o -n)
+  local u="$1" c="$2" n="$3" name type ver
+  name="$(ideviceinfo $n -u "$u" -k DeviceName 2>/dev/null)"
+  type="$(ideviceinfo $n -u "$u" -k ProductType 2>/dev/null)"
+  ver="$(ideviceinfo $n -u "$u" -k ProductVersion 2>/dev/null)"
+  [ -n "$name" ] || name="(desbloqueá el iPhone y tocá Confiar)"
+  say "DEVICE|$u|$name|$type|$ver|$c"
+}
+
 do_devices() {
   usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí Apple Devices o iTunes y conectá el iPhone."
-  local ids u name type ver
-  ids="$(idevice_id -l 2>/dev/null | sort -u)"
-  [ -n "$ids" ] || { say "NINGUNO"; return 0; }
-  for u in $ids; do
-    name="$(ideviceinfo -u "$u" -k DeviceName 2>/dev/null)"
-    type="$(ideviceinfo -u "$u" -k ProductType 2>/dev/null)"
-    ver="$(ideviceinfo -u "$u" -k ProductVersion 2>/dev/null)"
-    [ -n "$name" ] || name="(desbloqueá el iPhone y tocá Confiar)"
-    say "DEVICE|$u|$name|$type|$ver"
+  local usb net u found=0
+  usb="$(idevice_id -l 2>/dev/null | sort -u)"
+  net="$(idevice_id -n 2>/dev/null | sort -u)"
+  for u in $usb; do dev_line "$u" USB ""; found=1; done
+  # Por Wi-Fi solo aparecen si en Apple Devices/iTunes está activado
+  # "Mostrar este iPhone cuando esté en Wi-Fi" y están en la misma red.
+  for u in $net; do
+    case " $(echo $usb) " in *" $u "*) continue ;; esac
+    dev_line "$u" WiFi "-n"; found=1
   done
+  [ "$found" = 1 ] || say "NINGUNO"
 }
 
 do_install() {
   export GYMTRACK_UDID="${1:-}"
+  export GYMTRACK_CONN="${3:-}"   # usb | network | vacío (xtool elige)
   local app="${2:-web}" dir name
   dir="$(app_dir "$app")"; name="$(app_name "$app")"
   usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí Apple Devices o iTunes, conectá el iPhone y tocá Preparar."
@@ -218,7 +233,9 @@ do_install() {
   prep_build
   cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   say "Compilando e instalando $name (la primera vez tarda varios minutos)..."
-  stdbuf -oL -eL ./run.sh || fail "La instalación falló (mirá el detalle arriba)."
+  [ "$GYMTRACK_CONN" = "network" ] && say "Instalando por Wi-Fi (el iPhone tiene que estar en la misma red)."
+  stdbuf -oL -eL ./run.sh || fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
+  say "COMMIT|$(git -C "$REPO_DIR" rev-parse HEAD)"
   say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
 
@@ -236,6 +253,50 @@ do_ipa() {
   fi
 }
 
+# Archivos que van adentro de cada app (para saber si hay versión nueva).
+app_paths() {
+  if [ "${1:-web}" = "nativo" ]; then
+    printf '%s\n' ios-native assets/icons ':(exclude)ios-native/README.md'
+  else
+    printf '%s\n' index.html reset-password.html style.css app.js config.js supabase-client.js \
+      manifest.webmanifest sw.js js assets ios ':(exclude)ios/windows' ':(exclude)ios/README.md'
+  fi
+}
+
+do_changed() {
+  local app="${1:-web}" since="${2:-}" remote
+  [ -d "$REPO_DIR/.git" ] || { say "CHANGED|si"; return 0; }
+  git -C "$REPO_DIR" fetch -q origin main || fail "No pude revisar GitHub (¿hay internet?)."
+  remote="$(git -C "$REPO_DIR" rev-parse FETCH_HEAD)"
+  say "REMOTE|$remote"
+  if [ -z "$since" ] || ! git -C "$REPO_DIR" cat-file -e "$since^{commit}" 2>/dev/null; then
+    say "CHANGED|si"; return 0
+  fi
+  local paths=(); mapfile -t paths < <(app_paths "$app")
+  if git -C "$REPO_DIR" diff --quiet "$since" "$remote" -- "${paths[@]}"; then say "CHANGED|no"; else say "CHANGED|si"; fi
+}
+
+do_authstatus() {
+  load_swift
+  if xtool auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi
+}
+
+do_relogin() {
+  local email="${1:-}" pw="" st
+  [ -n "$email" ] || fail "Falta el correo del Apple ID."
+  IFS= read -r pw || true
+  [ -n "$pw" ] || fail "No llegó la contraseña."
+  load_swift
+  say "Iniciando sesión de nuevo con $email (un solo intento)..."
+  # La contraseña va por la entrada estándar de xtool, no como argumento.
+  # Si Apple pide el código de 2 pasos, xtool no recibe nada más y se detiene.
+  printf '%s\n' "$pw" | xtool auth login --username "$email" --mode password 2>&1 | grep -v -i '^password'
+  st="${PIPESTATUS[1]}"
+  pw=""
+  [ "$st" = 0 ] || fail "No se pudo iniciar sesión (¿Apple pidió el código de 2 pasos?)."
+  say "RELOGIN|ok"
+}
+
 export NO_COLOR=1
 action="${1:-check}"; shift || true
 case "$action" in
@@ -245,5 +306,8 @@ case "$action" in
   devices) do_devices ;;
   install) do_install "$@" ;;
   ipa)     do_ipa "$@" ;;
+  changed) do_changed "$@" ;;
+  authstatus) do_authstatus ;;
+  relogin) do_relogin "$@" ;;
   *)       fail "Acción desconocida: $action" ;;
 esac
