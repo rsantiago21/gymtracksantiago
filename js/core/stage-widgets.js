@@ -246,7 +246,7 @@ function widgetsFor(page) {
     const hasToday = today.length && !doneToday;
     return {
       // Sin rutina para hoy, abre la lista para elegir una
-      tl: button(icon('play'), 'Empezar rutina', click(hasToday ? '#todayStart' : '#homeLoad'), true),
+      tl: button(icon('play'), 'Empezar rutina', click(hasToday ? '#todayPreview' : '#homeLoad'), true),
       ml: button(icon('route'), 'Rutas', () => import('../features/rutas/index.js').then(m => m.openRutas())),
       bl: button(icon('lungs'), 'Apnea', click('#apneaHomeOpen')),
       tr: button(icon('list'), 'Cargar rutina', click('#homeLoad')),

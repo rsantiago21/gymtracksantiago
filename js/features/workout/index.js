@@ -5,7 +5,7 @@
 import { icon } from '../../core/icons.js';
 import { $, $$, esc, fmtDate, kgToDisplay, displayToKg, unitLabel, parseNum, findExerciseByName, activeExercises } from '../../core/utils.js';
 import { state, todayDayKey, DAY_LABELS } from '../../core/state.js';
-import { modal } from '../../core/ui.js';
+import { modal, closeModal } from '../../core/ui.js';
 import { saveLocal } from '../../core/persistence.js';
 import { LEGACY_GROUP_TO_ZONE, LEGACY_GROUP_TO_ZONES } from '../body/muscle-map.js';
 import { openMusclePicker, openZoneExercises } from '../body/muscle-sheet.js';
@@ -440,6 +440,27 @@ document.addEventListener('gymtrack:focus', () => refreshWorkoutLens());
 
 let homeSilhouetteView = 'front';
 
+// Vista previa antes de empezar: rutina y ejercicios, botón grande Empezar.
+// No guarda nada ni muestra la barra del entreno hasta que se toca Empezar.
+function openStartPreview(routines) {
+  const items = routines.flatMap(r => r.ex || []).map(e => {
+    const name = typeof e === 'string' ? e : e.name;
+    const ex = findExerciseByName(name);
+    const sets = typeof e === 'object' && e && (e.sets || e.series);
+    return `<li><span>${esc(ex ? displayName(ex) : name)}</span>${sets ? `<small class="muted">${esc(String(sets))} series</small>` : ''}</li>`;
+  }).join('');
+  modal(routines.map(r => r.name).join(' + '), `
+    <div class="start-preview">
+      <p class="muted">${routines.reduce((a, r) => a + (r.ex || []).length, 0)} ejercicios</p>
+      <ol class="start-preview-list">${items}</ol>
+      <button type="button" class="primary start-preview-go" id="startPreviewGo">${icon('play', 22)} Empezar</button>
+      <button type="button" class="secondary start-preview-back" id="startPreviewBack">Volver</button>
+    </div>`, () => {
+    $('#startPreviewGo').onclick = () => { closeModal(); $('#todayStart')?.click(); };
+    $('#startPreviewBack').onclick = closeModal;
+  });
+}
+
 function renderHome() {
   const todayKey = todayDayKey();
   const todayRoutines = state.db.routines.filter(r => {
@@ -484,6 +505,12 @@ function renderHome() {
       todayRoutines.forEach(r => addRoutineExercises(r, { prefill: true }));
     };
     $('#todayBlank').onclick = startBlankWorkout;
+    // "Empezar rutina" (botón al lado de la silueta) primero muestra la rutina;
+    // el entreno y su reloj empiezan solo con el botón grande Empezar
+    // (Santiago, 30 dic: un toque sin querer lo arrancaba).
+    let pv = $('#todayPreview');
+    if (!pv) { pv = document.createElement('button'); pv.id = 'todayPreview'; pv.type = 'button'; pv.hidden = true; focus.after(pv); }
+    pv.onclick = () => openStartPreview(todayRoutines);
   } else {
     focus.innerHTML = `
       <div class="today-card rest-card">
