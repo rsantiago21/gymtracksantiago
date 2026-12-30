@@ -291,3 +291,11 @@ body.rt-away-on .page.active { padding-bottom: calc(var(--dock-h, 0px) + 84px); 
 .rt-home .rt-sat-credit { bottom: auto; top: calc(var(--safe-top) + 104px); }
 .rt-home .rt-map-msg { top: calc(var(--safe-top) + 56px); }
 .rt-import-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 12px; font-weight: 700; }
+
+/* Satélite / Mapa arriba a la derecha (lo pidió Santiago), en el inicio y al grabar.
+   Lo que estaba en esa esquina baja un lugar: el botón i y el de seguir mi posición. */
+.rt .rt-layer-btn.top, .rt-home .rt-layer-btn.top { top: calc(var(--safe-top) + 10px); right: 10px; bottom: auto; min-height: 38px; }
+.rt-home .rt-info-btn { top: calc(var(--safe-top) + 58px); }
+.rt .rt-follow { top: calc(var(--safe-top) + 58px); }
+.rt-map-full .rt-map-msg, .rt-home .rt-map-msg { top: calc(var(--safe-top) + 112px); }
+.rt-map-full .rt-sat-credit, .rt-home .rt-sat-credit { top: calc(var(--safe-top) + 108px); left: 10px; }
