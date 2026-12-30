@@ -1,0 +1,492 @@
+Attributes: Application, 0x10576b7b0, pid: 9038, label: 'GymTrack'
+Element subtree:
+ →Application, 0x10576b7b0, pid: 9038, label: 'GymTrack'
+    Window (Main), 0x10576eb40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10576f550, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10576eea0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10576e7e0, {{-402.0, -874.0}, {1206.0, 2622.0}}
+          Other, 0x105770050, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10576f200, {{0.0, 0.0}, {402.0, 874.0}}
+              StaticText, 0x1057703d0, {{16.0, 75.3}, {40.0, 19.3}}, label: 'GYM'
+              StaticText, 0x105770720, {{56.0, 75.3}, {60.3, 19.3}}, label: 'TRACK'
+              Other, 0x105770a80, {{52.3, 108.0}, {297.3, 558.0}}, label: 'Silueta de frente'
+              Button, 0x105770df0, {{12.0, 113.7}, {124.0, 102.7}}, label: 'Meta semanal: 2 de 4'
+                StaticText, 0x105771160, {{37.5, 134.2}, {13.0, 23.0}}, label: '2'
+                StaticText, 0x1057714c0, {{12.0, 180.7}, {93.7, 17.0}}, label: 'Meta semanal'
+                StaticText, 0x105771820, {{12.0, 200.7}, {38.7, 15.7}}, label: '2 de 4'
+              Button, 0x105772330, {{12.0, 442.7}, {124.0, 94.7}}, label: 'Comida hoy: 110 gramos de proteína y 1 361 kcal. Tocá para ver el día y anotar'
+                StaticText, 0x1057726b0, {{12.0, 442.7}, {79.7, 17.0}}, label: 'Comida hoy'
+                StaticText, 0x105772a20, {{12.0, 463.7}, {61.7, 36.0}}, label: '110'
+                StaticText, 0x105772d90, {{76.7, 479.0}, {9.0, 17.0}}, label: 'g'
+                StaticText, 0x105773110, {{12.0, 512.7}, {116.3, 15.7}}, label: '1 361 de 2 770 kcal'
+              Button, 0x1057734b0, {{266.0, 113.7}, {124.0, 88.0}}, label: 'Racha: 17 semanas'
+                StaticText, 0x105773850, {{348.3, 120.3}, {41.7, 17.0}}, label: 'Racha'
+                StaticText, 0x105773bd0, {{349.0, 140.3}, {41.0, 36.0}}, label: '17'
+                StaticText, 0x105773f20, {{336.0, 179.3}, {54.0, 15.7}}, label: 'semanas'
+              Button, 0x105774290, {{266.0, 442.7}, {124.0, 112.3}}, label: 'Metas. peso: 76 kg, bajar 2,2 kg. grasa: 14 %, bajar 6 %. Tocá para cambiarlas'
+                StaticText, 0x105774610, {{348.7, 442.7}, {41.3, 17.0}}, label: 'Metas'
+                StaticText, 0x105774990, {{340.7, 462.7}, {31.0, 27.7}}, label: '76'
+                StaticText, 0x105774ce0, {{374.7, 472.7}, {15.3, 15.3}}, label: 'kg'
+                Image, 0x105775040, {{333.0, 493.3}, {10.0, 11.3}}, identifier: 'arrow.down', label: 'Abajo'
+                StaticText, 0x1057753d0, {{347.3, 490.3}, {42.7, 17.0}}, label: '2,2 kg'
+                StaticText, 0x105775740, {{342.7, 510.3}, {31.0, 27.7}}, label: '14'
+                StaticText, 0x105775aa0, {{376.7, 520.3}, {13.3, 15.3}}, label: '%'
+                Image, 0x105775de0, {{349.0, 541.0}, {10.0, 11.3}}, identifier: 'arrow.down', label: 'Abajo'
+                StaticText, 0x105776150, {{363.3, 538.0}, {26.7, 17.0}}, label: '6 %'
+              StaticText, 0x1057764a0, {{60.3, 677.2}, {132.3, 15.7}}, label: 'Series · últimos 7 días'
+              Button, 0x1057767f0, {{204.7, 670.0}, {62.3, 30.0}}, label: 'Frente', Selected
+              Button, 0x105776b40, {{269.0, 670.0}, {70.7, 30.0}}, label: 'Espalda'
+              Button, 0x105776ea0, {{0.0, 704.0}, {402.0, 66.0}}, label: 'Subir el panel'
+                Image, 0x105777200, {{103.3, 737.0}, {11.7, 6.7}}, identifier: 'chevron.up', label: 'Subir'
+                StaticText, 0x105777580, {{133.2, 724.0}, {38.3, 18.0}}, label: 'Inicio'
+                StaticText, 0x105777910, {{133.2, 743.0}, {173.7, 13.3}}, label: 'Deslizá hacia arriba para ver más'
+              ScrollView, 0x105777c70, {{0.0, 770.0}, {402.0, 104.0}}
+                Other, 0x105778010, {{0.0, 770.0}, {402.0, 2521.3}}
+                  StaticText, 0x105778360, {{30.0, 784.0}, {91.7, 24.0}}, label: 'Tu cuerpo'
+                  Button, 0x1057786f0, {{33.0, 821.0}, {110.7, 34.0}}, label: 'Series', Selected
+                  Button, 0x105778a70, {{145.7, 821.0}, {110.7, 34.0}}, label: 'Fuerza'
+                  Button, 0x105778dc0, {{258.3, 821.0}, {110.7, 34.0}}, label: 'Recuperación'
+                  StaticText, 0x105779160, {{30.0, 868.0}, {231.7, 15.7}}, label: 'Lo que trabajaste en los últimos 7 días'
+                  Button, 0x1057794e0, {{30.0, 893.7}, {342.0, 44.0}}, label: 'Tríceps, 9,5 series'
+                    StaticText, 0x105779830, {{51.0, 906.7}, {53.0, 18.0}}, label: 'Tríceps'
+                    StaticText, 0x105779b90, {{281.7, 906.7}, {71.0, 18.0}}, label: '9,5 series'
+                    Image, 0x105779f10, {{365.0, 910.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10577a270, {{30.0, 937.7}, {342.0, 44.0}}, label: 'Hombro de lado (deltoides medio), 6,5 series'
+                    StaticText, 0x10577a5c0, {{51.0, 941.8}, {117.3, 35.7}}, label: 'Hombro de lado (deltoides medio)'
+                    StaticText, 0x10577a920, {{281.7, 950.7}, {71.0, 18.0}}, label: '6,5 series'
+                    Image, 0x10577aca0, {{365.0, 954.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10577b020, {{30.0, 981.7}, {342.0, 44.0}}, label: 'Hombro de frente (deltoides anterior), 6 series'
+                    StaticText, 0x10577b390, {{51.0, 985.8}, {130.0, 35.7}}, label: 'Hombro de frente (deltoides anterior)'
+                    StaticText, 0x10577b700, {{296.0, 994.7}, {56.7, 18.0}}, label: '6 series'
+                    Image, 0x10577ba60, {{365.0, 998.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10577bdc0, {{30.0, 1025.7}, {342.0, 44.0}}, label: 'Bíceps, 6 series'
+                    StaticText, 0x10577c120, {{51.0, 1038.7}, {48.3, 18.0}}, label: 'Bíceps'
+                    StaticText, 0x10577c4a0, {{296.0, 1038.7}, {56.7, 18.0}}, label: '6 series'
+                    Image, 0x10577c820, {{365.0, 1042.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10577cbb0, {{30.0, 1069.7}, {342.0, 44.0}}, label: 'Dorsales (dorsal ancho), 5,5 series'
+                    StaticText, 0x10577cf00, {{51.0, 1082.7}, {154.0, 18.0}}, label: 'Dorsales (dorsal ancho)'
+                    StaticText, 0x10577d290, {{281.7, 1082.7}, {71.0, 18.0}}, label: '5,5 series'
+                    Image, 0x10577d600, {{365.0, 1086.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10577d970, {{30.0, 1113.7}, {342.0, 44.0}}, label: 'Femorales (isquiotibiales), 4,5 series'
+                    StaticText, 0x10577dcb0, {{51.0, 1126.7}, {167.0, 18.0}}, label: 'Femorales (isquiotibiales)'
+                    StaticText, 0x10577e020, {{281.7, 1126.7}, {71.0, 18.0}}, label: '4,5 series'
+                    Image, 0x10577e390, {{365.0, 1130.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  StaticText, 0x10577e700, {{30.0, 1167.7}, {317.7, 33.7}}, label: 'Tocá un músculo para ver sus series, tu fuerza y tus ejercicios.'
+                  StaticText, 0x10577ea60, {{30.0, 1243.3}, {36.7, 24.0}}, label: 'Hoy'
+                  StaticText, 0x10577edb0, {{308.7, 1250.0}, {63.3, 15.7}}, label: 'mié 30 dic'
+                  StaticText, 0x10577f110, {{30.0, 1277.3}, {43.0, 20.3}}, label: 'Jalón'
+                  StaticText, 0x10577f470, {{302.7, 1281.3}, {69.3, 15.7}}, label: '5 ejercicios'
+                  StaticText, 0x10577f800, {{30.0, 1301.7}, {338.3, 33.7}}, label: 'Dominadas · Remo con barra · Jalón al pecho · Curl con barra · Curl martillo'
+                  StaticText, 0x10577fb50, {{30.0, 1345.3}, {137.7, 20.3}}, label: 'Cuerpo completo'
+                  StaticText, 0x10577fed0, {{302.7, 1349.3}, {69.3, 15.7}}, label: '5 ejercicios'
+                  StaticText, 0x105780250, {{30.0, 1369.7}, {318.0, 33.7}}, label: 'Press de banca · Remo con barra · Sentadilla · Press militar · Crunch en polea'
+                  Button, 0x1057805b0, {{30.0, 1413.3}, {342.0, 44.0}}, label: 'Ver y empezar'
+                  StaticText, 0x105780900, {{30.0, 1499.3}, {99.3, 24.0}}, label: 'Tu semana'
+                  StaticText, 0x105780c80, {{279.0, 1506.0}, {93.0, 15.7}}, label: 'desde el lun 28'
+                  StaticText, 0x105780fd0, {{30.0, 1533.3}, {286.3, 15.7}}, label: 'Comparado con la semana pasada a esta altura'
+                  StaticText, 0x105781320, {{40.0, 1569.0}, {50.3, 14.3}}, label: 'Entrenos'
+                  StaticText, 0x105781690, {{156.7, 1569.0}, {35.3, 14.3}}, label: 'Series'
+                  StaticText, 0x1057819e0, {{273.3, 1569.0}, {49.0, 14.3}}, label: 'Volumen'
+                  StaticText, 0x1057820f0, {{40.0, 1585.3}, {12.7, 24.0}}, label: '2'
+                  StaticText, 0x105782460, {{156.7, 1585.3}, {25.3, 24.0}}, label: '33'
+                  StaticText, 0x105782800, {{273.3, 1585.3}, {88.0, 22.3}}, label: '15 598 kg'
+                  StaticText, 0x105782b50, {{40.0, 1611.3}, {17.3, 13.3}}, label: '= 0'
+                  StaticText, 0x105782ea0, {{156.7, 1611.3}, {17.3, 13.3}}, label: '= 0'
+                  StaticText, 0x105783210, {{273.3, 1609.7}, {28.7, 13.3}}, label: '↓ 7%'
+                  StaticText, 0x1057835a0, {{30.0, 1644.7}, {335.0, 38.0}}, label: 'Récords: Press militar 45 kg × 10 · Elevación de talones 72,5 kg × 10'
+                  Button, 0x105783940, {{30.0, 1692.7}, {342.0, 44.0}}, label: 'Ver qué músculos trabajaste'
+                  StaticText, 0x105783ca0, {{30.0, 1778.7}, {80.0, 14.3}}, label: 'Últimos 7 días'
+                  StaticText, 0x105784020, {{208.0, 1778.7}, {84.0, 14.3}}, label: 'Último entreno'
+                  StaticText, 0x1057843a0, {{30.0, 1795.0}, {12.7, 24.0}}, label: '4'
+                  StaticText, 0x105784700, {{208.0, 1795.0}, {68.7, 24.0}}, label: 'Empuje'
+                  StaticText, 0x105784a70, {{30.0, 1821.0}, {46.3, 13.3}}, label: 'entrenos'
+                  StaticText, 0x105784dd0, {{208.0, 1821.0}, {22.7, 13.3}}, label: 'ayer'
+                  StaticText, 0x105785140, {{30.0, 1850.3}, {35.0, 14.3}}, label: 'Racha'
+                  StaticText, 0x1057854e0, {{208.0, 1850.3}, {78.7, 14.3}}, label: 'Meta semanal'
+                  StaticText, 0x105781d60, {{30.0, 1866.7}, {112.3, 24.0}}, label: '17 semanas'
+                  StaticText, 0x105785840, {{208.0, 1866.7}, {57.7, 24.0}}, label: '2 de 4'
+                  StaticText, 0x105786320, {{30.0, 1892.7}, {47.0, 13.3}}, label: 'seguidas'
+                  StaticText, 0x1057866a0, {{208.0, 1892.7}, {46.0, 13.3}}, label: 'sesiones'
+                  StaticText, 0x1057869f0, {{30.0, 1960.0}, {160.7, 24.0}}, label: 'Análisis muscular'
+                  Button, 0x105786d70, {{33.0, 1997.0}, {110.7, 34.0}}, label: '7 días'
+                  Button, 0x1057870c0, {{145.7, 1997.0}, {110.7, 34.0}}, label: '30 días', Selected
+                  Button, 0x105787420, {{258.3, 1997.0}, {110.7, 34.0}}, label: '90 días'
+                  Other, 0x1057877a0, {{47.8, 2064.2}, {301.1, 249.7}}, label: 'Radar: Espalda 88 por ciento de la meta, Pecho 70 por ciento de la meta, Piernas 100 por ciento de la meta, Core 70 por ciento de la meta, Brazos 100 por ciento de la meta, Hombros 100 por ciento de la meta'
+                    StaticText, 0x105787b00, {{177.2, 2064.2}, {47.7, 15.7}}, label: 'Espalda'
+                    StaticText, 0x105787e50, {{307.3, 2122.7}, {38.0, 15.7}}, label: 'Pecho'
+                    StaticText, 0x1057881b0, {{303.7, 2239.7}, {45.3, 15.7}}, label: 'Piernas'
+                    StaticText, 0x105788520, {{186.5, 2298.2}, {29.0, 15.7}}, label: 'Core'
+                    StaticText, 0x1057888a0, {{54.8, 2239.7}, {41.7, 15.7}}, label: 'Brazos'
+                    StaticText, 0x105788c00, {{47.8, 2122.7}, {55.7, 15.7}}, label: 'Hombros'
+                  StaticText, 0x105788f70, {{148.5, 2344.0}, {38.3, 15.7}}, label: 'Actual'
+                  StaticText, 0x1057892c0, {{219.8, 2344.0}, {48.7, 15.7}}, label: 'Anterior'
+                  StaticText, 0x105789630, {{79.7, 2369.7}, {242.7, 15.7}}, label: 'El borde es tu meta de series por grupo.'
+                  StaticText, 0x105789990, {{30.0, 2399.3}, {209.7, 20.3}}, label: 'Series por grupo muscular'
+                  Other, 0x105789d00, {{30.0, 2434.7}, {342.0, 18.0}}, label: 'Espalda: 45 series, meta 51'
+                    StaticText, 0x10578a060, {{30.0, 2434.7}, {54.0, 18.0}}, label: 'Espalda'
+                    StaticText, 0x10578a400, {{352.7, 2434.7}, {19.3, 18.0}}, label: '45'
+                  Other, 0x10578a770, {{30.0, 2472.7}, {342.0, 18.0}}, label: 'Pecho: 36 series, meta 51'
+                    StaticText, 0x10578aaf0, {{30.0, 2472.7}, {43.0, 18.0}}, label: 'Pecho'
+                    StaticText, 0x10578ae60, {{352.7, 2472.7}, {19.3, 18.0}}, label: '36'
+                  Other, 0x10578b1d0, {{30.0, 2510.7}, {342.0, 18.0}}, label: 'Piernas: 90 series, meta 51'
+                    StaticText, 0x10578b550, {{30.0, 2510.7}, {51.0, 18.0}}, label: 'Piernas'
+                    StaticText, 0x10578b8c0, {{352.7, 2510.7}, {19.3, 18.0}}, label: '90'
+                  Other, 0x10578bc30, {{30.0, 2548.7}, {342.0, 18.0}}, label: 'Core: 18 series, meta 26'
+                    StaticText, 0x10578bf90, {{30.0, 2548.7}, {33.0, 18.0}}, label: 'Core'
+                    StaticText, 0x10578c300, {{352.7, 2548.7}, {19.3, 18.0}}, label: '18'
+                  Other, 0x10578c670, {{30.0, 2586.7}, {342.0, 18.0}}, label: 'Brazos: 48 series, meta 17'
+                    StaticText, 0x10578c9d0, {{30.0, 2586.7}, {47.3, 18.0}}, label: 'Brazos'
+                    StaticText, 0x10578cd20, {{352.7, 2586.7}, {19.3, 18.0}}, label: '48'
+                  Other, 0x10578d0a0, {{30.0, 2624.7}, {342.0, 18.0}}, label: 'Hombros: 36 series, meta 26'
+                    StaticText, 0x10578d400, {{30.0, 2624.7}, {63.0, 18.0}}, label: 'Hombros'
+                    StaticText, 0x10578d7a0, {{352.7, 2624.7}, {19.3, 18.0}}, label: '36'
+                  StaticText, 0x10578db30, {{30.0, 2689.7}, {142.7, 24.0}}, label: 'Últimos 30 días'
+                  StaticText, 0x10578dea0, {{227.7, 2696.3}, {144.3, 15.7}}, label: 'contra los 30 anteriores'
+                  StaticText, 0x10578e210, {{30.0, 2723.7}, {50.3, 14.3}}, label: 'Entrenos'
+                  StaticText, 0x10578e560, {{208.0, 2723.7}, {49.0, 14.3}}, label: 'Volumen'
+                  StaticText, 0x10578e8e0, {{30.0, 2740.0}, {25.3, 24.0}}, label: '17'
+                  StaticText, 0x10578ec20, {{208.0, 2740.0}, {107.0, 24.0}}, label: '113 178 kg'
+                  StaticText, 0x10578ef90, {{30.0, 2766.0}, {18.7, 13.3}}, label: '↑ 2'
+                  StaticText, 0x10578f2e0, {{208.0, 2766.0}, {48.3, 13.3}}, label: '↑ 21 384'
+                  StaticText, 0x10578f640, {{30.0, 2795.3}, {35.3, 14.3}}, label: 'Series'
+                  StaticText, 0x10578f9d0, {{208.0, 2795.3}, {46.7, 14.3}}, label: 'Récords'
+                  StaticText, 0x10578fd20, {{30.0, 2811.7}, {38.0, 24.0}}, label: '273'
+                  StaticText, 0x1057900a0, {{208.0, 2811.7}, {25.3, 24.0}}, label: '14'
+                  StaticText, 0x1057903f0, {{30.0, 2837.7}, {26.0, 13.3}}, label: '↑ 33'
+                  StaticText, 0x105790750, {{208.0, 2837.7}, {24.0, 13.3}}, label: '↑ 13'
+                  StaticText, 0x105790aa0, {{30.0, 2893.0}, {156.7, 24.0}}, label: 'Últimos entrenos'
+                  StaticText, 0x105790de0, {{30.0, 2936.0}, {53.3, 18.0}}, label: 'Empuje'
+                  StaticText, 0x105791150, {{297.7, 2938.0}, {74.3, 15.7}}, label: '29 dic 2026'
+                  StaticText, 0x1057914c0, {{30.0, 2956.0}, {133.7, 15.7}}, label: '5 ejercicios · 15 series'
+                  StaticText, 0x105791810, {{30.0, 2989.7}, {45.7, 18.0}}, label: 'Pierna'
+                  StaticText, 0x105791b70, {{297.7, 2991.7}, {74.3, 15.7}}, label: '28 dic 2026'
+                  StaticText, 0x105791ec0, {{30.0, 3009.7}, {134.3, 15.7}}, label: '6 ejercicios · 18 series'
+                  StaticText, 0x105792220, {{30.0, 3043.3}, {38.7, 18.0}}, label: 'Jalón'
+                  StaticText, 0x105792570, {{297.7, 3045.3}, {74.3, 15.7}}, label: '26 dic 2026'
+                  StaticText, 0x1057928f0, {{30.0, 3063.3}, {133.7, 15.7}}, label: '5 ejercicios · 15 series'
+                  StaticText, 0x105792c50, {{30.0, 3097.0}, {53.3, 18.0}}, label: 'Empuje'
+                  StaticText, 0x105792fc0, {{297.7, 3099.0}, {74.3, 15.7}}, label: '25 dic 2026'
+                  StaticText, 0x105793320, {{30.0, 3117.0}, {133.7, 15.7}}, label: '5 ejercicios · 15 series'
+                  StaticText, 0x105793690, {{30.0, 3150.7}, {45.7, 18.0}}, label: 'Pierna'
+                  StaticText, 0x1057939f0, {{297.7, 3152.7}, {74.3, 15.7}}, label: '23 dic 2026'
+                  StaticText, 0x105793d80, {{30.0, 3170.7}, {134.3, 15.7}}, label: '6 ejercicios · 18 series'
+                  Button, 0x105794110, {{30.0, 3205.3}, {342.0, 44.0}}, label: 'Ver el historial'
+              Button, 0x105794480, {{20.0, 786.0}, {72.3, 56.0}}, label: 'Inicio', Selected
+                Image, 0x1057947d0, {{44.3, 795.7}, {23.7, 20.7}}, identifier: 'house', label: 'Casa'
+                StaticText, 0x105794b70, {{40.9, 819.8}, {30.7, 13.3}}, label: 'Inicio'
+              Button, 0x105794ed0, {{92.3, 786.0}, {72.3, 56.0}}, label: 'Entrenar'
+                Image, 0x105795250, {{119.0, 796.3}, {19.0, 19.0}}, identifier: 'plus.circle', label: 'Agregar'
+                StaticText, 0x1057955c0, {{105.6, 819.8}, {46.0, 13.3}}, label: 'Entrenar'
+              Button, 0x105795920, {{164.7, 786.0}, {72.7, 56.0}}, label: 'Progreso'
+                Image, 0x105795ca0, {{191.0, 797.3}, {20.0, 17.3}}, identifier: 'chart.line.uptrend.xyaxis', label: 'Gráfica De Líneas'
+                StaticText, 0x105795ff0, {{176.7, 819.8}, {48.7, 13.3}}, label: 'Progreso'
+              Button, 0x105796350, {{237.3, 786.0}, {72.3, 56.0}}, label: 'Rutinas'
+                Image, 0x1057966b0, {{264.7, 797.3}, {17.3, 17.3}}, identifier: 'square.grid.2x2', label: 'Visualización En Cuadrícula'
+                StaticText, 0x105796a20, {{253.2, 819.8}, {40.3, 13.3}}, label: 'Rutinas'
+              Button, 0x105796d90, {{309.7, 786.0}, {72.3, 56.0}}, label: 'Más'
+                Image, 0x1057970f0, {{337.0, 804.0}, {17.3, 3.7}}, identifier: 'ellipsis', label: 'Más'
+                StaticText, 0x105797460, {{334.6, 819.8}, {22.3, 13.3}}, label: 'Más'
+      Other, 0x1057977f0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x105797b70, {{-402.0, -874.0}, {1206.0, 2622.0}}
+        Other, 0x105797ee0, {{16.0, 62.0}, {370.0, 747.4}}
+          Other, 0x105798240, {{16.0, 62.0}, {370.0, 747.4}}
+            Other, 0x1057985d0, {{16.0, 62.0}, {370.0, 747.4}}
+              Other, 0x105798920, {{-354.0, -685.4}, {1110.0, 2242.1}}
+              Other, 0x105798c90, {{16.0, 62.0}, {370.0, 747.4}}
+                Other, 0x105799000, {{16.0, 62.0}, {370.0, 747.4}}
+                  StaticText, 0x105799370, {{32.6, 86.7}, {73.0, 24.2}}, label: 'Comida'
+                  Button, 0x1057996f0, {{336.3, 82.2}, {33.1, 33.1}}, identifier: 'xmark', label: 'Cerrar'
+                  ScrollView, 0x105799a30, {{16.0, 124.6}, {370.0, 684.8}}
+                    Other, 0x105799d80, {{16.0, 124.6}, {370.0, 765.5}}
+                      Button, 0x10579a0f0, {{36.2, 128.3}, {47.9, 40.5}}, identifier: 'chevron.left', label: 'Día anterior'
+                      Button, 0x10579a450, {{91.5, 128.3}, {219.1, 40.5}}, label: 'Hoy'
+                      Button, 0x10579a7c0, {{317.9, 128.3}, {47.9, 40.5}}, identifier: 'chevron.right', label: 'Día siguiente', Disabled
+                      StaticText, 0x10579ab40, {{45.5, 198.2}, {147.3, 55.8}}, label: '109,8, / 145 g, proteína'
+                        StaticText, 0x10579aea0, {{45.5, 198.2}, {58.3, 24.2}}, label: '109,8'
+                        StaticText, 0x10579b200, {{107.4, 206.2}, {38.0, 14.4}}, label: '/ 145 g'
+                        StaticText, 0x10579b560, {{45.5, 240.9}, {43.0, 13.2}}, label: 'proteína'
+                      StaticText, 0x10579b8b0, {{209.3, 198.2}, {147.3, 55.8}}, label: '1 361, / 2 770 kcal, calorías'
+                        StaticText, 0x10579bc40, {{209.3, 198.2}, {56.8, 24.2}}, label: '1 361'
+                        StaticText, 0x10579bfc0, {{269.7, 206.2}, {64.1, 14.4}}, label: '/ 2 770 kcal'
+                        StaticText, 0x10579c310, {{209.3, 240.9}, {40.5, 13.2}}, label: 'calorías'
+                      StaticText, 0x10579c660, {{103.4, 263.3}, {195.1, 14.4}}, label: 'Carbohidratos 154,5 g · Grasa 33 g'
+                      Button, 0x10579c9b0, {{32.6, 303.5}, {336.9, 46.0}}, label: 'Añadir comida'
+                        Image, 0x10579cd20, {{138.1, 320.0}, {13.2, 13.2}}, identifier: 'plus', label: 'Agregar'
+                        StaticText, 0x10579d070, {{32.6, 303.5}, {336.9, 46.0}}, label: 'Añadir comida'
+                      Button, 0x10579d3b0, {{45.5, 375.2}, {311.1, 135.9}}, label: 'Desayuno, 36,3 g proteína · 563 kcal, Editar, Huevo entero, 3 huevos, Pan integral, 2 rebanadas, Banano, 1 banano, Leche descremada, 240 g'
+                        Image, 0x10579da60, {{45.5, 382.9}, {21.8, 17.5}}, identifier: 'sunrise.fill', label: 'Amanecer'
+                        StaticText, 0x10579dde0, {{76.7, 375.2}, {72.7, 18.7}}, label: 'Desayuno'
+                        StaticText, 0x10579e170, {{76.7, 394.9}, {133.5, 13.2}}, label: '36,3 g proteína · 563 kcal'
+                        StaticText, 0x10579e4c0, {{321.9, 384.4}, {34.7, 14.4}}, label: 'Editar'
+                        StaticText, 0x10579efd0, {{76.7, 417.3}, {84.7, 16.6}}, label: 'Huevo entero'
+                        StaticText, 0x10579f350, {{298.9, 417.3}, {57.7, 16.6}}, label: '3 huevos'
+                        StaticText, 0x10579f6c0, {{76.7, 443.0}, {74.6, 16.6}}, label: 'Pan integral'
+                        StaticText, 0x10579fa20, {{278.0, 443.0}, {78.5, 16.6}}, label: '2 rebanadas'
+                        StaticText, 0x10579fd90, {{76.7, 468.8}, {47.6, 16.6}}, label: 'Banano'
+                        StaticText, 0x1057a0100, {{297.6, 468.8}, {58.9, 16.6}}, label: '1 banano'
+                        StaticText, 0x1057a0480, {{76.7, 494.6}, {119.7, 16.6}}, label: 'Leche descremada'
+                        StaticText, 0x1057a0800, {{319.1, 494.6}, {37.4, 16.6}}, label: '240 g'
+                      Button, 0x1057a0b50, {{45.5, 549.8}, {311.1, 135.9}}, label: 'Almuerzo, 73,5 g proteína · 798 kcal, Editar, Pechuga de pollo sin piel, cocida, 180 g, Arroz blanco, cocido, 185 g, Frijoles negros, cocidos, 130 g, Aguacate, 55 g'
+                        Image, 0x1057a1210, {{48.2, 557.8}, {16.6, 16.9}}, identifier: 'sun.max.fill', label: 'Más Brillo'
+                        StaticText, 0x1057a15b0, {{76.7, 549.8}, {70.0, 18.7}}, label: 'Almuerzo'
+                        StaticText, 0x1057a1900, {{76.7, 569.4}, {131.9, 13.2}}, label: '73,5 g proteína · 798 kcal'
+                        StaticText, 0x1057a1c50, {{321.9, 559.0}, {34.7, 14.4}}, label: 'Editar'
+                        StaticText, 0x1057a1fb0, {{76.7, 591.8}, {206.2, 16.6}}, label: 'Pechuga de pollo sin piel, cocida'
+                        StaticText, 0x1057a2310, {{319.1, 591.8}, {37.4, 16.6}}, label: '180 g'
+                        StaticText, 0x1057a2680, {{76.7, 617.6}, {129.8, 16.6}}, label: 'Arroz blanco, cocido'
+                        StaticText, 0x1057a29c0, {{319.1, 617.6}, {37.4, 16.6}}, label: '185 g'
+                        StaticText, 0x1057a2d10, {{76.7, 643.4}, {149.1, 16.6}}, label: 'Frijoles negros, cocidos'
+                        StaticText, 0x1057a30b0, {{319.1, 643.4}, {37.4, 16.6}}, label: '130 g'
+                        StaticText, 0x1057a3420, {{76.7, 669.2}, {59.5, 16.6}}, label: 'Aguacate'
+                        StaticText, 0x1057a3770, {{327.7, 669.2}, {28.8, 16.6}}, label: '55 g'
+                      Button, 0x1057a3af0, {{45.5, 724.4}, {311.1, 40.5}}, label: 'Metas del día, 145 g proteína · 2 770 kcal · según tu cuerpo'
+                        Image, 0x1057a3e60, {{48.5, 736.7}, {15.6, 15.6}}, identifier: 'target', label: 'target'
+                        StaticText, 0x1057a41c0, {{76.7, 729.3}, {87.4, 16.6}}, label: 'Metas del día'
+                        StaticText, 0x1057a4540, {{76.7, 746.8}, {232.2, 13.2}}, label: '145 g proteína · 2 770 kcal · según tu cuerpo'
+                        Image, 0x1057a48b0, {{349.8, 739.4}, {6.1, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                      Switch, 0x1057a58f0, {{48.8, 783.6}, {307.7, 45.4}}, label: 'Anotar comida en Salud, Lo que añadís, cambiás o borrás se pasa solo.', value: 1
+                        Image, 0x1057a5c60, {{48.8, 799.2}, {15.3, 14.1}}, identifier: 'heart.fill', label: 'Me Encanta'
+                        StaticText, 0x1057a5fd0, {{76.7, 783.6}, {156.5, 16.6}}, label: 'Anotar comida en Salud'
+                        StaticText, 0x1057a6350, {{76.7, 801.1}, {186.8, 27.9}}, label: 'Lo que añadís, cambiás o borrás se pasa solo.'
+                        Switch, 0x1057f0280, {{300.4, 793.4}, {58.0, 25.8}}, value: 1
+                      StaticText, 0x1057a7a70, {{45.5, 838.2}, {272.7, 13.2}}, label: 'Por ahora la comida se guarda solo en este teléfono.'
+                    Other, 0x1057b5d40, {{355.6, 124.6}, {27.6, 414.5}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1057a8730, {{380.5, 127.3}, {2.8, 270.3}}
+                    Other, 0x1057f1720, {{355.6, 124.6}, {27.6, 414.5}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1057f5720, {{380.5, 127.3}, {2.8, 270.3}}
+      Other, 0x1057f7da0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1057f81c0, {{-402.0, -874.0}, {1206.0, 2622.0}}
+        Other, 0x1057fe360, {{0.0, 72.0}, {402.0, 802.0}}
+          Button, 0x1057fe8f0, {{163.0, 67.0}, {76.0, 25.0}}, label: 'Sheet Grabber', value: Expanded
+          Other, 0x1057fea10, {{0.0, 72.0}, {402.0, 802.0}}
+            Other, 0x1057feb30, {{0.0, 72.0}, {402.0, 802.0}}
+              Other, 0x1057fec50, {{0.0, 72.0}, {402.0, 802.0}}
+                Other, 0x1057fed70, {{0.0, 72.0}, {402.0, 802.0}}
+                  StaticText, 0x1057fee90, {{143.7, 101.8}, {114.7, 20.3}}, label: 'Añadir comida'
+                  Button, 0x1057fefb0, {{18.0, 102.0}, {67.7, 20.3}}, label: 'Cancelar'
+                  Button, 0x1057ff0d0, {{16.0, 140.0}, {370.0, 48.0}}, label: '¿Qué comida es? Almuerzo'
+                    Button, 0x1057ff1f0, {{16.0, 140.0}, {370.0, 48.0}}
+                      Image, 0x1057ff310, {{33.0, 155.0}, {18.0, 18.3}}, identifier: 'sun.max.fill', label: 'Más Brillo'
+                      StaticText, 0x1057ff430, {{64.0, 153.8}, {76.0, 20.3}}, label: 'Almuerzo'
+                      Image, 0x1057ff550, {{361.0, 157.3}, {9.3, 13.3}}, identifier: 'chevron.up.chevron.down', label: 'Chevrón Hacia Arriba Y Abajo'
+                  Image, 0x1057ff670, {{32.0, 213.7}, {16.3, 16.7}}, identifier: 'magnifyingglass', label: 'Buscar'
+                  TextField, 0x1057ff790, {{58.3, 211.0}, {321.7, 22.0}}, placeholderValue: 'Buscar: bistec, arroz, huevo…'
+                  ScrollView, 0x1057ff8b0, {{0.0, 256.0}, {402.0, 215.0}}
+                    Other, 0x1057ff9d0, {{0.0, -101.0}, {402.0, 1086.0}}
+                      Button, 0x1057ffaf0, {{30.0, -89.0}, {302.0, 32.0}}, label: 'Pechuga de pollo sin piel, cocida'
+                        StaticText, 0x1057ffc10, {{30.0, -82.0}, {232.7, 18.0}}, label: 'Pechuga de pollo sin piel, cocida'
+                        Image, 0x1057ffd30, {{270.0, -74.3}, {9.7, 5.7}}, identifier: 'chevron.down', label: 'Bajar'
+                      Button, 0x1057ffe50, {{338.0, -89.0}, {40.0, 36.0}}, identifier: 'xmark', label: 'Quitar Pechuga de pollo sin piel, cocida'
+                      StaticText, 0x10ab04080, {{30.0, -30.2}, {143.7, 14.3}}, label: '55,8 g proteína · 297 kcal'
+                      TextField, 0x10ab041a0, {{185.5, -45.5}, {75.0, 45.0}}, label: 'Gramos de Pechuga de pollo sin piel, cocida', placeholderValue: '0', value: 180
+                      Button, 0x10ab042c0, {{270.0, -42.0}, {34.0, 38.0}}, label: 'Por peso, en gramos', Selected
+                      Button, 0x10ab043e0, {{304.0, -42.0}, {72.0, 38.0}}, label: 'Por cantidad, pechugas'
+                      Button, 0x10ab04500, {{30.0, 25.0}, {302.0, 32.0}}, label: 'Arroz blanco, cocido'
+                        StaticText, 0x10ab04620, {{30.0, 32.0}, {147.0, 18.0}}, label: 'Arroz blanco, cocido'
+                        Image, 0x10ab04740, {{184.3, 39.7}, {9.7, 5.7}}, identifier: 'chevron.down', label: 'Bajar'
+                      Button, 0x10ab04860, {{338.0, 25.0}, {40.0, 36.0}}, identifier: 'xmark', label: 'Quitar Arroz blanco, cocido'
+                      StaticText, 0x10ab04980, {{30.0, 83.8}, {124.7, 14.3}}, label: '5 g proteína · 241 kcal'
+                      TextField, 0x10ab04aa0, {{278.5, 68.5}, {75.0, 45.0}}, label: 'Gramos de Arroz blanco, cocido', placeholderValue: '0', value: 185
+                      StaticText, 0x10ab04bc0, {{361.0, 82.0}, {9.0, 18.0}}, label: 'g'
+                      Button, 0x10ab04ce0, {{30.0, 139.0}, {302.0, 32.0}}, label: 'Frijoles negros, cocidos'
+                        StaticText, 0x10ab04e00, {{30.0, 146.0}, {169.7, 18.0}}, label: 'Frijoles negros, cocidos'
+                        Image, 0x10ab04f20, {{207.0, 153.7}, {9.7, 5.7}}, identifier: 'chevron.down', label: 'Bajar'
+                      Button, 0x10ab05040, {{338.0, 139.0}, {40.0, 36.0}}, identifier: 'xmark', label: 'Quitar Frijoles negros, cocidos'
+                      StaticText, 0x10ab05160, {{30.0, 197.8}, {138.3, 14.3}}, label: '11,6 g proteína · 172 kcal'
+                      TextField, 0x10ab05320, {{278.5, 182.5}, {75.0, 45.0}}, label: 'Gramos de Frijoles negros, cocidos', placeholderValue: '0', value: 130
+                      StaticText, 0x10ab05440, {{361.0, 196.0}, {9.0, 18.0}}, label: 'g'
+                      Button, 0x10ab05560, {{30.0, 253.0}, {302.0, 32.0}}, label: 'Aguacate'
+                        StaticText, 0x10ab05680, {{30.0, 260.0}, {67.7, 18.0}}, label: 'Aguacate'
+                        Image, 0x10ab057a0, {{105.0, 267.7}, {9.7, 5.7}}, identifier: 'chevron.down', label: 'Bajar'
+                      Button, 0x10ab058c0, {{338.0, 253.0}, {40.0, 36.0}}, identifier: 'xmark', label: 'Quitar Aguacate'
+                      StaticText, 0x10ab059e0, {{30.0, 311.8}, {126.3, 14.3}}, label: '1,1 g proteína · 88 kcal'
+                      TextField, 0x10ab05b00, {{278.5, 296.5}, {75.0, 45.0}}, label: 'Gramos de Aguacate', placeholderValue: '0', value: 55
+                      StaticText, 0x10ab05c20, {{361.0, 310.0}, {9.0, 18.0}}, label: 'g'
+                      Button, 0x10ab05d40, {{30.0, 367.0}, {302.0, 32.0}}, label: 'Arroz blanco, cocido'
+                        StaticText, 0x10ab05e60, {{30.0, 374.0}, {147.0, 18.0}}, label: 'Arroz blanco, cocido'
+                        Image, 0x10ab05f80, {{184.3, 381.7}, {9.7, 5.7}}, identifier: 'chevron.down', label: 'Bajar'
+                      Button, 0x10ab060a0, {{338.0, 367.0}, {40.0, 36.0}}, identifier: 'xmark', label: 'Quitar Arroz blanco, cocido'
+                      StaticText, 0x10ab061c0, {{30.0, 425.8}, {133.7, 14.3}}, label: '4,1 g proteína · 195 kcal'
+                      TextField, 0x10ab062e0, {{278.5, 410.5}, {75.0, 45.0}}, label: 'Gramos de Arroz blanco, cocido', placeholderValue: '0', value: 150
+                      StaticText, 0x10ab06400, {{361.0, 424.0}, {9.0, 18.0}}, label: 'g'
+                      Button, 0x10ab06520, {{17.3, 487.5}, {176.3, 15.7}}, label: 'Guardar en Mis comidas'
+                        Image, 0x10ab06640, {{17.3, 487.7}, {14.7, 14.0}}, identifier: 'star', label: 'Favorito'
+                        StaticText, 0x10ab06760, {{17.3, 487.5}, {176.3, 15.7}}, label: 'Guardar en Mis comidas'
+                      Button, 0x10ab069d0, {{284.0, 487.2}, {102.0, 15.7}}, label: 'Borrar almuerzo'
+                      Button, 0x10ab06af0, {{19.0, 536.0}, {181.0, 34.0}}, label: 'Repetir', Selected
+                      Button, 0x10ab06c10, {{202.0, 536.0}, {181.0, 34.0}}, label: 'Mis comidas'
+                      Button, 0x10ab06d30, {{16.0, 581.0}, {370.0, 52.0}}, label: 'Leche descremada, 240 g · 8,2 g proteína · 82 kcal'
+                        StaticText, 0x10ab06e50, {{16.0, 589.8}, {135.0, 18.0}}, label: 'Leche descremada'
+                        StaticText, 0x10ab06f70, {{16.0, 609.8}, {173.0, 14.3}}, label: '240 g · 8,2 g proteína · 82 kcal'
+                        Image, 0x10ab07090, {{364.0, 600.0}, {14.3, 14.3}}, identifier: 'plus', label: 'Agregar'
+                      Button, 0x10ab071b0, {{16.0, 637.0}, {370.0, 52.0}}, label: 'Banano, 1 banano · 1,3 g proteína · 105 kcal'
+                        StaticText, 0x10ab072d0, {{16.0, 645.8}, {53.7, 18.0}}, label: 'Banano'
+                        StaticText, 0x10ab073f0, {{16.0, 665.8}, {194.7, 14.3}}, label: '1 banano · 1,3 g proteína · 105 kcal'
+                        Image, 0x10ab07510, {{364.0, 656.0}, {14.3, 14.3}}, identifier: 'plus', label: 'Agregar'
+                      Button, 0x10ab07630, {{16.0, 693.0}, {370.0, 52.0}}, label: 'Pan integral, 2 rebanadas · 7,9 g proteína · 161 kcal'
+                        StaticText, 0x10ab07750, {{16.0, 701.8}, {85.0, 18.0}}, label: 'Pan integral'
+                        StaticText, 0x10ab07870, {{16.0, 721.8}, {212.0, 14.3}}, label: '2 rebanadas · 7,9 g proteína · 161 kcal'
+                        Image, 0x10ab07990, {{364.0, 712.0}, {14.3, 14.3}}, identifier: 'plus', label: 'Agregar'
+                      Button, 0x10ab07ab0, {{16.0, 749.0}, {370.0, 52.0}}, label: 'Huevo entero, 3 huevos · 18,9 g proteína · 215 kcal'
+                        StaticText, 0x10ab07bd0, {{16.0, 757.8}, {96.0, 18.0}}, label: 'Huevo entero'
+                        StaticText, 0x10ab07cf0, {{16.0, 777.8}, {202.3, 14.3}}, label: '3 huevos · 18,9 g proteína · 215 kcal'
+                        Image, 0x10ab07e10, {{364.0, 768.0}, {14.3, 14.3}}, identifier: 'plus', label: 'Agregar'
+                      Button, 0x10ab07f30, {{16.0, 805.0}, {370.0, 52.0}}, label: 'Aceite (cualquiera), 1 cucharada · 0 g proteína · 124 kcal'
+                        StaticText, 0x10ab08050, {{16.0, 813.8}, {135.3, 18.0}}, label: 'Aceite (cualquiera)'
+                        StaticText, 0x10ab08170, {{16.0, 833.8}, {203.3, 14.3}}, label: '1 cucharada · 0 g proteína · 124 kcal'
+                        Image, 0x10ab08290, {{364.0, 824.0}, {14.3, 14.3}}, identifier: 'plus', label: 'Agregar'
+                      Button, 0x10ab083b0, {{16.0, 861.0}, {370.0, 52.0}}, label: 'Brócoli, cocido, 115 g · 2,8 g proteína · 40 kcal'
+                        StaticText, 0x10ab084d0, {{16.0, 869.8}, {106.3, 18.0}}, label: 'Brócoli, cocido'
+                        StaticText, 0x10ab085f0, {{16.0, 889.8}, {169.7, 14.3}}, label: '115 g · 2,8 g proteína · 40 kcal'
+                        Image, 0x10ab08710, {{364.0, 880.0}, {14.3, 14.3}}, identifier: 'plus', label: 'Agregar'
+                      Button, 0x10ab08830, {{16.0, 917.0}, {370.0, 44.0}}, label: 'Escribir un alimento a mano'
+                    Other, 0x10ab08b50, {{369.0, 256.0}, {30.0, 215.0}}, label: 'Vertical scroll bar, 6 pages', value: 41%
+                      Other, 0x10ab08c70, {{396.0, 439.7}, {3.0, 313.0}}
+                    Other, 0x10ab08d90, {{369.0, 256.0}, {30.0, 215.0}}, label: 'Vertical scroll bar, 6 pages', value: 41%
+                      Other, 0x10ab08eb0, {{396.0, 439.7}, {3.0, 313.0}}
+                  StaticText, 0x10ab08fd0, {{16.0, 489.2}, {52.0, 33.7}}, label: '77,6 g, proteína'
+                    StaticText, 0x10ab090f0, {{16.0, 489.2}, {52.0, 20.3}}, label: '77,6 g'
+                    StaticText, 0x10ab09210, {{16.0, 509.5}, {43.3, 13.3}}, label: 'proteína'
+                  StaticText, 0x10ab09330, {{82.0, 489.2}, {32.3, 33.7}}, label: '993, kcal'
+                    StaticText, 0x10ab09450, {{82.0, 489.2}, {32.3, 20.3}}, label: '993'
+                    StaticText, 0x10ab09570, {{82.0, 509.5}, {21.0, 13.3}}, label: 'kcal'
+                  Button, 0x10ab09690, {{128.3, 481.0}, {257.7, 50.0}}, label: 'Guardar almuerzo'
+      Other, 0x10ab097b0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10ab098d0, {{0.0, 0.0}, {402.0, 539.0}}
+        Other, 0x10ab099f0, {{0.0, 0.0}, {402.0, 874.0}}
+        Alert, 0x10ab09b10, {{41.0, 192.3}, {320.0, 216.3}}, label: 'Guardar en Mis comidas'
+          Other, 0x10ab09c30, {{41.0, 192.3}, {320.0, 216.0}}
+            Other, 0x10ab09d50, {{41.0, 192.3}, {320.0, 216.0}}
+              Other, 0x10ab09e70, {{41.0, 192.3}, {320.0, 216.0}}
+              Other, 0x10ab09f90, {{41.0, 192.3}, {320.0, 216.0}}
+                ScrollView, 0x10ab0a0b0, {{41.0, 192.3}, {320.0, 136.0}}
+                  Other, 0x10ab0a1d0, {{41.0, 192.3}, {320.0, 136.3}}
+                    StaticText, 0x10ab0a2f0, {{71.0, 214.3}, {260.0, 20.3}}, label: 'Guardar en Mis comidas'
+                    StaticText, 0x10ab0a410, {{71.0, 242.0}, {260.0, 18.0}}, label: 'Nombre para repetirla otro día'
+                    Other, 0x10ab0a530, {{41.0, 276.3}, {320.0, 52.0}}
+                      Other, 0x10ab0a650, {{41.0, 276.3}, {320.0, 52.0}}
+                        CollectionView, 0x10ab0a770, {{41.0, 276.3}, {320.0, 52.0}}
+                          Cell, 0x10ab0a890, {{41.0, 276.3}, {320.0, 48.0}}
+                            Other, 0x10ab0a9b0, {{41.0, 276.3}, {320.0, 48.0}}
+                              Other, 0x10ab0aad0, {{56.0, 276.3}, {290.0, 48.0}}
+                                Other, 0x10ab0abf0, {{56.0, 276.3}, {290.0, 48.0}}
+                                  Other, 0x10ab0ad10, {{56.0, 276.3}, {290.0, 48.0}}
+                                    Other, 0x10ab0ae30, {{56.0, 276.3}, {290.0, 48.0}}
+                                    TextField, 0x10ab0af50, {{71.0, 283.3}, {260.0, 35.0}}, placeholderValue: 'Nombre', value: Almuerzo, Keyboard Focused, Focused
+                          Other, 0x10ab0b070, {{328.0, 276.3}, {30.0, 52.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x10ab0b190, {{355.0, 237.3}, {3.0, 36.0}}
+                          Other, 0x10ab0b2b0, {{41.0, 299.3}, {320.0, 26.0}}, label: 'Horizontal scroll bar, 2 pages', value: 50%
+                            Other, 0x10ab0b3d0, {{2.0, 322.3}, {36.0, 3.0}}
+                          Other, 0x10ab0b4f0, {{328.0, 276.3}, {30.0, 52.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x10ab0b610, {{355.0, 237.3}, {3.0, 36.0}}
+                          Other, 0x10ab0b730, {{41.0, 299.3}, {320.0, 26.0}}, label: 'Horizontal scroll bar, 2 pages', value: 50%
+                            Other, 0x10ab0b850, {{2.0, 322.3}, {36.0, 3.0}}
+                  Other, 0x10ab0b970, {{41.0, 326.3}, {320.0, 2.0}}
+                  Other, 0x10ab0ba90, {{328.0, 192.3}, {30.0, 136.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                    Other, 0x10ab0bbb0, {{355.0, 153.3}, {3.0, 36.0}}
+                  Other, 0x10ab0bcd0, {{41.0, 295.3}, {320.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x10ab0bdf0, {{2.0, 322.3}, {36.0, 3.0}}
+                  Other, 0x10ab0bf10, {{328.0, 192.3}, {30.0, 136.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                    Other, 0x10ab0c030, {{355.0, 153.3}, {3.0, 36.0}}
+                  Other, 0x10ab0c150, {{41.0, 295.3}, {320.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x10ab0c270, {{2.0, 322.3}, {36.0, 3.0}}
+                ScrollView, 0x10ab0c390, {{41.0, 328.3}, {320.0, 80.0}}
+                  Other, 0x10ab0c4b0, {{41.0, 328.3}, {320.0, 80.0}}
+                    Other, 0x10ab0c5d0, {{57.0, 344.3}, {288.0, 48.0}}
+                      Button, 0x10ab0c6f0, {{57.0, 344.3}, {140.0, 48.0}}, label: 'Cancelar'
+                      Button, 0x10ab0c810, {{205.0, 344.3}, {140.0, 48.0}}, label: 'Guardar'
+                  Other, 0x10ab0c930, {{328.0, 328.3}, {30.0, 80.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                    Other, 0x10ab0ca50, {{355.0, 418.3}, {3.0, 7.0}}
+                  Other, 0x10ab0cb70, {{41.0, 375.3}, {320.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x10ab0cc90, {{131.0, 402.3}, {7.0, 3.0}}
+                  Other, 0x10ab0cdb0, {{328.0, 328.3}, {30.0, 80.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                    Other, 0x10ab0ced0, {{355.0, 418.3}, {3.0, 7.0}}
+                  Other, 0x10ab0cff0, {{41.0, 375.3}, {320.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x107096250, {{131.0, 402.3}, {7.0, 3.0}}
+          Other, 0x1070b72f0, {{41.0, 192.3}, {320.0, 216.3}}
+            Other, 0x1070b7410, {{41.0, 192.3}, {320.0, 216.3}}
+              Other, 0x1070b7530, {{41.0, 192.3}, {320.0, 216.3}}
+                Other, 0x1070b7650, {{41.0, 192.3}, {320.0, 216.3}}
+                  Other, 0x1070b7770, {{41.0, 192.3}, {320.0, 216.3}}
+                    Other, 0x1070b7890, {{41.0, 192.3}, {402.0, 874.0}}
+                Other, 0x1070b79b0, {{41.0, 192.3}, {320.0, 216.3}}
+                  Other, 0x1070b7ad0, {{41.0, 192.3}, {402.0, 874.0}}
+        Other, 0x1070b7bf0, {{0.0, 539.0}, {402.0, 335.0}}
+    Window, 0x1070b7d10, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1070b7e30, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1070b7f50, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1070b8070, {{0.0, 539.0}, {402.0, 335.0}}
+          Other, 0x1070b8190, {{0.0, 539.0}, {402.0, 335.0}}, identifier: 'inputView'
+    Window, 0x1070b82b0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1070b83d0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1070b84f0, {{0.0, 539.0}, {402.0, 335.0}}
+          Other, 0x1070b8610, {{0.0, 539.0}, {402.0, 44.0}}, identifier: 'SystemInputAssistantView'
+            Other, 0x1070b8730, {{0.0, 539.0}, {402.0, 44.0}}
+              Other, 0x1070b8850, {{0.0, 539.0}, {402.0, 44.0}}, identifier: 'CenterPageView'
+                Other, 0x1070b8970, {{0.0, -61.0}, {402.0, 1244.0}}
+                  ScrollView, 0x1070b8a90, {{0.0, 539.0}, {402.0, 44.0}}
+                Other, 0x1070b8bb0, {{0.0, 539.0}, {402.0, 44.0}}
+                  Other, 0x1070b8cd0, {{0.0, 539.0}, {402.0, 44.0}}, label: 'Typing Predictions'
+                    Other, 0x1070b8df0, {{0.0, 539.0}, {402.0, 44.0}}
+                      Other, 0x1070b8f10, {{0.0, 539.0}, {402.0, 44.0}}
+                        Other, 0x1070b9030, {{0.0, 539.0}, {134.0, 44.0}}, label: '“Almuerzo”'
+                        Other, 0x1070b9150, {{134.0, 539.0}, {134.0, 44.0}}, label: 'Almighty'
+                        Other, 0x1070b9270, {{268.0, 539.0}, {134.0, 44.0}}, label: 'Aluminum'
+          Other, 0x1070b9390, {{0.0, 539.0}, {402.0, 335.0}}
+            Other, 0x1070b94b0, {{0.0, 539.0}, {402.0, 335.0}}
+              Other, 0x1070b95d0, {{0.0, 539.0}, {402.0, 335.0}}
+          Other, 0x1070b96f0, {{0.0, 583.0}, {402.0, 233.0}}
+            Keyboard, 0x1070b9810, {{0.0, 583.0}, {402.0, 233.0}}
+              Other, 0x1070b9930, {{0.0, 583.0}, {402.0, 233.0}}
+                Other, 0x1070b9a50, {{0.0, 583.0}, {402.0, 233.0}}, identifier: 'UIKeyboardLayoutStar Preview'
+                  Key, 0x1070b9b70, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Left'
+                  Key, 0x1070b9c90, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Right'
+                  Key, 0x1070b9db0, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Left'
+                  Key, 0x1070b9ed0, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Right'
+                  Key, 0x1070b9ff0, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Left'
+                  Key, 0x1070ba110, {{0.0, 583.0}, {0.0, 0.0}}, label: 'Padding-Right'
+                  Key, 0x1070ba230, {{4.7, 590.0}, {39.3, 54.0}}, label: 'q'
+                  Key, 0x1070ba350, {{44.0, 590.0}, {39.7, 54.0}}, label: 'w'
+                  Key, 0x1070ba470, {{83.7, 590.0}, {39.3, 54.0}}, label: 'e'
+                  Key, 0x1070ba590, {{123.0, 590.0}, {39.7, 54.0}}, label: 'r'
+                  Key, 0x1070ba6b0, {{162.7, 590.0}, {39.3, 54.0}}, label: 't'
+                  Key, 0x1070ba7d0, {{202.0, 590.0}, {39.7, 54.0}}, label: 'y'
+                  Key, 0x1070ba8f0, {{241.7, 590.0}, {39.3, 54.0}}, label: 'u'
+                  Key, 0x1070baa10, {{281.0, 590.0}, {39.7, 54.0}}, label: 'i'
+                  Key, 0x1070bab30, {{320.7, 590.0}, {39.3, 54.0}}, label: 'o'
+                  Key, 0x1070bac50, {{360.0, 590.0}, {39.7, 54.0}}, label: 'p'
+                  Key, 0x1070bad70, {{24.3, 644.0}, {39.3, 54.0}}, label: 'a'
+                  Key, 0x1070bae90, {{63.7, 644.0}, {39.7, 54.0}}, label: 's'
+                  Key, 0x1070bafb0, {{103.3, 644.0}, {39.3, 54.0}}, label: 'd'
+                  Key, 0x1070bb0d0, {{142.7, 644.0}, {39.7, 54.0}}, label: 'f'
+                  Key, 0x1070bb1f0, {{182.3, 644.0}, {39.3, 54.0}}, label: 'g'
+                  Key, 0x1070bb310, {{221.7, 644.0}, {39.7, 54.0}}, label: 'h'
+                  Key, 0x1070bb430, {{261.3, 644.0}, {39.3, 54.0}}, label: 'j'
+                  Key, 0x1070bb550, {{300.7, 644.0}, {39.7, 54.0}}, label: 'k'
+                  Key, 0x1070bb670, {{340.3, 644.0}, {39.3, 54.0}}, label: 'l'
+                  Button, 0x1070bb790, {{4.7, 698.0}, {51.3, 54.0}}, identifier: 'shift', label: 'shift'
+                  Key, 0x1070bb8b0, {{63.7, 698.0}, {39.7, 54.0}}, label: 'z'
+                  Key, 0x1070bbb20, {{103.3, 698.0}, {39.3, 54.0}}, label: 'x'
+                  Key, 0x1070bbc40, {{142.7, 698.0}, {39.7, 54.0}}, label: 'c'
+                  Key, 0x1070bbd60, {{182.3, 698.0}, {39.3, 54.0}}, label: 'v'
+                  Key, 0x1070bbe80, {{221.7, 698.0}, {39.7, 54.0}}, label: 'b'
+                  Key, 0x1070bbfa0, {{261.3, 698.0}, {39.3, 54.0}}, label: 'n'
+                  Key, 0x1070bc0c0, {{300.7, 698.0}, {39.7, 54.0}}, label: 'm'
+                  Key, 0x1070bc1e0, {{348.0, 698.0}, {51.7, 54.0}}, identifier: 'delete', label: 'delete'
+                  Key, 0x1070bc300, {{4.7, 752.0}, {98.7, 54.0}}, identifier: 'more', label: 'numbers'
+                  Key, 0x1070bc420, {{103.3, 752.0}, {197.3, 54.0}}, identifier: 'space', label: ' '
+                  Button, 0x1070bc540, {{300.7, 752.0}, {99.0, 54.0}}, identifier: 'Return', label: 'return'
+          Other, 0x1070bc860, {{0.0, 583.0}, {402.0, 291.0}}
+            Button, 0x1070bc980, {{8.5, 805.7}, {68.1, 68.7}}, label: 'Emoji'
+              StaticText, 0x1070bcaa0, {{8.5, 805.7}, {0.0, 0.0}}
+            Button, 0x1070bcbc0, {{325.4, 805.4}, {68.1, 68.7}}, identifier: 'dictation', label: 'Dictate'
+              StaticText, 0x1070bcce0, {{325.4, 805.4}, {0.0, 0.0}}
+            Button, 0x1070bce00, {{325.4, 805.4}, {68.1, 68.7}}, identifier: 'dictation', label: 'Dictate'
+              StaticText, 0x1070bcf20, {{325.4, 805.4}, {0.0, 0.0}}
+Path to element:
+ →Application, 0x10576b7b0, pid: 9038, label: 'GymTrack'
+Query chain:
+ →Find: Target Application 'com.rsantiago21.gymtrack.nativo'
+  Output: {
+    Application, 0x1071e17d0, pid: 9038, label: 'GymTrack'
+  }
