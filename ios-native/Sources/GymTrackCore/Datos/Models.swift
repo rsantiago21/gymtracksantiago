@@ -147,7 +147,7 @@ public struct ExerciseMeta: Codable, Hashable, Sendable {
 }
 
 public struct UserProfile: Codable, Hashable, Sendable {
-    public var sex: String?                // "male" / "female"
+    public var sex: String?                // "m" / "f"
     public var birthdate: String?          // "AAAA-MM-DD"
     public var heightCm: Double?
     public var activityLevel: String?

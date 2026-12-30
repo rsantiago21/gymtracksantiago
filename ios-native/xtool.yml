@@ -4,6 +4,7 @@ version: 1
 bundleID: com.rsantiago21.gymtrack.nativo
 product: GymTrackNative
 infoPath: Info.plist
+entitlementsPath: GymTrack.entitlements
 # Lo crea scripts/copy-icon.sh (copia del ícono de la web).
 iconPath: AppIcon.png
 # Lo que iOS lee para encontrar los botones de la pantalla bloqueada. Xcode lo

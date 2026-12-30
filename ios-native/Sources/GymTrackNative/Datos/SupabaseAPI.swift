@@ -23,6 +23,7 @@ struct AuthSession: Codable, Equatable {
 
 struct APIError: LocalizedError {
     let message: String
+    var status: Int? = nil                 // código HTTP, si vino del servidor
     var errorDescription: String? { message }
 }
 
@@ -73,7 +74,7 @@ final class SupabaseAPI {
         setSession(nil)
     }
 
-    func sendPasswordReset(email: String) async throws {
+    func recover(email: String) async throws {
         var comps = URLComponents(url: SupabaseConfig.url.appendingPathComponent("auth/v1/recover"), resolvingAgainstBaseURL: false)!
         comps.queryItems = [URLQueryItem(name: "redirect_to", value: SupabaseConfig.webResetURL)]
         var req = URLRequest(url: comps.url!)
@@ -294,7 +295,7 @@ final class SupabaseAPI {
         if message.localizedCaseInsensitiveContains("invalid login credentials") {
             message = "Correo o contraseña incorrectos."
         }
-        throw APIError(message: message)
+        throw APIError(message: message, status: http.statusCode)
     }
 }
 

@@ -11,7 +11,7 @@ enum AppSection: String, CaseIterable, Identifiable {
 }
 
 // Pantallas que ocupan todo el teléfono.
-enum FullScreen: String, Identifiable { case rutas, apnea, entreno; var id: String { rawValue } }
+enum FullScreen: String, Identifiable { case rutas, apnea; var id: String { rawValue } }
 
 // Ventanas que suben desde abajo.
 enum AppSheet: Identifiable, Equatable {

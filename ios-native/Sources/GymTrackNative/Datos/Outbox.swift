@@ -154,8 +154,9 @@ enum Upload {
     // Errores que se arreglan solos al volver la señal o renovar la sesión.
     static func isRetryable(_ e: Error) -> Bool {
         if e is URLError { return true }
-        let m = e.localizedDescription.lowercased()
-        return ["jwt", "sin sesión", "timeout", "http 5", "network"].contains { m.contains($0) }
+        guard let a = e as? APIError else { return false }
+        if let s = a.status { return s == 401 || s == 408 || s == 429 || s >= 500 }
+        return a.message.hasPrefix("Sin sesión")
     }
     private struct WNew: Encodable { let userId, name, workoutType, performedAt: String; var durationMinutes: Int? }
     private struct SNew: Encodable {

@@ -7,6 +7,7 @@ import UserNotifications
 
 @MainActor
 final class RestTimer: ObservableObject {
+    static let shared = RestTimer()
     @Published private(set) var endAt: Date?
     @Published private(set) var total: TimeInterval = 0
     @Published private(set) var label = ""
@@ -105,18 +106,5 @@ enum AppSettings {
     static var keepAwake: Bool {
         get { d.object(forKey: "keepAwake") as? Bool ?? true }
         set { d.set(newValue, forKey: "keepAwake") }
-    }
-}
-
-// Con la app abierta no se muestra la notificación: ya avisó la app.
-final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = NotificationDelegate()
-
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification,
-        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-    ) {
-        completionHandler([])
     }
 }
