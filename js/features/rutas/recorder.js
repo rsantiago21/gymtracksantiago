@@ -165,6 +165,14 @@ function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false }
       if (st.state !== 'idle') {
         rec.id = st.id; rec.sport = st.sport; rec.startedAt = st.startedAt;
       }
+      // Reloj: se sigue contando acá con el reloj del teléfono y solo se
+      // corrige con el del iPhone si cambió el estado o se separan más de
+      // 1,5 s (por ejemplo, al volver de segundo plano). Así no salta.
+      const est = st.totalTime || 0;
+      if (st.state !== rec.state || Math.abs(est - rec.elapsed()) > 1.5) {
+        rec.elapsedBase = est;
+        rec.elapsedAt = Date.now();
+      }
       rec.state = st.state;
       rec.autoPause = st.autoPause;
       rec.autoPaused = st.autoPaused;
@@ -172,8 +180,6 @@ function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false }
       rec.waypoints = st.waypoints || [];
       rec.follow = st.follow || null;
       rec.stats = { ...rec.stats, distance: st.distance, movingTime: st.movingTime, totalTime: st.totalTime, gain: st.gain, loss: st.loss };
-      rec.elapsedBase = st.totalTime || 0;
-      rec.elapsedAt = Date.now();
       rec.error = st.permission === 'denied' || st.permission === 'restricted'
         ? 'Sin permiso de ubicación. Activalo en Ajustes > GymTrack > Ubicación.' : '';
       if (st.points < points) { rec.segments = []; points = 0; }
@@ -199,11 +205,18 @@ function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false }
   rec.start = async () => {
     const r = await nativeCall('routeStart', { sport: rec.sport, id: rec.id });
     if (!r.ok) { rec.error = r.error; emit(); return; }
+    rec.elapsedBase = 0; rec.elapsedAt = Date.now();
     rec.state = 'recording';
     loop();
   };
-  rec.pause = () => { rec.state = 'paused'; nativeCall('routePause').then(poll); emit(); };
-  rec.resume = () => { rec.state = 'recording'; nativeCall('routeResume').then(poll); emit(); };
+  rec.pause = () => {
+    rec.elapsedBase = rec.elapsed(); rec.elapsedAt = Date.now();
+    rec.state = 'paused'; nativeCall('routePause').then(poll); emit();
+  };
+  rec.resume = () => {
+    rec.elapsedAt = Date.now();
+    rec.state = 'recording'; nativeCall('routeResume').then(poll); emit();
+  };
   rec.setAutoPause = (on) => nativeCall('routeAutoPause', { on }).then(poll);
   rec.addWaypoint = async (w) => {
     const r = await nativeCall('routeWaypoint', { type: w.type, name: w.name || '', desc: w.desc || '' });
