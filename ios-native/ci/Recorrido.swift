@@ -90,7 +90,7 @@ final class Recorrido: XCTestCase {
         tap("Press"); shot("elegido")
         tap("Agregar", optional: true); shot("con-ejercicio")
         tap("Crear rutina"); sleep(2); shot("guardada")
-        app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
+        tap("Deslizá hacia arriba"); sleep(2); app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
     }
     func testComida() {
         open("comida")
@@ -99,7 +99,7 @@ final class Recorrido: XCTestCase {
         type("arroz", "Buscar"); shot("buscar")
         tap("Arroz blanco, cocido"); shot("elegido")
         app.typeText("150"); shot("peso")
-        tap("Guardar", optional: true); tap("Guardar desayuno", optional: true); sleep(1); shot("guardada"); see("150 g")
+        tap("Guardar", exact: true); sleep(2); shot("guardada"); see("150 g")
     }
     func testApnea() {
         open("apnea")
