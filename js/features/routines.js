@@ -18,9 +18,6 @@ import { bindSetsEditor, setRoutineSets } from './routine-sets.js';
 let _onDataChanged = null;
 let _onUseRoutine = null;
 
-// La tecla de decimales del teclado del teléfono: coma o punto según su idioma
-const decimalKey = (1.5).toLocaleString().includes('.') ? '.' : ',';
-
 // Devuelve array de días desde el string guardado
 function parseDays(scheduled_day) {
   if (!scheduled_day) return [];
@@ -127,16 +124,6 @@ export function openRoutineModal(existing = null, index = -1) {
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
 
        <div class="rt-sec-head"><span>Ejercicios <span id="rtCount"></span></span><small class="rt-hint" id="rtHint" hidden>Arrastrá ⠿ para cambiar el orden</small></div>
-       <div id="rtAll" class="rt-all" hidden>
-         <span class="rt-all-text"><b>Todos</b><small>Rango: 8${decimalKey}10 queda 8-10</small></span>
-         <span class="rt-all-text rt-all-plan">El plan por ciclos pone las series y reps</span>
-         <span class="rt-goal">
-           <label><small>Series</small><input class="input rt-in" data-f="sets" type="text" inputmode="numeric" maxlength="2" placeholder="–" aria-label="Series de todos los ejercicios"></label>
-           <span class="rt-x" aria-hidden="true">×</span>
-           <label><small>Reps</small><input class="input rt-in" data-f="reps" type="text" inputmode="decimal" maxlength="7" placeholder="–" aria-label="Reps de todos los ejercicios"></label>
-         </span>
-         <span class="rt-all-end" aria-hidden="true"></span>
-       </div>
        <div id="rtList" class="routine-builder"></div>
 
        <button type="button" class="rt-add-btn" id="rtAddEx">
@@ -156,7 +143,7 @@ export function openRoutineModal(existing = null, index = -1) {
       let planEditor = null;
       const setsEditor = bindSetsEditor({
         routineId: isEdit ? existing.id : null,
-        allRow: $('#rtAll'), list: $('#rtList'),
+        list: $('#rtList'),
         names: () => localState,
         planOn: () => $('#planEnabled').checked
       });

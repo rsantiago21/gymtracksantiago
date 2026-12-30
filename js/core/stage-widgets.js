@@ -260,7 +260,7 @@ function widgetsFor(page) {
       };
     }
     // Lo pidió Santiago (Dec 30): a la izquierda Empezar rutina, Rutas y Apnea;
-    // a la derecha Cargar rutina, Nueva rutina (entreno en blanco) e Historial.
+    // a la derecha Cargar rutina, Entreno libre (en blanco) e Historial.
     const today = todayRoutines();
     const last = workouts()[0];
     const doneToday = last && daysBetween(last.date, new Date()) <= 0 && new Date(last.date).toDateString() === new Date().toDateString();
@@ -271,7 +271,7 @@ function widgetsFor(page) {
       ml: button(icon('route'), 'Rutas', () => import('../features/rutas/index.js').then(m => m.openRutas())),
       bl: button(icon('lungs'), 'Apnea', click('#apneaHomeOpen')),
       tr: button(icon('list'), 'Cargar rutina', click('#homeLoad')),
-      mr: button(icon('plus'), 'Nueva rutina', click('#homeRegister')),
+      mr: button(icon('plus'), 'Entreno libre', click('#homeRegister')),
       br: button(icon('history'), 'Historial', click('#homeHistory'))
     };
   }
