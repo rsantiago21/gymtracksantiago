@@ -7,7 +7,7 @@ struct MasSheet: View {
     @State private var about = false
 
     var body: some View {
-        SheetPage("Más", detents: [.fraction(0.78), .large]) {
+        SheetPage("Más", detents: [.fraction(0.7), .large]) {
             VStack(spacing: 0) {
                 row("Historial", "clock.arrow.circlepath", .historial)
                 row("Ejercicios", "list.bullet", .ejercicios)
@@ -21,9 +21,9 @@ struct MasSheet: View {
         }
         .sheet(isPresented: $about) { AcercaSheet() }
         .task {
-            guard Demo.on, Demo.screen == "acerca" else { return }
+            guard Demo.on, ["acerca", "mas-ajustes"].contains(Demo.screen) else { return }
             try? await Task.sleep(nanoseconds: 1_200_000_000)
-            about = true
+            if Demo.screen == "acerca" { about = true } else { Router.shared.sheet = .ajustes }
         }
     }
     // La hoja se cambia por la otra.

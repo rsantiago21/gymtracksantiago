@@ -109,7 +109,7 @@ struct TourView: View {
                     RoundedRectangle(cornerRadius: 16).stroke(pal.accent, lineWidth: 2)
                         .frame(width: hole.width, height: hole.height).position(x: hole.midX, y: hole.midY).allowsHitTesting(false)
                 }
-                card.padding(.horizontal, 14).frame(maxWidth: 480)
+                card.dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 14).frame(maxWidth: 480)
                     .background(GeometryReader { c in Color.clear.preference(key: CardHeight.self, value: c.size.height) })
                     .onPreferenceChange(CardHeight.self) { h in Task { @MainActor in if h > 0 { cardHeight = h } } }
                     .frame(maxWidth: .infinity)

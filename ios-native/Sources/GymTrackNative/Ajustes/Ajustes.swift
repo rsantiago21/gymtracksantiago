@@ -42,26 +42,7 @@ struct AjustesSheet: View {
 
 // ---------- Tema ----------
 @MainActor enum ThemeChoice {
-    static func set(_ theme: String) {
-        Store.shared.setSettings { $0["theme"] = .string(theme) }
-        if theme == "auto" { followSystem() }
-    }
-    // Al volver a Auto, las ventanas abiertas se quedaban con el tema anterior.
-    private static func followSystem() {
-        Task {
-            for wait in [50, 400] {
-                try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000)
-                guard Store.shared.settings.theme == "auto" else { return }
-                for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-                    for window in scene.windows {
-                        window.overrideUserInterfaceStyle = .unspecified
-                        var top = window.rootViewController
-                        while let vc = top { vc.overrideUserInterfaceStyle = .unspecified; top = vc.presentedViewController }
-                    }
-                }
-            }
-        }
-    }
+    static func set(_ theme: String) { Store.shared.setSettings { $0["theme"] = .string(theme) } }
 }
 
 private struct ThemeSettings: View {
