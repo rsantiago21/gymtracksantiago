@@ -5,24 +5,34 @@
 // =========================================================
 import { icon } from '../../core/icons.js';
 import { esc, fmtDate } from '../../core/utils.js';
-import { state } from '../../core/state.js';
+import { state, DAY_LABELS } from '../../core/state.js';
 import { drawLineChart } from '../../charts/line.js';
 import {
   DEFAULT_PREFS, buildTable, tablePhases, tableTotal, fmtTime, parseTime
 } from './tables.js';
 import {
-  getApnea, addRecord, addSession, deleteItem, savePrefs, currentRecord, bestRecord
+  getApnea, addRecord, addSession, deleteItem, savePrefs, savePlanDays, currentRecord, bestRecord
 } from './data.js';
+import { WEEK_DAYS, spreadDays, planStatus } from './plan.js';
 import { startSessionAudio, stopSessionAudio, speak } from './audio.js';
 
 const TYPE_LABEL = { co2: 'Tabla CO2', o2: 'Tabla O2', record: 'Prueba de récord' };
 
+const TRAINS = {
+  co2: 'Entrena aguantar las ganas de respirar.',
+  o2: 'Entrena aguantar con menos oxígeno.'
+};
+
+// La explicación de las tablas y el aviso de seguridad van detrás del botón (i)
+// (Santiago, 30 dic: menos texto en cada pantalla).
 const SAFETY_HTML = `
   <div class="apnea-safety">
     <b>Solo en seco.</b> Sentado o acostado, en un lugar seguro. Nunca en el agua
     ni solo cerca del agua: el desmayo por falta de aire llega sin aviso.
     Si te mareas o sientes hormigueo, para y respira normal.
   </div>`;
+
+const INFO_SVG = `<svg class="ln-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>`;
 
 let overlay = null;
 let runner = null;
@@ -43,6 +53,26 @@ export function renderApneaHomeCard(container) {
   const data = getApnea();
   const rec = currentRecord(data);
   const last = data.sessions[data.sessions.length - 1];
+  const plan = rec ? planText(data, rec) : null;
+  if (plan) {
+    // Con días elegidos: la tabla de hoy (o la próxima). Tocarla solo abre su
+    // vista previa; el ícono abre Apnea completa.
+    container.innerHTML = `
+      <div class="apnea-home-card has-plan">
+        <button type="button" class="apnea-home-ico" id="apneaHomeOpen" aria-label="Abrir Apnea">${lungsSvg(26)}</button>
+        <button type="button" class="apnea-home-go" id="apneaHomePlan">
+          <span class="apnea-home-text">
+            <span class="today-eyebrow">APNEA</span>
+            <span class="apnea-home-title">${plan.title}</span>
+            <span class="apnea-home-sub muted">${plan.sub}</span>
+          </span>
+          <span class="apnea-home-chev" aria-hidden="true">›</span>
+        </button>
+      </div>`;
+    container.querySelector('#apneaHomeOpen').onclick = () => openApnea();
+    container.querySelector('#apneaHomePlan').onclick = () => openApnea('plan');
+    return;
+  }
   const sub = rec
     ? `Récord ${fmtTime(rec.sec)}${last ? ` · última: ${TYPE_LABEL[last.type] || 'sesión'} ${agoText(last.date)}` : ''}`
     : 'Mide tu récord y te armo las tablas CO2 y O2.';
@@ -59,6 +89,32 @@ export function renderApneaHomeCard(container) {
   container.querySelector('#apneaHomeOpen').onclick = () => openApnea();
 }
 
+// Texto corto de lo que toca: hoy, hecha, o la próxima.
+function planText(data, rec) {
+  const st = planStatus(data);
+  if (!st) return null;
+  const when = st.next.inDays === 1 ? 'mañana' : DAY_LABELS[st.next.day].toLowerCase();
+  const next = `Próxima: ${when} · ${TYPE_LABEL[st.next.type]}`;
+  if (st.done) {
+    return { state: 'done', type: st.done, title: `${icon('check', 18)} Hecha hoy: ${TYPE_LABEL[st.done]}`, sub: next };
+  }
+  const type = st.today || st.next.type;
+  const rounds = buildTable(type, rec.sec, data.prefs);
+  const meta = `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}`;
+  if (st.today) return { state: 'today', type, title: `Hoy toca: ${TYPE_LABEL[type]}`, sub: meta };
+  return { state: 'next', type, title: `Próxima: ${TYPE_LABEL[type]}`, sub: `${when} · ${meta}` };
+}
+
+// Al volver a la app otro día, "Hoy toca" se pone al día solo.
+let paintedDay = new Date().toDateString();
+document.addEventListener('visibilitychange', () => {
+  const day = new Date().toDateString();
+  if (document.hidden || day === paintedDay) return;
+  paintedDay = day;
+  renderApneaHomeCard(document.getElementById('homeApnea'));
+  if (overlay && !overlay.classList.contains('hidden') && body().querySelector('#apneaToday')) paintToday();
+});
+
 // =========================================================
 // Pantalla de apnea (overlay)
 // =========================================================
@@ -66,7 +122,18 @@ export function openApnea(view = 'menu') {
   ensureOverlay();
   overlay.classList.remove('hidden');
   if (view === 'record') renderRecordIntro();
+  else if (view === 'plan') openPlanned();
   else renderMenu();
+}
+
+// La vista previa de la tabla que toca (nunca la empieza). Si la de hoy ya
+// está hecha, la pantalla de Tablas.
+function openPlanned() {
+  const data = getApnea();
+  const plan = currentRecord(data) ? planText(data, currentRecord(data)) : null;
+  stopRunner();
+  if (plan && plan.state !== 'done') renderTablePreview(plan.type);
+  else renderTables();
 }
 
 function closeApnea() {
@@ -92,12 +159,64 @@ function ensureOverlay() {
           <div class="today-eyebrow">APNEA</div>
           <div class="apnea-title" id="apneaTitle">Entrenar apnea</div>
         </div>
+        <button type="button" class="apnea-info-btn" id="apneaInfo" aria-label="Seguridad y cómo funcionan las tablas">${INFO_SVG}</button>
         <button type="button" class="close" id="apneaClose" aria-label="Cerrar">×</button>
       </div>
       <div class="apnea-body" id="apneaBody"></div>
     </div>`;
   document.body.appendChild(overlay);
   overlay.querySelector('#apneaClose').onclick = closeApnea;
+  overlay.querySelector('#apneaInfo').onclick = openInfo;
+}
+
+// ---------------------------------------------------------
+// Botón (i): aviso de seguridad y qué hace cada tabla
+// ---------------------------------------------------------
+function openInfo() {
+  document.getElementById('apneaInfoSheet')?.remove();
+  const data = getApnea();
+  const rec = currentRecord(data);
+  const back = document.activeElement;
+  const el = document.createElement('div');
+  el.id = 'apneaInfoSheet';
+  el.className = 'apnea-info-sheet';
+  el.innerHTML = `
+    <div class="apnea-info-box" role="dialog" aria-modal="true" aria-label="Sobre la apnea">
+      ${SAFETY_HTML}
+      ${['co2', 'o2'].map(t => `
+        <div class="apnea-info-item"><b>${TYPE_LABEL[t]}</b><p>${TRAINS[t]} ${tableHow(t, rec, data.prefs)}</p></div>`).join('')}
+      <button type="button" class="primary" id="apneaInfoOk">Entendido</button>
+    </div>`;
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); back?.focus?.({ preventScroll: true }); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  el.onclick = (e) => { if (e.target === el || e.target.closest('#apneaInfoOk')) close(); };
+  document.body.appendChild(el);
+  el.querySelector('#apneaInfoOk').focus({ preventScroll: true });
+}
+
+// De dónde salen los tiempos, con los ajustes y el récord reales.
+function tableHow(type, rec, prefs) {
+  const p = prefs;
+  const ofRec = rec ? `de tu récord de ${fmtTime(rec.sec)}` : 'de tu récord';
+  const rounds = rec ? buildTable(type, rec.sec, p) : [];
+  const first = rounds[0], last = rounds[rounds.length - 1];
+  // Sin récord todavía: "del 40 % al 80 % de tu récord"
+  const range = rec
+    ? `de ${fmtTime(first?.hold)} (${p.o2StartPct} %) a ${fmtTime(last?.hold)} (${p.o2MaxPct} %)`
+    : `del ${p.o2StartPct} % al ${p.o2MaxPct} %`;
+  if (type === 'co2') {
+    const hold = rec ? `${fmtTime(first.hold)}, el ${p.co2Pct} % ${ofRec},` : `el ${p.co2Pct} % ${ofRec}`;
+    // La respiración no depende del récord: sirve cualquier número para leerla.
+    const br = buildTable('co2', rec?.sec || 60, p).map(r => r.breathe);
+    const from = br[0], to = br[br.length - 1];
+    return from === to
+      ? `Aguantas siempre ${hold} y respiras ${fmtTime(from)} entre apneas.`
+      : `Aguantas siempre ${hold} y respiras cada vez menos: de ${fmtTime(from)} a ${fmtTime(to)}.`;
+  }
+  return p.o2StartPct === p.o2MaxPct
+    ? `Respiras siempre ${fmtTime(p.o2Breath)} y aguantas ${rec ? `${fmtTime(first?.hold)}, ` : ''}el ${p.o2MaxPct} % ${ofRec}.`
+    : `Respiras siempre ${fmtTime(p.o2Breath)} y aguantas cada vez más: ${range} ${ofRec}.`;
 }
 
 function setHead(title, back) {
@@ -105,12 +224,14 @@ function setHead(title, back) {
   const b = overlay.querySelector('#apneaBack');
   b.classList.toggle('hidden', !back);
   b.onclick = back || null;
+  // Durante una sesión no se muestra: taparía el reloj.
+  overlay.querySelector('#apneaInfo').classList.toggle('hidden', !!runner && !runner.done);
 }
 
 function body() { return overlay.querySelector('#apneaBody'); }
 
 // ---------------------------------------------------------
-// Menú principal
+// Inicio de Apnea: el récord y dos botones grandes
 // ---------------------------------------------------------
 function renderMenu() {
   stopRunner();
@@ -118,31 +239,100 @@ function renderMenu() {
   const data = getApnea();
   const rec = currentRecord(data);
   const best = bestRecord(data);
-  const p = data.prefs;
-  const co2 = rec ? buildTable('co2', rec.sec, p) : [];
-  const o2 = rec ? buildTable('o2', rec.sec, p) : [];
+  const st = rec ? planStatus(data) : null;
+  const tablesSub = st?.today ? `Hoy: ${st.today.toUpperCase()}` : st?.done ? 'Hecha hoy' : 'CO2 y O2';
 
   body().innerHTML = `
-    ${SAFETY_HTML}
-
-    <div class="apnea-record">
-      <div>
-        <span class="muted">Tu récord</span>
-        <b>${rec ? fmtTime(rec.sec) : '—'}</b>
-        <small class="muted">${rec
-          ? `${fmtDate(rec.date)}${best && best.id !== rec.id ? ` · mejor de siempre ${fmtTime(best.sec)}` : ''}`
-          : 'Aún no tienes récord'}</small>
-      </div>
-      <div class="apnea-record-actions">
-        <button type="button" class="primary" data-a="record">Prueba de récord</button>
-        <button type="button" class="textbtn" data-a="manual">Anotar récord</button>
-      </div>
+    <div class="apnea-hero">
+      <span class="muted">Tu récord</span>
+      <b>${rec ? fmtTime(rec.sec) : '—'}</b>
+      <small class="muted">${rec
+        ? `${fmtDate(rec.date)}${best && best.id !== rec.id ? ` · mejor de siempre ${fmtTime(best.sec)}` : ''}`
+        : 'Aún no tienes récord'}</small>
     </div>
+
+    <div class="apnea-main">
+      <button type="button" class="glass apnea-main-btn" data-a="record">
+        ${icon('trophy', 34)}<b>Prueba de récord</b><small class="muted">Tu máximo</small>
+      </button>
+      <button type="button" class="glass apnea-main-btn" data-a="tables">
+        ${icon('list', 34)}<b>Tablas</b><small class="muted">${tablesSub}</small>
+      </button>
+    </div>
+
+    <button type="button" class="glass apnea-hist-btn" data-a="history">${icon('history', 22)}<b>Historial</b></button>
+    <button type="button" class="textbtn apnea-info-link" data-a="manual">Anotar récord</button>`;
+
+  body().onclick = (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'record') renderRecordIntro();
+    else if (a === 'tables') renderTables();
+    else if (a === 'manual') openManualRecord();
+    else if (a === 'history') renderHistory();
+  };
+}
+
+// ---------------------------------------------------------
+// Historial dentro de Apnea (Santiago, 30 dic: "it's more important to view
+// the history"). Las gráficas siguen en Progreso.
+// ---------------------------------------------------------
+function renderHistory() {
+  setHead('Historial', renderMenu);
+  body().innerHTML = `
+    <div class="apnea-hist">${historyHtml(getApnea())}</div>
+    <button type="button" class="textbtn apnea-info-link" id="apneaToProgress">${icon('trend', 20)} Ver gráficas en Progreso</button>`;
+  body().onclick = async (e) => {
+    if (e.target.closest('#apneaToProgress')) return goToProgress();
+    if (await deleteFromList(e)) { renderHistory(); onChange(); }
+  };
+}
+
+// En el teléfono el panel de Progreso puede estar abajo: subirlo, si no parece
+// que el botón no hizo nada.
+async function goToProgress() {
+  const { nav } = await import('../../core/nav.js');
+  overlay.classList.add('hidden');
+  state.settings.progressMode = 'apnea';
+  nav('progress');
+  document.dispatchEvent(new CustomEvent('gymtrack:reveal', { detail: { el: document.querySelector('#progress .progress-head') } }));
+}
+
+function historyHtml(data) {
+  const items = [
+    ...data.records.map(r => ({ ...r, kind: 'record' })),
+    ...data.sessions.map(s => ({ ...s, kind: 'session' }))
+  ].sort((a, b) => new Date(b.date) - new Date(a.date));
+  return items.length ? items.map(histRow).join('') : '<p class="muted apnea-empty">Todavía no hay sesiones.</p>';
+}
+
+// true si se borró un registro con su ×
+async function deleteFromList(e) {
+  const del = e.target.closest('[data-del]');
+  if (!del || !confirm('¿Borrar este registro de apnea?')) return false;
+  await deleteItem(del.dataset.del);
+  return true;
+}
+
+// ---------------------------------------------------------
+// Tablas: la de hoy, CO2 y O2, los días y los ajustes
+// ---------------------------------------------------------
+function renderTables() {
+  stopRunner();
+  setHead('Tablas', renderMenu);
+  const data = getApnea();
+  const rec = currentRecord(data);
+  const p = data.prefs;
+
+  body().innerHTML = `
+    <div id="apneaToday"></div>
 
     <div class="apnea-tables">
-      ${tableTile('co2', co2, rec, `Aguantas siempre ${co2[0] ? fmtTime(co2[0].hold) : '—'} y respiras cada vez menos.`)}
-      ${tableTile('o2', o2, rec, `Respiras ${fmtTime(p.o2Breath)} y aguantas cada vez más, hasta ${o2.length ? fmtTime(o2[o2.length - 1].hold) : '—'}.`)}
+      ${tableTile('co2', rec, p)}
+      ${tableTile('o2', rec, p)}
     </div>
+    ${rec ? '' : '<button type="button" class="primary apnea-start" data-a="record">Hacer la prueba de récord</button>'}
+
+    <div class="glass apnea-plan" id="apneaPlan"></div>
 
     <details class="apnea-prefs">
       <summary>Ajustar tablas</summary>
@@ -159,18 +349,22 @@ function renderMenu() {
         <button type="button" class="primary" data-a="save-prefs">Guardar</button>
       </div>
     </details>
-
-    <button type="button" class="ghost-btn apnea-history-link" data-a="history">Ver historial y progreso ›</button>
   `;
+  paintToday();
+  paintPlan();
 
   body().onclick = async (e) => {
     const btn = e.target.closest('[data-a]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     const a = btn.dataset.a;
-    if (a === 'record') renderRecordIntro();
-    else if (a === 'manual') openManualRecord();
-    else if (a === 'table' && !btn.disabled) renderTablePreview(btn.dataset.type);
-    else if (a === 'save-prefs' || a === 'reset-prefs') {
+    if (a === 'record') renderRecordIntro(renderTables);
+    else if (a === 'table') renderTablePreview(btn.dataset.type);
+    else if (a === 'times') setPlanDays(spreadDays(+btn.dataset.n));
+    else if (a === 'no-plan') setPlanDays([]);
+    else if (a === 'day') {
+      const days = getApnea().plan.days, d = btn.dataset.day;
+      setPlanDays(days.includes(d) ? days.filter(x => x !== d) : [...days, d]);
+    } else if (a === 'save-prefs' || a === 'reset-prefs') {
       const next = {};
       if (a === 'reset-prefs') Object.assign(next, DEFAULT_PREFS);
       else {
@@ -179,23 +373,59 @@ function renderMenu() {
         });
       }
       await savePrefs(next);
-      renderMenu();
-    } else if (a === 'history') {
-      overlay.classList.add('hidden');
-      const { nav } = await import('../../core/nav.js');
-      state.settings.progressMode = 'apnea';
-      nav('progress');
+      onChange();
+      renderTables();
     }
   };
 }
 
-function tableTile(type, rounds, rec, desc) {
-  const disabled = !rec;
+// Se ve al instante; la nube se guarda por detrás. Solo se repintan estas dos
+// partes para no perder lo que esté escribiendo en Ajustar tablas.
+function setPlanDays(days) {
+  savePlanDays(days);
+  paintToday();
+  paintPlan();
+  onChange();
+}
+
+function paintToday() {
+  const data = getApnea();
+  const rec = currentRecord(data);
+  const plan = rec ? planText(data, rec) : null;
+  const box = body().querySelector('#apneaToday');
+  box.hidden = !plan;
+  if (!plan) { box.innerHTML = ''; return; }
+  const text = `<span class="apnea-home-text"><b class="apnea-home-title">${plan.title}</b><span class="apnea-home-sub muted">${plan.sub}</span></span>`;
+  box.innerHTML = plan.state === 'done'
+    ? `<div class="glass apnea-today is-done">${text}</div>`
+    : `<button type="button" class="glass apnea-today${plan.state === 'today' ? ' is-today' : ''}" data-a="table" data-type="${plan.type}">${text}<span class="apnea-home-chev" aria-hidden="true">›</span></button>`;
+}
+
+const DAY_SHORT = { monday: 'L', tuesday: 'M', wednesday: 'X', thursday: 'J', friday: 'V', saturday: 'S', sunday: 'D' };
+
+function paintPlan() {
+  const days = getApnea().plan.days;
+  const n = days.length;
+  body().querySelector('#apneaPlan').innerHTML = `
+    <div class="apnea-plan-head"><b>Veces por semana</b>${n ? '<button type="button" class="textbtn" data-a="no-plan">Quitar</button>' : ''}</div>
+    <div class="apnea-seven">
+      ${[1, 2, 3, 4, 5, 6, 7].map(i => `<button type="button" data-a="times" data-n="${i}" class="${i === n ? 'on' : ''}" aria-pressed="${i === n}" aria-label="${i} ${i === 1 ? 'vez' : 'veces'} por semana">${i}</button>`).join('')}
+    </div>
+    ${n ? `
+      <div class="apnea-plan-head"><b>Días</b></div>
+      <div class="apnea-seven">
+        ${WEEK_DAYS.map(d => `<button type="button" data-a="day" data-day="${d}" class="${days.includes(d) ? 'on' : ''}" aria-pressed="${days.includes(d)}" aria-label="${DAY_LABELS[d]}">${DAY_SHORT[d]}</button>`).join('')}
+      </div>
+      <small class="muted">Una tabla por día, alternando CO2 y O2.</small>` : ''}`;
+}
+
+function tableTile(type, rec, prefs) {
+  const rounds = rec ? buildTable(type, rec.sec, prefs) : [];
   return `
-    <button type="button" class="apnea-tile" data-a="table" data-type="${type}" ${disabled ? 'disabled' : ''}>
+    <button type="button" class="glass apnea-tile" data-a="table" data-type="${type}" ${rec ? '' : 'disabled'}>
       <span class="apnea-tile-name">${TYPE_LABEL[type]}</span>
-      <span class="apnea-tile-desc muted">${disabled ? 'Primero haz la prueba de récord.' : esc(desc)}</span>
-      <span class="apnea-tile-meta">${disabled ? '' : `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}`}</span>
+      <span class="apnea-tile-desc muted">${TRAINS[type]}</span>
+      <span class="apnea-tile-meta">${rec ? `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}` : 'Falta tu récord'}</span>
     </button>`;
 }
 
@@ -236,20 +466,16 @@ function openManualRecord() {
 function renderTablePreview(type) {
   const data = getApnea();
   const rec = currentRecord(data);
-  if (!rec) return renderMenu();
+  if (!rec) return renderTables();
   const rounds = buildTable(type, rec.sec, data.prefs);
-  setHead(TYPE_LABEL[type], renderMenu);
+  setHead(TYPE_LABEL[type], renderTables);
   body().innerHTML = `
-    <p class="muted apnea-lead">Basada en tu récord de <b>${fmtTime(rec.sec)}</b>. Total ${fmtTime(tableTotal(rounds))}.
-      ${type === 'co2'
-        ? 'La respiración entre apneas se va acortando.'
-        : 'Cada apnea es un poco más larga que la anterior.'}</p>
+    <p class="muted apnea-lead">${TRAINS[type]} ${tableHow(type, rec, data.prefs)}</p>
     <div class="apnea-round-list">
       <div class="apnea-round head"><span>Ronda</span><span>Respira</span><span>Aguanta</span></div>
       ${rounds.map((r, i) => `
         <div class="apnea-round"><span>${i + 1}</span><span>${fmtTime(r.breathe)}</span><span><b>${fmtTime(r.hold)}</b></span></div>`).join('')}
     </div>
-    ${SAFETY_HTML}
     <button type="button" class="primary apnea-start" id="apneaStart">Empezar</button>`;
   body().onclick = null;
   body().querySelector('#apneaStart').onclick = () => startTable(type, rec.sec, rounds);
@@ -258,9 +484,9 @@ function renderTablePreview(type) {
 // ---------------------------------------------------------
 // Prueba de récord: intro
 // ---------------------------------------------------------
-function renderRecordIntro() {
+function renderRecordIntro(back = renderMenu) {
   const p = getApnea().prefs;
-  setHead('Prueba de récord', renderMenu);
+  setHead('Prueba de récord', back);
   body().innerHTML = `
     <ol class="apnea-steps">
       <li>Siéntate o acuéstate cómodo. Nada de agua.</li>
@@ -268,7 +494,6 @@ function renderRecordIntro() {
       <li>Toma aire y aguanta. Marca la primera contracción si quieres.</li>
       <li>Toca <b>Respiré</b> en cuanto respires.</li>
     </ol>
-    ${SAFETY_HTML}
     <button type="button" class="primary apnea-start" id="apneaStart">Empezar</button>`;
   body().onclick = null;
   body().querySelector('#apneaStart').onclick = () => startRecord(p.prepSec);
@@ -456,7 +681,7 @@ async function finishRunner(stopped) {
         stopped: !!stopped
       });
     }
-    if (stopped && !saved) { renderMenu(); return; }
+    if (stopped && !saved) { renderTables(); return; }
     renderTableResult(saved);
   }
   onChange();
@@ -573,7 +798,7 @@ function renderRecordResult(rec, prevBest) {
 }
 
 function renderTableResult(s) {
-  setHead(TYPE_LABEL[s.type], renderMenu);
+  setHead(TYPE_LABEL[s.type], renderTables);
   const done = s.rounds.filter(r => r.full).length;
   body().onclick = null;
   body().innerHTML = `
@@ -589,7 +814,7 @@ function renderTableResult(s) {
           <span><b>${r.held ? fmtTime(r.held) : '—'}</b></span></div>`).join('')}
     </div>
     <button type="button" class="primary apnea-start" id="apneaDone">Listo</button>`;
-  body().querySelector('#apneaDone').onclick = renderMenu;
+  body().querySelector('#apneaDone').onclick = renderTables;
 }
 
 // ---------------------------------------------------------
@@ -621,10 +846,6 @@ export function renderApneaProgress(container) {
   const recPoints = data.records.map(r => ({ x: r.date, y: r.sec }));
   const chart = recPoints.length >= 2
     ? drawLineChart(recPoints, { height: 240, valueFormat: v => fmtTime(v) }) : '';
-  const items = [
-    ...data.records.map(r => ({ ...r, kind: 'record' })),
-    ...data.sessions.map(s => ({ ...s, kind: 'session' }))
-  ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
   container.innerHTML = `
     <button type="button" class="primary apnea-open-btn" id="apneaProgOpen">${lungsSvg(18)} Entrenar apnea</button>
@@ -642,17 +863,14 @@ export function renderApneaProgress(container) {
 
     <div class="panel-head" style="margin-top:18px"><h2 style="font-size:15px">Historial de apnea</h2></div>
     <div class="apnea-hist">
-      ${items.length ? items.map(histRow).join('') : '<p class="muted apnea-empty">Todavía no hay sesiones.</p>'}
+      ${historyHtml(data)}
     </div>
-    ${SAFETY_HTML}`;
+    <button type="button" class="textbtn apnea-info-link" id="apneaProgInfo">${INFO_SVG} Seguridad y tablas</button>`;
 
   container.onclick = async (e) => {
+    if (e.target.closest('#apneaProgInfo')) { openInfo(); return; }
     if (e.target.closest('#apneaProgOpen')) { openApnea(); return; }
-    const del = e.target.closest('[data-del]');
-    if (del && confirm('¿Borrar este registro de apnea?')) {
-      await deleteItem(del.dataset.del);
-      renderApneaProgress(container);
-    }
+    if (await deleteFromList(e)) onChange();
   };
 }
 

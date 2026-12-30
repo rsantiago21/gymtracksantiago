@@ -5088,3 +5088,80 @@ body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
   .rt-all-end{ width: 110px; }
 }
 .start-preview-list .sp-goal{ color: var(--accent); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* =========================================
+   Apnea: dos botones grandes, días por semana y botón (i) (Santiago, 30 dic)
+   ========================================= */
+.apnea-info-btn{
+  flex: none; width: 40px; height: 40px; padding: 0; border: 0; background: none;
+  color: var(--muted); display: grid; place-items: center; cursor: pointer;
+}
+.apnea-info-btn.hidden{ display: none; }
+.apnea-hero{ text-align: center; padding: 14px 0 6px; }
+.apnea-hero span, .apnea-hero small{ display: block; font-size: 13px; }
+.apnea-hero b{ display: block; font-size: 64px; font-weight: 800; line-height: 1.1; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.apnea-main{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.apnea-main-btn{
+  min-height: 168px; border-radius: 22px; padding: 16px 10px; color: var(--text); font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+}
+.apnea-main-btn .ln-ico{ color: var(--accent); }
+.apnea-main-btn b{ font-size: 17px; font-weight: 800; line-height: 1.2; }
+.apnea-main-btn small{ font-size: 13px; }
+.apnea-main-btn:active, .apnea-tile:active:not(:disabled), button.apnea-today:active{ transform: scale(.98); }
+.apnea-hist-btn{
+  min-height: 58px; border-radius: 18px; color: var(--text); font: inherit; font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.apnea-hist-btn .ln-ico{ color: var(--accent); }
+
+#apneaToday[hidden]{ display: none; }
+.apnea-today{
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  border-radius: 18px; padding: 14px 16px; color: var(--text); font: inherit;
+}
+button.apnea-today{ cursor: pointer; }
+.apnea-today.is-today{ background: var(--glass-accent); }
+.apnea-home-title .ln-ico{ display: inline-block; vertical-align: -3px; color: var(--accent); }
+
+.apnea-body .apnea-tables{ grid-template-columns: 1fr 1fr; gap: 12px; }
+.apnea-body .apnea-tile{
+  background: var(--glass-bg); border: 1px solid var(--glass-edge); border-radius: 18px;
+  padding: 14px; min-height: 0; font: inherit;
+}
+.apnea-body .apnea-tile-name{ font-size: 17px; font-weight: 800; }
+.apnea-body .apnea-tile-meta{ font-size: 13px; font-weight: 700; }
+
+.apnea-plan{ border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.apnea-plan-head{ display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 14px; }
+.apnea-plan-head .textbtn{ font-size: 13px; margin: -10px 0; padding: 4px 0 4px 16px; color: var(--muted); }
+.apnea-plan > small{ font-size: 12px; text-align: center; }
+.apnea-seven{ display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.apnea-seven button{
+  min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+  font: inherit; font-size: 16px; font-weight: 700;
+}
+.apnea-seven button.on{ background: var(--accent); color: var(--accent-contrast); }
+
+.apnea-info-sheet{
+  position: fixed; inset: 0; z-index: 135; background: rgba(0,0,0,.6); animation: fadeIn .18s ease;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + var(--safe-bottom, 0px));
+}
+.apnea-info-box{
+  width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; background: var(--panel);
+  border: 1px solid var(--glass-edge); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 14px;
+}
+.apnea-info-item b{ font-size: 15px; }
+.apnea-info-item p{ margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.apnea-info-box .primary{ min-height: 48px; border-radius: 14px; }
+.apnea-info-link{ display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; }
+
+.apnea-home-card.has-plan{ cursor: default; padding: 0; gap: 0; }
+.apnea-home-card.has-plan:active{ transform: none; }
+.apnea-home-card.has-plan .apnea-home-ico{ margin: 14px 0 14px 18px; padding: 0; cursor: pointer; }
+.apnea-home-go{
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 16px 18px 16px 14px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+}
