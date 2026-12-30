@@ -25,6 +25,8 @@ final class Store: ObservableObject {
     private var remoteSettings = JSON.object([:])
     private var outbox = Outbox()
     private var flushing = false
+    private var flushAgain = false             // cambió algo mientras se subía
+    private var stale = false                  // algo se guardó mientras se leía: lo leído ya es viejo
     private let monitor = NWPathMonitor()
 
     var userId: String? { session?.userId }
@@ -32,6 +34,11 @@ final class Store: ObservableObject {
     private(set) var index = ExerciseIndex([], archived: [])
     var isAdmin: Bool { userId.map(db.adminUserIds.contains) ?? false }
     var pendingWorkouts: [PendingWorkout] { outbox.workouts }
+    // Cuántos cambios de cualquier tipo faltan subir.
+    var pendingCount: Int {
+        let o = outbox, single = (o.goals == nil ? 0 : 1) + (o.profile == nil ? 0 : 1) + (o.settings.isEmpty ? 0 : 1)
+        return o.workouts.count + o.bodyweight.count + o.measurements.count + o.deletes.count + single
+    }
 
     private init() {
         if Demo.on {
@@ -59,10 +66,11 @@ final class Store: ObservableObject {
 
     func signIn(email: String, password: String) async throws {
         session = try await api.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
-        await refresh()
+        await refresh(written: true)
     }
     func signOut() async {
         await flush()
+        while flushing || loading { try? await Task.sleep(nanoseconds: 100_000_000) }
         await api.signOut()
         session = nil
         remote = Database(); remoteSettings = .object([:]); outbox = Outbox(); lastSync = nil
@@ -74,13 +82,20 @@ final class Store: ObservableObject {
 
     private struct Cache: Codable { var db: Database; var settings: JSON; var savedAt: Date }
 
-    func refresh() async {
-        guard !Demo.on, session != nil, !loading else { return }
+    // written: se acaba de guardar algo directo en Supabase y tiene que verse.
+    func refresh(written: Bool = false) async {
+        guard !Demo.on, session != nil else { return }
+        if loading {
+            guard written else { return }
+            stale = true
+            while loading { try? await Task.sleep(nanoseconds: 100_000_000) }
+            return
+        }
         loading = true
         defer { loading = false }
         await flush()
         do {
-            let (d, s) = try await Fetch.all(api)
+            let (d, s) = try await fetchFresh()
             remote = d
             remoteSettings = s
             lastSync = Date()
@@ -91,6 +106,16 @@ final class Store: ObservableObject {
             if online { lastError = error.localizedDescription }
         }
         session = api.session
+    }
+
+    // Si algo subió mientras se leía, se lee otra vez: si no, volvería lo viejo.
+    private func fetchFresh() async throws -> (Database, JSON) {
+        while true {
+            while flushing { try await Task.sleep(nanoseconds: 100_000_000) }
+            stale = false
+            let got = try await Fetch.all(api)
+            if !stale, !flushing { return got }
+        }
     }
 
     // Lo de Supabase + lo que falta subir = lo que se ve.
@@ -206,7 +231,7 @@ final class Store: ObservableObject {
         }
         if let rows { try await writeAnatomy(target, rows) }
         if let info { try await writeMeta(target, info) }
-        await refresh()
+        await refresh(written: true)
         return target
     }
     private struct AnatomyWrite: Encodable { let exerciseId: Int; let muscleText, zoneId, role: String; let estimatePercent: Double }
@@ -225,7 +250,7 @@ final class Store: ObservableObject {
     func deleteExercise(_ id: Int) async throws {
         try await api.delete("routine_exercises", query: eq("exercise_id", id))
         try await api.delete("exercises", query: eq("id", id))
-        await refresh()
+        await refresh(written: true)
     }
 
     private struct RoutineWrite: Encodable {
@@ -257,7 +282,7 @@ final class Store: ObservableObject {
         }
         let links = exerciseIds.enumerated().map { Link(routineId: target, exerciseId: $1, position: $0 + 1) }
         if !links.isEmpty { let _: [JSON] = try await api.insert("routine_exercises", rows: links) }
-        await refresh()
+        await refresh(written: true)
         return target
     }
     func deleteRoutine(_ id: Int) async throws {
@@ -275,9 +300,17 @@ final class Store: ObservableObject {
 
     // Sube la cola en orden. Si se cae la señal, se corta y sigue después.
     func flush() async {
-        guard !Demo.on, let user = userId, !flushing, !outbox.isEmpty else { return }
+        guard !Demo.on, let user = userId, !outbox.isEmpty else { return }
+        guard !flushing else { flushAgain = true; return }
         flushing = true
         defer { flushing = false }
+        repeat {
+            flushAgain = false
+            await flushOnce(user)
+            stale = true
+        } while flushAgain && online && !outbox.isEmpty
+    }
+    private func flushOnce(_ user: String) async {
         do {
             for p in outbox.workouts where p.userId == nil || p.userId == user {
                 do {
