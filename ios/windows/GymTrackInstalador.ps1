@@ -35,11 +35,11 @@ function Show-Error([string]$msg) {
 }
 
 # --- Ajustes (sin contraseñas) -------------------------------------------------
-$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = '' }
+$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'web' }
 if (Test-Path $SettingsFile) {
     try {
         $j = Get-Content -Raw -Path $SettingsFile | ConvertFrom-Json
-        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
+        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
     } catch {}
 }
 function Save-Settings {
@@ -175,7 +175,7 @@ function Set-Relay([string]$WinIp) {
 # --- Ventana -----------------------------------------------------------------
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'GymTrack para iPhone'
-$form.Size = New-Object System.Drawing.Size(820, 760)
+$form.Size = New-Object System.Drawing.Size(820, 795)
 $form.StartPosition = 'CenterScreen'
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 
@@ -243,18 +243,28 @@ $btnDevs = New-Ctl System.Windows.Forms.Button 622 22 148 32 $g2
 $btnDevs.Text = 'Buscar iPhones'
 
 # 3. Instalar
-$g3 = New-Ctl System.Windows.Forms.GroupBox 12 440 780 100 $form
+$g3 = New-Ctl System.Windows.Forms.GroupBox 12 440 780 135 $form
 $g3.Text = '3. Instalar (también sirve para renovar los 7 días)'
-$btnInstall = New-Ctl System.Windows.Forms.Button 12 24 300 36 $g3
-$btnInstall.Text = 'Instalar GymTrack en el iPhone elegido'
-$btnIpa = New-Ctl System.Windows.Forms.Button 322 24 220 36 $g3
+$lblApp = New-Ctl System.Windows.Forms.Label 12 26 40 20 $g3
+$lblApp.Text = 'App:'
+$cmbApp = New-Ctl System.Windows.Forms.ComboBox 56 22 486 24 $g3
+$cmbApp.DropDownStyle = 'DropDownList'
+[void]$cmbApp.Items.Add('GymTrack (la web adentro, carpeta ios)')
+[void]$cmbApp.Items.Add('GymTrack N (toda nativa, carpeta ios-native)')
+$cmbApp.SelectedIndex = $(if ($Settings.app -eq 'nativo') { 1 } else { 0 })
+$cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); Save-Settings })
+function Get-AppChoice { if ($cmbApp.SelectedIndex -eq 1) { 'nativo' } else { 'web' } }
+function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack N' } else { 'GymTrack' } }
+$btnInstall = New-Ctl System.Windows.Forms.Button 12 58 300 36 $g3
+$btnInstall.Text = 'Instalar en el iPhone elegido'
+$btnIpa = New-Ctl System.Windows.Forms.Button 322 58 220 36 $g3
 $btnIpa.Text = 'Crear .ipa para SideStore'
-$progress = New-Ctl System.Windows.Forms.ProgressBar 12 68 756 18 $g3
+$progress = New-Ctl System.Windows.Forms.ProgressBar 12 104 756 18 $g3
 $progress.Style = 'Continuous'; $progress.Value = 0
 
-$lblStatus = New-Ctl System.Windows.Forms.Label 12 546 780 20 $form
+$lblStatus = New-Ctl System.Windows.Forms.Label 12 581 780 20 $form
 $lblStatus.Text = 'Revisando...'
-$log = New-Ctl System.Windows.Forms.TextBox 12 568 780 140 $form
+$log = New-Ctl System.Windows.Forms.TextBox 12 603 780 140 $form
 $log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true
 $log.Font = New-Object System.Drawing.Font('Consolas', 8.5)
 
@@ -266,7 +276,7 @@ function Add-Log([string]$s) {
 }
 function Say([string]$s) { Add-Log ($s + "`n") }
 
-$AllButtons = @($btnPrep, $btnApple, $btnCheck, $btnDevs, $btnInstall, $btnIpa)
+$AllButtons = @($btnPrep, $btnApple, $btnCheck, $btnDevs, $btnInstall, $btnIpa, $cmbApp)
 function Set-Busy([bool]$busy, [string]$what) {
     foreach ($b in $AllButtons) { $b.Enabled = -not $busy }
     if ($busy) { $progress.Style = 'Marquee'; $progress.MarqueeAnimationSpeed = 30; $lblStatus.Text = $what }
@@ -402,18 +412,20 @@ $btnInstall.Add_Click({
     elseif ($devs.Items.Count -gt 1) { Show-Error 'Elegí un iPhone de la lista.'; return }
     Copy-BashScript
     $log.Clear()
-    Start-BgJob @('install', $udid) {
+    $script:AppName = Get-AppName
+    Start-BgJob @('install', $udid, (Get-AppChoice)) {
         param($code, $text)
         if ($code -eq 0) {
-            $lblStatus.Text = 'Listo: GymTrack quedó instalado. En 7 días tocá Instalar otra vez para renovar.'
-            [System.Windows.Forms.MessageBox]::Show("GymTrack quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar.", 'GymTrack') | Out-Null
+            $lblStatus.Text = "Listo: $($script:AppName) quedó instalado. En 7 días tocá Instalar otra vez para renovar."
+            [System.Windows.Forms.MessageBox]::Show("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar.", 'GymTrack') | Out-Null
             return
         }
         $hint = 'La instalación falló. El detalle está abajo.'
         if ($text -match 'Developer Mode') { $hint = 'Activá el Modo de desarrollador en el iPhone (Ajustes > Privacidad y seguridad), reiniciá y tocá Instalar otra vez.' }
         elseif ($text -match '(?i)(auth|login|password|session|unauthori[sz]ed|2fa|two-factor)') { $hint = 'Parece que la sesión de Apple venció. Tocá "Iniciar sesión Apple de nuevo" y después Instalar.' }
         elseif ($text -match '(?i)(muxError|27015|Connecting)') { $hint = 'No se pudo hablar con el iPhone. Abrí Apple Devices, desbloqueá el iPhone, tocá Preparar todo (rearma el puente) e Instalar.' }
-        elseif ($text -match '(?i)bundle.?id') { $hint = 'El bundle ID está ocupado: cambiá bundleID en ios/xtool.yml.' }
+        elseif ($text -match '(?i)bundle.?id') { $hint = 'El bundle ID está ocupado: cambiá bundleID en xtool.yml (ios o ios-native).' }
+        elseif ($text -match 'No encuentro .*ios-native') { $hint = 'La app nativa todavía no está en GitHub (main). Elegí la otra app o esperá a que se publique.' }
         $lblStatus.Text = $hint
         Show-Error $hint
     } $true 'Compilando e instalando (la primera vez tarda varios minutos)...'
@@ -424,11 +436,12 @@ $btnIpa.Add_Click({
     Copy-BashScript
     $log.Clear()
     $desk = [Environment]::GetFolderPath('Desktop')
-    Start-BgJob @('ipa', $desk) {
+    $script:IpaName = $(if ((Get-AppChoice) -eq 'nativo') { 'GymTrackNative.ipa' } else { 'GymTrack.ipa' })
+    Start-BgJob @('ipa', $desk, (Get-AppChoice)) {
         param($code, $text)
-        if ($code -eq 0) { $lblStatus.Text = 'Listo: GymTrack.ipa está en el Escritorio. Pasalo al iPhone y abrilo con SideStore.' }
+        if ($code -eq 0) { $lblStatus.Text = "Listo: $($script:IpaName) está en el Escritorio. Pasalo al iPhone y abrilo con SideStore." }
         else { $lblStatus.Text = 'No se pudo crear el .ipa. El detalle está abajo.' }
-    } $true 'Creando GymTrack.ipa...'
+    } $true 'Creando el .ipa...'
 })
 
 $form.Add_Shown({ $timer.Start(); $visTimer.Start(); Run-Check })

@@ -36,8 +36,12 @@ measurements.
 
 ## Build and install
 
-Do the setup in `../ios/README.md` first (WSL, Swift, USB, Xcode, xtool).
-Then:
+**Easiest (Windows):** open `ios\windows\GymTrack-Instalar.bat`, and in
+step 3 pick **"GymTrack N (toda nativa)"** in the App list, then tap
+**Instalar en el iPhone elegido** (or **Crear .ipa para SideStore**).
+
+By hand: do the setup in `../ios/README.md` first (WSL, Swift, USB, Xcode,
+xtool). Then:
 
 ```bash
 cd gymtracksantiago/ios-native
