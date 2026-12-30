@@ -20,10 +20,12 @@ for s in "$@"; do
   xcrun simctl terminate "$udid" "$id" 2>/dev/null
   SIMCTL_CHILD_GYMTRACK_DEMO=1 SIMCTL_CHILD_GYMTRACK_PANTALLA="$s" \
     xcrun simctl launch --stdout="$PWD/$out/$s.log" --stderr="$PWD/$out/$s.err" "$udid" "$id" || { fail=1; continue; }
-  sleep "${ESPERA:-6}"
+  # Las que hacen un video necesitan más tiempo.
+  case "$s" in *-video) sleep 200;; rutas*) sleep 14;; *) sleep "${ESPERA:-6}";; esac
   if ! xcrun simctl spawn "$udid" launchctl list | grep -q "$id"; then echo "SE CERRÓ en $s"; tail -20 "$out/$s.err"; fail=1; fi
   xcrun simctl io "$udid" screenshot --type=jpeg "$out/$s.jpg" >/dev/null 2>&1
   sips -Z 1100 "$out/$s.jpg" >/dev/null
 done
+cp "$(xcrun simctl get_app_container "$udid" "$id" data)"/Documents/*.jpg "$out/" 2>/dev/null
 find ~/Library/Logs/DiagnosticReports -name '*GymTrack*' -newer "$app" -exec cp {} "$out/" \; 2>/dev/null
 exit $fail
