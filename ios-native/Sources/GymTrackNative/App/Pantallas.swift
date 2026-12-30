@@ -55,7 +55,7 @@ enum DemoScreens {
         guard let first = parts.first else { return }
         if let s = AppSection(rawValue: first) { r.go(s, panel: parts.last == "panel") }
         else {
-            let sheets: [String: AppSheet] = ["mas": .mas, "historial": .historial, "ejercicios": .ejercicios, "perfil": .perfil, "ajustes": .ajustes,
+            let sheets: [String: AppSheet] = ["mas": .mas, "acerca": .mas, "historial": .historial, "ejercicios": .ejercicios, "perfil": .perfil, "ajustes": .ajustes,
                 "admin": .admin, "coach": .coach, "calculadora": .calculadora, "metas": .metas, "peso": .peso, "comida": .comida, "musculo": .musculo("chest")]
             if let s = sheets[first] { r.sheet = s }
             if let f = FullScreen(rawValue: first) { r.full = f }
