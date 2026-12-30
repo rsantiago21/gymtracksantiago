@@ -7,7 +7,7 @@ import { $ } from './utils.js';
 export function modal(title, html, submit) {
   // Cada ventana empieza con el estilo normal (la de agregar ejercicio al
   // entreno se pone a pantalla completa después de abrirse).
-  $('#modal').classList.remove('modal-top');
+  $('#modal').classList.remove('modal-top', 'modal-no-x');
   $('#modalTitle').textContent = title;
   $('#modalBody').innerHTML = html;
   $('#modal').classList.remove('hidden');

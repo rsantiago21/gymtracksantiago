@@ -443,19 +443,21 @@ let homeSilhouetteView = 'front';
 // Vista previa antes de empezar: rutina y ejercicios, botón grande Empezar.
 // No guarda nada ni muestra la barra del entreno hasta que se toca Empezar.
 function openStartPreview(routines) {
-  const items = routines.flatMap(r => r.ex || []).map(e => {
+  const items = routines.flatMap(r => r.ex || []).map((e, i) => {
     const name = typeof e === 'string' ? e : e.name;
     const ex = findExerciseByName(name);
     const sets = typeof e === 'object' && e && (e.sets || e.series);
-    return `<li><span>${esc(ex ? displayName(ex) : name)}</span>${sets ? `<small class="muted">${esc(String(sets))} series</small>` : ''}</li>`;
+    return `<li><span class="sp-n">${i + 1}</span><span class="sp-name">${esc(ex ? displayName(ex) : name)}</span>${sets ? `<small class="muted">${esc(String(sets))} series</small>` : ''}</li>`;
   }).join('');
   modal(routines.map(r => r.name).join(' + '), `
     <div class="start-preview">
       <p class="muted">${routines.reduce((a, r) => a + (r.ex || []).length, 0)} ejercicios</p>
-      <ol class="start-preview-list">${items}</ol>
+      <ul class="start-preview-list">${items}</ul>
       <button type="button" class="primary start-preview-go" id="startPreviewGo">${icon('play', 22)} Empezar</button>
       <button type="button" class="secondary start-preview-back" id="startPreviewBack">Volver</button>
     </div>`, () => {
+    // Sin la X de arriba: Volver ya cierra (Santiago, 30 dic)
+    $('#modal').classList.add('modal-no-x');
     $('#startPreviewGo').onclick = () => { closeModal(); $('#todayStart')?.click(); };
     $('#startPreviewBack').onclick = closeModal;
   });
