@@ -284,7 +284,7 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
                 for i in 1..<max(1, line.pointCount) {
                     let a = m.convert(pts[i - 1].coordinate, toPointTo: m), b = m.convert(pts[i].coordinate, toPointTo: m)
                     let dx = b.x - a.x, dy = b.y - a.y, k = max(0, min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / max(dx * dx + dy * dy, 0.001)))
-                    let d = hypot(a.x + k * dx - at.x, a.y + k * dy - at.y)
+                    let d = Double(hypot(a.x + k * dx - at.x, a.y + k * dy - at.y))
                     if d < 24, d < best?.0 ?? .infinity { best = (d, id) }
                 }
             }
