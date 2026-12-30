@@ -10,7 +10,7 @@ import { USE_SUPABASE } from '../../config.js';
 // Tipo de serie para el coach (va como etiqueta en la nota).
 const KIND_TXT = { warmup: ' (calentamiento)', drop: ' (drop set)', failure: ' (al fallo)' };
 
-const history = []; // [{ role: "user"|"assistant", text }]
+const history = []; // [{ role: "user"|"assistant", text, at }]
 let isOpen = false;
 let isSending = false;
 
@@ -45,7 +45,7 @@ export function initCoach() {
 
     input.value = '';
     appendMsg('user', text);
-    history.push({ role: 'user', text });
+    history.push({ role: 'user', text, at: Date.now() });
 
     if (!USE_SUPABASE) {
       appendMsg('assistant', 'El coach necesita que inicies sesión con tu cuenta (en modo local no hay conexión).');
@@ -64,9 +64,9 @@ export function initCoach() {
     const typing = appendMsg('assistant typing', 'Pensando…');
 
     try {
-      const context = buildUserContext();
+      const context = [coachToday(history), buildUserContext()].filter(Boolean).join('\n');
       const { data, error } = await supabase.functions.invoke('ai-chat', {
-        body: { messages: history, context },
+        body: { messages: history.map(({ role, text }) => ({ role, text })), context },
       });
       if (error) throw error;
 
@@ -107,6 +107,21 @@ function appendMsg(cls, text) {
   container.appendChild(el);
   container.scrollTop = container.scrollHeight;
   return el;
+}
+
+// Qué día es y a qué hora escribió su primer mensaje de hoy: el modelo no lo
+// sabe solo. Va con los datos y no en los mensajes, así no se ve en el chat, no
+// se pierde en una conversación larga y cambia sola al empezar otro día.
+// Igual que CoachText.today en la app nativa.
+const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export function coachToday(messages, now = new Date()) {
+  const first = messages.find(m => m.role === 'user' && m.at && new Date(m.at).toDateString() === now.toDateString());
+  const t = first ? new Date(first.at) : now;
+  const two = n => String(n).padStart(2, '0');
+  return `Hoy es ${DAYS[t.getDay()]} ${t.getDate()} de ${MONTHS[t.getMonth()]} de ${t.getFullYear()}. ` +
+    `La conversación de hoy empezó a las ${two(t.getHours())}:${two(t.getMinutes())} (hora del usuario). ` +
+    'Guiate por esta fecha, aunque antes en el chat aparezca otra.';
 }
 
 // =========================================================

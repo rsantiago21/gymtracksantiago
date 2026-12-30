@@ -136,6 +136,43 @@ final class EntrenoTests: XCTestCase {
         XCTAssertEqual(PlateCalculator.toLb(100), 220.46); XCTAssertEqual(PlateCalculator.toKg(225), 102.06)
     }
 
+    // Santiago puso 3060 kg y el dibujo se salía de la pantalla: máximo 500 kg o 1100 lb.
+    func testCalculatorLimit() {
+        var c = PlateCalculator(target: 3060)
+        XCTAssertEqual(c.target, 500); XCTAssertEqual(c.loaded, Array(repeating: 20, count: 12)); XCTAssertEqual(c.limitText, "El máximo es 500 kg")
+        c.setTarget(500); XCTAssertNil(c.limitText)
+        c.step(1); XCTAssertEqual(c.target, 500); XCTAssertEqual(c.limitText, "El máximo es 500 kg")
+        c.step(-1); XCTAssertEqual(c.target, 497.5); XCTAssertNil(c.limitText)
+        c.setTarget(500); c.add(1.25); XCTAssertEqual(c.total, 500); XCTAssertEqual(c.loaded.count, 12); XCTAssertEqual(c.limitText, "El máximo es 500 kg")
+        c.setUnit("lb"); XCTAssertEqual(c.target, 1100); XCTAssertNil(c.limitText)
+        c.setTarget(1101); XCTAssertEqual(c.target, 1100); XCTAssertEqual(c.limitText, "El máximo es 1100 lb")
+        c.setUnit("kg"); XCTAssertEqual(c.target, 500)
+        // Muchos discos chicos: se llena la barra.
+        c.clear(); XCTAssertNil(c.limitText)
+        for _ in 0..<40 { c.add(1.25) }
+        XCTAssertEqual(c.loaded.count, 15); XCTAssertEqual(c.total, 57.5); XCTAssertEqual(c.limitText, "Ya no caben más discos en la barra")
+        c.remove(at: 0); XCTAssertNil(c.limitText)
+        // Cargada a mano en la máquina y pasada a la barra: se vuelve a armar, sin pasarse.
+        c.setMode(bar: false); c.clear()
+        for _ in 0..<40 { c.add(20) }
+        XCTAssertEqual(c.total, 500); XCTAssertEqual(c.loaded.count, 25)
+        c.setMode(bar: true); XCTAssertEqual(c.total, 500); XCTAssertEqual(c.loaded.count, 12)
+        c.setMode(bar: false); c.clear()
+        for _ in 0..<40 { c.add(1.25) }
+        XCTAssertEqual(c.loaded.count, 30); XCTAssertEqual(c.limitText, "Ya no caben más discos")
+        c.setMode(bar: true); XCTAssertEqual(c.total, 95); XCTAssertEqual(c.loaded, [20, 15, 2.5])
+        // Barra más pesada con los discos a mano.
+        c.setBar(10); c.clear(); for _ in 0..<12 { c.add(20) }; XCTAssertEqual(c.total, 490); c.setBar(20); XCTAssertEqual(c.total, 500)
+        // Ningún peso permitido necesita más discos de los que entran.
+        for u in ["kg", "lb"] { for bar in [true, false] { for b in PlateCalculator.bars(u) {
+            var k = PlateCalculator(unit: u, isBar: bar); k.setBar(b)
+            for w in stride(from: 0.0, through: PlateCalculator.limit(u), by: 0.25) {
+                k.setTarget(w)
+                XCTAssertNil(k.limitText); XCTAssertLessThanOrEqual(k.loaded.count, PlateCalculator.room(bar: bar), "\(w) \(u) \(b)")
+            }
+        } } }
+    }
+
     // ---------- Entreno en curso ----------
     private func draft() -> WorkoutDraft {
         var d = WorkoutDraft(name: "Hoy", startedAt: Date(timeIntervalSince1970: 1000))

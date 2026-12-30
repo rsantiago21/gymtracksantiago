@@ -6,7 +6,8 @@ public struct CoachMessage: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var role: String                // "user" o "assistant"
     public var text: String
-    public init(role: String, text: String) { id = UUID().uuidString; self.role = role; self.text = text }
+    public var at: Date?                   // nil = guardado antes de que se anotara la hora
+    public init(role: String, text: String, at: Date? = Date()) { id = UUID().uuidString; self.role = role; self.text = text; self.at = at }
     public var isUser: Bool { role == "user" }
 }
 
@@ -15,6 +16,20 @@ public enum CoachText {
     public static func body(_ messages: [CoachMessage], context: String) -> JSON {
         let last = messages.suffix(20).drop { !$0.isUser }
         return ["messages": .array(last.map { ["role": .string($0.role), "text": .string($0.text)] }), "context": .string(context)]
+    }
+
+    // Qué día es y a qué hora escribió su primer mensaje de hoy: el modelo no lo
+    // sabe solo. Va con los datos y no en los mensajes, así no se ve en el chat, no
+    // se pierde en una conversación larga y cambia sola al empezar otro día.
+    // Igual que coachToday en coach.js.
+    private static let days = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
+    private static let months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+    public static func today(_ messages: [CoachMessage], now: Date = Date()) -> String {
+        let cal = Dates.calendar
+        let first = messages.first { m in m.isUser && (m.at.map { cal.isDate($0, inSameDayAs: now) } ?? false) }
+        let c = cal.dateComponents([.year, .month, .day, .weekday, .hour, .minute], from: first?.at ?? now)
+        let hour = String(format: "%02d:%02d", c.hour!, c.minute!)
+        return "Hoy es \(days[c.weekday! - 1]) \(c.day!) de \(months[c.month! - 1]) de \(c.year!). La conversación de hoy empezó a las \(hour) (hora del usuario). Guiate por esta fecha, aunque antes en el chat aparezca otra."
     }
 
     // Número como lo escribe JavaScript: 60, 62.5.

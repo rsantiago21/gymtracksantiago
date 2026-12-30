@@ -54,7 +54,7 @@ private struct Plates: View {
             HStack(spacing: 10) {
                 step("minus", "Menos", -1)
                 HStack(spacing: 6) {
-                    NumberField(placeholder: "Peso total", value: Binding(get: { calc.target }, set: { calc.setTarget($0) }))
+                    NumberField(placeholder: "Peso total", value: Binding(get: { calc.target }, set: { calc.setTarget($0) }), limit: calc.maxWeight)
                     Text(calc.unit).font(.headline).foregroundStyle(pal.muted)
                 }
                 step("plus", "Más", 1)
@@ -105,6 +105,7 @@ private struct Plates: View {
             if !calc.loaded.isEmpty {
                 Text((calc.isBar ? "Por lado: " : "Discos: ") + calc.groups.map { ($0.count > 1 ? "\($0.count) × " : "") + PlateCalculator.text($0.plate) }.joined(separator: " · ")).bold()
             }
+            if let l = calc.limitText { Text(l).bold().foregroundStyle(pal.orange) }
             if let n = calc.note { Text(n).foregroundStyle(n.hasPrefix("Exacto") ? pal.orange : pal.muted) }
         }
         .font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity)
@@ -122,31 +123,40 @@ private enum PlateLook {
 private struct PlateDrawing: View {
     @Environment(\.pal) private var pal
     @Binding var calc: PlateCalculator
+    // El dibujo se acomoda al ancho que hay: los discos nunca ensanchan la pantalla.
     var body: some View {
+        GeometryReader { g in
+            rig(room: calc.isBar ? (g.size.width - 110) / 2 : g.size.width - 60)
+                .frame(width: g.size.width, height: 120).clipped()
+        }
+        .frame(height: 120)
+        .animation(.easeOut(duration: 0.18), value: calc.loaded)
+    }
+    private func rig(room: CGFloat) -> some View {
         HStack(spacing: 2) {
             if calc.isBar {
                 sleeve
-                side(reversed: true)
+                side(reversed: true, room: room)
                 Rectangle().fill(pal.muted).frame(width: 5, height: 26)
                 Rectangle().fill(pal.muted.opacity(0.7)).frame(height: 9).frame(maxWidth: .infinity)
                     .overlay(alignment: .top) { Text("\(PlateCalculator.text(calc.bar)) \(calc.unit)").font(.caption2.bold()).foregroundStyle(pal.muted).fixedSize().offset(y: -18) }
                 Rectangle().fill(pal.muted).frame(width: 5, height: 26)
-                side(reversed: false)
+                side(reversed: false, room: room)
                 sleeve
             } else {
                 Rectangle().fill(pal.muted).frame(width: 7, height: 60)
-                side(reversed: false)
+                side(reversed: false, room: room)
                 Rectangle().fill(pal.muted.opacity(0.7)).frame(width: 40, height: 9)
             }
         }
-        .frame(maxWidth: .infinity).frame(height: 120)
-        .animation(.easeOut(duration: 0.18), value: calc.loaded)
     }
     private var sleeve: some View { Rectangle().fill(pal.muted.opacity(0.7)).frame(width: 14, height: 9) }
     // Muchos discos: se ven más finos para que entren.
-    private func side(reversed: Bool) -> some View {
+    private func side(reversed: Bool, room: CGFloat) -> some View {
         let all = Array(calc.loaded.enumerated()), list = reversed ? all.reversed() : all
-        let k = min(1, 8 / CGFloat(max(1, all.count)))
+        let gaps: CGFloat = 1.5 * CGFloat(max(0, all.count - 1))
+        let wide: CGFloat = calc.loaded.reduce(CGFloat(0)) { $0 + PlateLook.width[calc.plates.firstIndex(of: $1) ?? 0] }
+        let k: CGFloat = min(1, max(0.05, (room - gaps) / max(1, wide)))
         return HStack(spacing: 1.5) {
             ForEach(list, id: \.offset) { i, p in
                 let n = calc.plates.firstIndex(of: p) ?? 0

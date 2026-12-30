@@ -46,6 +46,9 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - **Apnea en la pantalla bloqueada** (`ApneaLive`, `ApneaLock`): sin botones, para no cambiar la lista de App Intents. Durante
   la sesión la app sigue despierta con un silencio mezclado; si iOS igual la duerme, el cuadro pasa solo a la fase que sigue y
   después hay que abrir la app. El sonido no cambia: lo decide "Sonido continuo con pantalla bloqueada".
+- **Coach:** con los datos del usuario va la fecha y la hora de su primer mensaje de hoy (`CoachText.today`, igual que
+  `coachToday` en la web). No se ve en el chat; `ai-chat` no cambia.
+- **Calculadora:** máximo 500 kg o 1100 lb, 15 discos por lado (30 en máquina), y el dibujo se acomoda al ancho. Igual en la web.
 
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
