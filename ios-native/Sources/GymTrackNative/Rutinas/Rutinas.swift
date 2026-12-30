@@ -130,11 +130,11 @@ private struct RoutineCard: View {
     }
 }
 
-// Fotos de prueba: "rutinas-editor" y "rutinas-plan".
+// Fotos de prueba: "rutinas-editor", "rutinas-plan" y "rutinas-elegir".
 @MainActor
 enum RutinasDemo {
     static func openEditor() async {
-        guard Demo.on, ["rutinas-panel", "rutinas-editor", "rutinas-plan"].contains(Demo.screen), RutinasState.shared.editing == nil else { return }
+        guard Demo.on, ["rutinas-panel", "rutinas-editor", "rutinas-plan", "rutinas-elegir"].contains(Demo.screen), RutinasState.shared.editing == nil else { return }
         let store = Store.shared
         guard let r = store.db.routines.first else { return }
         store.setSettings { s in

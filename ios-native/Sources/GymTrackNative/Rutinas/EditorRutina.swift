@@ -63,6 +63,11 @@ private struct RoutineEditorBody: View {
         }
         .sheet(item: $info) { ExerciseInfoSheet(exercise: $0) }
         .onAppear(perform: estimate)
+        .task {
+            guard Demo.on, Demo.screen == "rutinas-elegir" else { return }
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            picking = true
+        }
         .onChange(of: draft.exercises) { _, _ in estimate() }
     }
 
