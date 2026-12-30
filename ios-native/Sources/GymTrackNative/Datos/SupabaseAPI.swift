@@ -2,6 +2,7 @@
 // con correo y contraseña, renovar la sesión y leer/escribir tablas por la
 // API REST. Usa la misma base y las mismas reglas (RLS) que la web.
 import Foundation
+import GymTrackCore
 import Security
 
 enum SupabaseConfig {
@@ -176,6 +177,84 @@ final class SupabaseAPI {
 
     func delete(_ table: String, query: [URLQueryItem]) async throws {
         _ = try await request("DELETE", table, query: query)
+    }
+
+    // Cambia las filas que cumplen query (por ejemplo id=eq.5).
+    func update<B: Encodable>(_ table: String, set body: B, query: [URLQueryItem]) async throws {
+        _ = try await request("PATCH", table, query: query, body: try encoder.encode(body), prefer: "return=minimal")
+    }
+
+    // Inserta o reemplaza. onConflict: columnas que identifican la fila ("user_id,measured_at").
+    func upsert<B: Encodable>(_ table: String, row: B, onConflict: String? = nil) async throws {
+        let q = onConflict.map { [URLQueryItem(name: "on_conflict", value: $0)] } ?? []
+        _ = try await request("POST", table, query: q, body: try encoder.encode(row),
+                              prefer: "resolution=merge-duplicates,return=minimal")
+    }
+    func upsertReturning<T: Decodable, B: Encodable>(_ table: String, row: B, onConflict: String? = nil) async throws -> [T] {
+        var q = [URLQueryItem(name: "select", value: "*")]
+        if let onConflict { q.append(URLQueryItem(name: "on_conflict", value: onConflict)) }
+        let data = try await request("POST", table, query: q, body: try encoder.encode(row),
+                                     prefer: "resolution=merge-duplicates,return=representation")
+        return try decoder.decode([T].self, from: data)
+    }
+    // Lee filas sin convertir los nombres de las claves (para JSON libres, como los ajustes).
+    func selectJSON(_ table: String, query: [URLQueryItem]) async throws -> JSON {
+        try JSONDecoder().decode(JSON.self, from: try await request("GET", table, query: query))
+    }
+    func upsertJSON(_ table: String, row: JSON) async throws {
+        _ = try await request("POST", table, query: [], body: try JSONEncoder().encode(row),
+                              prefer: "resolution=merge-duplicates,return=minimal")
+    }
+
+    // MARK: - Archivos (Storage) y funciones
+
+    private func authorized(_ path: String, method: String) async throws -> URLRequest {
+        var req = URLRequest(url: URL(string: SupabaseConfig.url.absoluteString + "/" + path)!)
+        req.httpMethod = method
+        req.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(try await validAccessToken())", forHTTPHeaderField: "Authorization")
+        return req
+    }
+    func upload(bucket: String, path: String, data: Data, contentType: String) async throws {
+        var req = try await authorized("storage/v1/object/\(bucket)/\(path)", method: "POST")
+        req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        req.setValue("true", forHTTPHeaderField: "x-upsert")
+        req.timeoutInterval = 60
+        let (d, r) = try await urlSession.upload(for: req, from: data)
+        try Self.check(r, d)
+    }
+    func download(bucket: String, path: String) async throws -> Data {
+        let (d, r) = try await urlSession.data(for: try await authorized("storage/v1/object/\(bucket)/\(path)", method: "GET"))
+        try Self.check(r, d)
+        return d
+    }
+    func remove(bucket: String, paths: [String]) async throws {
+        var req = try await authorized("storage/v1/object/\(bucket)", method: "DELETE")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(["prefixes": paths])
+        let (d, r) = try await urlSession.data(for: req)
+        try Self.check(r, d)
+    }
+    // Llama una función de Supabase (por ejemplo "ai-chat") y devuelve su respuesta.
+    func invoke(function: String, body: JSON) async throws -> JSON {
+        var req = try await authorized("functions/v1/\(function)", method: "POST")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 60
+        req.httpBody = try JSONEncoder().encode(body)
+        let (d, r) = try await urlSession.data(for: req)
+        try Self.check(r, d)
+        return try JSONDecoder().decode(JSON.self, from: d)
+    }
+
+    func signUp(email: String, password: String) async throws {
+        var req = URLRequest(url: SupabaseConfig.url.appendingPathComponent("auth/v1/signup"))
+        req.httpMethod = "POST"
+        req.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let name = String(email.split(separator: "@").first ?? "")
+        req.httpBody = try JSONEncoder().encode(["email": .string(email), "password": .string(password), "data": ["display_name": .string(name)]] as JSON)
+        let (d, r) = try await urlSession.data(for: req)
+        try Self.check(r, d)
     }
 
     @discardableResult
