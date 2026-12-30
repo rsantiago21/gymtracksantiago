@@ -151,7 +151,7 @@ final class Recorrido: XCTestCase {
     func allowAsked() {
         for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir", "Always Allow", "Permitir siempre"] where phone.buttons[b].exists { phone.buttons[b].tap(); sleep(1) }
     }
-    func testBloqueoRuta() {
+    func testBloqueoARuta() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
         tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Empezar", exact: true); sleep(20); allowAsked()
         lock(); allowAsked(); shot("bloqueada")

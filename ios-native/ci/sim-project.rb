@@ -41,6 +41,14 @@ ext = make.call(:app_extension, 'GymTrackWidgetsSim', 'GymTrackWidgets', 'com.rs
   ref.last_known_file_type = f == 'ejercicios' ? 'folder' : 'file'
   app.resources_build_phase.add_file_reference(ref)
 end
+# La lista de botones de la pantalla bloqueada: la misma que copia xtool, no la
+# que arma Xcode, para probar la app tal como queda en el iPhone.
+lista = proj.main_group.new_reference('../AppIntents/Metadata.appintents')
+lista.last_known_file_type = 'folder'
+[app, ext].each do |t|
+  t.resources_build_phase.add_file_reference(lista)
+  t.build_configurations.each { |c| c.build_settings['ENABLE_APP_INTENTS_METADATA_GENERATION'] = 'NO' }
+end
 app.add_dependency(ext)
 embed = app.new_copy_files_build_phase('Embed App Extensions')
 embed.symbol_dst_subfolder_spec = :plug_ins

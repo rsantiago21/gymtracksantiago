@@ -12,6 +12,7 @@ c=[(k,x["name"],x["udid"]) for k,v in d.items() if "iOS" in k for x in v if x["n
 c.sort(); print(c[-1][2]); print(c[-1],file=sys.stderr)')
 xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+find "$app" -name "*.appintents" -o -name Assets.car | sed "s#$app##"
 xcrun simctl install "$udid" "$app" || exit 1
 xcrun simctl privacy "$udid" grant location "$id"
 xcrun simctl location "$udid" set 9.8645,-83.9204
