@@ -15,6 +15,7 @@
 import { todayLocalISO } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { effectiveGoals } from './targets.js';
+import { unitOf } from './foods.js';
 
 const KEY_PREFIX = 'gymtrack_food_v1';
 
@@ -115,11 +116,21 @@ export function groupByMeal(dayEntries) {
   }).sort((a, b) => a.at - b.at);
 }
 
+// Cuánto se comió, como se anotó: "2 huevos", "150 g" o nada (a mano).
+// qty es opcional: solo está en lo anotado por cantidad; grams siempre va.
+export const fmtQty = n => String(Math.round((+n || 0) * 100) / 100).replace('.', ',');
+export function amountText(e) {
+  const u = e.qty ? unitOf(e.food) : null;
+  if (u) return `${fmtQty(e.qty)} ${+e.qty <= 1 ? u.one : u.many}`;
+  return e.grams ? `${fmtNum(e.grams)} g` : '';
+}
+
 // Lo que se copia de un alimento al guardar o repetir una comida
 export function itemCopy(e) {
   return {
     name: e.name, grams: e.grams ?? null, protein_g: +e.protein_g || 0, kcal: +e.kcal || 0,
-    carbs_g: e.carbs_g ?? null, fat_g: e.fat_g ?? null, food: e.food || null
+    carbs_g: e.carbs_g ?? null, fat_g: e.fat_g ?? null, food: e.food || null,
+    ...('qty' in e ? { qty: e.qty } : {})
   };
 }
 

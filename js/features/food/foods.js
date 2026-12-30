@@ -99,6 +99,15 @@ export function foodById(id) {
   return FOODS.find(f => f.id === id) || null;
 }
 
+// Unidad para anotar por cantidad (2 huevos, 1 bistec) o null si el alimento
+// va solo en gramos. Lo que se mide en taza (arroz, frijoles…) queda en gramos.
+export function unitOf(food) {
+  const u = food?.u || foodById(food?.id)?.u;
+  const one = u && +u[1] > 0 && /^1 ([a-záéíóúñ]+)/i.exec(u[0])?.[1];
+  if (!one || one === 'taza') return null;
+  return { g: +u[1], one, many: one + 's', short: one === 'cucharada' ? 'cda.' : one };
+}
+
 // Valores para una cantidad en gramos
 export function macrosFor(food, grams) {
   const r = (+grams || 0) / 100;

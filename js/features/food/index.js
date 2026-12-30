@@ -1,8 +1,9 @@
 // =========================================================
 // js/features/food/index.js
-// Comida: el día de un vistazo (totales y cada tiempo de comida). Tocar
-// "Añadir cena" (o una comida ya anotada) abre su ventana (meal.js), donde
-// se ponen todos los alimentos con sus gramos y se guardan juntos.
+// Comida: el día de un vistazo: totales, un solo botón "Añadir comida" y lo
+// que ya se comió, por tiempo (Santiago, 30 dic). El botón abre la ventana
+// (meal.js), donde se elige el tiempo y se ponen todos los alimentos con sus
+// gramos; tocar una comida ya anotada la abre para cambiarla.
 // Metas y Salud están en ⋯. Los datos y las cuentas están en data.js.
 // =========================================================
 import { icon } from '../../core/icons.js';
@@ -11,13 +12,13 @@ import { getUsdaKey, setUsdaKey } from './usda.js';
 import { IS_NATIVE, nativeCall } from '../../core/native.js';
 import { effectiveGoals, targetsCardHtml, openTargets } from './targets.js';
 import {
-  MEALS, dateLabel, fmtNum, foodDaySummary, healthPending, loadFood, mealWord, notifyFood, r1,
+  MEALS, amountText, dateLabel, fmtNum, foodDaySummary, healthPending, loadFood, mealWord, notifyFood, r1,
   saveFood, shiftDate, shortcutUrl
 } from './data.js';
 import { openMeal } from './meal.js';
 
 export {
-  HEALTH_SHORTCUT, MEALS, foodDaySummary, foodLastDays, foodQuickPicks, groupByMeal, guessMeal, healthPending, mealOf
+  HEALTH_SHORTCUT, MEALS, amountText, foodDaySummary, foodLastDays, foodQuickPicks, groupByMeal, guessMeal, healthPending, mealOf
 } from './data.js';
 export { openMeal };
 
@@ -61,11 +62,8 @@ export function openFoodLog(opts = {}) {
 
   const content = modal.querySelector('#foodContent');
 
-  // Un tiempo sin nada es un botón; con alimentos, la lista (tocarla la abre)
+  // Una comida ya anotada: su lista; tocarla la abre
   function mealHtml(m) {
-    if (!m.items.length) {
-      return `<button type="button" class="fd-add glass" data-meal="${esc(m.name)}">${icon('plus', 18)}<span>Añadir ${esc(mealWord(m.name))}</span></button>`;
-    }
     return `
       <button type="button" class="fd-meal" data-meal="${esc(m.name)}" aria-label="Editar ${esc(mealWord(m.name))}">
         <span class="fd-meal-head">
@@ -73,7 +71,7 @@ export function openFoodLog(opts = {}) {
           <span class="fd-edit glass">Editar</span>
         </span>
         ${m.items.map(e => `
-          <span class="fd-food"><span>${esc(e.name || 'Comida')}</span><small>${e.grams ? fmtNum(e.grams) + ' g' : fmtNum(e.kcal) + ' kcal'}</small></span>`).join('')}
+          <span class="fd-food"><span>${esc(e.name || 'Comida')}</span><small>${esc(amountText(e)) || fmtNum(e.kcal) + ' kcal'}</small></span>`).join('')}
       </button>`;
   }
 
@@ -109,8 +107,8 @@ export function openFoodLog(opts = {}) {
       ${!g.protein_g && !g.kcal ? '<button type="button" class="food-link food-center" data-act="openMenuGoals">Poner metas del día</button>' : ''}
       ${pend && (pend.protein_g > 0 || pend.kcal > 0) ? '<button type="button" class="food-link food-center" data-act="health">Enviar a Salud ›</button>' : ''}
 
-      <div class="fd-meals">${dayMeals(s.meals).map(mealHtml).join('')}</div>
-      <button type="button" class="food-link food-center" data-act="otherMeal">Añadir otra comida</button>`;
+      <button type="button" class="fd-add glass" data-act="addMeal">${icon('plus', 20)}<span>Añadir comida</span></button>
+      <div class="fd-meals">${s.meals.map(mealHtml).join('')}</div>`;
   }
 
   // ⋯: lo que no se usa en cada comida
@@ -223,7 +221,7 @@ export function openFoodLog(opts = {}) {
     }
 
     const act = btn.dataset.act;
-    if (act === 'otherMeal') openMeal({ other: true, day, onSave: render });
+    if (act === 'addMeal') openMeal({ day, onSave: render });
     else if (act === 'goals') { goalsOpen = !goalsOpen; render(); }
     else if (act === 'closeMenu') { menuOpen = false; goalsOpen = false; render(); }
     else if (act === 'openMenuGoals') { menuOpen = true; goalsOpen = false; render(); }
