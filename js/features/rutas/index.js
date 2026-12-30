@@ -311,6 +311,7 @@ function paintList(filter) {
   const demo = demoVisible() && (!filter || filter === 'senderismo') ? demoCard() : '';
   if (!shown.length) {
     list.innerHTML = demo + `<div class="rt-empty">${routes.length ? 'No hay rutas de este deporte.' : 'Todavía no hay rutas. Importá un GPX de Wikiloc, Strava o Garmin, o grabá una nueva.'}</div>`;
+    bindCards(list);   // la ruta de prueba se puede abrir aunque no haya rutas guardadas
     return;
   }
   list.innerHTML = demo + shown.map(r => {
@@ -330,6 +331,9 @@ function paintList(filter) {
       </div>
     </button>`;
   }).join('');
+  bindCards(list);
+}
+function bindCards(list) {
   list.querySelectorAll('.rt-card').forEach(c => c.onclick = () => { closeSheet(); openDetail(c.dataset.id); });
 }
 
