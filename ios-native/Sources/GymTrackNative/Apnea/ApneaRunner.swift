@@ -1,0 +1,216 @@
+// La sesión en marcha: pitidos y voz con la app abierta, avisos del iPhone con
+// la pantalla bloqueada. Todo sale de la hora real (ApneaRun), y queda en un
+// archivo: si iOS cierra la app, al abrirla sigue donde va.
+import Foundation
+import GymTrackCore
+import UIKit
+
+enum ApneaOutcome: Equatable {
+    case record(ApneaRecord, previous: ApneaRecord?)
+    case table(ApneaSession)
+    case tooShort
+}
+
+@MainActor
+final class ApneaRunner: ObservableObject {
+    static let shared = ApneaRunner()
+    @Published private(set) var run: ApneaRun?
+    @Published var outcome: ApneaOutcome?
+    @Published private(set) var noticesOff = false         // sin permiso de avisos
+
+    private var cues: [(at: Date, kind: ApneaCue.Kind)] = []
+    private var loop: Task<Void, Never>?
+    private var awakeBefore = false
+    private static let file = "apnea-sesion.json", group = "apnea"
+
+    private var voice: Bool { ApneaStore.shared.data.prefs.voice }
+    private var visible: Bool { UIApplication.shared.applicationState != .background }
+
+    // MARK: - Empezar y seguir
+
+    func startTable(_ type: ApneaType) {
+        let store = ApneaStore.shared
+        guard let rec = store.current else { return }
+        start(ApneaRun(table: type, record: rec.sec, rounds: store.rounds(type)))
+    }
+    func startRecord() { start(ApneaRun(prepSec: ApneaStore.shared.data.prefs.prepSec)) }
+
+    private func start(_ r: ApneaRun) {
+        guard run == nil else { return }
+        outcome = nil
+        run = r
+        begin(at: r.phaseStart)
+        announce()
+        Task { [weak self] in
+            var ok = await Notices.shared.allowed()
+            if !ok { ok = await Notices.shared.askPermission(); if ok { self?.arm(Date()) } }
+            self?.noticesOff = !ok && !Demo.on
+        }
+    }
+    private func begin(at now: Date) {
+        awakeBefore = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        save()
+        arm(now)
+        loop?.cancel()
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.tick()
+                try? await Task.sleep(nanoseconds: 80_000_000)
+            }
+        }
+    }
+
+    // Al abrir la app: si había una sesión en marcha, seguirla o guardarla.
+    func restore() {
+        guard !Demo.on, run == nil, var r = Disk.read(ApneaRun.self, Self.file) else { return }
+        let now = Date()
+        r.advance(now)
+        if let p = r.pausedAt, now.timeIntervalSince(p) > 6 * 3600 { r.stop(p) }
+        // Una prueba de récord de más de 15 minutos quedó olvidada: no es un récord.
+        if r.phase?.kind == .open, r.elapsed(now) > 900 { r.stop(now) }
+        run = r
+        if r.isOver {
+            finish(r, now: now)
+            if now.timeIntervalSince(r.endedAt ?? now) > 3600 { outcome = nil }
+        } else {
+            begin(at: now)
+            Router.shared.full = .apnea
+        }
+    }
+    private func save() { if let run, !Demo.on { Disk.write(run, Self.file) } }
+
+    // MARK: - El reloj
+
+    private func tick() {
+        guard var r = run else { return }
+        let now = Date()
+        while let c = cues.first, c.at <= now {
+            cues.removeFirst()
+            if now.timeIntervalSince(c.at) < 0.8 { play(c.kind, r) }   // lo viejo ya lo avisó el iPhone
+        }
+        guard r.advance(now) else { return }
+        run = r
+        if r.isOver { finish(r, now: now); return }
+        save()
+        if now.timeIntervalSince(r.phaseStart) < 1.5 { announce() }
+    }
+
+    // MARK: - Botones
+
+    func breathed() {
+        guard var r = run else { return }
+        let now = Date()
+        guard r.breathed(now) else { return }
+        run = r
+        if r.isOver { finish(r, now: now); return }
+        save(); arm(now); announce()
+    }
+    func togglePause() {
+        guard var r = run else { return }
+        let now = Date()
+        r.togglePause(now)
+        run = r
+        if r.isOver { finish(r, now: now); return }
+        save()
+        CueAudio.shared.stopSpeaking()
+        arm(now)
+    }
+    func markContraction() {
+        guard var r = run else { return }
+        r.markContraction()
+        run = r
+        save()
+        Haptics.thump()
+    }
+    func stop() {
+        guard var r = run else { return }
+        let now = Date()
+        r.stop(now)
+        run = r
+        CueAudio.shared.stopSpeaking()
+        finish(r, now: now)
+    }
+
+    // MARK: - Terminar
+
+    private func finish(_ r: ApneaRun, now: Date) {
+        loop?.cancel(); loop = nil
+        cues = []
+        Notices.shared.cancel(group: Self.group)
+        UIApplication.shared.isIdleTimerDisabled = awakeBefore
+        let store = ApneaStore.shared, fresh = now.timeIntervalSince(r.endedAt ?? now) < 1.5
+        if let rec = r.newRecord {
+            let before = store.best
+            store.update { $0.add(rec) }
+            outcome = .record(rec, previous: before)
+            if voice && fresh { speak(Apnea.spoken(rec.sec)) }
+        } else if let s = r.session {
+            store.update { $0.add(s) }
+            outcome = .table(s)
+            if !r.stopped && voice && fresh { speak("Terminaste. Respira normal") }
+        } else {
+            outcome = r.table == nil && !r.stopped ? .tooShort : nil
+        }
+        if fresh && !r.stopped { Haptics.success() }
+        run = nil
+        Disk.remove(Self.file)                     // recién ahora, con la sesión ya guardada
+    }
+
+    // MARK: - Avisos
+
+    // Vuelve a armar los pitidos y los avisos desde este momento.
+    private func arm(_ now: Date) {
+        guard let r = run else { return }
+        cues = r.cues(now)
+        let items = cues.compactMap { c -> Notices.Item? in
+            guard c.at.timeIntervalSince(now) > 1, let t = Self.notice(c.kind) else { return nil }
+            return Notices.Item(at: c.at, title: t.0, body: t.1)
+        }
+        if items.isEmpty { Notices.shared.cancel(group: Self.group) } else { Notices.shared.schedule(group: Self.group, items) }
+    }
+    private static func notice(_ k: ApneaCue.Kind) -> (String, String)? {
+        switch k {
+        case .hold: return ("Aguanta", "Empieza la apnea")
+        case .breathe: return ("Respira", "Termina la apnea")
+        case .ten: return ("Faltan 10 segundos", "Preparate para aguantar")
+        case .end: return ("Terminaste", "Respira normal")
+        case .tick, .minute: return nil
+        }
+    }
+
+    private func announce() {
+        guard visible, let r = run, let ph = r.phase else { return }
+        if ph.isHold { Haptics.thump() } else { Haptics.tap() }
+        if voice { speak(r.phrase) }
+    }
+    private func speak(_ text: String) {
+        guard visible else { return }
+        CueAudio.shared.speak(text, language: "es-ES", rate: 1.05)
+    }
+    private func play(_ kind: ApneaCue.Kind, _ r: ApneaRun) {
+        guard visible else { return }
+        CueAudio.shared.playTones(Self.tones(kind), volume: 0.35)
+        if kind == .ten && voice { speak(r.phase?.kind == .prep ? "Diez segundos. Preparate" : "Diez segundos") }
+    }
+    private static func tones(_ k: ApneaCue.Kind) -> [CueAudio.Tone] {
+        func t(_ d: Double, _ f: Double, _ l: Double) -> CueAudio.Tone { CueAudio.Tone(delay: d, frequency: f, length: l) }
+        switch k {
+        case .hold: return [t(0, 520, 0.7)]
+        case .breathe: return [t(0, 990, 0.16), t(0.25, 990, 0.16)]
+        case .ten: return [t(0, 880, 0.12)]
+        case .tick: return [t(0, 1250, 0.07)]
+        case .minute: return [t(0, 700, 0.09)]
+        case .end: return [t(0, 880, 0.4), t(0.55, 880, 0.4), t(1.1, 1320, 0.6)]
+        }
+    }
+
+    // Solo para las fotos de prueba: una sesión por la mitad, en silencio.
+    func demoSession() {
+        let store = ApneaStore.shared
+        guard Demo.on, let rec = store.current else { return }
+        var r = ApneaRun(table: .co2, record: rec.sec, rounds: store.rounds(.co2), now: Date().addingTimeInterval(-470))
+        r.advance()
+        run = r
+    }
+}
