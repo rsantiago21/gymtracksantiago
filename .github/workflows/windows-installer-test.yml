@@ -83,6 +83,8 @@ jobs:
           if ((Get-FileHash "$d\GymTrackInstalador.ps1").Hash -ne $antes) { 'Cambió archivos aunque falló'; exit 1 }
           if (Get-ChildItem $d -Filter *.bak) { 'Quedaron copias .bak'; exit 1 }
           'Descarga fallida: dejó la versión que andaba. OK'
+          # La última descarga falló a propósito: su código de salida no es el de la prueba.
+          exit 0
 
       - name: Fotos de la ventana
         if: always()
