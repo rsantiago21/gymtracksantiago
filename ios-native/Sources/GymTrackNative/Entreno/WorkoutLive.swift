@@ -19,7 +19,7 @@ enum WorkoutLive {
 
     // Con la app abierta se junta lo que cambia seguido (escribir un peso).
     static func sync(_ session: WorkoutSession) {
-        guard !Demo.on else { return }
+        guard !Demo.on || ProcessInfo.processInfo.environment["GYMTRACK_VIVO"] != nil else { return }
         waiting?.cancel()
         guard activity != nil, session.isActive, UIApplication.shared.applicationState == .active else { push(session); return }
         waiting = Task {

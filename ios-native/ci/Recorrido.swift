@@ -131,6 +131,45 @@ final class Recorrido: XCTestCase {
         a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.1); sleep(1)
         see("Subir el panel"); shot("panel-abajo")
     }
+    // ---------- Pantalla bloqueada ----------
+    let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    func lock() {
+        let press = NSSelectorFromString("pressLockButton")
+        guard XCUIDevice.shared.responds(to: press) else { XCTFail("Este iPhone simulado no se puede bloquear"); return }
+        XCUIDevice.shared.perform(press); sleep(3)
+        XCUIDevice.shared.press(.home); sleep(4)          // prende la pantalla, sin desbloquear
+    }
+    func tapLocked(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "label CONTAINS[c] %@", label)
+        let q = phone.descendants(matching: .any).matching(p)
+        guard q.firstMatch.waitForExistence(timeout: 8), let e = q.allElementsBoundByIndex.last(where: { $0.isHittable }) else {
+            shot("FALTA-\(label)"); try? phone.debugDescription.write(toFile: "\(out)/\(test)-\(step)-BLOQUEO.txt", atomically: true, encoding: .utf8)
+            XCTFail("No está \"\(label)\" en la pantalla bloqueada", file: file, line: line); return
+        }
+        e.tap(); sleep(5)
+    }
+    func allowAsked() {
+        for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir", "Always Allow", "Permitir siempre"] where phone.buttons[b].exists { phone.buttons[b].tap(); sleep(1) }
+    }
+    func testBloqueoRuta() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Empezar", exact: true); sleep(20); allowAsked()
+        lock(); allowAsked(); shot("bloqueada")
+        tapLocked("Pausar"); shot("pausada")
+        tapLocked("Seguir"); shot("sigue")
+        tapLocked("Pausar")
+        app.activate(); sleep(3); see("En pausa"); shot("en-la-app")
+        tap("Terminar", exact: true); tap("Descartar ruta"); tap("Descartar", exact: true)
+    }
+    func testBloqueoEntreno() {
+        open("entrenar", env: ["GYMTRACK_VIVO": "1"])
+        tap("Empezar rutina"); tap("Empezar", exact: true); sleep(1); allowAsked()
+        tap("Marcar serie 1 como hecha"); sleep(2); allowAsked()
+        lock(); allowAsked(); shot("descanso")
+        tapLocked("15 segundos más"); shot("mas-15")
+        tapLocked("Serie hecha"); shot("serie-hecha")
+        app.activate(); sleep(3); shot("en-la-app"); see("Serie 3 de 3")
+    }
     // La grabación de verdad, con el GPS simulado que se mueve (ver recorrido.sh).
     func testRuta() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
