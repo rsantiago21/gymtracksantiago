@@ -138,7 +138,7 @@ final class Store: ObservableObject {
             outbox.workouts.removeAll { "pending-\($0.id)" == w.id }
             changed(); return
         }
-        try await api.delete("workouts", query: [URLQueryItem(name: "id", value: "eq.\(w.id)")])
+        if !Demo.on { try await api.delete("workouts", query: [URLQueryItem(name: "id", value: "eq.\(w.id)")]) }
         remote.workouts.removeAll { $0.id == w.id }
         persistRemote()
     }
@@ -176,6 +176,13 @@ final class Store: ObservableObject {
     }
     private struct Id: Decodable { let id: Int }
     private func eq(_ col: String, _ v: Int) -> [URLQueryItem] { [URLQueryItem(name: col, value: "eq.\(v)")] }
+    // Después de guardar: lo nuevo ya se ve acá; igual se trae todo otra vez.
+    private func reload() async {
+        persistRemote()
+        guard !Demo.on else { return }
+        while loading { try? await Task.sleep(nanoseconds: 60_000_000) }   // esa lectura pudo empezar antes del cambio
+        await refresh()
+    }
     private func requireUser() throws -> String {
         guard let id = userId else { throw APIError(message: "Sin sesión: volvé a entrar.") }
         return id
@@ -191,7 +198,9 @@ final class Store: ObservableObject {
         var row = ExerciseWrite(userId: nil, name: name, muscleGroup: muscleGroup, radarGroup: radarGroup, type: type, notes: notes)
         let target: Int
         var rows = anatomy, info = meta
-        if let id, current?.isMine == true {
+        if Demo.on {
+            target = current?.isMine == true ? id! : (remote.exercises.map(\.id).max() ?? 0) + 1
+        } else if let id, current?.isMine == true {
             try await api.update("exercises", set: row, query: eq("id", id))
             target = id
         } else {
@@ -199,14 +208,29 @@ final class Store: ObservableObject {
             let made: [Id] = try await api.insert("exercises", rows: [row])
             guard let new = made.first else { throw APIError(message: "Supabase no devolvió el ejercicio") }
             target = new.id
-            if let id {                       // copia de uno del catálogo: llevar lo que tenía
-                rows = rows ?? db.anatomy.filter { $0.exerciseId == id }
-                info = info ?? db.meta.first { $0.exerciseId == id }
+        }
+        if let id, target != id {             // copia de uno del catálogo: llevar lo que tenía
+            rows = rows ?? db.anatomy.filter { $0.exerciseId == id }
+            info = info ?? db.meta.first { $0.exerciseId == id }
+        }
+        if !Demo.on {
+            do {
+                if let rows { try await writeAnatomy(target, rows) }
+                if let info { try await writeMeta(target, info) }
+            } catch {
+                // No dejar uno nuevo a medias: al reintentar saldría repetido.
+                if target != id { try? await api.delete("exercises", query: eq("id", target)) }
+                throw error
             }
         }
-        if let rows { try await writeAnatomy(target, rows) }
-        if let info { try await writeMeta(target, info) }
-        await refresh()
+        let saved = Exercise(id: target, userId: user, name: name, muscleGroup: muscleGroup, radarGroup: radarGroup, type: type, notes: notes)
+        if let i = remote.exercises.firstIndex(where: { $0.id == target }) { remote.exercises[i] = saved } else { remote.exercises.append(saved) }
+        if let rows {
+            remote.anatomy.removeAll { $0.exerciseId == target }
+            remote.anatomy += rows.map { AnatomyRow(exerciseId: target, muscleText: $0.muscleText, zoneId: $0.zoneId, role: $0.role, percent: $0.percent) }
+        }
+        if var info { info.exerciseId = target; remote.meta.removeAll { $0.exerciseId == target }; remote.meta.append(info) }
+        await reload()
         return target
     }
     private struct AnatomyWrite: Encodable { let exerciseId: Int; let muscleText, zoneId, role: String; let estimatePercent: Double }
@@ -223,9 +247,29 @@ final class Store: ObservableObject {
                              onConflict: "exercise_id")
     }
     func deleteExercise(_ id: Int) async throws {
-        try await api.delete("routine_exercises", query: eq("exercise_id", id))
-        try await api.delete("exercises", query: eq("id", id))
-        await refresh()
+        if !Demo.on {
+            try await api.delete("routine_exercises", query: eq("exercise_id", id))
+            try await api.delete("exercises", query: eq("id", id))
+        }
+        for i in remote.routines.indices { remote.routines[i].exerciseIds.removeAll { $0 == id } }
+        remote.exercises.removeAll { $0.id == id }
+        remote.anatomy.removeAll { $0.exerciseId == id }
+        remote.meta.removeAll { $0.exerciseId == id }
+        await reload()
+    }
+    // Archivar: deja de salir en el catálogo y en las rutinas, pero sus series
+    // siguen en el historial. La lista vive en los ajustes, como en la web.
+    func archiveExercise(_ id: Int, _ on: Bool) async throws {
+        if on {
+            if !Demo.on { try await api.delete("routine_exercises", query: eq("exercise_id", id)) }
+            for i in remote.routines.indices { remote.routines[i].exerciseIds.removeAll { $0 == id } }
+            persistRemote()
+        }
+        setSettings { s in
+            var list = (s["archivedExercises"].array ?? []).filter { $0.int != id }
+            if on { list.append(JSON(id)) }
+            s["archivedExercises"] = .array(list)
+        }
     }
 
     private struct RoutineWrite: Encodable {
@@ -246,22 +290,43 @@ final class Store: ObservableObject {
     func saveRoutine(id: Int?, name: String, scheduledDay: String?, exerciseIds: [Int]) async throws -> Int {
         let user = try requireUser()
         let target: Int
-        if let id {
+        if Demo.on {
+            target = id ?? (remote.routines.map(\.id).max() ?? 0) + 1
+        } else if let id {
             try await api.update("routines", set: RoutineWrite(userId: nil, name: name, scheduledDay: scheduledDay), query: eq("id", id))
-            try await api.delete("routine_exercises", query: eq("routine_id", id))
             target = id
         } else {
             let made: [Id] = try await api.insert("routines", rows: [RoutineWrite(userId: user, name: name, scheduledDay: scheduledDay)])
             guard let new = made.first else { throw APIError(message: "Supabase no devolvió la rutina") }
             target = new.id
         }
-        let links = exerciseIds.enumerated().map { Link(routineId: target, exerciseId: $1, position: $0 + 1) }
-        if !links.isEmpty { let _: [JSON] = try await api.insert("routine_exercises", rows: links) }
-        await refresh()
+        var seen = Set<Int>()
+        let ids = exerciseIds.filter { seen.insert($0).inserted }
+        if !Demo.on {
+            // Primero se ponen los que van y después se quitan los que sobran: si se
+            // corta la señal a la mitad, la rutina nunca queda vacía.
+            let links = ids.enumerated().map { Link(routineId: target, exerciseId: $1, position: $0 + 1) }
+            do {
+                do { if !links.isEmpty { try await api.upsert("routine_exercises", row: links, onConflict: "routine_id,exercise_id") } }
+                catch let e as APIError where e.message.contains("ON CONFLICT") {     // base sin esa llave: como la web
+                    try await api.delete("routine_exercises", query: eq("routine_id", target))
+                    let _: [JSON] = try await api.insert("routine_exercises", rows: links)
+                }
+                var extra = eq("routine_id", target)
+                if !ids.isEmpty { extra.append(URLQueryItem(name: "exercise_id", value: "not.in.(\(ids.map(String.init).joined(separator: ",")))")) }
+                try await api.delete("routine_exercises", query: extra)
+            } catch {
+                if id == nil { try? await api.delete("routines", query: eq("id", target)) }   // no dejar una nueva a medias
+                throw error
+            }
+        }
+        let saved = Routine(id: target, name: name, scheduledDay: scheduledDay, exerciseIds: ids)
+        if let i = remote.routines.firstIndex(where: { $0.id == target }) { remote.routines[i] = saved } else { remote.routines.append(saved) }
+        await reload()
         return target
     }
     func deleteRoutine(_ id: Int) async throws {
-        try await api.delete("routines", query: eq("id", id))
+        if !Demo.on { try await api.delete("routines", query: eq("id", id)) }
         remote.routines.removeAll { $0.id == id }
         persistRemote()
     }
