@@ -4,7 +4,13 @@ import SwiftUI
 
 struct WorkoutDetailSheet: View {
     let workout: Workout
-    var body: some View { SheetPage(workout.name) { WorkoutDetailContent(workout: workout) } }
+    @ObservedObject private var store = Store.shared
+    // Si se subió con la ventana abierta, ya tiene otro id: vale el de la cuenta.
+    private var current: Workout {
+        store.db.workouts.first { $0.id == workout.id }
+            ?? (workout.pending ? store.db.workouts.first { $0.name == workout.name && abs($0.date.timeIntervalSince(workout.date)) < 1 } : nil) ?? workout
+    }
+    var body: some View { SheetPage(workout.name) { WorkoutDetailContent(workout: current) } }
 }
 
 private struct WorkoutDetailContent: View {
