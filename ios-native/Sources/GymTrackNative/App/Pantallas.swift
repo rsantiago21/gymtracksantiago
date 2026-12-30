@@ -31,6 +31,8 @@ struct SheetSwitch: View {
         case .peso: PesoSheet()
         case .comida: ComidaSheet()
         case .musculo(let zone): MusculoSheet(zone: zone)
+        case .semana: WeekRecapSheet()
+        case .recap: RecapView.current
         }
     }
 }
@@ -56,8 +58,10 @@ enum DemoScreens {
         if let s = AppSection(rawValue: first) { r.go(s, panel: parts.last == "panel") }
         else {
             let sheets: [String: AppSheet] = ["mas": .mas, "historial": .historial, "ejercicios": .ejercicios, "perfil": .perfil, "ajustes": .ajustes,
-                "admin": .admin, "coach": .coach, "calculadora": .calculadora, "metas": .metas, "peso": .peso, "comida": .comida, "musculo": .musculo("chest")]
+                "admin": .admin, "coach": .coach, "calculadora": .calculadora, "metas": .metas, "peso": .peso, "comida": .comida, "musculo": .musculo("chest"),
+                "semana": .semana]
             if let s = sheets[first] { r.sheet = s }
+            if first == "recap", let w = Store.shared.db.workouts.first { RecapView.show(name: w.name, blocks: w.ex, minutes: w.durationMinutes) }
             if let f = FullScreen(rawValue: first) { r.full = f }
         }
     }
