@@ -27,7 +27,8 @@ private enum GoalsNow {
     static func left(_ goal: Double?, _ now: Double?, _ unit: String, fat: Bool) -> (text: String, say: String, done: Bool)? {
         guard let goal, goal > 0, let now else { return nil }
         let d = (abs(goal - now) * 10).rounded() / 10
-        if d == 0 || (fat && now <= goal) { return ("¡meta cumplida!", "meta cumplida", true) }
+        // El peso se da por cumplido a menos de 0,3 kg; la grasa, al llegar o bajar de ahí.
+        if d == 0 || (fat ? now <= goal : abs(goal - now) < 0.3 * (Store.shared.units.isLb ? Units.lbPerKg : 1)) { return ("¡meta cumplida!", "meta cumplida", true) }
         let down = goal < now, amount = "\(Num.text(d)) \(unit)"
         return ("\(down ? "↓" : "↑") \(amount)", "\(down ? "bajar" : "subir") \(amount)", false)
     }
