@@ -27,6 +27,9 @@ struct Shell: View {
             let downTop = training ? full : full - bar - bottom - dock - peek
             let upTop = full * 0.30
             let top = max(g.safeAreaInsets.top, min(full, (router.panelUp ? upTop : downTop) + drag))
+            // Los botones redondos: en el título del panel o, entrenando, encima del cuadro.
+            let aboveDock: CGFloat = full - bar - bottom - max(dock, peek) - 46
+            let roundTop: CGFloat = training && !router.panelUp ? aboveDock : top + 10
             ZStack(alignment: .top) {
                 pal.bg
                 VStack(spacing: 0) {
@@ -41,9 +44,8 @@ struct Shell: View {
                     .opacity(intro.ui)
                     .zIndex(training && router.panelUp ? 3 : 1)
 
-                // En las puntas del título del panel: suben y bajan con él y no tapan lo de adentro.
-                // Entrenando, justo encima del cuadro del entreno.
-                floating.offset(y: training && !router.panelUp ? full - bar - bottom - max(dock, peek) - 46 : top + 10)
+                // Suben y bajan con el panel, así no tapan lo de adentro.
+                floating.offset(y: roundTop)
                     .opacity(intro.ui)
                     .zIndex(4)
 
@@ -191,13 +193,13 @@ struct Shell: View {
     // Coach y Calculadora, redondos y flotando como en la web.
     private var floating: some View {
         HStack {
-            round("star", "Coach") { router.sheet = .coach }
+            floater("star", "Coach") { router.sheet = .coach }
             Spacer()
-            round("plus.forwardslash.minus", "Calculadora") { router.sheet = .calculadora }
+            floater("plus.forwardslash.minus", "Calculadora") { router.sheet = .calculadora }
         }
         .padding(.horizontal, 14)
     }
-    private func round(_ symbol: String, _ say: String, _ run: @escaping () -> Void) -> some View {
+    private func floater(_ symbol: String, _ say: String, _ run: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); Keyboard.close(); run() } label: {
             Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(pal.accent)
                 .frame(width: 46, height: 46)

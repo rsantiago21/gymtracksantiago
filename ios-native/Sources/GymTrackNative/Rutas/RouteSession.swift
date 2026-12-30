@@ -219,7 +219,8 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         stepRun += 1
         let run = stepRun
         guard track.sport.onFoot, CMPedometer.isDistanceAvailable() else { return }
-        pedometer.startUpdates(from: Date()) { [weak self] d, _ in
+        // Llega en otro hilo: el cierre no puede ser del hilo principal.
+        pedometer.startUpdates(from: Date()) { @Sendable [weak self] d, _ in
             guard let d else { return }
             let meters = d.distance?.doubleValue ?? d.numberOfSteps.doubleValue * 0.7
             DispatchQueue.main.async {
