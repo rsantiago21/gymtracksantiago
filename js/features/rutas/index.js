@@ -30,6 +30,7 @@ const ICON = {
   back: '<path d="M15 18l-6-6 6-6"/>',
   upload: '<path d="M12 16V4M12 4l-5 5M12 4l5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
   play: '<path d="M7 5l12 7-12 7z"/>',
