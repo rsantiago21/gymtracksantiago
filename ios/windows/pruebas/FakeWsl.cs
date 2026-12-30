@@ -53,9 +53,11 @@ public static class FakeWsl {
                 if (all.Contains("network")) {
                     // Falla que NO es de la cuenta de Apple: no debe decir "sesión vencida".
                     Say("");
-                    Say("Error: AFCClient.Error.muxError(-1)");
-                    Say("STAGE|instalar");
-                    Say("ERRORLINE|Error: AFCClient.Error.muxError(-1)");
+                    Say("Build complete! (38.75 secs)");
+                    Say("Waiting for device to be connected...");
+                    Say("Error: Operation not permitted");
+                    Say("STAGE|enviar");
+                    Say("ERRORLINE|Error: Operation not permitted");
                     Say("AUTH|si");
                     Say("ERROR: La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó.");
                     return 1;

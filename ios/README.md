@@ -61,6 +61,9 @@ If Windows blocks the file: right‑click › Properties › Unblock.
    works without the cable. The button **Wi-Fi: primera vez** shows these steps.
 3. If it isn't found or the Wi‑Fi install fails, use the cable. It works the
    same way.
+4. iTunes or Apple Devices has to be open on Windows for the iPhone to show
+   on Wi‑Fi. The installer opens it minimized when it needs it (also in the
+   automatic mode, then closes it again if it opened it).
 
 How it works: Apple's service on Windows lists the iPhone on Wi‑Fi; xtool
 (`xtool dev run --udid <id> --network`) then talks to the phone straight
