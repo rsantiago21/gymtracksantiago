@@ -251,8 +251,10 @@ public final class RouteFollow {
             let ex = a.x + t * dx - px, ey = a.y + t * dy - py, d = (ex * ex + ey * ey).squareRoot()
             if d < best + 12 { near.append((d, a.at + t * (b.at - a.at))); best = min(best, d) }
         }
-        // Si la ruta pasa dos veces por el mismo lugar, cuenta la parte que sigue a la de antes.
-        let at = near.filter { $0.d <= best + 12 }.min { abs($0.at - progress) < abs($1.at - progress) }?.at ?? progress
+        // Si la ruta pasa dos veces por el mismo lugar, cuenta la parte que sigue
+        // a la de antes (en una ida y vuelta, al volver gana la vuelta).
+        func cost(_ at: Double) -> Double { at >= progress ? at - progress : progress - at + 15 }
+        let at = near.filter { $0.d <= best + 12 }.min { cost($0.at) < cost($1.at) }?.at ?? progress
         distance = best; progress = at
         // Se descuenta el error del GPS para no avisar por una lectura mala.
         if best - min(fix.acc, 15) > guide.meters {

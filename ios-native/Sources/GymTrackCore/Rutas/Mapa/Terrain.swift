@@ -65,7 +65,29 @@ public struct HeightGrid: Sendable {
         return out
     }
 
-    public struct Contour: Sendable { public var ele: Int; public var index: Bool; public var lines: [(SIMD2<Float>, SIMD2<Float>)] }
+    public struct Contour: Sendable { public var ele: Int; public var index: Bool; public var lines: [(SIMD2<Float>, SIMD2<Float>)]
+        // Los pedacitos unidos de punta a punta, para dibujar curvas seguidas.
+        public func joined() -> [[SIMD2<Float>]] {
+            func key(_ p: SIMD2<Float>) -> SIMD2<Int32> { SIMD2(Int32((p.x * 256).rounded()), Int32((p.y * 256).rounded())) }
+            var ends: [SIMD2<Int32>: [Int]] = [:]
+            for (i, l) in lines.enumerated() { ends[key(l.0), default: []].append(i); ends[key(l.1), default: []].append(i) }
+            var used = [Bool](repeating: false, count: lines.count), out: [[SIMD2<Float>]] = []
+            func walk(_ start: SIMD2<Float>) -> [SIMD2<Float>] {
+                var path: [SIMD2<Float>] = [], at = key(start)
+                while let i = ends[at]?.first(where: { !used[$0] }) {
+                    used[i] = true
+                    let next = key(lines[i].0) == at ? lines[i].1 : lines[i].0
+                    path.append(next); at = key(next)
+                }
+                return path
+            }
+            for i in lines.indices where !used[i] {
+                used[i] = true
+                out.append(walk(lines[i].0).reversed() + [lines[i].0, lines[i].1] + walk(lines[i].1))
+            }
+            return out
+        }
+    }
     // Curvas cada `step` metros (cada 5ª es maestra), en celdas: 0...n.
     public func contours(step: Int) -> [Contour] {
         var lo = Float.infinity, hi = -Float.infinity
