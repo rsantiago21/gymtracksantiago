@@ -105,9 +105,11 @@ private struct TrendPlot: View {
             }
         }
         if let last = l.points.last {
+            // Si viene bajando, el número va debajo para no tapar la línea.
+            let falling = l.points.count > 1 && l.points[l.points.count - 2].value > last.value
             PointMark(x: .value("Fecha", last.date), y: .value("Valor", last.value))
                 .foregroundStyle(l.color).symbolSize(60)
-                .annotation(position: .top, spacing: 5, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                .annotation(position: falling ? .bottom : .top, spacing: 5, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                     if picked == nil { Text(format(last.value)).font(.caption.bold().monospacedDigit()).foregroundStyle(pal.text) }
                 }
         }

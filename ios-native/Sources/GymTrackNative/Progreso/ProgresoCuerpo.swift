@@ -11,19 +11,23 @@ struct ProgresoCuerpo: View {
     var body: some View {
         let s = ProgresoData.shared.summary
         VStack(alignment: .leading, spacing: 14) {
-            PesoResumen(s: s)
-            HStack(spacing: 10) {
-                Button { router.sheet = .peso } label: { Label("Registrar peso", systemImage: "plus") }.buttonStyle(.secondary)
-                Button { router.sheet = .metas } label: { Label("Metas", systemImage: "target") }.buttonStyle(.secondary)
-            }
-            Card {
-                SectionTitle("Tu peso", note: store.units.label)
-                PesoGrafica()
-            }
+            // Las fotos de prueba no pueden bajar la pantalla: "progreso-abajo-panel" quita lo de arriba.
+            if !(Demo.on && Demo.screen.contains("abajo")) { top(s) }
             FotosCard()
             MedidasCard()
             metrics
             history
+        }
+    }
+    @ViewBuilder private func top(_ s: BodySummary) -> some View {
+        PesoResumen(s: s)
+        HStack(spacing: 10) {
+            Button { router.sheet = .peso } label: { Label("Registrar peso", systemImage: "plus") }.buttonStyle(.secondary)
+            Button { router.sheet = .metas } label: { Label("Metas", systemImage: "target") }.buttonStyle(.secondary)
+        }
+        Card {
+            SectionTitle("Tu peso", note: store.units.label)
+            PesoGrafica()
         }
     }
 
@@ -89,6 +93,7 @@ private struct PesoResumen: View {
                     goal("Meta de peso", s.weightGoal, none: "sin peso anotado", note: "")
                     goal("Meta de grasa", s.fatGoal, none: "sin medir todavía", note: s.fatNote)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Ritmo").font(.caption).foregroundStyle(pal.muted)
                     Text(s.pace).font(.title3.bold().monospacedDigit())
@@ -132,7 +137,7 @@ private struct PesoResumen: View {
                 Text((g.now != nil ? "hoy \(g.nowText)" : none) + (note.isEmpty ? "" : " · \(note)"))
                     .font(.caption2).foregroundStyle(pal.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(10).frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+            .padding(10).frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .topLeading)
             .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))
             .contentShape(Rectangle())
         }

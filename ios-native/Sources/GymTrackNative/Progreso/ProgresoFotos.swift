@@ -256,13 +256,15 @@ struct FotosComparar: View {
     @State private var a = ""
     @State private var b = ""
     @State private var pose = "frente"
-    @State private var slide = false
+    @State private var slide = Demo.on && Demo.screen.hasSuffix("encima")
     @State private var cut: CGFloat = 0.5
 
     var body: some View {
         let entries = fotos.entries
         let dates = entries.map(\.date).sorted()
-        let first = entries.first { $0.date == a } ?? entries.last, second = entries.first { $0.date == b } ?? entries.first
+        // De entrada, la primera y la última fecha; si hay dos con fotos, esas.
+        let shot = entries.filter { !$0.poses.isEmpty }, start = shot.count > 1 ? shot : entries
+        let first = entries.first { $0.date == a } ?? start.last, second = entries.first { $0.date == b } ?? start.first
         SheetPage("Comparar") {
             if let first, let second {
                 HStack(spacing: 10) {
@@ -348,7 +350,7 @@ struct FotosComparar: View {
                     .font(.caption).foregroundStyle(pal.muted)
                     ForEach(rows) { r in
                         GridRow {
-                            Text(r.label).foregroundStyle(pal.muted)
+                            Text(r.label).foregroundStyle(pal.muted).frame(maxWidth: .infinity, alignment: .leading)
                             Text(r.before); Text(r.after)
                             Text(r.change).bold().foregroundStyle(r.good == nil ? pal.text : r.good == true ? pal.green : pal.orange)
                         }

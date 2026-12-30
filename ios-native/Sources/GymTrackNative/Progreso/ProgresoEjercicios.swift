@@ -6,7 +6,7 @@ import SwiftUI
 struct ProgresoEjercicios: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            MusculosSemana()
+            if !(Demo.on && Demo.screen.contains("abajo")) { MusculosSemana() }
             RecordsCard()
         }
     }
