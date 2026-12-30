@@ -29,6 +29,10 @@ on:
       mac:
         description: Mac para el iPhone simulado (macos-26, macos-15, macos-26-intel)
         default: macos-26
+      xtool:
+        description: Empaquetar también con xtool, como el instalador de Windows
+        type: boolean
+        default: false
       web:
         description: Compilar también la app con la web adentro
         type: boolean
@@ -139,3 +143,21 @@ jobs:
           path: ios-native/capturas
           if-no-files-found: ignore
           retention-days: 7
+
+  # Lo mismo que hace el instalador de Windows: armar la app con xtool (sin
+  # firmar) y revisar que adentro esté todo. Solo a mano.
+  paquete-xtool:
+    if: github.event_name == 'workflow_dispatch' && inputs.xtool
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bajar xtool
+        run: brew install xtool-org/tap/xtool
+      - name: Armar el .ipa
+        run: ./run.sh ipa
+      - name: Revisar lo que trae
+        run: ./ci/ipa.sh xtool/GymTrackNative.ipa
