@@ -14,9 +14,17 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         return base.appendingPathComponent("Web", isDirectory: true).standardizedFileURL
     }()
 
+    // Pedidos que la página ya canceló (no se les puede responder después).
+    private var stopped = Set<ObjectIdentifier>()
+
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url else {
             urlSchemeTask.didFailWithError(URLError(.badURL))
+            return
+        }
+        // Mapas de Rutas: del teléfono si están bajados, si no de internet.
+        if url.path.hasPrefix("/offline/") {
+            serveOffline(urlSchemeTask, url: url)
             return
         }
         var path = url.path
@@ -40,7 +48,67 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Todo se responde de una vez, no hay nada que detener.
+        // Los archivos de la app se responden de una vez; los del mapa pueden
+        // tardar, así que se anota para no responder a un pedido cancelado.
+        stopped.insert(ObjectIdentifier(urlSchemeTask))
+    }
+
+    private func serveOffline(_ task: WKURLSchemeTask, url: URL) {
+        let parts = url.path.split(separator: "/").map(String.init).dropFirst()   // sin "offline"
+        let path = Array(parts)
+        let maps = OfflineMaps.shared
+        let key = ObjectIdentifier(task)
+        let finish: (Int, Data, String) -> Void = { status, data, mime in
+            DispatchQueue.main.async {
+                if self.stopped.remove(key) != nil { return }
+                self.respond(task, url: url, status: status, data: data, mime: mime)
+            }
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            // Estilo del mapa
+            if path == ["style.json"] {
+                if let data = maps.prepareStyle() { finish(200, data, "application/json; charset=utf-8") }
+                else { finish(503, Data("Sin mapa".utf8), "text/plain") }
+                return
+            }
+            guard let kind = path.first else { finish(404, Data(), "text/plain"); return }
+            var local: URL?
+            var mime = "application/octet-stream"
+            switch kind {
+            case "vector", "dem":
+                if path.count == 4, let z = Int(path[1]), let x = Int(path[2]),
+                   let y = Int(path[3].split(separator: ".").first ?? "") {
+                    local = maps.tileFile(kind: kind == "vector" ? .vector : .dem, z: z, x: x, y: y)
+                }
+                mime = kind == "vector" ? "application/x-protobuf" : "image/png"
+            case "sprite":
+                if path.count == 2 { local = maps.spriteFile(name: path[1]) }
+                mime = path.last?.hasSuffix(".png") == true ? "image/png" : "application/json; charset=utf-8"
+            case "fonts":
+                if path.count == 3 {
+                    let font = path[1].removingPercentEncoding ?? path[1]
+                    local = maps.glyphFile(font: font, range: String(path[2].split(separator: ".").first ?? ""))
+                }
+                mime = "application/x-protobuf"
+            default:
+                break
+            }
+            if let local, let data = try? Data(contentsOf: local) {
+                finish(200, data, mime)
+                return
+            }
+            let decoded = path.map { $0.removingPercentEncoding ?? $0 }
+            guard let remote = maps.upstream(for: decoded) else { finish(404, Data(), "text/plain"); return }
+            var req = URLRequest(url: remote, timeoutInterval: 15)
+            req.setValue(OfflineMaps.userAgent, forHTTPHeaderField: "User-Agent")
+            URLSession.shared.dataTask(with: req) { data, resp, _ in
+                let status = (resp as? HTTPURLResponse)?.statusCode ?? 504
+                // 204: pedazo vacío (por ejemplo, mar); el mapa lo toma bien.
+                if status == 200, let data { finish(200, data, mime) }
+                else if status == 404 { finish(204, Data(), mime) }
+                else { finish(504, Data(), "text/plain") }
+            }.resume()
+        }
     }
 
     private func respond(_ task: WKURLSchemeTask, url: URL, status: Int, data: Data, mime: String) {

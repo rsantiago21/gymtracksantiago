@@ -16,6 +16,8 @@ struct GymTrackApp: App {
             WebAppView()
                 .ignoresSafeArea()
                 .background(Color.black)
+                // "Abrir con GymTrack" desde Archivos, Safari o WhatsApp (GPX, KML, FIT)
+                .onOpenURL { url in OpenedFiles.shared.add(url) }
         }
     }
 }

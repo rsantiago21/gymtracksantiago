@@ -12,11 +12,12 @@ let _db = null;
 function open() {
   if (_db) return Promise.resolve(_db);
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
     };
     req.onsuccess = () => { _db = req.result; resolve(_db); };
     req.onerror = () => reject(req.error);
@@ -48,3 +49,20 @@ export function deleteRoute(id) { return tx(STORE, 'readwrite', s => s.delete(id
 export function saveDraft(draft) { return tx('meta', 'readwrite', s => s.put(draft, DRAFT_KEY)); }
 export function loadDraft() { return tx('meta', 'readonly', s => s.get(DRAFT_KEY)); }
 export function clearDraft() { return tx('meta', 'readwrite', s => s.delete(DRAFT_KEY)); }
+
+// Fotos de los puntos (checkpoints), guardadas por id del punto.
+export function savePhoto(id, blob) { return tx('photos', 'readwrite', s => s.put(blob, id)); }
+export function getPhoto(id) { return tx('photos', 'readonly', s => s.get(id)); }
+export function deletePhoto(id) { return tx('photos', 'readwrite', s => s.delete(id)); }
+
+// Achica una foto para que no pese de más (lado mayor 1600 px, JPEG).
+export async function shrinkPhoto(file, max = 1600) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(b => res(b || file), 'image/jpeg', 0.82));
+  } catch { return file; }
+}

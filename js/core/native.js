@@ -40,3 +40,12 @@ export function nativeFire(action, payload = {}) {
   if (!IS_NATIVE) return;
   nativeCall(action, payload).catch(e => console.warn('GymTrack nativo:', action, e));
 }
+
+// Rutas: archivo GPX, KML o FIT abierto con "Abrir con GymTrack".
+// Swift avisa con este evento; también se revisa al abrir la app por si el
+// archivo llegó antes de que cargara la página.
+if (IS_NATIVE) {
+  const openRouteFiles = () => import('../features/rutas/index.js').then(m => m.openFromNative()).catch(() => {});
+  window.addEventListener('gymtrack:openedfile', openRouteFiles);
+  setTimeout(openRouteFiles, 3000);
+}

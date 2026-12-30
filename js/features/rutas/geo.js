@@ -25,6 +25,19 @@ export const SPORTS = {
 };
 export function sportOf(key) { return SPORTS[key] || SPORTS.senderismo; }
 
+// Ritmo (min/km) o velocidad (km/h): se puede cambiar por deporte.
+const UNITS_KEY = 'gymtrack_rutas_unidades';
+function unitPrefs() { try { return JSON.parse(localStorage.getItem(UNITS_KEY) || '{}'); } catch { return {}; } }
+export function usesPace(key) {
+  const p = unitPrefs()[key];
+  return p ? p === 'pace' : sportOf(key).pace;
+}
+export function togglePace(key) {
+  const prefs = unitPrefs();
+  prefs[key] = usesPace(key) ? 'speed' : 'pace';
+  try { localStorage.setItem(UNITS_KEY, JSON.stringify(prefs)); } catch {}
+}
+
 // Subida y bajada con un umbral para no sumar el ruido de la altura.
 export function climb(points, threshold = 3) {
   let gain = 0, loss = 0, ref = null;
@@ -123,8 +136,8 @@ export function fmtDuration(s) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 export function fmtPaceOrSpeed(distance, seconds, sportKey) {
-  if (!distance || !seconds) return sportOf(sportKey).pace ? '–:– /km' : '0 km/h';
-  if (sportOf(sportKey).pace) {
+  if (!distance || !seconds) return usesPace(sportKey) ? '–:– /km' : '0 km/h';
+  if (usesPace(sportKey)) {
     const secPerKm = seconds / (distance / 1000);
     if (!Number.isFinite(secPerKm) || secPerKm > 5999) return '–:– /km';
     return `${Math.floor(secPerKm / 60)}:${String(Math.round(secPerKm % 60)).padStart(2, '0')} /km`;

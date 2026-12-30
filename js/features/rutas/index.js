@@ -1,17 +1,20 @@
 // =========================================================
 // js/features/rutas/index.js
 // Rutas: un modo aparte dentro de GymTrack (como otra app adentro).
-// Pantallas: Mis rutas · Grabar · Ver ruta. Importar y exportar GPX.
+// Pantallas: Mis rutas · Grabar · Ver ruta · Mapas sin señal.
+// Importa GPX, KML y FIT; exporta GPX.
 // En la web es una vista previa de las pantallas y de la parte de Supabase;
 // la grabación de verdad va en la app de iPhone (ver el plan de Rutas).
 // =========================================================
 import { esc } from '../../core/utils.js';
-import { SPORTS, sportOf, routeStats, bounds, fmtKm, fmtDuration, fmtPaceOrSpeed, fmtM, distM } from './geo.js';
-import { parseGpx, buildGpx, WPT_TYPES, wptType } from './gpx.js';
-import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft } from './store.js';
-import { pushRoute, pullRoutes, deleteRemote, loadFull, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, setWaypoints, setMe, fit } from './map.js';
-import { createRecorder, MAX_ACC } from './recorder.js';
+import { IS_NATIVE, nativeCall } from '../../core/native.js';
+import { SPORTS, sportOf, routeStats, bounds, simplify, fmtKm, fmtDuration, fmtPaceOrSpeed, fmtM, distM, usesPace, togglePace } from './geo.js';
+import { buildGpx, WPT_TYPES, wptType } from './gpx.js';
+import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
+import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
+import { pushRoute, pullRoutes, deleteRemote, loadFull, loadPhoto, syncState } from './sync.js';
+import { createMap, showRoutes, showRoute, showGuide, setMe, fit } from './map.js';
+import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 
 let root = null;
 let map = null;
@@ -19,6 +22,8 @@ let rec = null;
 let routes = [];
 let screen = 'home';
 let follow = true;
+let guide = null;          // ruta que se está siguiendo: { route, thresholdM, seconds }
+const photoIds = new Set(); // puntos de la grabación actual que tienen foto
 
 const ICON = {
   back: '<path d="M15 18l-6-6 6-6"/>',
@@ -31,6 +36,9 @@ const ICON = {
   share: '<path d="M12 3v12M12 3l-4 4M12 3l4 4"/><path d="M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  download: '<path d="M12 4v12M12 16l-5-5M12 16l5-5"/><path d="M4 20h16"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  nav: '<path d="M12 2l7 19-7-4-7 4z"/>',
 };
 const ico = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -47,7 +55,13 @@ export async function openRutas() {
   document.documentElement.classList.add('rt-open');
   history.pushState({ rutas: true }, '');
   // Si quedó una grabación a medias, volver a ella.
-  const draft = await loadDraft().catch(() => null);
+  const nst = await nativeRecordingState();
+  if (!rec && nst) {
+    rec = createRecorder({ sport: nst.sport, onUpdate: renderLive, resume: true });
+    rec.watch();
+    return showRecord();
+  }
+  const draft = IS_NATIVE ? null : await loadDraft().catch(() => null);
   if (!rec && draft && draft.segments?.flat().length) {
     rec = createRecorder({ sport: draft.sport, onUpdate: renderLive });
     rec.restore(draft);
@@ -115,22 +129,25 @@ async function showHome() {
     <div class="rt-map rt-map-home" id="rtMap"></div>
     <div class="rt-body">
       <div class="rt-actions">
-        <button type="button" class="secondary" id="rtImport">${ico('upload')} Importar GPX</button>
+        <button type="button" class="secondary" id="rtImport">${ico('upload')} Importar ruta</button>
         <button type="button" class="primary" id="rtNew">${ico('plus')} Nueva ruta</button>
       </div>
-      <input type="file" id="rtFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+      ${IS_NATIVE ? `<button type="button" class="secondary rt-wide" id="rtZones">${ico('download')} Mapas sin señal</button>` : ''}
+      <input type="file" id="rtFile" accept="${ACCEPT}" multiple hidden>
       <div class="rt-sync" id="rtSync" hidden></div>
       <div class="rt-filter" id="rtFilter">
         <button type="button" class="on" data-sport="">Todas</button>
         ${Object.entries(SPORTS).map(([k, s]) => `<button type="button" data-sport="${k}">${s.label}</button>`).join('')}
       </div>
       <div class="rt-list" id="rtList"></div>
-      <p class="rt-note">Vista previa web: sirve para ver las pantallas y probar guardar en tu cuenta. La grabación con pantalla apagada y los mapas sin señal van en la app de iPhone.</p>
+      <p class="rt-note">${IS_NATIVE ? 'Graba con la pantalla apagada y usa el barómetro del iPhone.' : 'Vista previa web: sirve para ver las pantallas y probar guardar en tu cuenta. La grabación con pantalla apagada y los mapas sin señal van en la app de iPhone.'}</p>
     </div>`;
   bindBack();
   root.querySelector('#rtImport').onclick = () => root.querySelector('#rtFile').click();
   root.querySelector('#rtFile').onchange = e => importFiles(e.target.files);
   root.querySelector('#rtNew').onclick = () => startNew();
+  const zonesBtn = root.querySelector('#rtZones');
+  if (zonesBtn) zonesBtn.onclick = () => zonesSheet();
   let filter = '';
   root.querySelectorAll('#rtFilter button').forEach(b => b.onclick = () => {
     filter = b.dataset.sport;
@@ -144,6 +161,9 @@ async function showHome() {
   if (m && screen === 'home') {
     paintHomeMap(filter);
   }
+  // Rutas grabadas en el iPhone que la web todavía no guardó
+  const fromNative = await takeNativeRoutes();
+  if (fromNative && screen === 'home') { routes = await listRoutes().catch(() => routes); paintList(filter); }
   // Rutas de la cuenta que no están en este teléfono
   const added = await pullRoutes(new Set(routes.map(r => r.id)));
   // Subir las que quedaron pendientes
@@ -210,36 +230,81 @@ async function importFiles(files) {
   let last = null;
   for (const f of files || []) {
     try {
-      const text = await f.text();
-      const g = parseGpx(text);
-      const flat = g.segments.flat();
-      const hint = (g.typeHint || '').toLowerCase();
-      const sport = /run|correr|trail_run/.test(hint) ? 'correr'
-        : /bik|cycl|bici|ride/.test(hint) ? 'bici'
-        : /walk|camin/.test(hint) ? 'caminata' : 'senderismo';
-      const route = {
-        id: crypto.randomUUID(),
-        name: g.name || f.name.replace(/\.gpx$/i, ''),
-        sport, source: 'imported',
-        startedAt: flat.find(p => p[3] != null)?.[3] || null,
-        createdAt: Date.now(),
-        segments: g.segments,
-        waypoints: g.waypoints,
-        synced: false,
-      };
-      route.stats = routeStats(route.segments);
-      await saveRoute(route);
-      await pushRoute(route);
-      last = route;
+      const g = await parseRouteFile(f);
+      last = await saveImported(g, f.name);
     } catch (e) {
       alertSheet('No se pudo importar', `${esc(f.name)}: ${esc(e.message || e)}`);
     }
   }
-  if (last) openDetail(last.id);
+  if (last) openDetail(last.id, { offerMaps: IS_NATIVE });
+}
+
+async function saveImported(g, fileName = '') {
+  const flat = g.segments.flat();
+  const hint = (g.typeHint || '').toLowerCase();
+  const sport = /run|correr|trail_run/.test(hint) ? 'correr'
+    : /bik|cycl|bici|ride/.test(hint) ? 'bici'
+    : /walk|camin/.test(hint) ? 'caminata' : 'senderismo';
+  const route = {
+    id: crypto.randomUUID(),
+    name: g.name || fileName.replace(/\.(gpx|kml|fit)$/i, '') || 'Ruta importada',
+    sport, source: 'imported',
+    startedAt: flat.find(p => p[3] != null)?.[3] || null,
+    createdAt: Date.now(),
+    segments: g.segments,
+    waypoints: g.waypoints,
+    synced: false,
+  };
+  route.stats = routeStats(route.segments);
+  await saveRoute(route);
+  pushRoute(route);
+  return route;
+}
+
+// "Abrir con GymTrack" en el iPhone (GPX, KML o FIT desde Archivos o WhatsApp)
+export async function openFromNative() {
+  if (!IS_NATIVE) return;
+  const r = await nativeCall('openedFiles').catch(() => null);
+  const files = r?.files || [];
+  if (!files.length) return;
+  await openRutas();
+  let last = null;
+  for (const f of files) {
+    try {
+      const bin = Uint8Array.from(atob(f.base64), c => c.charCodeAt(0));
+      last = await saveImported(parseRouteBuffer(bin.buffer, f.ext), f.name);
+    } catch (e) {
+      alertSheet('No se pudo importar', `${esc(f.name)}: ${esc(e.message || e)}`);
+    }
+  }
+  if (last) openDetail(last.id, { offerMaps: true });
+}
+
+// Rutas que grabó el iPhone y esperan: se guardan acá y se copian a la cuenta.
+async function takeNativeRoutes() {
+  if (!IS_NATIVE) return 0;
+  const r = await nativeCall('routePending').catch(() => null);
+  let n = 0;
+  for (const route of r?.routes || []) {
+    const have = await getRoute(route.id).catch(() => null);
+    if (!have) {
+      const full = { ...route, name: route.name || defaultName(route), synced: false };
+      full.stats = { ...routeStats(full.segments), ...(route.stats || {}) };
+      await saveRoute(full);
+      pushRoute(full);
+      n++;
+    }
+    nativeCall('routeAck', { id: route.id }).catch(() => {});
+  }
+  return n;
+}
+
+function defaultName(r) {
+  return `${sportOf(r.sport).label} ${new Date(r.startedAt || Date.now()).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}`;
 }
 
 // ---------- Ver una ruta ----------
-async function openDetail(id) {
+async function openDetail(id, { offerMaps = false } = {}) {
   let route = await getRoute(id);
   if (!route) return showHome();
   if (screen !== 'detail') history.pushState({ rutas: 'detail' }, '');
@@ -257,7 +322,7 @@ async function openDetail(id) {
       <div class="rt-stats">
         <div><small>Distancia</small><b>${fmtKm(st.distance)}</b></div>
         <div><small>En movimiento</small><b>${st.movingTime ? fmtDuration(st.movingTime) : '–'}</b></div>
-        <div><small>${sportOf(route.sport).pace ? 'Ritmo' : 'Velocidad'}</small><b>${st.movingTime ? fmtPaceOrSpeed(st.distance, st.movingTime, route.sport) : '–'}</b></div>
+        <button type="button" id="rtUnits" title="Cambiar ritmo o velocidad"><small>${usesPace(route.sport) ? 'Ritmo' : 'Velocidad'} ⇄</small><b>${st.movingTime ? fmtPaceOrSpeed(st.distance, st.movingTime, route.sport) : '–'}</b></button>
         <div><small>Subida</small><b>${fmtM(st.gain)}</b></div>
         <div><small>Bajada</small><b>${fmtM(st.loss)}</b></div>
         <div><small>Altura máx.</small><b>${fmtM(st.maxEle)}</b></div>
@@ -265,8 +330,12 @@ async function openDetail(id) {
       ${profileSvg(route)}
       ${(route.waypoints || []).length ? `<h3 class="rt-h3">Puntos</h3><div class="rt-wlist">${route.waypoints.map(w => {
         const t = wptType(w.type);
-        return `<div class="rt-witem"><span class="rt-wdot" style="--c:${t.color}">${t.letter}</span><div><b>${esc(w.name || t.label)}</b>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}</div></div>`;
+        return `<div class="rt-witem"><span class="rt-wdot" style="--c:${t.color}">${t.letter}</span><div><b>${esc(w.name || t.label)}</b>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}</div>${w.photo ? `<img class="rt-wphoto" data-photo="${esc(w.id)}" alt="">` : ''}</div>`;
       }).join('')}</div>` : ''}
+      ${IS_NATIVE ? `<div class="rt-actions">
+        <button type="button" class="primary" id="rtFollowRoute">${ico('nav')} Seguir</button>
+        <button type="button" class="secondary" id="rtRouteMap">${ico('download')} Mapa sin señal</button>
+      </div>` : ''}
       <div class="rt-actions">
         <button type="button" class="secondary" id="rtExport">${ico('share')} Exportar GPX</button>
         <button type="button" class="secondary rt-danger" id="rtDelete">${ico('trash')} Borrar</button>
@@ -275,10 +344,22 @@ async function openDetail(id) {
     </div>`;
   bindBack();
   root.querySelector('#rtRename').onclick = () => renameSheet(route);
-  root.querySelector('#rtExport').onclick = () => exportSheet(route);
+  root.querySelector('#rtExport').onclick = () => exportGpx(route);
+  root.querySelector('#rtUnits').onclick = () => { togglePace(route.sport); screen = 'detail'; openDetail(route.id); };
+  const fBtn = root.querySelector('#rtFollowRoute');
+  if (fBtn) fBtn.onclick = () => followSheet(route);
+  const mBtn = root.querySelector('#rtRouteMap');
+  if (mBtn) mBtn.onclick = () => routeMapSheet(route);
+  root.querySelectorAll('img[data-photo]').forEach(async img => {
+    const w = (route.waypoints || []).find(x => x.id === img.dataset.photo);
+    const blob = w ? await loadPhoto(route, w) : null;
+    if (blob) { img.src = URL.createObjectURL(blob); img.onclick = () => photoSheet(img.src, w); }
+    else img.remove();
+  });
   root.querySelector('#rtDelete').onclick = () => confirmSheet('¿Borrar esta ruta?', 'Se borra de este teléfono y de tu cuenta.', 'Borrar', async () => {
     await deleteRoute(route.id);
     await deleteRemote(route);
+    for (const w of route.waypoints || []) if (w.photo) deletePhoto(w.id).catch(() => {});
     history.back();
   });
   const m = await mountMap(root.querySelector('#rtMap'));
@@ -286,6 +367,7 @@ async function openDetail(id) {
     showRoute(m, route);
     fit(m, bounds(route.segments, route.waypoints));
   }
+  if (offerMaps && screen === 'detail') routeMapSheet(route);
 }
 
 // Perfil de altura (SVG simple)
@@ -312,8 +394,8 @@ function profileSvg(route) {
 }
 
 // ---------- Grabar ----------
-function startNew() {
-  sheet(`<h3>Nueva ruta</h3>
+function startNew(onPick) {
+  sheet(`<h3>${onPick ? 'Seguir ruta' : 'Nueva ruta'}</h3>
     <p class="rt-muted">Elegí el deporte. Esperá a que diga "GPS listo" antes de empezar.</p>
     <div class="rt-sports">${Object.entries(SPORTS).map(([k, s]) => `<button type="button" data-sport="${k}">${s.label}</button>`).join('')}</div>
     <button type="button" class="secondary rt-wide" data-close>Cancelar</button>`, el => {
@@ -321,6 +403,8 @@ function startNew() {
       closeSheet();
       rec = createRecorder({ sport: b.dataset.sport, onUpdate: renderLive });
       rec.watch();
+      photoIds.clear();
+      if (onPick) onPick(); else guide = null;
       showRecord();
     });
   });
@@ -341,20 +425,30 @@ async function showRecord() {
       <div class="rt-live-grid">
         <div><small>Tiempo</small><b id="rtTime">0:00</b></div>
         <div><small>Distancia</small><b id="rtDist">0 m</b></div>
-        <div><small id="rtPaceLbl">${sportOf(rec.sport).pace ? 'Ritmo' : 'Velocidad'}</small><b id="rtPace">–</b></div>
+        <div id="rtPaceBox"><small id="rtPaceLbl">${usesPace(rec.sport) ? 'Ritmo' : 'Velocidad'}</small><b id="rtPace">–</b></div>
         <div><small>Subida</small><b id="rtGain">0 m</b></div>
       </div>
+      <div class="rt-follow-info" id="rtFollowInfo" hidden></div>
       <div class="rt-live-btns" id="rtBtns"></div>
       <p class="rt-err" id="rtErr" hidden></p>
     </div>`;
   bindBack();
   root.querySelector('#rtFollow').onclick = e => { follow = !follow; e.currentTarget.classList.toggle('on', follow); renderLive(rec); };
+  root.querySelector('#rtPaceBox').onclick = () => {
+    togglePace(rec.sport);
+    root.querySelector('#rtPaceLbl').textContent = usesPace(rec.sport) ? 'Ritmo' : 'Velocidad';
+    renderLive(rec);
+  };
   paintButtons();
   renderLive(rec);
   renderLive._nW = -1;
   const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) });
   if (m && screen === 'record') {
     m.on('dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
+    if (guide) {
+      showGuide(m, guide.route.segments);
+      if (!rec.last) fit(m, bounds(guide.route.segments, guide.route.waypoints));
+    }
     renderLive(rec);
   }
   clearInterval(showRecord._t);
@@ -367,8 +461,8 @@ function paintButtons() {
   if (rec.state === 'idle') {
     el.innerHTML = `<button type="button" class="primary rt-big" id="rtStart">${ico('play')} Empezar</button>
       <button type="button" class="secondary" id="rtCancel">Cancelar</button>`;
-    el.querySelector('#rtStart').onclick = () => { rec.start(); paintButtons(); };
-    el.querySelector('#rtCancel').onclick = () => { rec.stop(); rec = null; showHome(); };
+    el.querySelector('#rtStart').onclick = async () => { await rec.start(); paintButtons(); };
+    el.querySelector('#rtCancel').onclick = () => { rec.discard(); stopGuide(); rec = null; showHome(); };
     return;
   }
   const paused = rec.state === 'paused';
@@ -406,6 +500,17 @@ function renderLive(r) {
   set('rtState', r.state === 'paused' ? 'En pausa' : r.autoPaused ? 'Auto-pausa' : r.state === 'recording' ? 'Grabando' : '');
   const err = root.querySelector('#rtErr');
   if (err) { err.hidden = !r.error; err.textContent = r.error || ''; }
+  const fi = root.querySelector('#rtFollowInfo');
+  if (fi) {
+    const f = r.follow;
+    fi.hidden = !(guide && f?.active);
+    if (f?.active) {
+      fi.className = 'rt-follow-info' + (f.offRoute ? ' off' : '');
+      fi.textContent = f.offRoute
+        ? `Fuera de la ruta: a ${Math.round(f.distanceToLine)} m de la línea`
+        : `Faltan ${fmtKm(f.remaining)} · a ${f.distanceToLine != null ? Math.round(f.distanceToLine) : '–'} m de la línea`;
+    }
+  }
   if (map) {
     const nW = r.waypoints.length;
     showRoute(map, { segments: r.segments.filter(s => s.length), waypoints: r.waypoints }, { color: '#ff9f4a', waypoints: nW !== renderLive._nW });
@@ -425,14 +530,29 @@ function waypointSheet() {
     <div class="rt-types">${Object.entries(WPT_TYPES).map(([k, t]) => `<button type="button" data-type="${k}" style="--c:${t.color}"><span class="rt-wdot">${t.letter}</span>${t.label}</button>`).join('')}</div>
     <input class="input" id="rtWName" maxlength="60" placeholder="Nombre (ej. árbol grande)" autocomplete="off">
     <textarea class="input" id="rtWDesc" maxlength="300" rows="2" placeholder="Nota (opcional)"></textarea>
+    <label class="secondary rt-photo-btn">${ico('camera')} <span id="rtWPhotoLbl">Agregar foto</span><input type="file" id="rtWPhoto" accept="image/*" hidden></label>
     <div class="rt-actions"><button type="button" class="secondary" data-close>Cancelar</button><button type="button" class="primary" id="rtWSave">Guardar punto</button></div>`, el => {
+    let photo = null;
+    el.querySelector('#rtWPhoto').onchange = async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      el.querySelector('#rtWPhotoLbl').textContent = 'Preparando foto…';
+      photo = await shrinkPhoto(f);
+      el.querySelector('#rtWPhotoLbl').textContent = 'Foto lista';
+    };
     const btns = el.querySelectorAll('[data-type]');
     const pick = k => { type = k; btns.forEach(b => b.classList.toggle('on', b.dataset.type === k)); };
     btns.forEach(b => b.onclick = () => pick(b.dataset.type));
     pick('otro');
-    el.querySelector('#rtWSave').onclick = () => {
-      rec.addWaypoint({ type, name: el.querySelector('#rtWName').value.trim(), desc: el.querySelector('#rtWDesc').value.trim() });
+    el.querySelector('#rtWSave').onclick = async () => {
+      const wp = await rec.addWaypoint({ type, name: el.querySelector('#rtWName').value.trim(), desc: el.querySelector('#rtWDesc').value.trim() });
+      if (wp && photo) {
+        await savePhoto(wp.id, photo).catch(() => {});
+        photoIds.add(wp.id);
+        wp.photo = true;
+      }
       closeSheet();
+      if (!wp) alertSheet('Sin GPS', 'No se pudo marcar el punto todavía.');
     };
   });
 }
@@ -450,49 +570,182 @@ function finishSheet() {
     </div>
     <button type="button" class="textbtn rt-wide rt-danger" id="rtDiscard">Descartar ruta</button>`, el => {
     el.querySelector('#rtBackRec').onclick = () => { closeSheet(); if (wasRecording) { rec.resume(); paintButtons(); } };
-    el.querySelector('#rtSave').onclick = async () => {
-      rec.stop();
-      const route = {
-        id: rec.id, name: el.querySelector('#rtName').value.trim() || def, sport: rec.sport, source: 'recorded',
-        startedAt: rec.startedAt, createdAt: Date.now(), segments: rec.segments, waypoints: rec.waypoints,
-        stats: rec.stats, synced: false,
-      };
+    el.querySelector('#rtSave').onclick = async e => {
+      e.currentTarget.disabled = true;
+      e.currentTarget.textContent = 'Guardando…';
+      const route = await rec.finish(el.querySelector('#rtName').value.trim() || def);
       rec = null;
+      stopGuide();
       closeSheet();
-      if (!route.segments.length && !route.waypoints.length) { showHome(); return; }
+      if (!route || (!route.segments.length && !route.waypoints.length)) { showHome(); return; }
+      route.name = route.name || def;
+      route.waypoints = (route.waypoints || []).map(w => photoIds.has(w.id) ? { ...w, photo: true } : w);
+      photoIds.clear();
       await saveRoute(route);
+      if (IS_NATIVE) {
+        nativeCall('routeAck', { id: route.id }).catch(() => {});
+        nativeCall('healthRoute', { route }).catch(() => {});   // entrenamiento en Salud con su línea
+      }
       pushRoute(route);
       screen = 'home';
       openDetail(route.id);
     };
     el.querySelector('#rtDiscard').onclick = () => confirmSheet('¿Descartar la ruta?', 'No se guarda nada de esta grabación.', 'Descartar', () => {
-      rec.stop(); rec = null; showHome();
+      rec.discard(); rec = null; stopGuide();
+      for (const id of photoIds) deletePhoto(id).catch(() => {});
+      photoIds.clear();
+      showHome();
     });
   });
 }
 
 // ---------- Exportar ----------
-function exportSheet(route) {
-  sheet(`<h3>Exportar GPX</h3>
-    <p class="rt-muted">El archivo se abre en Wikiloc (Subir ruta), Strava o Garmin.</p>
-    <label class="rt-check"><input type="checkbox" id="rtTrim"> Ocultar inicio y fin (200 m)</label>
-    <div class="rt-actions"><button type="button" class="secondary" data-close>Cancelar</button><button type="button" class="primary" id="rtDoExport">${ico('share')} Exportar</button></div>`, el => {
-    el.querySelector('#rtDoExport').onclick = async () => {
-      const gpx = buildGpx(route, { trimEndsM: el.querySelector('#rtTrim').checked ? 200 : 0 });
-      const name = (route.name || 'ruta').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta';
-      const file = new File([gpx], `${name}.gpx`, { type: 'application/gpx+xml' });
+// (Sin la opción de ocultar inicio y fin: decisión 18 del plan, las rutas no
+// salen de la casa.)
+async function exportGpx(route) {
+  const gpx = buildGpx(route);
+  const name = (route.name || 'ruta').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta';
+  const file = new File([gpx], `${name}.gpx`, { type: 'application/gpx+xml' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: route.name }); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+// ---------- Seguir una ruta (iPhone) ----------
+function followSheet(route) {
+  sheet(`<h3>Seguir "${esc(route.name || 'Ruta')}"</h3>
+    <p class="rt-muted">Avisa con sonido, vibración y en la pantalla bloqueada si te salís de la línea.</p>
+    <label class="rt-field">Avisar a más de <input class="input" id="rtFM" type="number" inputmode="numeric" min="10" max="200" value="25"> m</label>
+    <label class="rt-field">durante <input class="input" id="rtFS" type="number" inputmode="numeric" min="3" max="120" value="10"> segundos</label>
+    <div class="rt-actions"><button type="button" class="secondary" data-close>Cancelar</button><button type="button" class="primary" id="rtFGo">Elegir deporte</button></div>`, el => {
+    el.querySelector('#rtFGo').onclick = () => {
+      const thresholdM = Math.min(200, Math.max(10, +el.querySelector('#rtFM').value || 25));
+      const seconds = Math.min(120, Math.max(3, +el.querySelector('#rtFS').value || 10));
       closeSheet();
-      try {
-        if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: route.name }); return; }
-      } catch (e) { if (e?.name === 'AbortError') return; }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      startNew(() => {
+        guide = { route, thresholdM, seconds };
+        const line = route.segments.flatMap(s => simplify(s, 3)).map(p => [p[0], p[1]]);
+        nativeCall('followStart', { line, thresholdM, seconds }).catch(() => {});
+      });
     };
   });
+}
+
+function stopGuide() {
+  if (guide && IS_NATIVE) nativeCall('followStop').catch(() => {});
+  guide = null;
+}
+
+// ---------- Mapas sin señal (iPhone) ----------
+const BANDS_KM = [0.5, 1, 2, 5];
+
+function expandBbox(bb, km) {
+  const dLat = km / 110.54;
+  const midLat = (bb[0][1] + bb[1][1]) / 2;
+  const dLon = km / (111.32 * Math.cos(midLat * Math.PI / 180));
+  return [bb[0][0] - dLon, bb[0][1] - dLat, bb[1][0] + dLon, bb[1][1] + dLat];
+}
+const fmtMB = b => `${(b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.', ',')} MB`;
+
+function estimateText(e) {
+  if (!e || e.error) return 'No se pudo calcular el tamaño.';
+  const size = `Unos ${fmtMB(e.estimatedBytes)} (${e.vectorTiles + e.demTiles} pedazos).`;
+  return e.fits ? size : `${size} Es más de lo que cabe en una descarga (máximo ${e.maxTiles} pedazos o 50 MB): achicá la zona o el margen.`;
+}
+
+// Mapa alrededor de una ruta, con margen ajustable.
+function routeMapSheet(route) {
+  const bb = bounds(route.segments, route.waypoints);
+  if (!bb) return;
+  let km = 1;
+  sheet(`<h3>Mapa sin señal para esta ruta</h3>
+    <p class="rt-muted">Baja el mapa, los senderos y las curvas de nivel alrededor de la ruta.</p>
+    <div class="rt-filter" id="rtBand">${BANDS_KM.map(k => `<button type="button" data-km="${k}" class="${k === km ? 'on' : ''}">${String(k).replace('.', ',')} km</button>`).join('')}</div>
+    <p class="rt-muted" id="rtEst">Calculando…</p>
+    <div class="rt-actions"><button type="button" class="secondary" data-close>Ahora no</button><button type="button" class="primary" id="rtDl">${ico('download')} Descargar</button></div>`, el => {
+    let est = null;
+    const calc = async () => {
+      est = await nativeCall('mapsEstimate', { bbox: expandBbox(bb, km), minZoom: 0, maxZoom: 14, demZoom: 12 }).catch(() => null);
+      el.querySelector('#rtEst').textContent = estimateText(est);
+      el.querySelector('#rtDl').disabled = !est?.fits;
+    };
+    el.querySelectorAll('#rtBand button').forEach(b => b.onclick = () => {
+      km = +b.dataset.km;
+      el.querySelectorAll('#rtBand button').forEach(x => x.classList.toggle('on', x === b));
+      calc();
+    });
+    el.querySelector('#rtDl').onclick = async () => {
+      const r = await nativeCall('mapsDownload', {
+        id: route.id, name: route.name || 'Ruta', bbox: expandBbox(bb, km), minZoom: 0, maxZoom: 14, demZoom: 12,
+      }).catch(e => ({ ok: false, error: String(e) }));
+      if (!r.ok) { el.querySelector('#rtEst').textContent = r.error || 'No se pudo empezar.'; return; }
+      zonesSheet();
+    };
+    calc();
+  });
+}
+
+// Zonas bajadas + bajar lo que se ve en el mapa.
+async function zonesSheet() {
+  const view = map?.getBounds?.();
+  const bbox = view ? [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()] : null;
+  sheet(`<h3>Mapas sin señal</h3>
+    <p class="rt-muted">Acercá el mapa de Mis rutas a la zona que querés y bajala. Funciona sin señal en el iPhone.</p>
+    <div class="rt-zone-new">
+      <input class="input" id="rtZName" maxlength="80" placeholder="Nombre de la zona (ej. Corcovado)" autocomplete="off">
+      <p class="rt-muted" id="rtZEst">${bbox ? 'Calculando…' : 'Abrí Mis rutas con el mapa cargado para elegir la zona.'}</p>
+      <button type="button" class="primary rt-wide" id="rtZDl" ${bbox ? '' : 'disabled'}>${ico('download')} Descargar lo que se ve</button>
+    </div>
+    <h3 class="rt-h3">Zonas bajadas</h3>
+    <div class="rt-wlist" id="rtZList"><p class="rt-muted">Cargando…</p></div>
+    <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`, async el => {
+    if (bbox) {
+      const est = await nativeCall('mapsEstimate', { bbox, minZoom: 0, maxZoom: 14, demZoom: 12 }).catch(() => null);
+      el.querySelector('#rtZEst').textContent = estimateText(est);
+      el.querySelector('#rtZDl').disabled = !est?.fits;
+      el.querySelector('#rtZDl').onclick = async () => {
+        const name = el.querySelector('#rtZName').value.trim() || 'Zona';
+        const r = await nativeCall('mapsDownload', { id: crypto.randomUUID(), name, bbox, minZoom: 0, maxZoom: 14, demZoom: 12 })
+          .catch(e => ({ ok: false, error: String(e) }));
+        el.querySelector('#rtZEst').textContent = r.ok ? 'Bajando…' : (r.error || 'No se pudo empezar.');
+      };
+    }
+    const paint = async () => {
+      if (!el.isConnected) return;
+      const r = await nativeCall('mapsList').catch(() => null);
+      const list = el.querySelector('#rtZList');
+      const areas = r?.areas || [];
+      list.innerHTML = areas.length ? areas.map(a => {
+        const pct = a.total ? Math.min(100, Math.round(((a.done || 0) + (a.failed || 0)) / a.total * 100)) : 0;
+        const label = { downloading: `Bajando ${pct}%`, ready: 'Lista', paused: 'En pausa', partial: 'Incompleta', limit: 'Llegó al límite', error: 'Error' }[a.status] || a.status;
+        return `<div class="rt-witem rt-zone"><div><b>${esc(a.name)}</b><small>${label} · ${fmtMB(a.bytes || 0)}${a.error ? ' · ' + esc(a.error) : ''}</small></div>
+          <span class="rt-zone-btns">
+            ${a.status === 'downloading' ? `<button type="button" class="textbtn" data-zcancel="${esc(a.id)}">Pausar</button>`
+              : a.status !== 'ready' ? `<button type="button" class="textbtn" data-zresume="${esc(a.id)}">Seguir</button>` : ''}
+            <button type="button" class="textbtn rt-danger" data-zdel="${esc(a.id)}">Borrar</button>
+          </span></div>`;
+      }).join('') : '<p class="rt-muted">Todavía no hay zonas bajadas.</p>';
+      list.querySelectorAll('[data-zcancel]').forEach(b => b.onclick = () => nativeCall('mapsCancel', { id: b.dataset.zcancel }).then(paint));
+      list.querySelectorAll('[data-zdel]').forEach(b => b.onclick = () => nativeCall('mapsDelete', { id: b.dataset.zdel }).then(paint));
+      list.querySelectorAll('[data-zresume]').forEach(b => b.onclick = () => {
+        const a = areas.find(x => x.id === b.dataset.zresume);
+        if (a) nativeCall('mapsDownload', { id: a.id, name: a.name, bbox: a.bbox, minZoom: a.minZoom, maxZoom: a.maxZoom, demZoom: a.demZoom }).then(paint);
+      });
+      if (areas.some(a => a.status === 'downloading')) setTimeout(paint, 1500);
+    };
+    paint();
+  });
+}
+
+function photoSheet(src, w) {
+  sheet(`<h3>${esc(w.name || wptType(w.type).label)}</h3><img class="rt-photo-big" src="${src}" alt="">
+    <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`);
 }
 
 function renameSheet(route) {
