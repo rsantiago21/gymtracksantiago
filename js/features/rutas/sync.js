@@ -65,6 +65,8 @@ export function toRow(route) {
 export async function pushRoute(route) {
   const client = await sb();
   if (!client || !uid()) return false;
+  // Con solo la línea simplificada no se sube: borraría el archivo completo.
+  if (route.light) return false;
   try {
     const row = toRow(route);
     const file = new Blob([buildGpx(route)], { type: 'application/gpx+xml' });
@@ -145,7 +147,13 @@ export async function loadFull(route) {
     if (error) throw error;
     const parsed = parseGpx(await data.text());
     const full = { ...route, segments: parsed.segments, light: false };
-    full.stats = routeStats(full.segments);
+    // Lo que se cambió en este teléfono gana; si no, lo que trae el archivo.
+    if (full.notes === undefined) full.notes = parsed.notes || '';
+    if (full.difficulty === undefined) full.difficulty = parsed.difficulty;
+    // Los números de la cuenta son los que se midieron al grabar (tiempo en
+    // movimiento, subida); del archivo salen los que la cuenta no guarda.
+    const kept = Object.fromEntries(Object.entries(route.stats || {}).filter(([, v]) => v != null));
+    full.stats = { ...routeStats(full.segments), ...kept };
     await saveRoute(full);
     return full;
   } catch (e) {
