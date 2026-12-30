@@ -55,6 +55,7 @@ export async function openRutas() {
   root.classList.remove('hidden');
   document.documentElement.classList.add('rt-open');
   history.pushState({ rutas: true }, '');
+  paintAway();
   // Si quedó una grabación a medias, volver a ella.
   const nst = await nativeRecordingState();
   if (!rec && nst) {
@@ -78,6 +79,56 @@ export function closeRutas() {
   root.classList.add('hidden');
   document.documentElement.classList.remove('rt-open');
   destroyMap();
+  paintAway();
+}
+
+// ---------- Barra "Ruta en curso" fuera de Rutas ----------
+// La misma barrita del entreno en curso (estilos de gym-dock en style.css).
+// Se ve en cualquier sección mientras una ruta graba o está en pausa, y al
+// tocarla vuelve a la pantalla de grabar.
+let awayEl = null;
+let awayTimer = null;
+const recActive = () => !!rec && (rec.state === 'recording' || rec.state === 'paused');
+export function isRecordingRoute() { return recActive(); }
+
+function paintAway() {
+  clearTimeout(awayTimer); awayTimer = null;
+  const show = recActive() && (!root || root.classList.contains('hidden'));
+  if (!show) {
+    awayEl?.classList.add('hidden');
+    document.body.classList.remove('rt-away-on');
+    return;
+  }
+  ensureCss();
+  if (!awayEl) {
+    awayEl = document.createElement('div');
+    awayEl.className = 'gym-dock away rt-away-dock';
+    awayEl.innerHTML = `<button type="button" class="dock-away" aria-label="Ruta en curso: volver a Rutas">
+      <span class="dock-away-dot" aria-hidden="true"></span>
+      <span class="dock-away-text"><b></b><small class="dock-away-sub"></small></span>
+      <span class="dock-away-clock"></span>
+      <span class="dock-away-go" aria-hidden="true">›</span>
+    </button>`;
+    awayEl.querySelector('button').onclick = () => { if (navigator.vibrate) navigator.vibrate(8); openRutas(); };
+    document.body.appendChild(awayEl);
+  }
+  const paused = rec.state === 'paused';
+  awayEl.classList.remove('hidden');
+  awayEl.classList.toggle('paused', paused);
+  document.body.classList.add('rt-away-on');
+  const setT = (sel, v) => { const el = awayEl.querySelector(sel); if (el.textContent !== v) el.textContent = v; };
+  setT('b', `${sportOf(rec.sport).label} · ${paused ? 'Pausado' : 'Grabando'}`);
+  setT('.dock-away-sub', fmtKm(rec.stats.distance));
+  const secs = Math.floor(rec.elapsed ? rec.elapsed() : rec.stats.movingTime);
+  setT('.dock-away-clock', fmtDuration(secs));
+  // Con el entreno abierto a la vez: encima de su panel, o arriba si el panel ocupa la pantalla.
+  const gd = document.getElementById('gymDock');
+  const gdOn = gd && !gd.classList.contains('hidden');
+  const full = document.body.classList.contains('dock-full');
+  awayEl.classList.toggle('top', !!(gdOn && full));
+  awayEl.style.setProperty('--rt-lift', gdOn && !full ? `${gd.offsetHeight + 8}px` : '0px');
+  const ms = (rec.elapsed ? rec.elapsed() : 0) * 1000;
+  awayTimer = setTimeout(paintAway, paused ? 1000 : 1000 - (ms % 1000) + 20);
 }
 
 window.addEventListener('popstate', () => {
@@ -117,9 +168,21 @@ function header(title, { back = 'gym' } = {}) {
     <span class="rt-head-sp"></span>
   </header>`;
 }
+// Cuándo pide confirmar el botón GymTrack: 'recording' (solo grabando o en pausa,
+// lo que eligió Santiago) o 'always'.
+const CONFIRM_LEAVE = 'recording';
 function bindBack() {
   // Las dos vuelven con el historial (también funciona el gesto de atrás).
-  root.querySelectorAll('[data-back]').forEach(b => b.onclick = () => history.back());
+  root.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {
+    // Salir de Rutas con una ruta grabando o en pausa pide confirmar.
+    if (b.dataset.back === 'gym' && (CONFIRM_LEAVE === 'always' || recActive())) {
+      confirmSheet('¿Volver a GymTrack?', recActive()
+        ? 'La ruta sigue grabando. La ves en la barra de abajo y con un toque volvés.'
+        : 'Salís de Rutas.', 'Volver', () => history.back());
+      return;
+    }
+    history.back();
+  });
 }
 
 // ---------- Mis rutas ----------
@@ -545,6 +608,7 @@ function renderClock() {
 }
 
 function renderLive(r) {
+  if (r && awayEl && !awayEl.classList.contains('hidden')) paintAway();
   if (!r || screen !== 'record' || !root) return;
   const st = r.stats;
   const set = (id, v) => { const el = root.querySelector('#' + id); if (el) el.textContent = v; };
