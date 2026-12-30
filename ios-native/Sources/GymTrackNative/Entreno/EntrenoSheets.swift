@@ -88,8 +88,13 @@ struct ZoneExercisesSheet: View {
     private func exercises(_ zone: String) -> [Exercise] {
         let store = Store.shared, heat = BodyData.shared.heat
         func part(_ e: Exercise, _ z: String) -> Double { (heat.shares(e) ?? [:]).filter { $0.key == z || (z == "chest" && $0.key.hasPrefix("chest")) }.values.reduce(0, +) }
-        return store.db.exercises.filter { !store.index.isArchived($0.id) }.map { ($0, part($0, zone), Self.sibling[zone].map { z in part($0, z) } ?? 0) }
-            .filter { $0.1 > 0.02 || $0.2 > 0.02 }.sorted { ($0.1, $0.2) > ($1.1, $1.2) }.map(\.0)
+        let other = Self.sibling[zone]
+        var found: [(ex: Exercise, main: Double, near: Double)] = []
+        for e in store.db.exercises where !store.index.isArchived(e.id) {
+            let main = part(e, zone), near = other.map { z in part(e, z) } ?? 0
+            if main > 0.02 || near > 0.02 { found.append((e, main, near)) }
+        }
+        return found.sorted { ($0.main, $0.near) > ($1.main, $1.near) }.map(\.ex)
     }
 
     var body: some View {
