@@ -1,6 +1,9 @@
 // La ruta lista para dibujar en lo que se comparte (sticker, imagen y video).
 // Son las cuentas de share-draw.js; acá no se dibuja nada.
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 public struct ShareCell: Hashable, Sendable {
     public var label: String, value: String
