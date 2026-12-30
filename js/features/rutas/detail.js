@@ -8,12 +8,14 @@
 import { esc } from '../../core/utils.js';
 import { sportOf, routeStats, fmtKm, fmtDuration, fmtM } from './geo.js';
 import { wptType } from './gpx.js';
+import { PHOTO_DEMO_ID } from './demo.js';
 import { hasElevation, slopeSummary, slopeRuns, SLOPE_CLASSES } from './map.js';
 import {
   timing, maxSpeed, routeType, estimateDifficulty, DIFFICULTIES, isDifficulty,
   profileData, profileAt, thinProfile, fmtKmh, fmtDate, fmtHour,
 } from './route-stats.js';
 import { weatherIcon, dayName } from './weather.js';
+import { photosOf } from './photos.js';
 
 const svg = (d, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const REASON_ICON = {
@@ -118,10 +120,18 @@ export function weatherHtml(w) {
 
 const h = t => `<h3 class="rt-h3">${t}</h3>`;
 
+const addPhotos = (cls, text) => `<label class="${cls}" id="rtPhotoAdd"><span>${text}</span><input type="file" id="rtPhotoFile" accept="image/*" multiple hidden></label>`;
+export function photosHtml(route) {
+  const list = photosOf(route);
+  if (!list.length) return route.demo ? '' : h('Fotos') + addPhotos('rt-note-add', 'Agregar fotos');
+  return `<div class="rt-sec-head">${h('Fotos')}${route.demo ? '' : addPhotos('rt-sec-add', 'Agregar')}</div>
+    <div class="rt-photos"><div class="rt-photos-row" id="rtPhotosRow">${list.map(p => `<figure data-photo="${esc(p.w.id)}"><img alt="${esc(p.label || 'Foto')}">${p.label ? `<figcaption>${esc(p.label)}</figcaption>` : ''}</figure>`).join('')}</div>
+    <span class="rt-glass rt-photos-n" id="rtPhotosN"></span></div>`;
+}
+
 export function detailHtml(route, info, { ico, native }) {
   const { st } = info;
   const wpts = route.waypoints || [];
-  const photos = wpts.filter(w => w.photo);
   return `
     <div class="rt-dbar" id="rtDbar"><div class="rt-dbar-in">
       <button type="button" class="rt-glass rt-round" data-back="home" aria-label="Volver a Rutas">${ico('back')}</button>
@@ -136,7 +146,7 @@ export function detailHtml(route, info, { ico, native }) {
       <div class="rt-dhead">
         <span class="rt-dsport">${esc(sportOf(route.sport).label)}</span>
         ${route.demo ? `<b class="rt-name">${esc(route.name)}</b>` : `<button type="button" class="rt-name" id="rtRename">${esc(route.name || 'Ruta')} <small>editar</small></button>`}
-        ${route.demo ? '<p class="rt-demo-line">No es un sendero grabado: las alturas son reales, los tiempos son de ejemplo.</p>' : ''}
+        ${route.demo ? `<p class="rt-demo-line">${route.id === PHOTO_DEMO_ID ? 'Copia de prueba de tu ruta, con fotos dibujadas de ejemplo. No se guarda.' : 'No es un sendero grabado: las alturas son reales; los tiempos y las fotos, de ejemplo.'}</p>` : ''}
       </div>
       <div class="rt-main3">
         <div><small>Distancia</small><b>${fmtKm(st.distance)}</b></div>
@@ -144,9 +154,7 @@ export function detailHtml(route, info, { ico, native }) {
         <button type="button" id="rtDiffTop"><small>Dificultad</small>${badgeHtml(route, info)}</button>
       </div>
       ${slopeHtml(info)}
-      ${photos.length ? `<section id="rtPhotos">${h('Fotos')}
-        <div class="rt-photos"><div class="rt-photos-row" id="rtPhotosRow">${photos.map(w => `<figure data-photo="${esc(w.id)}"><img alt="${esc(w.name || wptType(w.type).label)}"><figcaption>${esc(w.name || wptType(w.type).label)}</figcaption></figure>`).join('')}</div>
-        <span class="rt-glass rt-photos-n" id="rtPhotosN"></span></div></section>` : ''}
+      <section id="rtPhotos">${photosHtml(route)}</section>
       <section>${h('Estadísticas')}<div id="rtStatsBox">${statsHtml(route, info)}</div></section>
       ${route.demo ? '' : `<section>${h('Notas')}<div id="rtNotesBox">${notesHtml(route)}</div></section>`}
       <section id="rtWeather" hidden>${h('Clima en el inicio, próximos días')}<div id="rtWxBox"></div></section>
