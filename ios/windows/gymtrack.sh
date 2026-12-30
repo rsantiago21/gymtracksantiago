@@ -246,7 +246,11 @@ do_install() {
       say "INSTALADO_CON_AVISO"
       say "La app quedó instalada, pero xtool terminó con un error al final."
     else
-      errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]' | tail -1)"
+      # ¿Falló al compilar (antes de tocar el iPhone) o al instalar?
+      if tr '\r' '\n' < "$logf" | grep -q 'Installing to device'; then say "STAGE|instalar"; else say "STAGE|compilar"; fi
+      tr '\r' '\n' < "$logf" | grep -E ': error: |^error: ' | head -5 | sed 's/^/BUILDERR|/'
+      errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]|: error: ' | tail -1)"
+      [ -n "$errline" ] || errline="$(tr '\r' '\n' < "$logf" | grep -v '^[[:space:]]*$' | tail -1)"
       say "ERRORLINE|$errline"
       if xtool auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi
       fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
@@ -328,3 +332,5 @@ case "$action" in
   relogin) do_relogin "$@" ;;
   *)       fail "Acción desconocida: $action" ;;
 esac
+# Salir acá mismo: si al copiar se colara algo después (un \r de Windows), no se ejecuta.
+exit $?

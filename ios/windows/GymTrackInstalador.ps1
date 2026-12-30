@@ -124,10 +124,22 @@ function Quote-Arg([string]$a) {
 }
 
 function Copy-BashScript {
-    # Copia gymtrack.sh a Ubuntu (sin los \r de Windows).
-    $text = ([IO.File]::ReadAllText($BashSrc)) -replace "`r", ''
-    $text | & wsl.exe -d $script:Distro --cd '~' --exec sh -c 'mkdir -p .gymtrack-instalador && cat > .gymtrack-instalador/gymtrack.sh'
-    if ($LASTEXITCODE -ne 0) { throw 'No pude copiar gymtrack.sh a Ubuntu.' }
+    # Copia gymtrack.sh a Ubuntu sin ningún \r de Windows. Antes se pasaba con "|",
+    # y Windows PowerShell le agregaba un \r\n al final: bash terminaba con
+    # "$'\r': command not found" y una instalación buena parecía fallida.
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((([IO.File]::ReadAllText($BashSrc)) -replace "`r", ''))
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'wsl.exe'
+    $psi.Arguments = ((@('-d', $script:Distro, '--cd', '~', '--exec', 'sh', '-c', 'mkdir -p .gymtrack-instalador && cat > .gymtrack-instalador/gymtrack.sh') | ForEach-Object { Quote-Arg $_ }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $p.StandardInput.Close()
+    $null = $p.StandardError.ReadToEndAsync()
+    $null = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    if ($p.ExitCode -ne 0) { throw 'No pude copiar gymtrack.sh a Ubuntu.' }
 }
 
 function Get-WslArgLine([string[]]$BashArgs) {
@@ -249,9 +261,9 @@ function Invoke-RelaySetup {
 
 # --- Estado de la última instalación -----------------------------------------
 function Load-State {
-    $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = ''; lastSelfCheck = '' }
+    $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = ''; lastSelfCheck = ''; lastAttempt = '' }
     if (Test-Path $StateFile) {
-        try { $j = Get-Content -Raw -Path $StateFile | ConvertFrom-Json; foreach ($k in @($s.Keys)) { if ($j.$k) { $s[$k] = [string]$j.$k } } } catch {}
+        try { $j = Get-Content -Raw -Path $StateFile | ConvertFrom-Json; foreach ($k in @($s.Keys)) { $v = $j.$k; if ($v -is [datetime]) { $s[$k] = $v.ToUniversalTime().ToString('o') } elseif ($v) { $s[$k] = [string]$v } } } catch {}
     }
     return $s
 }
@@ -278,12 +290,63 @@ function Save-LastInstallLog([string]$text) {
         Set-Content -Path $LastInstallLog -Value $text -Encoding UTF8
     } catch {}
 }
+# Quedó instalada si gymtrack.sh llegó a imprimir el commit (solo lo hace después
+# de instalar), aunque el código de salida diga otra cosa.
+function Test-Installed([int]$code, [string]$text) {
+    return ($code -eq 0) -or ($text -match '(?m)^COMMIT\|[0-9a-f]{40}')
+}
+# Si hay una instalación buena en ultima-instalacion.log que no quedó registrada
+# (pasó con la versión que confundía el final), registrarla con la hora del archivo.
+function Recover-InstallFromLog {
+    try {
+        if (-not (Test-Path $LastInstallLog)) { return }
+        $st = Load-State
+        $text = As-Text (Get-Content -Path $LastInstallLog -Raw)
+        $m = [regex]::Match($text, '(?m)^COMMIT\|([0-9a-f]{40})')
+        if (-not $m.Success) { return }
+        $when = (Get-Item $LastInstallLog).LastWriteTimeUtc
+        if ($st.lastInstall) {
+            $prev = [datetime]::Parse($st.lastInstall, $null, 'RoundtripKind').ToUniversalTime()
+            if ($prev -ge $when.AddMinutes(-1)) { return }
+        }
+        $u = [regex]::Match($text, 'Installing to device: .*\(udid: ([0-9A-Fa-f-]+)\)')
+        $app = 'web'; if ($text -match 'GymTrack nativa') { $app = 'nativo' }
+        $st.lastInstall = $when.ToString('o'); $st.commit = $m.Groups[1].Value; $st.app = $app
+        if ($u.Success) { $st.udid = $u.Groups[1].Value }
+        $st.noticeKey = ''
+        Save-State $st
+        Write-AppLog ('Registré la instalación de ' + $when.ToLocalTime().ToString('dd/MM HH:mm') + ' que había quedado sin registrar.')
+    } catch { Report-Error $_ 'registrar instalación anterior' }
+}
 function Get-ErrorLine([string]$text) {
     $m = [regex]::Matches($text, '(?m)^ERRORLINE\|(.*)$')
     if ($m.Count -gt 0) { $e = $m[$m.Count - 1].Groups[1].Value.Trim(); if ($e) { return $e } }
-    $e2 = @(($text -split "`n") | Where-Object { $_ -match '^(Error|error|fatal)[: ]|^ERROR:' } | Select-Object -Last 1)
+    $e2 = @(($text -split "`n") | Where-Object { ($_ -match '^(Error|error|fatal)[: ]|^ERROR:') -and ($_ -notmatch 'La instalación falló') } | Select-Object -Last 1)
     if ($e2.Count -gt 0) { return (As-Text $e2[0]).Trim() }
     return ''
+}
+# Arma el mensaje de una instalación fallida a partir de la línea de error real
+# (no de palabras sueltas en todo el log, que daba avisos equivocados).
+function Format-ErrLine([string]$e) { if ($e -match '^(?i)error') { return $e } else { return "Error: $e" } }
+function Get-InstallFailureMessage([string]$text, [string]$conn) {
+    $errLine = Get-ErrorLine $text
+    $buildErr = @([regex]::Matches($text, '(?m)^BUILDERR\|(.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() } | Where-Object { $_ } |
+        ForEach-Object { $_ -replace '^.*?/(Sources/|ios-native/|ios/)', '$1' } | Select-Object -First 5)
+    if ($text -match '(?m)^STAGE\|compilar') {
+        $msg = 'La versión nueva no compiló. La app que ya está en el iPhone no se tocó.'
+        if ($buildErr.Count -gt 0) { $msg += "`nPrimeros errores:`n" + ($buildErr -join "`n") }
+        elseif ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
+        return @{ msg = $msg; auth = $false }
+    }
+    $msg = 'La instalación falló.'
+    if ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
+    $auth = $false
+    if ($text -match 'Developer Mode') { $msg += "`nActivá el Modo de desarrollador en el iPhone (Ajustes > Privacidad y seguridad), reiniciá y tocá Instalar otra vez." }
+    elseif (Test-AuthProblem $text) { $auth = $true; $msg += "`nParece que la sesión de Apple venció: tocá ""Iniciar sesión Apple de nuevo"" y después Instalar." }
+    elseif ($errLine -match '(?i)(muxError|could not connect|device not found|no device|lockdown|pairing)') { $msg += "`nNo se pudo hablar con el iPhone: abrí Apple Devices, desbloqueá el iPhone y probá otra vez (o tocá Preparar todo para rearmar el puente)." }
+    elseif ($errLine -match '(?i)bundle.?id') { $msg += "`nEl bundle ID está ocupado: hay que cambiar bundleID en xtool.yml." }
+    if ($conn -eq 'network' -and -not $auth) { $msg += "`nFue por Wi-Fi: probá también con el cable (fila ""Cable"")." }
+    return @{ msg = $msg; auth = $auth }
 }
 function Test-AuthProblem([string]$text) {
     # Solo si xtool dice que no hay sesión, o la línea de error real habla de la cuenta.
@@ -504,9 +567,17 @@ function Invoke-AutoCycle([bool]$Force) {
         $relay = Invoke-RelaySetup
         if (-not $relay.ok) { Write-FondoLog $relay.msg }
 
+        Recover-InstallFromLog
         $st = Load-State
         $app = 'web'; if ($Settings.app) { $app = $Settings.app }
         $age = Get-AgeDays $st
+        # Nunca reinstalar en bucle: después de un intento, esperar 3 horas al siguiente.
+        if (-not $Force -and $st.lastAttempt) {
+            try {
+                $sinceA = ((Get-Date).ToUniversalTime() - [datetime]::Parse($st.lastAttempt, $null, 'RoundtripKind').ToUniversalTime()).TotalHours
+                if ($sinceA -lt 3) { return }
+            } catch {}
+        }
         $renew = $Force -or ($age -ge $RenewDays) -or ($st.app -and $st.app -ne $app)
         $update = $false
         if (-not $renew) {
@@ -545,17 +616,18 @@ function Invoke-AutoCycle([bool]$Force) {
             }
         }
 
+        $stA = Load-State; $stA.lastAttempt = (Get-Date).ToUniversalTime().ToString('o'); Save-State $stA
         $why = 'renovar'; if ($update) { $why = 'versión nueva' }
         Write-FondoLog "Instalando ($why) en $($dev.name) por $($dev.conn)..."
         $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn))
         Save-LastInstallLog $r.Text
-        if ($r.Code -ne 0 -and (Test-AuthProblem $r.Text)) {
+        if (-not (Test-Installed $r.Code $r.Text) -and (Test-AuthProblem $r.Text)) {
             $rl = Invoke-Relogin
             if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)); Save-LastInstallLog $r.Text }
             elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
             else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
         }
-        if ($r.Code -eq 0) {
+        if (Test-Installed $r.Code $r.Text) {
             Record-Install $r.Text $app $dev.udid (ConnArg $dev.conn)
             Write-FondoLog "Listo ($why)."
         } else {
@@ -943,7 +1015,7 @@ $btnInstall.Add_Click({
         param($code, $text)
         if ($script:InstMutex) { $script:InstMutex.ReleaseMutex(); $script:InstMutex.Dispose(); $script:InstMutex = $null }
         Save-LastInstallLog $text
-        if ($code -eq 0) {
+        if (Test-Installed $code $text) {
             Record-Install $text $script:Inst.app $script:Inst.udid $script:Inst.conn
             Update-AutoLabels
             $extra = ''
@@ -952,23 +1024,14 @@ $btnInstall.Add_Click({
             Show-Message ("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar." + $extra)
             return
         }
-        $errLine = Get-ErrorLine $text
-        $hint = 'La instalación falló.'
-        if ($errLine) { $hint += ' Error: ' + $errLine }
-        if ($text -match 'Developer Mode') { $hint = 'Activá el Modo de desarrollador en el iPhone (Ajustes > Privacidad y seguridad), reiniciá y tocá Instalar otra vez.' }
-        elseif (Test-AuthProblem $text) {
-            $hint = 'Parece que la sesión de Apple venció. Tocá "Iniciar sesión Apple de nuevo" y después Instalar.'
-            if (Test-ApplePassword) {
-                Say 'Probando entrar de nuevo con la contraseña guardada (un intento)...'
-                $rl = Invoke-Relogin
-                if ($rl.ok) { $hint = 'Volví a entrar a tu cuenta de Apple. Tocá Instalar otra vez.' }
-                else { $hint = 'No pude entrar solo (puede que Apple pida el código de 2 pasos). Tocá "Iniciar sesión Apple de nuevo".' }
-            }
+        $f = Get-InstallFailureMessage $text $script:Inst.conn
+        $hint = $f.msg
+        if ($f.auth -and (Test-ApplePassword)) {
+            Say 'Probando entrar de nuevo con la contraseña guardada (un intento)...'
+            $rl = Invoke-Relogin
+            if ($rl.ok) { $hint += "`nVolví a entrar a tu cuenta de Apple. Tocá Instalar otra vez." }
+            else { $hint += "`nNo pude entrar solo (puede que Apple pida el código de 2 pasos)." }
         }
-        elseif ($script:Inst.conn -eq 'network') { $hint = 'Falló por Wi-Fi. Probá con el cable: conectalo, Buscar iPhones, elegí la fila "Cable" e Instalar.' }
-        elseif ($text -match '(?i)(muxError|27015|Connecting)') { $hint = 'No se pudo hablar con el iPhone. Abrí Apple Devices, desbloqueá el iPhone, tocá Preparar todo (rearma el puente) e Instalar.' }
-        elseif ($text -match '(?i)bundle.?id') { $hint = 'El bundle ID está ocupado: cambiá bundleID en xtool.yml (ios o ios-native).' }
-        elseif ($text -match 'No encuentro .*ios-native') { $hint = 'La app nativa todavía no está en GitHub (main). Elegí la otra app o esperá a que se publique.' }
         $hint += "`n`nEl detalle completo quedó en $LastInstallLog (lo podés mandar)."
         $lblStatus.Text = ($hint -split "`n")[0]
         Say $hint
@@ -1004,6 +1067,7 @@ $form.Add_Shown({
     }
     $timer.Start(); $visTimer.Start()
     try { if (Test-AutoTask) { Copy-AppFiles } } catch {}
+    Recover-InstallFromLog
     Update-AutoLabels
     Run-Check
 })
