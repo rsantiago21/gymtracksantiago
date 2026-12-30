@@ -1,0 +1,125 @@
+// =========================================================
+// js/features/rutas/gpx.js
+// Leer y escribir archivos GPX (el formato que usan Wikiloc, Strava y Garmin).
+// =========================================================
+
+// Tipos de punto (checkpoint), como en Wikiloc.
+export const WPT_TYPES = {
+  arbol:      { label: 'Árbol',      color: '#4ade80', letter: 'Á' },
+  agua:       { label: 'Agua',       color: '#7cc4ff', letter: 'A' },
+  mirador:    { label: 'Mirador',    color: '#ffd166', letter: 'M' },
+  cruce:      { label: 'Cruce',      color: '#c084fc', letter: 'C' },
+  peligro:    { label: 'Peligro',    color: '#ff6464', letter: '!' },
+  cascada:    { label: 'Cascada',    color: '#38bdf8', letter: 'K' },
+  campamento: { label: 'Campamento', color: '#ff9f4a', letter: 'T' },
+  otro:       { label: 'Otro',       color: '#e5e7eb', letter: '•' },
+};
+export function wptType(key) { return WPT_TYPES[key] || WPT_TYPES.otro; }
+
+function guessType(text) {
+  const t = (text || '').toLowerCase();
+  if (/(árbol|arbol|tree)/.test(t)) return 'arbol';
+  if (/(cascada|catarata|waterfall)/.test(t)) return 'cascada';
+  if (/(agua|río|rio|fuente|water|river|spring)/.test(t)) return 'agua';
+  if (/(mirador|vista|viewpoint|summit|cima|cumbre)/.test(t)) return 'mirador';
+  if (/(cruce|intersecci|junction|fork)/.test(t)) return 'cruce';
+  if (/(peligro|danger|caution|cuidado)/.test(t)) return 'peligro';
+  if (/(camp|acampar)/.test(t)) return 'campamento';
+  return 'otro';
+}
+
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const timeOf = el => {
+  const t = el.getElementsByTagName('time')[0]?.textContent;
+  const ms = t ? Date.parse(t) : NaN;
+  return Number.isFinite(ms) ? ms : null;
+};
+const childText = (el, tag) => {
+  for (const c of el.children) if (c.localName === tag) return c.textContent.trim();
+  return '';
+};
+const ptOf = el => {
+  const lat = num(el.getAttribute('lat')), lon = num(el.getAttribute('lon'));
+  if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const eleEl = el.getElementsByTagName('ele')[0];
+  return [lat, lon, eleEl ? num(eleEl.textContent) : null, timeOf(el)];
+};
+
+// Devuelve { name, segments, waypoints } o lanza un error claro.
+export function parseGpx(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('El archivo no es un GPX válido.');
+  const root = doc.documentElement;
+  if (!root || root.localName !== 'gpx') throw new Error('El archivo no es un GPX.');
+
+  const segments = [];
+  for (const seg of root.getElementsByTagName('trkseg')) {
+    const pts = [...seg.getElementsByTagName('trkpt')].map(ptOf).filter(Boolean);
+    if (pts.length) segments.push(pts);
+  }
+  // Rutas planificadas (rte) si no hay track.
+  if (!segments.length) {
+    for (const rte of root.getElementsByTagName('rte')) {
+      const pts = [...rte.getElementsByTagName('rtept')].map(ptOf).filter(Boolean);
+      if (pts.length) segments.push(pts);
+    }
+  }
+  const waypoints = [];
+  for (const w of root.children) {
+    if (w.localName !== 'wpt') continue;
+    const p = ptOf(w);
+    if (!p) continue;
+    const name = childText(w, 'name');
+    const desc = childText(w, 'desc') || childText(w, 'cmt');
+    const typeTxt = childText(w, 'type') || childText(w, 'sym');
+    const type = WPT_TYPES[typeTxt] ? typeTxt : guessType(`${typeTxt} ${name}`);
+    waypoints.push({ id: crypto.randomUUID(), lat: p[0], lon: p[1], ele: p[2], time: p[3], name, desc, type });
+  }
+  if (!segments.length && !waypoints.length) throw new Error('El GPX no tiene ruta ni puntos.');
+
+  const trk = root.getElementsByTagName('trk')[0];
+  const meta = root.getElementsByTagName('metadata')[0];
+  const name = (trk && childText(trk, 'name')) || (meta && childText(meta, 'name')) || '';
+  const typeTxt = (trk && childText(trk, 'type')) || '';
+  return { name, segments, waypoints, typeHint: typeTxt };
+}
+
+const xmlEsc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+const iso = ms => new Date(ms).toISOString();
+
+export function buildGpx(route, { trimEndsM = 0 } = {}) {
+  const segs = trimEndsM > 0 ? trimEnds(route.segments, trimEndsM) : route.segments;
+  const pt = (tag, p, inner = '') =>
+    `<${tag} lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">` +
+    (p[2] != null ? `<ele>${p[2].toFixed(1)}</ele>` : '') +
+    (p[3] != null ? `<time>${iso(p[3])}</time>` : '') + inner + `</${tag}>`;
+  const wpts = (route.waypoints || []).map(w =>
+    pt('wpt', [w.lat, w.lon, w.ele, w.time],
+      `<name>${xmlEsc(w.name || wptType(w.type).label)}</name>` +
+      (w.desc ? `<desc>${xmlEsc(w.desc)}</desc>` : '') +
+      `<sym>${xmlEsc(w.type || 'otro')}</sym><type>${xmlEsc(w.type || 'otro')}</type>`)
+  ).join('\n  ');
+  const trksegs = segs.map(s => `<trkseg>\n      ${s.map(p => pt('trkpt', p)).join('\n      ')}\n    </trkseg>`).join('\n    ');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="GymTrack Rutas" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${xmlEsc(route.name)}</name>${route.startedAt ? `<time>${iso(route.startedAt)}</time>` : ''}</metadata>
+  ${wpts}
+  <trk>
+    <name>${xmlEsc(route.name)}</name>
+    <type>${xmlEsc(route.sport || '')}</type>
+    ${trksegs}
+  </trk>
+</gpx>
+`;
+}
+
+// Quita los primeros y últimos metros (para no mostrar dónde vivís).
+import { distM } from './geo.js';
+export function trimEnds(segments, meters) {
+  const flat = segments.flat();
+  if (flat.length < 3) return segments;
+  const start = flat[0], end = flat[flat.length - 1];
+  return segments
+    .map(s => s.filter(p => distM(p, start) > meters && distM(p, end) > meters))
+    .filter(s => s.length);
+}
