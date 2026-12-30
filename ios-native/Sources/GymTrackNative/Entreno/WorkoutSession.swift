@@ -188,7 +188,7 @@ final class WorkoutSession: ObservableObject {
         change { d in
             let empty = d.current == nil
             d.blocks += new
-            if empty || new.count == 1 { d.currentId = new[0].sets[0].id }
+            if empty { d.currentId = new[0].sets[0].id }
         }
         Haptics.tap()
     }

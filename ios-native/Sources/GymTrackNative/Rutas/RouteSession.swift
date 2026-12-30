@@ -20,6 +20,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var last: GpsReading?
     @Published private(set) var autoPaused = false
     @Published private(set) var denied = false
+    @Published private(set) var imprecise = false      // «Ubicación precisa» apagada: no sirve para grabar
     @Published private(set) var guide: RouteGuide?
     @Published private(set) var offRoute = false
     @Published private(set) var lineDistance: Double?          // m hasta la ruta que se sigue
@@ -178,7 +179,10 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
 
     // ---------- GPS y barómetro ----------
-    private func checkPermission() { denied = [.denied, .restricted].contains(gps.authorizationStatus) }
+    private func checkPermission() {
+        denied = [.denied, .restricted].contains(gps.authorizationStatus)
+        imprecise = !denied && gps.authorizationStatus != .notDetermined && gps.accuracyAuthorization == .reducedAccuracy
+    }
     private func updates(precise: Bool) {
         gps.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
         gps.allowsBackgroundLocationUpdates = true

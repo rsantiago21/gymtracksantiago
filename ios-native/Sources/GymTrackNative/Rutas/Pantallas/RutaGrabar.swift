@@ -19,9 +19,14 @@ private struct GpsState: View {
 }
 private struct SinPermiso: View {
     @Environment(\.pal) private var pal
+    var imprecise = false
+    private var reason: String {
+        imprecise ? "Está apagada la «Ubicación precisa» y así no se puede grabar. Activala en Ajustes › GymTrack › Ubicación."
+                  : "Sin permiso de ubicación. Activalo en Ajustes › GymTrack › Ubicación."
+    }
     var body: some View {
         VStack(spacing: 8) {
-            Text("Sin permiso de ubicación. Activalo en Ajustes › GymTrack › Ubicación.").font(.footnote.weight(.medium)).foregroundStyle(pal.danger).multilineTextAlignment(.center)
+            Text(reason).font(.footnote.weight(.medium)).foregroundStyle(pal.danger).multilineTextAlignment(.center)
             Button("Abrir Ajustes del iPhone") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.buttonStyle(.secondary)
         }
     }
@@ -65,9 +70,9 @@ struct RutaLista: View {
                     }
                     if let g = route.guide { Label(g.name, systemImage: "location.north.fill").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
                     DeportePicker(sport: $sport)
-                    if route.denied { SinPermiso() }
+                    if route.denied || route.imprecise { SinPermiso(imprecise: route.imprecise) }
                     Button { Haptics.thump(); route.start(sport) } label: { Label("Empezar", systemImage: "play.fill").font(.title3.bold()).frame(minHeight: 60) }
-                        .buttonStyle(.primary).disabled(route.denied)
+                        .buttonStyle(.primary).disabled(route.denied || route.imprecise)
                 }
             }
         }
@@ -134,7 +139,7 @@ struct RutaGrabando: View {
                             .frame(maxWidth: .infinity).padding(.vertical, 9).padding(.horizontal, 10)
                             .background(off ? pal.orange : pal.panel2, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    if route.denied { SinPermiso() }
+                    if route.denied || route.imprecise { SinPermiso(imprecise: route.imprecise) }
                     HStack(spacing: 10) {
                         side("Punto", "mappin.and.ellipse") { sheet = .point }
                         Button { Haptics.thump(); route.paused ? route.resume() : route.pause() } label: {

@@ -331,14 +331,6 @@ enum CompartirDemo {
         guard p.last == "video" else { return }
         m.seconds = 10
         for _ in 0..<300 where !(m.video == .drone ? m.droneReady : m.flat != nil) { try? await Task.sleep(nanoseconds: 100_000_000) }
-        // PRUEBA-INICIO
-        if p.contains("prueba"), let d = m.drone {
-            if let g = try? await d.probe(), let j = UIImage(cgImage: g).jpegData(compressionQuality: 0.8) {
-                try? j.write(to: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("prueba.jpg"))
-            }
-            return
-        }
-        // PRUEBA-FIN
         m.createVideo()
         while m.progress != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
         if let u = m.videoURL { await sheet(u, "\(p[2])") } else { fputs("Sin video: \(m.message ?? "")\n", stderr) }

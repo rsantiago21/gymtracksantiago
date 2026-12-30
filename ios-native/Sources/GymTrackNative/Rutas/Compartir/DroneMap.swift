@@ -300,33 +300,6 @@ final class DroneMap: NSObject, MKMapViewDelegate {
             throw error
         }
     }
-    // PRUEBA-INICIO
-    func probe() async throws -> CGImage? {
-        stop(); recording = true
-        defer { recording = false }
-        let ts = [0.0, 2.6, 3.4, 4.2, 5.0, 6.0, 7.0, 10.0], w = 270.0, h = 480.0
-        guard let c = Lienzo.make(w * 8, h * 3, opaque: true) else { return nil }
-        for mode in 0..<3 {
-            for (k, t) in ts.enumerated() {
-                let s = flight.shot(t)
-                show(t)
-                if mode == 1 {
-                    let back = s.distance * sin(s.pitch * .pi / 180), r = s.heading * .pi / 180
-                    let la = s.lat - cos(r) * back / 110540, lo = s.lon - sin(r) * back / (111320 * cos(s.lat * .pi / 180))
-                    map.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon), fromEyeCoordinate: CLLocationCoordinate2D(latitude: la, longitude: lo), eyeAltitude: s.distance * cos(s.pitch * .pi / 180))
-                }
-                if mode == 2 { try await wait(0.5); show(t) }
-                try await wait(0.1); try await settle(4); try await wait(0.8)
-                let q = map.camera, v = map.view(for: head)?.center ?? .zero, z = map.convert(head.coordinate, toPointTo: map)
-                let off = Geo.dist(s.lat, s.lon, q.centerCoordinate.latitude, q.centerCoordinate.longitude)
-                let mid = map.convert(CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon), toPointTo: map)
-                fputs("prueba \(mode) t=\(t) alt=\(Int(scene.elevation(at: s.progress * scene.total) ?? 0)) pide d=\(Int(s.distance)) p=\(Int(s.pitch)) h=\(Int(s.heading)) | da d=\(Int(q.centerCoordinateDistance)) p=\(Int(q.pitch)) h=\(Int(q.heading)) alt=\(Int(q.altitude)) corrido=\(Int(off)) | vista \(Int(v.x)),\(Int(v.y)) convert \(Int(z.x)),\(Int(z.y)) centro \(Int(mid.x)),\(Int(mid.y))\n", stderr)
-                Lienzo.image(c, try grab(check: false), CGRect(x: Double(k) * w, y: Double(mode) * h, width: w, height: h))
-            }
-        }
-        return c.makeImage()
-    }
-    // PRUEBA-FIN
     private func wait(_ s: Double) async throws { try await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     // Hasta que el mapa termine de cargar lo que se ve.
     private func settle(_ limit: Double) async throws {
