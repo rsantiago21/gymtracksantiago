@@ -8,6 +8,7 @@
 // =========================================================
 import { state } from '../../core/state.js';
 import { normalizePrefs } from './tables.js';
+import { normalizePlan, newestPlan } from './plan.js';
 
 const LOCAL_PREFIX = 'gymtrack_apnea_v1_';
 const MAX_ITEMS = 400;
@@ -17,7 +18,7 @@ function localKey() {
 }
 
 function emptyData() {
-  return { prefs: normalizePrefs(), records: [], sessions: [], deleted: [] };
+  return { prefs: normalizePrefs(), plan: normalizePlan(), records: [], sessions: [], deleted: [] };
 }
 
 function readLocal() {
@@ -43,6 +44,7 @@ export function getApnea() {
   const deleted = new Set([...(remote.deleted || []), ...(local.deleted || [])]);
   return {
     prefs: normalizePrefs({ ...(remote.prefs || {}), ...(local.prefs || {}) }),
+    plan: newestPlan(remote.plan, local.plan),
     records: mergeById(remote.records, local.records, deleted),
     sessions: mergeById(remote.sessions, local.sessions, deleted),
     deleted: [...deleted].slice(-MAX_ITEMS)
@@ -93,6 +95,14 @@ export async function savePrefs(prefs) {
   data.prefs = normalizePrefs({ ...data.prefs, ...prefs });
   await persist(data);
   return data.prefs;
+}
+
+// Días de la semana para hacer apnea. Lista vacía = sin plan.
+export async function savePlanDays(days) {
+  const data = getApnea();
+  data.plan = normalizePlan({ days, at: Date.now() });
+  await persist(data);
+  return data.plan;
 }
 
 // Récord que usan las tablas: el mejor de los últimos 60 días (o el

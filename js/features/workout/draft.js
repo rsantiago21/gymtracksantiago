@@ -169,14 +169,15 @@ export function restoreDraft(draft) {
     // Recuperar la columna "Anterior" (antes se perdía al restaurar).
     const prev = _lastSets ? _lastSets(ex ? ex.name : block.name) : null;
     const setsContainer = card.querySelector('.sets');
-    // Con plan, se rehacen todas las series que tocan aunque estén vacías.
-    const n = Math.max(block.sets.length, targets ? targets.length : 0);
+    // Con plan o series puestas en la rutina se guardan también las vacías:
+    // se rehacen las mismas filas (si quitaste o agregaste alguna, queda así).
+    const n = block.sets.length || (targets ? targets.length : 0);
     const tgFor = i => targets ? (targets[i] || targets[targets.length - 1]) : null;
     setsContainer.innerHTML = Array.from({ length: n }, (_, i) => {
       const s = block.sets[i] || { w: '', reps: '', durSec: '', durMin: '', dist: '' };
       return _setRowHtml({
         w: s.w !== '' ? +String(s.w).replace(',', '.') : 0,
-        reps: s.reps !== '' ? +s.reps : 0,
+        reps: s.reps !== '' ? +s.reps : '',
         duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
         distance_km: s.dist !== '' ? +s.dist : null,
         note: '',

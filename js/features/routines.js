@@ -12,14 +12,14 @@ import * as SB from '../../supabase-client.js';
 import { initMusclePicker } from './body/muscle-sheet.js';
 import { openExercisePicker } from './exercise-picker.js';
 import { $, $$, esc } from '../core/utils.js';
-import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, deletePlan, currentPhase } from './routine-plan.js';
+import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, persistSettings, currentPhase } from './routine-plan.js';
+import { bindSetsEditor, setRoutineSets } from './routine-sets.js';
 
 let _onDataChanged = null;
 let _onUseRoutine = null;
 
-function findExercise(name) {
-  return state.db.exercises.find(e => e.name.toLowerCase() === name.toLowerCase());
-}
+// La tecla de decimales del teclado del teléfono: coma o punto según su idioma
+const decimalKey = (1.5).toLocaleString().includes('.') ? '.' : ',';
 
 // Devuelve array de días desde el string guardado
 function parseDays(scheduled_day) {
@@ -82,11 +82,19 @@ export function renderRoutines() {
       try {
         if (USE_SUPABASE) await SB.deleteRoutine(r.id);
         else { state.db.routines.splice(+b.dataset.delRoutine, 1); saveLocal(); }
-        await deletePlan(r.id);
+        await forgetRoutineSettings(r.id);
         if (_onDataChanged) await _onDataChanged();
       } catch (e) { alert('Error: ' + e.message); }
     };
   });
+}
+
+// Al eliminar una rutina se van también su plan y sus series.
+async function forgetRoutineSettings(id) {
+  const had = !!getPlan(id);
+  if (had) delete state.settings.routinePlans[String(id)];
+  if (!setRoutineSets(id, null) && !had) return;
+  try { await persistSettings(); } catch (e) { console.warn('No se pudieron borrar los ajustes de la rutina', e); }
 }
 
 export function openRoutineModal(existing = null, index = -1) {
@@ -119,6 +127,16 @@ export function openRoutineModal(existing = null, index = -1) {
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
 
        <div class="rt-sec-head"><span>Ejercicios <span id="rtCount"></span></span><small class="rt-hint" id="rtHint" hidden>Arrastrá ⠿ para cambiar el orden</small></div>
+       <div id="rtAll" class="rt-all" hidden>
+         <span class="rt-all-text"><b>Todos</b><small>Rango: 8${decimalKey}10 queda 8-10</small></span>
+         <span class="rt-all-text rt-all-plan">El plan por ciclos pone las series y reps</span>
+         <span class="rt-goal">
+           <label><small>Series</small><input class="input rt-in" data-f="sets" type="text" inputmode="numeric" maxlength="2" placeholder="–" aria-label="Series de todos los ejercicios"></label>
+           <span class="rt-x" aria-hidden="true">×</span>
+           <label><small>Reps</small><input class="input rt-in" data-f="reps" type="text" inputmode="decimal" maxlength="7" placeholder="–" aria-label="Reps de todos los ejercicios"></label>
+         </span>
+         <span class="rt-all-end" aria-hidden="true"></span>
+       </div>
        <div id="rtList" class="routine-builder"></div>
 
        <button type="button" class="rt-add-btn" id="rtAddEx">
@@ -136,6 +154,12 @@ export function openRoutineModal(existing = null, index = -1) {
     () => {
       const localState = [...initialEx];
       let planEditor = null;
+      const setsEditor = bindSetsEditor({
+        routineId: isEdit ? existing.id : null,
+        allRow: $('#rtAll'), list: $('#rtList'),
+        names: () => localState,
+        planOn: () => $('#planEnabled').checked
+      });
 
       const renderBuilder = () => {
         const list = $('#rtList');
@@ -143,13 +167,12 @@ export function openRoutineModal(existing = null, index = -1) {
           list.innerHTML = '<div class="rt-empty">Todavía no hay ejercicios. Tocá «Agregar ejercicios» para elegirlos.</div>';
         } else {
           list.innerHTML = localState.map((name, i) => {
-            const ex = findExercise(name);
             return `
               <div class="rt-item" data-idx="${i}">
                 <span class="rt-grip" data-idx="${i}" title="Arrastrar para ordenar" aria-label="Arrastrar para ordenar">${icon('grip', 20)}</span>
                 <span class="rt-num">${i + 1}</span>
                 <span class="rt-name">${esc(name)}</span>
-                ${ex?.muscle_group ? `<span class="tag">${esc(ex.muscle_group)}</span>` : ''}
+                ${setsEditor.cellsHtml(name)}
                 <div class="rt-item-actions">
                   <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir" aria-label="Subir">${icon('up', 18)}</button>
                   <button class="rt-move" data-dir="down" data-idx="${i}" ${i === localState.length - 1 ? 'disabled' : ''} title="Bajar" aria-label="Bajar">${icon('down', 18)}</button>
@@ -161,6 +184,7 @@ export function openRoutineModal(existing = null, index = -1) {
         $('#rtCount').textContent = localState.length ? `(${localState.length})` : '';
         $('#rtHint').hidden = localState.length < 2;
         planEditor?.renderRefs();
+        setsEditor.bindRows();
 
         $$('#rtList .rt-move').forEach(btn => {
           btn.onclick = () => {
@@ -188,6 +212,11 @@ export function openRoutineModal(existing = null, index = -1) {
                 return e.clientY < b.top + b.height / 2;
               });
               if (after) listEl.insertBefore(row, after); else listEl.appendChild(row);
+              // Cerca del borde de la ventana, la lista se mueve sola
+              const box = listEl.closest('.modal-box');
+              const b = box?.getBoundingClientRect();
+              if (b && e.clientY > b.bottom - 70) box.scrollTop += 10;
+              else if (b && e.clientY < b.top + 70) box.scrollTop -= 10;
             };
             const up = () => {
               grip.onpointermove = null; grip.onpointerup = null; grip.onpointercancel = null;
@@ -210,6 +239,7 @@ export function openRoutineModal(existing = null, index = -1) {
       };
 
       planEditor = bindPlanEditor($('#rtPlan'), planDraft, () => localState);
+      $('#planEnabled').addEventListener('change', renderBuilder);
       renderBuilder();   // al editar, mostrar ya los ejercicios de la rutina (con su orden)
 
       const addNames = (names) => {
@@ -258,9 +288,13 @@ export function openRoutineModal(existing = null, index = -1) {
 
     // El plan es opcional: solo se guarda si se activó o si la rutina ya tenía uno
     // (apagado se conserva, por si lo vuelves a encender).
-    if (routineId != null && (plan.enabled || existingPlan)) {
-      try { await savePlan(routineId, plan); }
-      catch (e) { alert('La rutina se guardó, pero el plan de ciclos no: ' + e.message); }
+    // Las series y reps van en los mismos ajustes: se guarda todo junto.
+    if (routineId != null) {
+      const setsChanged = setRoutineSets(routineId, setsEditor.read());
+      try {
+        if (plan.enabled || existingPlan) await savePlan(routineId, plan);
+        else if (setsChanged) await persistSettings();
+      } catch (e) { alert('La rutina se guardó, pero sus series, reps o ciclos no: ' + e.message); }
     }
 
     const elapsed = Date.now() - start;
