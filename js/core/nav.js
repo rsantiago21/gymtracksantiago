@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { $, $$, esc } from './utils.js';
 import { state } from './state.js';
 import { applyTheme, applyAccent, saveSettings } from './theme.js';
+import { renderAccentTiles } from './accent-tiles.js';
 import { modal } from './ui.js';
 import { webOrigin } from './native.js';
 
@@ -187,16 +188,16 @@ function renderSettingsPanel() {
     <div class="settings-section">
       <h3>Tema</h3>
       <div class="theme-options">
-        <button class="theme-opt ${state.settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">
+        <button class="theme-opt ${state.settings.theme === 'dark' ? 'active' : ''}" data-theme-opt="dark">
           <span class="swatch"></span> Oscuro
         </button>
-        <button class="theme-opt ${state.settings.theme === 'light' ? 'active' : ''}" data-theme="light">
+        <button class="theme-opt ${state.settings.theme === 'light' ? 'active' : ''}" data-theme-opt="light">
           <span class="swatch"></span> Claro
         </button>
-        <button class="theme-opt ${state.settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">
+        <button class="theme-opt ${state.settings.theme === 'auto' ? 'active' : ''}" data-theme-opt="auto">
           <span class="swatch"></span> Auto
         </button>
-        <button class="theme-opt ${state.settings.theme === 'black' ? 'active' : ''}" data-theme="black">
+        <button class="theme-opt ${state.settings.theme === 'black' ? 'active' : ''}" data-theme-opt="black">
           <span class="swatch"></span> Full black
         </button>
       </div>
@@ -204,11 +205,9 @@ function renderSettingsPanel() {
 
     <div class="settings-section">
       <h3>Color de acento</h3>
+      <div class="accent-tiles" id="accentTiles"></div>
       <div class="settings-row">
-        <div>
-          <b>Color</b>
-          <small>Elige el color principal de la app</small>
-        </div>
+        <div><b>Otro color</b></div>
         <div class="color-picker-row">
           <input type="color" id="accentPicker" value="${state.settings.accent}">
         </div>
@@ -265,23 +264,45 @@ function renderSettingsPanel() {
     <button class="secondary" id="settingsBack" style="width:100%;margin-top:8px">${icon('back', 18)} Volver</button>
   `;
 
-  // Tema
-  $$('#moreBody [data-theme]').forEach(b => {
+  // Tema. Los botones usan data-theme-opt: con data-theme tomaban los colores de
+  // ESE tema y su texto no se veía sobre el tema puesto.
+  $$('#moreBody [data-theme-opt]').forEach(b => {
     b.onclick = async () => {
-      state.settings.theme = b.dataset.theme;
+      state.settings.theme = b.dataset.themeOpt;
       applyTheme(state.settings.theme);
+      showAccent();
       await saveSettings();
-      $$('#moreBody [data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === state.settings.theme));
+      $$('#moreBody [data-theme-opt]').forEach(x => x.classList.toggle('active', x.dataset.themeOpt === state.settings.theme));
     };
   });
 
   // Color de acento
   const picker = $('#accentPicker');
   const hexLbl = $('#accentHex');
+  const tiles = $('#accentTiles');
+  const showAccent = () => {
+    hexLbl.textContent = state.settings.accent;
+    renderAccentTiles(tiles, state.settings.accent);
+  };
+  showAccent();
+  window.addEventListener('gymtrack:theme', function again() {
+    if (tiles.isConnected) showAccent();
+    else window.removeEventListener('gymtrack:theme', again);
+  });
+  // Colores listos: un toque (los cuadritos se rehacen al cambiar de tema)
+  tiles.onclick = async (e) => {
+    const hex = e.target.closest('[data-accent]')?.dataset.accent;
+    if (!hex) return;
+    state.settings.accent = hex;
+    picker.value = hex;
+    applyAccent(hex);
+    showAccent();
+    await saveSettings();
+  };
   picker.oninput = () => {
     state.settings.accent = picker.value;
-    hexLbl.textContent = picker.value;
     applyAccent(picker.value);
+    showAccent();
   };
   picker.onchange = async () => { await saveSettings(); };
 

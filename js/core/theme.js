@@ -65,20 +65,30 @@ export function readableAccent(hex, theme) {
   return THEME_TEXT[theme] || THEME_TEXT.dark;
 }
 
-export function applyAccent(hex) {
-  const theme = document.documentElement.dataset.theme || resolveTheme(state.settings?.theme || 'dark');
-  const shown = readableAccent(hex, theme);
-  document.documentElement.style.setProperty('--accent', shown);
+// Los tres colores que salen de un acento en un tema: el acento ya legible,
+// el texto que va encima y el de la silueta.
+export function accentColors(hex, theme) {
+  const accent = readableAccent(hex, theme);
   // Texto sobre botones de acento: oscuro si el acento es claro.
-  const contrastTxt = lum(rgbOf(shown)) > 0.4 ? '#101500' : '#ffffff';
-  document.documentElement.style.setProperty('--accent-contrast', contrastTxt);
+  const contrastTxt = lum(rgbOf(accent)) > 0.4 ? '#101500' : '#ffffff';
   // Color de la silueta: con un acento blanco, gris o negro la mezcla con el
   // gris de la silueta casi no se nota y todo parece gris. En ese caso se usa
-  // un naranja fijo.
+  // un naranja fijo. Y si el color casi no se ve sobre este tema (uno oscuro en
+  // Full black, uno claro en Claro), se usa la versión legible.
   const [r, g, b] = rgbOf(hex);
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const sat = max ? (max - min) / max : 0;
-  document.documentElement.style.setProperty('--heat-color', sat < 0.25 ? '#ff7a1a' : hex);
+  const seen = contrast([r, g, b], rgbOf(THEME_BG[theme] || THEME_BG.dark)) >= 2;
+  return { accent, contrast: contrastTxt, heat: sat < 0.25 ? '#ff7a1a' : seen ? hex : accent };
+}
+
+export function applyAccent(hex) {
+  const theme = document.documentElement.dataset.theme || resolveTheme(state.settings?.theme || 'dark');
+  const c = accentColors(hex, theme);
+  const st = document.documentElement.style;
+  st.setProperty('--accent', c.accent);
+  st.setProperty('--accent-contrast', c.contrast);
+  st.setProperty('--heat-color', c.heat);
 }
 export function applyAllSettings() {
   applyTheme(state.settings.theme);
@@ -86,7 +96,9 @@ export function applyAllSettings() {
 }
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (state.settings.theme === 'auto') applyTheme('auto');
+  if (state.settings.theme !== 'auto') return;
+  applyTheme('auto');
+  window.dispatchEvent(new CustomEvent('gymtrack:theme')); // Ajustes abierto: cambia sus colores listos
 });
 
 // =========================================================
