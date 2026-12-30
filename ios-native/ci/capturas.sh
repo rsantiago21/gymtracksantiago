@@ -15,6 +15,8 @@ xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --ba
 xcrun simctl install "$udid" "$app" || exit 1
 xcrun simctl privacy "$udid" grant location "$id"
 xcrun simctl location "$udid" set 9.8645,-83.9204
+# Las Mac Intel de GitHub van mucho más lentas.
+lento=1; [ "$(uname -m)" = x86_64 ] && lento=3
 fail=0
 # "inicio@light" abre con ese tema; "inicio@light+" además con letra grande.
 for s in "$@"; do
@@ -25,7 +27,7 @@ for s in "$@"; do
   env SIMCTL_CHILD_GYMTRACK_DEMO=1 SIMCTL_CHILD_GYMTRACK_PANTALLA="$base" ${tema:+SIMCTL_CHILD_GYMTRACK_TEMA=$tema} \
     xcrun simctl launch --stdout="$PWD/$out/$s.log" --stderr="$PWD/$out/$s.err" "$udid" "$id" || { fail=1; continue; }
   # Las que hacen un video necesitan más tiempo.
-  case "$s" in *-video) sleep 200;; rutas*) sleep 14;; *) sleep "${ESPERA:-6}";; esac
+  case "$s" in *-video) sleep 200;; rutas*) sleep $((14*lento));; *) sleep $((${ESPERA:-6}*lento));; esac
   vivas=$(xcrun simctl spawn "$udid" launchctl list)
   if [[ "$vivas" != *"$id"* ]]; then echo "SE CERRÓ en $s"; tail -20 "$out/$s.err"; fail=1; fi
   xcrun simctl io "$udid" screenshot --type=jpeg "$out/$s.jpg" >/dev/null 2>&1
