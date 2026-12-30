@@ -313,7 +313,7 @@ export function registerServiceWorker() {
     if (typeof window.gtRouteBusy === 'function' && window.gtRouteBusy()) return true; // ruta grabando o en pausa
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
-    if (document.querySelector('#modal:not(.hidden), .xp, .tour, .rt-sheet, .fm-modal')) return true;
+    if (document.querySelector('#modal:not(.hidden), .xp, .tour, .rt-sheet, .rt-share, .fm-modal')) return true;
     return false;
   };
   const opening = () => !touched && Date.now() - openedAt < OPENING_MS && !busy();

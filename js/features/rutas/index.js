@@ -20,6 +20,7 @@ import { timing, timesOk, fmtDate } from './route-stats.js';
 import { forecastFor } from './weather.js';
 import { DEMO_ID, PHOTO_DEMO_ID, demoRoute, photoDemoBase, photoDemoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
+import { openShare, closeShare, shareOpen, shareFile, fileName } from './share.js';
 
 let root = null;
 let map = null;
@@ -145,7 +146,8 @@ function paintAway() {
 
 window.addEventListener('popstate', () => {
   if (root && !root.classList.contains('hidden')) {
-    if (screen === 'detail' && detailFull) setDetailFull(false);   // primero se achica el mapa
+    if (shareOpen()) closeShare();                                 // Compartir va encima de la ruta
+    else if (screen === 'detail' && detailFull) setDetailFull(false);   // primero se achica el mapa
     else if (screen === 'detail') showHome(); else closeRutas();
   }
 });
@@ -519,8 +521,13 @@ async function openDetail(id, { offerMaps = false } = {}) {
     history.back();
   }));
   on('#rtRename', () => renameSheet(route));
-  on('#rtShare', () => exportGpx(route));
-  on('#rtExport', () => exportGpx(route));
+  const share = () => {
+    if (shareOpen()) return;
+    history.pushState({ rutas: 'compartir' }, '');
+    openShare(root, route, info, { back: () => history.back(), gpx: () => exportGpx(route) });
+  };
+  on('#rtShare', share);
+  on('#rtShare2', share);
   on('#rtFollowRoute', () => followSheet(route));
   on('#rtRouteMap', () => routeMapSheet(route));
   on('#rtDelete', () => confirmSheet('¿Borrar esta ruta?', 'Se borra de este teléfono y de tu cuenta.', 'Borrar', async () => {
@@ -1008,18 +1015,7 @@ function finishSheet() {
 // (Sin la opción de ocultar inicio y fin: decisión 18 del plan, las rutas no
 // salen de la casa.)
 async function exportGpx(route) {
-  const gpx = buildGpx(route);
-  const name = (route.name || 'ruta').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta';
-  const file = new File([gpx], `${name}.gpx`, { type: 'application/gpx+xml' });
-  try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: route.name }); return; }
-  } catch (e) { if (e?.name === 'AbortError') return; }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  await shareFile(new File([buildGpx(route)], fileName(route, 'gpx'), { type: 'application/gpx+xml' }));
 }
 
 // ---------- Seguir una ruta (iPhone) ----------
