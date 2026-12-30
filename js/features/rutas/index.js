@@ -13,7 +13,7 @@ import { buildGpx, WPT_TYPES, wptType } from './gpx.js';
 import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
 import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
 import { pushRoute, pullRoutes, deleteRemote, loadFull, loadPhoto, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, showGuide, setMe, fit } from './map.js';
+import { createMap, showRoutes, showRoute, showGuide, setMe, fit, addLayerToggle } from './map.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 
 let root = null;
@@ -96,10 +96,11 @@ function ensureCss() {
 
 function destroyMap() { try { map?.remove(); } catch {} map = null; }
 
-async function mountMap(el, opts) {
+async function mountMap(el, opts, { toggleTop = false } = {}) {
   destroyMap();
   try {
     map = await createMap(el, opts);
+    addLayerToggle(map, { top: toggleTop });
     return map;
   } catch {
     el.innerHTML = '<div class="rt-nomap">El mapa no cargó (¿sin señal?). La ruta y los números siguen funcionando.</div>';
@@ -442,7 +443,7 @@ async function showRecord() {
   paintButtons();
   renderLive(rec);
   renderLive._nW = -1;
-  const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) });
+  const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) }, { toggleTop: true });
   if (m && screen === 'record') {
     m.on('dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
     if (guide) {
@@ -681,7 +682,7 @@ const fmtMB = b => `${(b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.', '
 
 function estimateText(e) {
   if (!e || e.error) return 'No se pudo calcular el tamaño.';
-  const size = `Unos ${fmtMB(e.estimatedBytes)} (${e.vectorTiles + e.demTiles} pedazos).`;
+  const size = `Unos ${fmtMB(e.estimatedBytes)} (${e.vectorTiles + e.demTiles + (e.satTiles || 0)} pedazos${e.satTiles ? `, ${e.satTiles} de satélite` : ''}).`;
   return e.fits ? size : `${size} Es más de lo que cabe en una descarga (máximo ${e.maxTiles} pedazos o 50 MB): achicá la zona o el margen.`;
 }
 
@@ -693,11 +694,14 @@ function routeMapSheet(route) {
   sheet(`<h3>Mapa sin señal para esta ruta</h3>
     <p class="rt-muted">Baja el mapa, los senderos y las curvas de nivel alrededor de la ruta.</p>
     <div class="rt-filter" id="rtBand">${BANDS_KM.map(k => `<button type="button" data-km="${k}" class="${k === km ? 'on' : ''}">${String(k).replace('.', ',')} km</button>`).join('')}</div>
+    <label class="rt-check"><input type="checkbox" id="rtSat" checked> Incluir satélite</label>
     <p class="rt-muted" id="rtEst">Calculando…</p>
     <div class="rt-actions"><button type="button" class="secondary" data-close>Ahora no</button><button type="button" class="primary" id="rtDl">${ico('download')} Descargar</button></div>`, el => {
     let est = null;
+    const satZoom = () => el.querySelector('#rtSat').checked ? 14 : 0;
+    el.querySelector('#rtSat').onchange = () => calc();
     const calc = async () => {
-      est = await nativeCall('mapsEstimate', { bbox: expandBbox(bb, km), minZoom: 0, maxZoom: 14, demZoom: 12 }).catch(() => null);
+      est = await nativeCall('mapsEstimate', { bbox: expandBbox(bb, km), minZoom: 0, maxZoom: 14, demZoom: 12, satZoom: satZoom() }).catch(() => null);
       el.querySelector('#rtEst').textContent = estimateText(est);
       el.querySelector('#rtDl').disabled = !est?.fits;
     };
@@ -708,7 +712,7 @@ function routeMapSheet(route) {
     });
     el.querySelector('#rtDl').onclick = async () => {
       const r = await nativeCall('mapsDownload', {
-        id: route.id, name: route.name || 'Ruta', bbox: expandBbox(bb, km), minZoom: 0, maxZoom: 14, demZoom: 12,
+        id: route.id, name: route.name || 'Ruta', bbox: expandBbox(bb, km), minZoom: 0, maxZoom: 14, demZoom: 12, satZoom: satZoom(),
       }).catch(e => ({ ok: false, error: String(e) }));
       if (!r.ok) { el.querySelector('#rtEst').textContent = r.error || 'No se pudo empezar.'; return; }
       zonesSheet();
@@ -725,6 +729,7 @@ async function zonesSheet() {
     <p class="rt-muted">Acercá el mapa de Mis rutas a la zona que querés y bajala. Funciona sin señal en el iPhone.</p>
     <div class="rt-zone-new">
       <input class="input" id="rtZName" maxlength="80" placeholder="Nombre de la zona (ej. Corcovado)" autocomplete="off">
+      <label class="rt-check"><input type="checkbox" id="rtZSat" checked> Incluir satélite</label>
       <p class="rt-muted" id="rtZEst">${bbox ? 'Calculando…' : 'Abrí Mis rutas con el mapa cargado para elegir la zona.'}</p>
       <button type="button" class="primary rt-wide" id="rtZDl" ${bbox ? '' : 'disabled'}>${ico('download')} Descargar lo que se ve</button>
     </div>
@@ -732,12 +737,17 @@ async function zonesSheet() {
     <div class="rt-wlist" id="rtZList"><p class="rt-muted">Cargando…</p></div>
     <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`, async el => {
     if (bbox) {
-      const est = await nativeCall('mapsEstimate', { bbox, minZoom: 0, maxZoom: 14, demZoom: 12 }).catch(() => null);
-      el.querySelector('#rtZEst').textContent = estimateText(est);
-      el.querySelector('#rtZDl').disabled = !est?.fits;
+      const satZoom = () => el.querySelector('#rtZSat').checked ? 14 : 0;
+      const calc = async () => {
+        const est = await nativeCall('mapsEstimate', { bbox, minZoom: 0, maxZoom: 14, demZoom: 12, satZoom: satZoom() }).catch(() => null);
+        el.querySelector('#rtZEst').textContent = estimateText(est);
+        el.querySelector('#rtZDl').disabled = !est?.fits;
+      };
+      el.querySelector('#rtZSat').onchange = calc;
+      await calc();
       el.querySelector('#rtZDl').onclick = async () => {
         const name = el.querySelector('#rtZName').value.trim() || 'Zona';
-        const r = await nativeCall('mapsDownload', { id: crypto.randomUUID(), name, bbox, minZoom: 0, maxZoom: 14, demZoom: 12 })
+        const r = await nativeCall('mapsDownload', { id: crypto.randomUUID(), name, bbox, minZoom: 0, maxZoom: 14, demZoom: 12, satZoom: satZoom() })
           .catch(e => ({ ok: false, error: String(e) }));
         el.querySelector('#rtZEst').textContent = r.ok ? 'Bajando…' : (r.error || 'No se pudo empezar.');
       };
@@ -761,7 +771,7 @@ async function zonesSheet() {
       list.querySelectorAll('[data-zdel]').forEach(b => b.onclick = () => nativeCall('mapsDelete', { id: b.dataset.zdel }).then(paint));
       list.querySelectorAll('[data-zresume]').forEach(b => b.onclick = () => {
         const a = areas.find(x => x.id === b.dataset.zresume);
-        if (a) nativeCall('mapsDownload', { id: a.id, name: a.name, bbox: a.bbox, minZoom: a.minZoom, maxZoom: a.maxZoom, demZoom: a.demZoom }).then(paint);
+        if (a) nativeCall('mapsDownload', { id: a.id, name: a.name, bbox: a.bbox, minZoom: a.minZoom, maxZoom: a.maxZoom, demZoom: a.demZoom, satZoom: a.satZoom || 0 }).then(paint);
       });
       if (areas.some(a => a.status === 'downloading')) setTimeout(paint, 1500);
     };

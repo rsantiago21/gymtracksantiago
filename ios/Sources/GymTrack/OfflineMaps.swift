@@ -7,6 +7,10 @@
 //  - La elevación gratuita de AWS Terrain Tiles (para curvas de nivel,
 //    relieve y corregir la altura de las rutas).
 //  - El estilo del mapa, sus íconos y sus letras (una sola vez).
+//  - Si se pide, la vista satélite gratuita EOxCloudless (Sentinel-2, unos
+//    10 m de detalle, licencia CC BY-NC-SA 4.0: uso personal sin fines de
+//    lucro y con el crédito a la vista). Hasta el zoom 14, que es su detalle
+//    real, máximo 3000 pedazos por zona.
 //
 // Reglas de OpenFreeMap para descargas: las empieza la persona, máximo
 // 3000 pedazos y 50 MB por descarga, máximo 4 a la vez, y la app se
@@ -24,6 +28,8 @@ final class OfflineMaps {
     static let styleURL = URL(string: "https://tiles.openfreemap.org/styles/liberty")!
     static let tileJSONURL = URL(string: "https://tiles.openfreemap.org/planet")!
     static let demTemplate = Elevation.demURL
+    static let satTemplate = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"
+    static let satMaxZoom = 14
 
     static let maxTilesPerDownload = 3000
     static let maxBytesPerDownload = 50 * 1024 * 1024
@@ -31,7 +37,7 @@ final class OfflineMaps {
     static let demMaxZoom = 12
     static let glyphRanges = ["0-255", "256-511", "512-767", "8192-8447"]
 
-    enum Kind: String { case vector, dem }
+    enum Kind: String { case vector, dem, sat }
 
     let root: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -69,7 +75,7 @@ final class OfflineMaps {
 
     // ---------- Archivos guardados ----------
     func tileFile(kind: Kind, z: Int, x: Int, y: Int) -> URL {
-        root.appendingPathComponent("\(kind.rawValue)/\(z)/\(x)/\(y).\(kind == .vector ? "pbf" : "png")")
+        root.appendingPathComponent("\(kind.rawValue)/\(z)/\(x)/\(y).\(kind == .vector ? "pbf" : kind == .dem ? "png" : "jpg")")
     }
 
     func localTile(kind: Kind, z: Int, x: Int, y: Int) -> Data? {
@@ -81,7 +87,7 @@ final class OfflineMaps {
 
     // Cuánto ocuparía una zona, sin bajar nada.
     // bbox: [oeste, sur, este, norte]
-    func estimate(bbox: [Double], minZoom: Int, maxZoom: Int, demZoom: Int) -> [String: Any] {
+    func estimate(bbox: [Double], minZoom: Int, maxZoom: Int, demZoom: Int, satZoom: Int = 0) -> [String: Any] {
         guard bbox.count == 4 else { return ["error": "Zona inválida"] }
         let v = Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3],
                           minZoom: max(0, minZoom), maxZoom: min(Self.vectorMaxZoom, maxZoom))
@@ -89,32 +95,41 @@ final class OfflineMaps {
                           minZoom: 0, maxZoom: min(Self.demMaxZoom, demZoom))
         // Promedios aproximados (zona rural de Costa Rica). El tamaño real
         // se mide al bajar y la descarga se corta en 50 MB.
-        let bytes = v.count * 25_000 + d.count * 90_000
-        let fits = v.count <= Self.maxTilesPerDownload && bytes <= Self.maxBytesPerDownload
+        let sat = satZoom > 0
+            ? Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3],
+                        minZoom: 0, maxZoom: min(Self.satMaxZoom, satZoom))
+            : []
+        let mapBytes = v.count * 25_000 + d.count * 90_000
+        let bytes = mapBytes + sat.count * 35_000
+        let fits = v.count <= Self.maxTilesPerDownload && mapBytes <= Self.maxBytesPerDownload
+            && sat.count <= Self.maxTilesPerDownload
         return [
-            "vectorTiles": v.count, "demTiles": d.count,
+            "vectorTiles": v.count, "demTiles": d.count, "satTiles": sat.count,
             "estimatedBytes": bytes, "fits": fits,
             "maxTiles": Self.maxTilesPerDownload, "maxBytes": Self.maxBytesPerDownload,
         ]
     }
 
-    func start(id: String, name: String, bbox: [Double], minZoom: Int, maxZoom: Int, demZoom: Int) -> String? {
+    func start(id: String, name: String, bbox: [Double], minZoom: Int, maxZoom: Int, demZoom: Int, satZoom: Int = 0) -> String? {
         guard RouteStore.isSafeId(id) else { return "Id inválido" }
         guard bbox.count == 4, bbox[0] < bbox[2], bbox[1] < bbox[3] else { return "Zona inválida" }
-        let est = estimate(bbox: bbox, minZoom: minZoom, maxZoom: maxZoom, demZoom: demZoom)
-        if (est["vectorTiles"] as? Int ?? 0) > Self.maxTilesPerDownload {
+        let est = estimate(bbox: bbox, minZoom: minZoom, maxZoom: maxZoom, demZoom: demZoom, satZoom: satZoom)
+        if (est["vectorTiles"] as? Int ?? 0) > Self.maxTilesPerDownload
+            || (est["satTiles"] as? Int ?? 0) > Self.maxTilesPerDownload {
             return "La zona es muy grande para una sola descarga (más de \(Self.maxTilesPerDownload) pedazos). Dividila en dos o más."
         }
         queue.sync {
             if let i = areas.firstIndex(where: { $0["id"] as? String == id }) {
                 areas[i]["status"] = "downloading"
+                if satZoom > 0 { areas[i]["satZoom"] = min(Self.satMaxZoom, satZoom) }
             } else {
                 areas.append([
                     "id": id, "name": String(name.prefix(80)), "bbox": bbox,
                     "minZoom": max(0, minZoom), "maxZoom": min(Self.vectorMaxZoom, maxZoom),
                     "demZoom": min(Self.demMaxZoom, demZoom),
+                    "satZoom": min(Self.satMaxZoom, max(0, satZoom)),
                     "status": "downloading", "done": 0, "failed": 0, "bytes": 0,
-                    "total": (est["vectorTiles"] as? Int ?? 0) + (est["demTiles"] as? Int ?? 0),
+                    "total": (est["vectorTiles"] as? Int ?? 0) + (est["demTiles"] as? Int ?? 0) + (est["satTiles"] as? Int ?? 0),
                     "createdAt": Date().timeIntervalSince1970 * 1000,
                 ])
             }
@@ -164,19 +179,24 @@ final class OfflineMaps {
         guard bbox.count == 4 else { return }
         let minZ = area["minZoom"] as? Int ?? 0, maxZ = area["maxZoom"] as? Int ?? Self.vectorMaxZoom
         let demZ = area["demZoom"] as? Int ?? Self.demMaxZoom
+        let satZ = area["satZoom"] as? Int ?? 0
         let vector = Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], minZoom: minZ, maxZoom: maxZ)
         let dem = Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], minZoom: 0, maxZoom: demZ)
-        let jobs: [(Kind, Int, Int, Int)] = vector.map { (Kind.vector, $0.z, $0.x, $0.y) } + dem.map { (Kind.dem, $0.z, $0.x, $0.y) }
+        let sat = satZ > 0 ? Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], minZoom: 0, maxZoom: satZ) : []
+        let jobs: [(Kind, Int, Int, Int)] = vector.map { (Kind.vector, $0.z, $0.x, $0.y) }
+            + dem.map { (Kind.dem, $0.z, $0.x, $0.y) }
+            + sat.map { (Kind.sat, $0.z, $0.x, $0.y) }
 
         let sem = DispatchSemaphore(value: 4)            // máximo 4 a la vez
         let group = DispatchGroup()
-        var bytes = 0, done = 0, failed = 0
+        var bytes = 0, mapBytes = 0, done = 0, failed = 0
         let lock = NSLock()
         var stopReason: String?
 
         for (kind, z, x, y) in jobs {
             if queue.sync(execute: { cancelled.contains(id) }) { break }
-            lock.lock(); let over = bytes > Self.maxBytesPerDownload; lock.unlock()
+            // El límite de 50 MB es la regla de OpenFreeMap: cuenta solo su mapa.
+            lock.lock(); let over = kind == .vector && mapBytes > Self.maxBytesPerDownload; lock.unlock()
             if over { stopReason = "Se llegó al límite de 50 MB por descarga. Bajá el resto en otra zona."; break }
 
             let file = tileFile(kind: kind, z: z, x: x, y: y)
@@ -184,7 +204,7 @@ final class OfflineMaps {
                 lock.lock(); done += 1; lock.unlock()
                 continue
             }
-            let urlString = (kind == .vector ? template : Self.demTemplate)
+            let urlString = (kind == .vector ? template : kind == .dem ? Self.demTemplate : Self.satTemplate)
                 .replacingOccurrences(of: "{z}", with: "\(z)")
                 .replacingOccurrences(of: "{x}", with: "\(x)")
                 .replacingOccurrences(of: "{y}", with: "\(y)")
@@ -197,7 +217,7 @@ final class OfflineMaps {
                 if ok, let data {
                     try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try? data.write(to: file, options: .atomic)
-                    lock.lock(); bytes += data.count; done += 1; lock.unlock()
+                    lock.lock(); bytes += data.count; if kind == .vector { mapBytes += data.count }; done += 1; lock.unlock()
                 } else if (resp as? HTTPURLResponse)?.statusCode == 404 {
                     lock.lock(); done += 1; lock.unlock()     // mar u océano: no hay pedazo
                 } else {
@@ -236,7 +256,12 @@ final class OfflineMaps {
             .map { "vector/\($0.z)/\($0.x)/\($0.y).pbf" }
         let d = Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], minZoom: 0, maxZoom: demZ)
             .map { "dem/\($0.z)/\($0.x)/\($0.y).png" }
-        return v + d
+        let satZ = area["satZoom"] as? Int ?? 0
+        let s = satZ > 0
+            ? Tile.list(west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3], minZoom: 0, maxZoom: satZ)
+                .map { "sat/\($0.z)/\($0.x)/\($0.y).jpg" }
+            : []
+        return v + d + s
     }
 
     private func update(_ id: String, _ change: (inout [String: Any]) -> Void) {
@@ -365,12 +390,13 @@ final class OfflineMaps {
         let c = config()
         guard let kind = path.first else { return nil }
         switch kind {
-        case "vector", "dem":
+        case "vector", "dem", "sat":
             guard path.count == 4, let z = Int(path[1]), let x = Int(path[2]),
                   let y = Int(path[3].split(separator: ".").first ?? "") else { return nil }
             let template: String?
             if kind == "vector" { template = (c["vectorTemplate"] as? String) ?? vectorTemplate() }
-            else { template = Self.demTemplate }
+            else if kind == "dem" { template = Self.demTemplate }
+            else { template = z <= Self.satMaxZoom ? Self.satTemplate : nil }
             guard let template else { return nil }
             return URL(string: template.replacingOccurrences(of: "{z}", with: "\(z)")
                 .replacingOccurrences(of: "{x}", with: "\(x)").replacingOccurrences(of: "{y}", with: "\(y)"))

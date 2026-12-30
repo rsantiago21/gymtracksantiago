@@ -214,7 +214,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
                 bbox: Self.numbers(payload["bbox"]),
                 minZoom: Int(Self.number(payload["minZoom"], default: 0)),
                 maxZoom: Int(Self.number(payload["maxZoom"], default: 14)),
-                demZoom: Int(Self.number(payload["demZoom"], default: 12))
+                demZoom: Int(Self.number(payload["demZoom"], default: 12)),
+                satZoom: Int(Self.number(payload["satZoom"], default: 0))
             ), nil)
 
         case "mapsDownload":
@@ -224,7 +225,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
                 bbox: Self.numbers(payload["bbox"]),
                 minZoom: Int(Self.number(payload["minZoom"], default: 0)),
                 maxZoom: Int(Self.number(payload["maxZoom"], default: 14)),
-                demZoom: Int(Self.number(payload["demZoom"], default: 12))
+                demZoom: Int(Self.number(payload["demZoom"], default: 12)),
+                satZoom: Int(Self.number(payload["satZoom"], default: 0))
             )
             if let error { reply(["ok": false, "error": error], nil) } else { reply(["ok": true], nil) }
 

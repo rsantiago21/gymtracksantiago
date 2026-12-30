@@ -199,3 +199,58 @@ export function showGuide(map, segments) {
       paint: { 'line-color': '#a855f7', 'line-width': 6, 'line-opacity': 0.55 } }, before);
   }
 }
+
+// ---------- Vista satélite (EOxCloudless, Sentinel-2) ----------
+// Gratis para uso personal sin fines de lucro (CC BY-NC-SA 4.0), con el
+// crédito a la vista. Unos 10 m de detalle: se ven bosque, ríos y claros,
+// no los senderos chicos; la línea de la ruta va encima. En la app de
+// iPhone sale de lo bajado para usar sin señal (OfflineMaps.swift).
+export const SAT_ATTRIBUTION = 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)';
+const SAT_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg';
+const SAT_URL_APP = 'gymtrack://app/offline/sat/{z}/{x}/{y}.jpg';
+const SAT_KEY = 'gymtrack_rutas_satelite';
+
+export function satPreferred() {
+  try { return localStorage.getItem(SAT_KEY) === '1'; } catch { return false; }
+}
+
+export function setSatellite(map, on) {
+  try { localStorage.setItem(SAT_KEY, on ? '1' : '0'); } catch {}
+  if (!map) return;
+  if (on && !map.getSource('sat')) {
+    map.addSource('sat', {
+      type: 'raster', tiles: [IS_NATIVE ? SAT_URL_APP : SAT_URL], tileSize: 256,
+      minzoom: 0, maxzoom: 14, attribution: SAT_ATTRIBUTION,
+    });
+    // Debajo de las líneas de rutas y de los nombres del mapa.
+    const layers = map.getStyle().layers || [];
+    const firstOwn = layers.find(l => /^(all-routes|route|guide|me)/.test(l.id))?.id;
+    const firstLabel = layers.find(l => l.type === 'symbol')?.id;
+    map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } }, firstLabel || firstOwn);
+  }
+  if (map.getLayer('sat')) map.setLayoutProperty('sat', 'visibility', on ? 'visible' : 'none');
+  const el = map.getContainer();
+  let credit = el.querySelector('.rt-sat-credit');
+  if (on && !credit) {
+    credit = document.createElement('div');
+    credit.className = 'rt-sat-credit';
+    credit.textContent = 'Satélite: EOxCloudless · EOX IT Services GmbH · Copernicus Sentinel 2025';
+    el.appendChild(credit);
+  }
+  if (credit) credit.hidden = !on;
+}
+
+// Botón Mapa / Satélite sobre el mapa.
+export function addLayerToggle(map, { top = false } = {}) {
+  if (!map) return;
+  const el = map.getContainer();
+  if (el.querySelector('.rt-layer-btn')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'rt-layer-btn' + (top ? ' top' : '');
+  const paint = () => { b.textContent = satPreferred() ? 'Mapa' : 'Satélite'; };
+  b.onclick = () => { setSatellite(map, !satPreferred()); paint(); };
+  el.appendChild(b);
+  paint();
+  if (satPreferred()) setSatellite(map, true);
+}
