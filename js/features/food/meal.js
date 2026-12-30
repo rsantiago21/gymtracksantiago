@@ -1,8 +1,11 @@
 // =========================================================
 // js/features/food/meal.js
-// Ventana de un tiempo de comida ("Añadir cena"): se buscan y se ponen
-// todos los alimentos con sus gramos, cada uno en su fila, y se guardan
-// juntos con un solo botón (Santiago, 30 dic).
+// Cada fila tiene un solo cuadro. En lo que se puede contar (huevo, tortilla,
+// bistec…) un interruptor chico cambia entre peso y cantidad.
+//
+// Ventana "Añadir comida": arriba se elige el tiempo (Desayuno, Almuerzo…,
+// Otra), se ponen todos los alimentos con sus gramos, cada uno en su fila, y
+// se guardan juntos con un solo botón (Santiago, 30 dic).
 //
 //  - Nada queda anotado hasta tocar Guardar. Volver con cambios pregunta.
 //  - Si el tiempo ya tenía alimentos, la misma ventana los trae para
@@ -11,24 +14,24 @@
 // =========================================================
 import { icon } from '../../core/icons.js';
 import { esc, parseNum, todayLocalISO } from '../../core/utils.js';
-import { BUILTIN_SOURCE, foodById, macrosFor, searchFoods } from './foods.js';
+import { BUILTIN_SOURCE, foodById, macrosFor, searchFoods, unitOf } from './foods.js';
 import { searchUsda } from './usda.js';
 import {
-  MEALS, cleanMeal, dateLabel, fmtNum, groupByMeal, guessMeal, itemCopy, loadFood, mealOf, mealWord,
+  MEALS, amountText, cleanMeal, dateLabel, fmtNum, fmtQty, guessMeal, itemCopy, loadFood, mealOf, mealWord,
   newId, notifyFood, r1, recentFoods, sameMeal, saveFood
 } from './data.js';
 
 const OTHER = '__other';
-const PRESETS = [100, 150, 200];
+const OTHER_NAME = 'Otra comida';   // si no se le pone nombre
 
-// opts: meal (nombre), other (tiempo con nombre propio), day,
-//       add ({ entryId } o { savedId }: empieza con eso en la lista), onSave
+// opts: meal (nombre; sin él se propone el de la hora), day, onSave,
+//       add ({ entryId } o { savedId }: empieza con eso en la lista)
 export function openMeal(opts = {}) {
   document.getElementById('mealModal')?.remove();
 
   const day = opts.day || todayLocalISO();
   let meal = opts.meal ? mealOf({ meal: opts.meal }) : guessMeal(Date.now());
-  let other = !!opts.other;      // escribiendo un nombre propio
+  let other = false;             // un tiempo con nombre propio
   let otherName = '';
   let query = '';
   let usda = { state: 'idle', query: '', foods: [], error: '' };
@@ -58,7 +61,9 @@ export function openMeal(opts = {}) {
     return {
       key: extra.id || newId(), id: null, meal: null, touched: false, gone: false, ...c,
       name: String(c.name || ''),
-      gramsText: c.grams != null ? fmtNum(c.grams) : '',
+      unit: unitOf(c.food), byQty: !!c.qty && !!unitOf(c.food),
+      // Lo escrito en el cuadro: gramos, o cantidad si byQty
+      amount: c.qty && unitOf(c.food) ? fmtQty(c.qty) : c.grams != null ? fmtNum(c.grams) : '',
       pText: src.protein_g != null ? fmtNum(c.protein_g) : '',
       kText: src.kcal != null ? fmtNum(c.kcal) : '',
       // Sin valores por 100 g pero con gramos: se calcula en proporción
@@ -67,7 +72,7 @@ export function openMeal(opts = {}) {
     };
   }
 
-  const current = () => other ? cleanMeal(otherName) : meal;
+  const current = () => other ? cleanMeal(otherName) || OTHER_NAME : meal;
   const mine = i => i.meal == null || sameMeal(i.meal, current());
   const shown = () => items.filter(i => !i.gone && mine(i));
   const byGrams = i => !!(i.food || i.base);
@@ -82,8 +87,10 @@ export function openMeal(opts = {}) {
       i.kcal = Math.round(parseNum(i.kText) || 0);
       return;
     }
-    const g = Math.max(0, parseNum(i.gramsText) || 0);
+    const n = Math.max(0, parseNum(i.amount) || 0);
+    const g = i.byQty ? n * i.unit.g : n;
     i.grams = r1(g);
+    if (i.unit) i.qty = i.byQty ? n : null;
     if (i.food) { Object.assign(i, macrosFor(i.food, g)); return; }
     const k = g / i.base.grams;
     i.protein_g = r1(i.base.protein_g * k);
@@ -101,8 +108,9 @@ export function openMeal(opts = {}) {
       <div class="fm-head">
         <button type="button" class="fm-back" data-act="back">${icon('back', 20)}<span>Volver</span></button>
         <div class="fm-title" id="fmTitle"></div>
-        <span class="fm-head-gap" aria-hidden="true"></span>
+        <span class="fm-day">${day !== todayLocalISO() ? esc(dateLabel(day)) : ''}</span>
       </div>
+      <div class="fm-meals" id="fmMeals" role="group" aria-label="¿Qué comida es?"></div>
       <div id="fmOtherBox"></div>
       <label class="fm-search">
         ${icon('search', 18)}
@@ -137,6 +145,10 @@ export function openMeal(opts = {}) {
 
   function close() {
     usdaAbort?.abort();
+    // Cerrar el teclado antes de quitar la ventana: si no, el iPhone deja la
+    // página corrida y los toques caen un poco más arriba de lo que se ve.
+    document.activeElement?.blur?.();
+    window.scrollTo(0, 0);
     vv?.removeEventListener('resize', fit);
     vv?.removeEventListener('scroll', fit);
     window.removeEventListener('orientationchange', refit);
@@ -145,28 +157,23 @@ export function openMeal(opts = {}) {
 
   // ---------- Partes ----------
   function renderTitle() {
+    $m('#fmTitle').innerHTML = `<b>${esc(canSwitch ? 'Añadir comida' : meal)}</b>`;
+    if (!canSwitch) return;
     const names = MEALS.map(m => m.name);
     items.forEach(i => { if (i.id && !names.some(n => sameMeal(n, i.meal))) names.push(i.meal); });
-    if (!other && !names.some(n => sameMeal(n, meal))) names.push(meal);
-    const label = other ? 'Otra comida' : meal;
-    const pick = canSwitch && !opts.other;
-    $m('#fmTitle').innerHTML = `
-      ${pick ? `
-        <label class="fm-pick"><b>${esc(label)}</b>${icon('down', 16)}
-          <select id="fmMeal" aria-label="Tiempo de comida">
-            ${names.map(n => `<option value="${esc(n)}"${!other && sameMeal(n, meal) ? ' selected' : ''}>${esc(n)}</option>`).join('')}
-            <option value="${OTHER}"${other ? ' selected' : ''}>Otra…</option>
-          </select>
-        </label>` : `<b>${esc(label)}</b>`}
-      ${day !== todayLocalISO() ? `<small>${esc(dateLabel(day))}</small>` : ''}`;
+    if (!names.some(n => sameMeal(n, meal))) names.push(meal);
+    const chip = (v, label, on) => `<button type="button" class="${on ? 'on' : ''}" data-meal="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+    $m('#fmMeals').innerHTML = names.map(n => chip(n, n, !other && sameMeal(n, meal))).join('') + chip(OTHER, 'Otra', other);
     const box = $m('#fmOtherBox');
     if (other && !box.firstChild) {
-      box.innerHTML = '<input id="fmOther" class="input fm-other" type="text" maxlength="30" placeholder="Nombre, ej. Pre-entreno" autocomplete="off" aria-label="Nombre de la comida">';
+      box.innerHTML = '<input id="fmOther" class="input fm-other" type="text" maxlength="30" placeholder="Nombre (opcional), ej. Pre-entreno" autocomplete="off" aria-label="Nombre de la comida">';
       box.firstChild.value = otherName;
     } else if (!other) box.innerHTML = '';
   }
 
-  const macrosText = i => `${fmtNum(i.protein_g)} g proteína · ${fmtNum(i.kcal)} kcal`;
+  // Espacios fijos dentro de cada dato: si no cabe, corta entre datos
+  const macrosText = i => [i.byQty ? `${fmtNum(i.grams)} g` : '', `${fmtNum(i.protein_g)} g proteína`, `${fmtNum(i.kcal)} kcal`]
+    .filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');
 
   function moreHtml(i) {
     const others = MEALS.map(m => m.name);
@@ -187,14 +194,8 @@ export function openMeal(opts = {}) {
     }
     const f = i.food;
     return `
-      <div class="fm-chips${f?.u ? ' fm-chips-unit' : ''}">
-        <button type="button" class="fm-chip" data-step="-10" aria-label="10 gramos menos">−10</button>
-        ${f?.u ? `<button type="button" class="fm-chip" data-grams="${+f.u[1]}">${esc(f.u[0])} = ${fmtNum(f.u[1])} g</button>`
-          : PRESETS.map(g => `<button type="button" class="fm-chip" data-grams="${g}">${g}</button>`).join('')}
-        <button type="button" class="fm-chip" data-step="10" aria-label="10 gramos más">+10</button>
-      </div>
       ${f ? `<small class="fm-src">Por 100 g: ${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal · ${fmtNum(f.c)} g carbos · ${fmtNum(f.f)} g grasa.
-        ${f.note ? esc(f.note) + '. ' : ''}${esc(f.src || BUILTIN_SOURCE)}</small>` : ''}
+        ${f.u ? `${esc(f.u[0])} pesa cerca de ${fmtNum(f.u[1])} g. ` : ''}${f.note ? esc(f.note) + '. ' : ''}${esc(f.src || BUILTIN_SOURCE)}</small>` : ''}
       ${move}`;
   }
 
@@ -208,7 +209,11 @@ export function openMeal(opts = {}) {
             <small data-macros>${macrosText(i)}</small>
           </button>
           ${byGrams(i)
-            ? `<label class="fm-g"><input data-f="gramsText" type="text" inputmode="decimal" data-numeric="decimal" autocomplete="off" value="${esc(i.gramsText)}" aria-label="Gramos de ${esc(name)}"><span>g</span></label>`
+            ? `<label class="fm-g${i.unit ? ' has-mode' : ''}"><input data-f="amount" type="text" inputmode="decimal" data-numeric="decimal" autocomplete="off" placeholder="0" value="${esc(i.amount)}" aria-label="${i.byQty ? 'Cantidad' : 'Gramos'} de ${esc(name)}">${i.unit ? '' : '<span>g</span>'}</label>${i.unit ? `
+              <span class="fm-mode" role="group" aria-label="Peso o cantidad">
+                <button type="button" class="${i.byQty ? '' : 'on'}" data-mode="g" aria-pressed="${!i.byQty}" aria-label="Por peso, en gramos">g</button>
+                <button type="button" class="${i.byQty ? 'on' : ''}" data-mode="u" aria-pressed="${i.byQty}" aria-label="Por cantidad, ${esc(i.unit.many)}">${esc(i.unit.short)}</button>
+              </span>` : ''}`
             : '<button type="button" class="fm-g fm-g-edit" data-toggle>Editar</button>'}
           <button type="button" class="fm-x" data-rm aria-label="Quitar ${esc(name)}">${icon('close', 18)}</button>
         </div>
@@ -268,7 +273,7 @@ export function openMeal(opts = {}) {
       }).join('') + `<button type="button" class="fm-link fm-center" data-act="savedEdit">${savedEdit ? 'Listo' : 'Editar Mis comidas'}</button>`;
     } else {
       rows = recent.map(e => row(`data-recent="${esc(e.id)}"`, e.name || 'Comida',
-        `${e.grams ? fmtNum(e.grams) + ' g · ' : ''}${fmtNum(e.protein_g)} g proteína · ${fmtNum(e.kcal)} kcal`, plus)).join('');
+        [amountText(e), `${fmtNum(e.protein_g)} g proteína`, `${fmtNum(e.kcal)} kcal`].filter(Boolean).join(' · '), plus)).join('');
     }
     const head = saved.length && recent.length ? `
       <div class="seg fm-seg" role="group" aria-label="Repetir">
@@ -305,10 +310,17 @@ export function openMeal(opts = {}) {
     return html + '<button type="button" class="fm-link fm-center" data-act="manual">¿No aparece? Escribilo a mano</button>';
   }
 
+  // Escribiendo en una fila, la ventana muestra solo la lista y Guardar
+  function markTyping() {
+    const a = document.activeElement;
+    $m('.fm-box').classList.toggle('typing', a?.tagName === 'INPUT' && !!a.closest('.fm-row'));
+  }
+
   function renderBody() {
     const searching = !!query.trim();
     $m('.fm-box').classList.toggle('searching', searching);
     $m('#fmBody').innerHTML = searching ? resultsHtml() : listHtml() + quickHtml();
+    markTyping();
   }
 
   function renderFoot(error = '') {
@@ -320,7 +332,7 @@ export function openMeal(opts = {}) {
       ${error ? `<p class="fm-error" role="alert">${esc(error)}</p>` : ''}
       <div class="fm-sum"><b>${fmtNum(sum('protein_g'))} g</b><small>proteína</small></div>
       <div class="fm-sum"><b>${fmtNum(sum('kcal'))}</b><small>kcal</small></div>
-      <button type="button" class="${wiped ? 'secondary fm-danger' : 'primary'} fm-save" data-act="save"${dirty() ? '' : ' disabled'}>${wiped ? 'Borrar' : 'Guardar'} ${esc(other ? '' : word())}</button>`;
+      <button type="button" class="${wiped ? 'secondary fm-danger' : 'primary'} fm-save" data-act="save"${dirty() ? '' : ' disabled'}>${wiped ? 'Borrar' : 'Guardar'} ${esc(other ? 'comida' : word())}</button>`;
   }
 
   function render() { renderBody(); renderFoot(); }
@@ -366,7 +378,7 @@ export function openMeal(opts = {}) {
     items.push(...list);
     lastAdd = Date.now();
     clearSearch();
-    openKey = focus ? list[0].key : null;
+    openKey = focus && !byGrams(list[0]) ? list[0].key : null;
     render();
     if (focus) {
       // En el mismo toque: si no, el iPhone no deja abrir el teclado
@@ -376,13 +388,49 @@ export function openMeal(opts = {}) {
     } else flash(list.map(i => i.key));
   }
 
+  // Como se anotó la última vez. La primera: por cantidad, menos la carne,
+  // que cambia mucho de tamaño y se pesa.
+  function startsByQty(food, unit) {
+    if (!unit) return false;
+    const last = loadFood().entries
+      .filter(e => e.food?.id === food.id && 'qty' in e)
+      .sort((a, b) => (b.created_at || 0) - (a.created_at || 0))[0];
+    return last ? !!last.qty : !['bistec', 'pechuga'].includes(unit.one);
+  }
+
+  // Peso ↔ cantidad: el alimento queda igual, cambia cómo se escribe
+  function setMode(i, byQty) {
+    const box = () => rowOf(i.key).querySelector('[data-f="amount"]');
+    box().blur();
+    if (i.byQty !== byQty) {
+      i.byQty = byQty;
+      if (i.amount) {
+        i.amount = byQty ? fmtQty(Math.max(0.1, r1(i.grams / i.unit.g))) : fmtNum(i.grams);
+        i.qty = byQty ? parseNum(i.amount) : null;
+      }
+      i.touched = true;
+      const row = rowOf(i.key);
+      row.querySelectorAll('[data-mode]').forEach(b => {
+        const on = (b.dataset.mode === 'u') === byQty;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      box().value = i.amount;
+      box().setAttribute('aria-label', `${byQty ? 'Cantidad' : 'Gramos'} de ${i.name}`);
+      updateRow(i);
+    }
+    box().focus({ preventScroll: true });
+  }
+
   function pickFood(id) {
     const f = id.startsWith('usda-') ? usda.foods.find(x => x.id === id) : foodById(id);
     if (!f) return;
     const food = { id: f.id, n: f.n, p: f.p, c: f.c, f: f.f, kcal: f.kcal, src: f.src || BUILTIN_SOURCE,
       ...(f.u ? { u: f.u } : {}), ...(f.note ? { note: f.note } : {}) };
-    const g = f.u ? +f.u[1] : 100;
-    addItems([makeItem({ name: f.n, grams: g, ...macrosFor(food, g), food })], { focus: true });
+    // El cuadro queda vacío: solo se escribe el peso o la cantidad (Santiago, 30 dic)
+    const item = makeItem({ name: f.n, ...macrosFor(food, 0), food });
+    item.byQty = startsByQty(food, item.unit);
+    addItems([item], { focus: true });
   }
 
   async function runUsda() {
@@ -437,10 +485,11 @@ export function openMeal(opts = {}) {
   function fail(msg, i) {
     if (i) {
       if (!mine(i)) { meal = i.meal; other = false; renderTitle(); renderBody(); }
-      setOpen(i.key);
+      if (!byGrams(i)) setOpen(i.key);
       const row = rowOf(i.key);
       row?.classList.add('bad');
       row?.scrollIntoView({ block: 'nearest' });
+      row?.querySelector('input')?.focus({ preventScroll: true });
     }
     renderFoot(msg);
     return false;
@@ -450,7 +499,9 @@ export function openMeal(opts = {}) {
   function check(list) {
     for (const i of list) {
       if (i.id && !i.touched) continue;
-      if (byGrams(i) && !(parseNum(i.gramsText) > 0)) return fail(`Poné los gramos de ${i.name}.`, i);
+      if (byGrams(i) && !(parseNum(i.amount) > 0)) return fail(`Poné ${i.byQty ? 'la cantidad' : 'los gramos'} de ${i.name}.`, i);
+      // Lo más fácil de confundir: escribir los gramos estando en cantidad
+      if (i.byQty && i.qty > 30) return fail(`¿${i.amount} ${i.unit.many}? Si es el peso, tocá “g”.`, i);
       if (!byGrams(i) && blank(i)) return fail('Escribí qué comiste o sus números.', i);
     }
     return true;
@@ -458,18 +509,15 @@ export function openMeal(opts = {}) {
 
   const rowData = i => ({
     name: i.name.trim() || 'Comida', grams: i.grams ?? null, protein_g: +i.protein_g || 0, kcal: +i.kcal || 0,
-    carbs_g: i.carbs_g ?? null, fat_g: i.fat_g ?? null, food: i.food || null
+    carbs_g: i.carbs_g ?? null, fat_g: i.fat_g ?? null, food: i.food || null,
+    ...(i.unit ? { qty: i.byQty ? i.qty : null } : {})
   });
 
   function save() {
+    document.activeElement?.blur?.();
     if (!dirty()) return;
     const live = items.filter(i => !i.gone && (i.id || !blank(i)));
     if (!check(live)) return;
-    if (other && !current() && live.some(i => i.meal == null)) {
-      $m('#fmOther')?.focus();
-      fail('Poné un nombre a esta comida.');
-      return;
-    }
     const target = mealOf({ meal: current() });
     const data = loadFood();
     const byId = new Map(items.filter(i => i.id).map(i => [i.id, i]));
@@ -512,7 +560,7 @@ export function openMeal(opts = {}) {
   modal.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'fmQuery') { query = t.value; renderBody(); if (!query.trim()) renderFoot(); $m('#fmBody').scrollTop = 0; return; }
-    if (t.id === 'fmOther') { otherName = t.value; renderFoot(); return; }
+    if (t.id === 'fmOther') { otherName = t.value; render(); return; }
     const i = t.dataset.f && itemOf(t);
     if (!i) return;
     i[t.dataset.f] = t.value;
@@ -520,24 +568,39 @@ export function openMeal(opts = {}) {
     updateRow(i);
   });
 
+  // Un botón no le quita el teclado al cuadro que se está escribiendo
+  modal.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+
+  // Al tocar el cuadro queda vacío, con lo que tenía en gris, para escribir el
+  // número de una vez. Si no se escribe nada, vuelve lo que tenía.
   modal.addEventListener('focusin', e => {
-    if (e.target.dataset?.f !== 'gramsText') return;
-    const i = itemOf(e.target);
-    if (i && openKey !== i.key) setOpen(i.key);
-    e.target.select();
+    const t = e.target;
+    markTyping();
+    const i = t.dataset?.f === 'amount' && itemOf(t);
+    if (!i) return;
+    i.before = { text: t.value, touched: i.touched };
+    t.placeholder = t.value || '0';
+    t.value = '';
+  });
+  modal.addEventListener('focusout', e => {
+    const t = e.target;
+    $m('.fm-box').classList.remove('typing');
+    const i = t.dataset?.f === 'amount' && itemOf(t);
+    if (!i?.before) return;
+    if (!t.value.trim() && i.before.text) {
+      t.value = i.before.text;
+      if (i.amount !== i.before.text) {
+        i.amount = i.before.text;
+        recalc(i);
+        i.touched = i.before.touched;
+        updateRow(i);
+      }
+    }
+    i.before = null;
   });
 
   modal.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'fmMeal') {
-      undo = null; note = ''; naming = false; openKey = null;
-      other = t.value === OTHER;
-      if (!other) meal = t.value;
-      renderTitle();
-      render();
-      if (other) $m('#fmOther')?.focus();
-      return;
-    }
     if (t.dataset.move && t.value) {
       const i = items.find(x => x.key === t.dataset.move);
       if (!i) return;
@@ -566,7 +629,7 @@ export function openMeal(opts = {}) {
 
     if (pendingDel && d.delSaved !== pendingDel) { pendingDel = null; if (d.act !== 'save' && !query.trim()) renderBody(); }
 
-    // Fila: abrir opciones, gramos rápidos, quitar
+    // Fila: ver los datos del alimento, quitar
     const row = btn.closest('.fm-row');
     if (row) {
       const i = items.find(x => x.key === row.dataset.key);
@@ -576,20 +639,23 @@ export function openMeal(opts = {}) {
         if (openKey === i.key) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         return;
       }
-      if (d.grams || d.step) {
-        const g = d.grams ? +d.grams : Math.max(0, Math.round(((parseNum(i.gramsText) || 0) + +d.step) / 5) * 5);
-        i.gramsText = fmtNum(g);
-        rowOf(i.key).querySelector('[data-f="gramsText"]').value = i.gramsText;
-        recalc(i);
-        updateRow(i);
-        return;
-      }
+      if (d.mode) { setMode(i, d.mode === 'u'); return; }
       if ('rm' in d) {
         i.gone = true; note = '';
         if (openKey === i.key) openKey = null;
         undo = blank(i) ? null : { key: i.key, text: `Quitaste ${i.name.trim() || 'un alimento'}`, back: () => { i.gone = false; } };
         render();
       }
+      return;
+    }
+
+    if (d.meal) {
+      undo = null; note = ''; naming = false; openKey = null;
+      other = d.meal === OTHER;
+      if (!other) meal = d.meal;
+      renderTitle();
+      render();
+      if (other) $m('#fmOther')?.focus();
       return;
     }
 
@@ -647,5 +713,4 @@ export function openMeal(opts = {}) {
     const list = src.filter(Boolean).map(x => makeItem(x));
     if (list.length) addItems(list); else render();
   } else render();
-  if (other) $m('#fmOther')?.focus();
 }

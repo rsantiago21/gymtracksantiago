@@ -7,7 +7,7 @@
 // =========================================================
 import { icon } from '../../core/icons.js';
 import { esc, todayLocalISO } from '../../core/utils.js';
-import { dayMeals, guessMeal, foodDaySummary, foodLastDays, foodQuickPicks, openFoodLog } from './index.js';
+import { amountText, dayMeals, guessMeal, foodDaySummary, foodLastDays, foodQuickPicks, openFoodLog } from './index.js';
 
 const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -78,7 +78,7 @@ export function renderFoodHub(container) {
           <h3>Repetir <small class="muted">en ${esc(nowMeal.toLowerCase())}</small></h3>
           <div class="fh-chips">
             ${saved.map(t => `<button type="button" class="fh-chip saved" data-fh-saved="${esc(t.id)}">${icon('star', 14)} ${esc(t.name)}</button>`).join('')}
-            ${recent.map(r => `<button type="button" class="fh-chip" data-fh-recent="${esc(r.id)}">${esc(r.name)}${r.grams ? ` · ${fmtNum(r.grams)} g` : ''}</button>`).join('')}
+            ${recent.map(r => `<button type="button" class="fh-chip" data-fh-recent="${esc(r.id)}">${esc([r.name, amountText(r)].filter(Boolean).join(' · '))}</button>`).join('')}
           </div>
         </div>` : ''}
 

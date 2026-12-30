@@ -3703,11 +3703,11 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .food-menu-note{font-size:12px;margin:14px 0 0;text-align:center}
 
 /* =========================================
-   Comida: el día (Santiago, 30 dic). Cada tiempo es un botón "Añadir cena";
-   con alimentos se ve la lista y tocarla abre su ventana.
+   Comida: el día (Santiago, 30 dic). Un solo botón "Añadir comida" y debajo
+   lo que ya se comió, por tiempo; tocar una comida la abre.
    ========================================= */
-.fd-meals{display:grid;gap:10px;margin-top:18px}
-.fd-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border-radius:999px;color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.fd-meals{display:grid;gap:10px;margin-top:14px}
+.fd-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin-top:18px;border-radius:999px;color:var(--text);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .fd-add .ln-ico{color:var(--accent)}
 .fd-add:active,.fd-meal:active .fd-edit{transform:scale(.98)}
 .fd-meal{display:grid;gap:6px;width:100%;padding:8px 2px 10px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
@@ -3731,14 +3731,18 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   box-shadow:0 18px 50px rgba(0,0,0,.45);
 }
 .fm-modal.kb .fm-box{top:calc(var(--vv-top) + var(--safe-top) + 4px);bottom:auto;margin-top:0;height:calc(var(--vv-h) - var(--safe-top) - 10px)}
-.fm-head{flex:none;display:grid;grid-template-columns:86px minmax(0,1fr) 86px;align-items:center;padding:8px 6px 4px}
-.fm-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 6px;border:0;background:none;color:var(--text);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.fm-head{flex:none;display:grid;grid-template-columns:80px minmax(0,1fr) 80px;align-items:center;padding:8px 8px 4px}
+.fm-back{display:inline-flex;align-items:center;gap:1px;min-height:44px;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .fm-title{display:grid;justify-items:center;min-width:0;text-align:center}
-.fm-title b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.fm-title small{font-size:12px;color:var(--muted);text-transform:capitalize}
-.fm-pick{position:relative;display:inline-flex;align-items:center;gap:3px;min-height:40px;max-width:100%;cursor:pointer}
-.fm-pick .ln-ico{flex:none;color:var(--accent)}
-.fm-pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+.fm-title b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.fm-day{padding-right:8px;font-size:13px;font-weight:600;color:var(--muted);text-align:right;text-transform:capitalize}
+/* ¿Qué comida es? La elegida queda llena de color */
+.fm-meals{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:2px 16px 10px}
+.fm-meals:empty,.searching .fm-meals{display:none}
+/* Escribiendo un peso con el teclado abierto: solo la lista y Guardar */
+.fm-box.typing :is(.fm-meals,.fm-quicks,.fm-tools,.fm-body > .fm-center){display:none}
+.fm-meals button{flex:1 1 auto;min-width:0;max-width:100%;min-height:40px;padding:0 5px;border:0;border-radius:999px;background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-meals button.on{background:var(--accent);color:var(--accent-contrast,#000)}
 .fm-other{display:block;width:calc(100% - 32px);margin:0 16px 8px;font-size:16px!important}
 .fm-search{flex:none;display:flex;align-items:center;gap:8px;margin:0 16px 6px;padding:0 14px;min-height:46px;border-radius:999px;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--muted);border:1px solid transparent}
 .fm-search:focus-within{border-color:var(--accent)}
@@ -3762,16 +3766,18 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .fm-g{flex:none;display:flex;align-items:center;justify-content:center;gap:3px;width:82px;height:40px;padding:0 8px;box-sizing:border-box;border:1px solid transparent;border-radius:12px;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--muted);font-size:14px}
 .fm-g:focus-within{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .fm-g input{flex:1;min-width:0;width:100%;height:38px;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:17px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none}
+.fm-g.has-mode{width:58px}
+.fm-g.has-mode input{text-align:center}
+/* Peso o cantidad, solo en lo que se puede contar */
+.fm-mode{flex:none;display:grid;grid-template-columns:26px 1fr;width:92px;box-sizing:border-box;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.fm-mode button{min-width:0;min-height:34px;padding:0;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.fm-mode button.on{background:color-mix(in srgb,var(--text) 20%,transparent);color:var(--text)}
 .fm-g-edit{color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .fm-x{flex:none;display:grid;place-items:center;width:40px;height:44px;margin-right:-10px;border:0;background:none;color:var(--danger);cursor:pointer}
 .fm-row.bad .fm-g{border-color:var(--danger)}
 .fm-more{display:none;gap:8px;padding:0 0 12px}
 .fm-row.open .fm-more{display:grid}
 .fm-more .input{width:100%;box-sizing:border-box;font-size:16px}
-.fm-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.fm-chip{min-height:38px;padding:0 8px;border:0;border-radius:999px;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
-.fm-chip:active{background:color-mix(in srgb,var(--accent) 22%,transparent)}
-.fm-chips-unit{grid-template-columns:64px minmax(0,1fr) 64px}
 .fm-src{font-size:11px;line-height:1.35;color:var(--muted)}
 .fm-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fm-two label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
