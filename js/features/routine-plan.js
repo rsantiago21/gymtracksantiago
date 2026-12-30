@@ -41,7 +41,8 @@ export function activePlan(routine) {
   return p && p.enabled && Array.isArray(p.phases) && p.phases.length ? p : null;
 }
 
-async function persist() {
+// Guarda los ajustes (planes y series de las rutinas) en el teléfono y la cuenta.
+export async function persistSettings() {
   saveLocalSettings();
   if (USE_SUPABASE) await SB.upsertUserSettings(state.settings);
 }
@@ -50,14 +51,7 @@ export async function savePlan(routineId, plan) {
   const map = plansMap();
   if (plan) map[String(routineId)] = plan;
   else delete map[String(routineId)];
-  await persist();
-}
-
-export async function deletePlan(routineId) {
-  const map = plansMap();
-  if (!(String(routineId) in map)) return;
-  delete map[String(routineId)];
-  try { await persist(); } catch (e) { console.warn('No se pudo borrar el plan', e); }
+  await persistSettings();
 }
 
 // ---------------------------------------------------------

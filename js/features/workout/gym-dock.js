@@ -37,6 +37,7 @@ import {
 import { kindInfo } from '../../core/set-kind.js';
 import { openSetKindMenu } from './set-kind-menu.js';
 import { dockBumpText, applyBump } from './history-hints.js';
+import { goalText } from '../routine-sets.js';
 
 const REST_KEY = 'gymtrack_rest_v1';
 const REST_PRESETS = [30, 45, 60, 90, 120, 150, 180, 240];
@@ -457,7 +458,7 @@ function targetOf(row) {
 function targetText(t) {
   if (!t) return '';
   const w = t.w ? `${String(kgToDisplay(t.w)).replace('.', ',')} ${unitLabel()}` : '';
-  const r = t.reps ? `${t.reps} reps` : '';
+  const r = goalText(t);
   return [w, r].filter(Boolean).join(' × ');
 }
 
@@ -467,6 +468,7 @@ function baseValue(row, key) {
   if (t) {
     if (key === 'w' && t.w) return kgToDisplay(t.w);
     if (key === 'reps' && t.reps) return t.reps;
+    if (key === 'duration_sec' && t.sec) return t.sec;
   }
   return prevValue(prevOf(row), key);
 }

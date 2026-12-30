@@ -587,7 +587,7 @@ export async function clearTestData(onProgress = () => {}) {
 
   // Planes de las rutinas borradas
   const plans = state.settings.routinePlans || {};
-  allRoutineIds.forEach(id => { delete plans[String(id)]; });
+  allRoutineIds.forEach(id => { delete plans[String(id)]; delete state.settings.routineSets?.[String(id)]; });
 
   // Apnea
   onProgress('Apnea…');
