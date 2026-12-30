@@ -25,11 +25,16 @@ html.rt-open .bottom-nav { display: none !important; }
   background: none; border: 0; color: var(--accent); font-weight: 700; font-size: 15px;
   padding: 8px 4px; min-height: 40px; cursor: pointer;
 }
+/* Botón GymTrack sobre el mapa: chico y transparente, pero fácil de tocar */
 .rt-back-float {
   position: absolute; z-index: 6; top: calc(var(--safe-top) + 10px); left: 10px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px 6px 6px;
-  box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  min-height: 34px; padding: 4px 10px 4px 4px; font-size: 13px; font-weight: 600;
+  color: #fff; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.22); border-radius: 999px;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
 }
+.rt-back-float svg { width: 16px; height: 16px; }
+.rt-back-float::after { content: ""; position: absolute; inset: -6px; }
 .rt-follow {
   position: absolute; z-index: 6; top: calc(var(--safe-top) + 10px); right: 10px;
   width: 44px; height: 44px; border-radius: 50%;
@@ -205,3 +210,16 @@ html.rt-open .bottom-nav { display: none !important; }
 .rt-slope-mini i { width: 10px; height: 5px; border-radius: 3px; background: var(--c); }
 .rt-card-demo { border-style: dashed; }
 .rt-demo-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); background: var(--panel2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; }
+
+/* Barra "Ruta en curso" fuera de Rutas (usa los estilos de la barra del entreno) */
+.gym-dock.rt-away-dock {
+  --rt-base: var(--dock-bottom);
+  bottom: calc(var(--rt-base) + var(--rt-lift, 0px));
+  top: auto; z-index: 46; display: block; animation: none;
+}
+body.stage-on .gym-dock.rt-away-dock { --rt-base: calc(var(--stage-nav, 64px) + 6px); }
+.gym-dock.rt-away-dock.top { top: calc(var(--safe-top, 0px) + 8px); bottom: auto; }
+.gym-dock.rt-away-dock.hidden { display: none; }
+.gym-dock.rt-away-dock.paused .dock-away-dot { background: var(--muted); animation: none; }
+html.rt-open .gym-dock.rt-away-dock { display: none; }
+body.rt-away-on .page.active { padding-bottom: calc(var(--dock-h, 0px) + 84px); }
