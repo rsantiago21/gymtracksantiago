@@ -233,7 +233,9 @@ do_install() {
   prep_build
   cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   say "Compilando e instalando $name (la primera vez tarda varios minutos)..."
-  [ "$GYMTRACK_CONN" = "network" ] && say "Instalando por Wi-Fi (el iPhone tiene que estar en la misma red)."
+  if [ "$GYMTRACK_CONN" = "network" ]; then
+    say "Instalando por Wi-Fi (el iPhone en la misma red, con iTunes o Apple Devices abierto en Windows)."
+  fi
   local logf="$HOME/.gymtrack-instalador/ultima-instalacion.log" st errline
   mkdir -p "$HOME/.gymtrack-instalador"
   stdbuf -oL -eL ./run.sh 2>&1 | tee "$logf"
@@ -247,7 +249,10 @@ do_install() {
       say "La app quedó instalada, pero xtool terminó con un error al final."
     else
       # ¿Falló al compilar (antes de tocar el iPhone) o al instalar?
-      if tr '\r' '\n' < "$logf" | grep -q 'Installing to device'; then say "STAGE|instalar"; else say "STAGE|compilar"; fi
+      # compilar = no compiló; enviar = compiló pero no llegó al iPhone; instalar = falló en el iPhone.
+      if tr '\r' '\n' < "$logf" | grep -q 'Installing to device'; then say "STAGE|instalar"
+      elif tr '\r' '\n' < "$logf" | grep -q 'Build complete'; then say "STAGE|enviar"
+      else say "STAGE|compilar"; fi
       tr '\r' '\n' < "$logf" | grep -E ': error: |^error: ' | head -5 | sed 's/^/BUILDERR|/'
       errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]|: error: ' | tail -1)"
       [ -n "$errline" ] || errline="$(tr '\r' '\n' < "$logf" | grep -v '^[[:space:]]*$' | tail -1)"

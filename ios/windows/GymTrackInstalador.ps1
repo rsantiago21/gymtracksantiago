@@ -327,6 +327,38 @@ function Get-ErrorLine([string]$text) {
 }
 # Arma el mensaje de una instalación fallida a partir de la línea de error real
 # (no de palabras sueltas en todo el log, que daba avisos equivocados).
+# --- iTunes / Apple Devices (para el iPhone por Wi-Fi) ------------------------
+# El servicio de Apple de Windows solo muestra el iPhone por Wi-Fi mientras
+# iTunes o Apple Devices está abierto. Si hace falta, se abre minimizado y,
+# si lo abrimos nosotros, se cierra al terminar.
+Add-Type -Namespace GymTrack -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int cmd);' -ErrorAction SilentlyContinue
+function Get-AppleSyncProcess {
+    return (Get-Process -Name 'iTunes', 'AppleDevices', 'Apple Devices' -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+function Start-AppleSyncApp {
+    # Devuelve $true si lo abrió (para cerrarlo después).
+    if (Get-AppleSyncProcess) { return $false }
+    try {
+        $exe = @("$env:ProgramFiles\iTunes\iTunes.exe", "${env:ProgramFiles(x86)}\iTunes\iTunes.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+        if ($exe) { Start-Process -FilePath $exe -WindowStyle Minimized }
+        else {
+            $app = Get-StartApps -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(iTunes|Apple Devices|Dispositivos Apple)$' } | Select-Object -First 1
+            if (-not $app) { return $false }
+            Start-Process -FilePath ('shell:AppsFolder\' + $app.AppID)
+        }
+        # Minimizarlo apenas tenga ventana (las apps de la Store no aceptan "minimizado" al abrir).
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 500
+            $p = Get-AppleSyncProcess
+            if ($p -and $p.MainWindowHandle -ne [IntPtr]::Zero) { [void][GymTrack.Win]::ShowWindowAsync($p.MainWindowHandle, 6); break }
+        }
+        return $true
+    } catch { Report-Error $_ 'abrir iTunes'; return $false }
+}
+function Stop-AppleSyncApp {
+    $p = Get-AppleSyncProcess
+    if ($p) { try { [void]$p.CloseMainWindow() } catch {} }
+}
 function Format-ErrLine([string]$e) { if ($e -match '^(?i)error') { return $e } else { return "Error: $e" } }
 function Get-InstallFailureMessage([string]$text, [string]$conn) {
     $errLine = Get-ErrorLine $text
@@ -337,6 +369,14 @@ function Get-InstallFailureMessage([string]$text, [string]$conn) {
         if ($buildErr.Count -gt 0) { $msg += "`nPrimeros errores:`n" + ($buildErr -join "`n") }
         elseif ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
         return @{ msg = $msg; auth = $false }
+    }
+    if ($text -match '(?m)^STAGE\|enviar') {
+        if ($conn -eq 'network') { $msg = 'La app se compiló bien; falló el envío por Wi-Fi. Conectá el cable y tocá Instalar.' }
+        else { $msg = 'La app se compiló bien, pero no llegó al iPhone. Revisá el cable, desbloqueá el iPhone y tocá Instalar.' }
+        $msg += "`nLa app que ya está en el iPhone no se tocó."
+        if ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
+        if ($conn -eq 'network' -and -not (Get-AppleSyncProcess)) { $msg += "`niTunes / Apple Devices estaba cerrado: con el iPhone por Wi-Fi tiene que estar abierto (puede estar minimizado)." }
+        return @{ msg = $msg; auth = (Test-AuthProblem $text) }
     }
     $msg = 'La instalación falló.'
     if ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
@@ -593,6 +633,21 @@ function Invoke-AutoCycle([bool]$Force) {
 
         $d = Invoke-WslSync @('devices')
         $devsFound = Parse-Devices $d.Text
+        $openedSync = $false
+        $haveUsb = @($devsFound | Where-Object { $_.conn -eq 'USB' -and (-not $st.udid -or $_.udid -eq $st.udid) }).Count -gt 0
+        if (-not $haveUsb -and -not (Get-AppleSyncProcess)) {
+            # Por Wi-Fi el iPhone solo aparece con iTunes / Apple Devices abierto.
+            $openedSync = Start-AppleSyncApp
+            if ($openedSync) {
+                Write-FondoLog 'Abrí iTunes / Apple Devices minimizado para ver el iPhone por Wi-Fi.'
+                for ($i = 0; $i -lt 9; $i++) {
+                    Start-Sleep -Seconds 5
+                    $d = Invoke-WslSync @('devices')
+                    $devsFound = Parse-Devices $d.Text
+                    if (@($devsFound | Where-Object { -not $st.udid -or $_.udid -eq $st.udid }).Count -gt 0) { break }
+                }
+            }
+        }
         $dev = $null
         if ($st.udid) {
             $mine = @($devsFound | Where-Object { $_.udid -eq $st.udid })
@@ -601,6 +656,7 @@ function Invoke-AutoCycle([bool]$Force) {
         }
         if (-not $dev -and $devsFound.Count -eq 1) { $dev = $devsFound[0] }
         if (-not $dev) {
+            if ($openedSync) { Stop-AppleSyncApp }
             Write-FondoLog 'No veo el iPhone (ni por Wi-Fi ni por cable). Pruebo más tarde.'
             if ($age -ge $WarnDays) { Notify-Once 'sin-iphone' 'GymTrack vence pronto' 'No encuentro el iPhone. Ponelo en el mismo Wi-Fi que la PC (desbloqueado) o conectalo por cable.' }
             return
@@ -612,6 +668,7 @@ function Invoke-AutoCycle([bool]$Force) {
             if (-not $rl.ok) {
                 if ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".' }
                 else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".' }
+                if ($openedSync) { Stop-AppleSyncApp }
                 return
             }
         }
@@ -624,9 +681,10 @@ function Invoke-AutoCycle([bool]$Force) {
         if (-not (Test-Installed $r.Code $r.Text) -and (Test-AuthProblem $r.Text)) {
             $rl = Invoke-Relogin
             if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)); Save-LastInstallLog $r.Text }
-            elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
-            else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
+            elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; if ($openedSync) { Stop-AppleSyncApp }; return }
+            else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; if ($openedSync) { Stop-AppleSyncApp }; return }
         }
+        if ($openedSync) { Stop-AppleSyncApp }
         if (Test-Installed $r.Code $r.Text) {
             Record-Install $r.Text $app $dev.udid (ConnArg $dev.conn)
             Write-FondoLog "Listo ($why)."
@@ -981,6 +1039,9 @@ $btnCheck.Add_Click({ Run-Check })
 $btnDevs.Add_Click({
     if (-not $script:Distro) { Show-Error 'Primero tocá Preparar todo.'; return }
     $devs.Items.Clear()
+    if (-not (Get-AppleSyncProcess) -and -not $TestMode) {
+        if (Start-AppleSyncApp) { Say 'Abrí iTunes / Apple Devices minimizado: el iPhone por Wi-Fi solo aparece con eso abierto. Si no aparece, esperá unos segundos y buscá otra vez.' }
+    }
     Start-BgJob @('devices') {
         param($code, $text)
         $found = 0
@@ -1009,6 +1070,9 @@ $btnInstall.Add_Click({
     if (-not $script:InstMutex.WaitOne(0)) { $script:InstMutex.Dispose(); $script:InstMutex = $null; Show-Error 'El modo automático está instalando ahora. Esperá unos minutos.'; return }
     Copy-BashScript
     $log.Clear()
+    if ($conn -eq 'network' -and -not (Get-AppleSyncProcess) -and -not $TestMode) {
+        if (Start-AppleSyncApp) { Say 'Abrí iTunes / Apple Devices minimizado (hace falta para instalar por Wi-Fi).'; Start-Sleep -Seconds 5 }
+    }
     $script:AppName = Get-AppName
     $script:Inst = @{ udid = $udid; conn = $conn; app = (Get-AppChoice) }
     Start-BgJob @('install', $udid, (Get-AppChoice), $conn) {
