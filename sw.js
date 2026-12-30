@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-30-apnea-empezar';
+const VERSION = 'gt-2026-12-30-rutas-fotos';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -127,6 +127,8 @@ const SHELL = [
   'js/features/rutas/detail.js',
   'js/features/rutas/route-stats.js',
   'js/features/rutas/weather.js',
+  'js/features/rutas/photos.js',
+  'js/features/rutas/sample-photos.js',
   'js/features/rutas/gpx.js',
   'js/features/rutas/import.js',
   'js/features/rutas/map.js',

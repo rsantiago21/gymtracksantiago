@@ -97,13 +97,20 @@ export function parseGpx(text) {
   // La dificultad elegida en GymTrack viaja en el archivo (así queda en la cuenta).
   const ext = trk && [...trk.children].find(c => c.localName === 'extensions');
   const diff = (ext && childText(ext, 'dificultad')) || '';
-  return { name, notes, difficulty: isDifficulty(diff) ? diff : null, segments, waypoints, typeHint: typeTxt };
+  const photos = [...(ext?.children || [])].filter(c => c.localName === 'foto' && /^[\w-]+$/.test(c.getAttribute('id') || '')).map(c => {
+    const lat = num(c.getAttribute('lat')), lon = num(c.getAttribute('lon')), t = Date.parse(c.getAttribute('time') || '');
+    return { id: c.getAttribute('id'), photo: true, photoSynced: true, ...(lat != null && lon != null ? { lat, lon } : {}), ...(Number.isFinite(t) ? { time: t } : {}) };
+  });
+  return { name, notes, photos, difficulty: isDifficulty(diff) ? diff : null, segments, waypoints, typeHint: typeTxt };
 }
 
 const xmlEsc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 const iso = ms => new Date(ms).toISOString();
 
-export function buildGpx(route) {
+// photos: anota también las fotos de la galería (solo para la copia de la cuenta).
+export function buildGpx(route, { photos = false } = {}) {
+  const ext = (isDifficulty(route.difficulty) ? `<gt:dificultad>${route.difficulty}</gt:dificultad>` : '')
+    + (photos ? (route.photos || []).map(p => `<gt:foto id="${xmlEsc(p.id)}"${Number.isFinite(p.lat) ? ` lat="${p.lat}" lon="${p.lon}"` : ''}${p.time ? ` time="${iso(p.time)}"` : ''}/>`).join('') : '');
   const segs = route.segments;
   const pt = (tag, p, inner = '') =>
     `<${tag} lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">` +
@@ -123,7 +130,7 @@ export function buildGpx(route) {
   <trk>
     <name>${xmlEsc(route.name)}</name>
     ${route.notes ? `<desc>${xmlEsc(route.notes)}</desc>\n    ` : ''}<type>${xmlEsc(route.sport || '')}</type>
-    ${isDifficulty(route.difficulty) ? `<extensions><gt:dificultad>${route.difficulty}</gt:dificultad></extensions>` : ''}
+    ${ext ? `<extensions>${ext}</extensions>` : ''}
     ${trksegs}
   </trk>
 </gpx>

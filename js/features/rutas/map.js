@@ -265,11 +265,23 @@ export function setWaypoints(map, waypoints, onTap) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'rt-wpt';
+    // Foto de la galería con su propio lugar: una camarita, y al tocarla se abre.
+    if (w.gallery) {
+      el.classList.add('photo');
+      el.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>';
+      el.setAttribute('aria-label', 'Foto');
+      el.addEventListener('click', () => onTap?.(w));
+      return new ml.Marker({ element: el }).setLngLat([w.lon, w.lat]).addTo(map);
+    }
     el.style.setProperty('--c', t.color);
     el.textContent = t.letter;
     el.setAttribute('aria-label', w.name || t.label);
-    const pop = new ml.Popup({ offset: 16, closeButton: false })
-      .setText([w.name || t.label, w.desc].filter(Boolean).join(' · '));
+    const box = document.createElement('div');
+    const name = document.createElement('b');
+    name.textContent = w.name || t.label;
+    box.append(name);
+    if (w.desc) { const d = document.createElement('span'); d.textContent = w.desc; box.append(d); }
+    const pop = new ml.Popup({ offset: 18, closeButton: false, maxWidth: '240px', className: 'rt-pop' }).setDOMContent(box);
     const m = new ml.Marker({ element: el }).setLngLat([w.lon, w.lat]).setPopup(pop).addTo(map);
     if (onTap) el.addEventListener('click', () => onTap(w));
     return m;

@@ -69,11 +69,11 @@ export async function pushRoute(route) {
   if (route.light) return false;
   try {
     const row = toRow(route);
-    const file = new Blob([buildGpx(route)], { type: 'application/gpx+xml' });
+    const file = new Blob([buildGpx(route, { photos: true })], { type: 'application/gpx+xml' });
     const up = await client.storage.from('rutas').upload(row.gpx_path, file, { upsert: true, contentType: 'application/gpx+xml' });
     if (up.error) throw up.error;
-    // Fotos de los puntos: rutas/<tu id>/<ruta>/<punto>.jpg
-    for (const w of route.waypoints || []) {
+    // Fotos (de los puntos y de la galería): rutas/<tu id>/<ruta>/<foto>.jpg
+    for (const w of [...(route.waypoints || []), ...(route.photos || [])]) {
       if (!w.photo || w.photoSynced) continue;
       const blob = await getPhoto(w.id).catch(() => null);
       if (!blob) continue;
@@ -98,10 +98,17 @@ export async function deleteRemote(route) {
   const client = await sb();
   if (!client || !uid()) return;
   try {
-    const photos = (route.waypoints || []).filter(w => w.photo).map(w => `${uid()}/${route.id}/${w.id}.jpg`);
+    const photos = [...(route.waypoints || []), ...(route.photos || [])].filter(w => w.photo).map(w => `${uid()}/${route.id}/${w.id}.jpg`);
     await client.storage.from('rutas').remove([`${uid()}/${route.id}.gpx`, ...photos]);
     await client.from('routes').delete().eq('id', route.id);
   } catch (e) { explain(e); }
+}
+
+// Quita una foto de la cuenta.
+export async function deleteRemotePhoto(route, id) {
+  const client = await sb().catch(() => null);
+  if (!client || !uid()) return;
+  try { await client.storage.from('rutas').remove([`${uid()}/${route.id}/${id}.jpg`]); } catch {}
 }
 
 // Trae de la cuenta las rutas que no están en este teléfono (por ejemplo,
@@ -149,6 +156,7 @@ export async function loadFull(route) {
     const full = { ...route, segments: parsed.segments, light: false };
     // Lo que se cambió en este teléfono gana; si no, lo que trae el archivo.
     if (full.notes === undefined) full.notes = parsed.notes || '';
+    if (full.photos === undefined) full.photos = parsed.photos;
     if (full.difficulty === undefined) full.difficulty = parsed.difficulty;
     // Los números de la cuenta son los que se midieron al grabar (tiempo en
     // movimiento, subida); del archivo salen los que la cuenta no guarda.
@@ -164,6 +172,7 @@ export async function loadFull(route) {
 
 // Foto de un punto que no está en este teléfono (ruta bajada de la cuenta).
 export async function loadPhoto(route, w) {
+  if (w.sample != null) return (await import('./sample-photos.js')).samplePhoto(w.sample);
   const local = await getPhoto(w.id).catch(() => null);
   if (local) return local;
   const client = await sb();
