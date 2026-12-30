@@ -165,6 +165,34 @@ final class ApneaTests: XCTestCase {
         XCTAssertEqual(t.results[0].full, true)
         XCTAssertEqual(t.phase, ApneaPhase(.breathe, 15, round: 1))
     }
+    // Pantalla bloqueada: la fase, la que sigue y el fin, siempre con horas reales.
+    func testLock() {
+        var r = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)       // respirar 30, aguantar 20, respirar 15, aguantar 20
+        var l = r.lock(at(10))!
+        XCTAssertEqual(l.step, .init(kind: .breathe, round: 0, start: t0, end: at(30)))
+        XCTAssertEqual(l.next, .init(kind: .hold, round: 0, start: at(30), end: at(50)))
+        XCTAssertEqual(l.end, at(85)); XCTAssertNil(l.pausedLeft)
+        XCTAssertEqual(r.lock(at(25)), l)                                      // nada que mandar mientras no cambie
+        // La fase que sigue, vista con la app dormida, es la misma que manda la app despierta.
+        r.advance(at(31))
+        XCTAssertEqual(r.lock(at(31))!.step, l.next)
+        r.togglePause(at(40)); l = r.lock(at(60))!
+        XCTAssertEqual(l.pausedLeft!, 10, accuracy: 0.001); XCTAssertNil(l.end)
+        r.togglePause(at(100)); l = r.lock(at(100))!
+        XCTAssertEqual(l.step.end, at(110)); XCTAssertEqual(l.end, at(145)); XCTAssertNil(l.pausedLeft)
+        r.advance(at(130)); l = r.lock(at(130))!
+        XCTAssertEqual(l.step.title, "Aguanta"); XCTAssertEqual(l.step.round, 1); XCTAssertNil(l.next)
+        r.advance(at(150)); XCTAssertNil(r.lock(at(150)))
+    }
+    func testLockRecord() {
+        var r = ApneaRun(prepSec: 30, now: t0)
+        var l = r.lock(t0)!
+        XCTAssertEqual(l.step.title, "Respira tranquilo"); XCTAssertEqual(l.step.end, at(30)); XCTAssertNil(l.end)
+        XCTAssertEqual(l.next, .init(kind: .open, round: 0, start: at(30), end: nil))
+        r.advance(at(31)); l = r.lock(at(31))!
+        XCTAssertEqual(l.step.start, at(30)); XCTAssertNil(l.step.end); XCTAssertNil(l.next)
+        r.breathed(at(90)); XCTAssertNil(r.lock(at(90)))
+    }
     func testNoticesFit() {
         for t in ApneaType.allCases {
             var p = ApneaPrefs(); p.rounds = 12

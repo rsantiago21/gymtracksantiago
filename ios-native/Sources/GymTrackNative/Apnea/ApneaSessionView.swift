@@ -93,7 +93,7 @@ struct ApneaSessionView: View {
             }
             .buttonStyle(.plain)
         } else {
-            Text(run.table == nil ? "La pantalla queda encendida durante la prueba." : "Podés bloquear la pantalla: te avisa en cada cambio.")
+            Text(run.table == nil ? "La pantalla queda encendida durante la prueba." : "Podés bloquear la pantalla: ahí ves la fase y el tiempo.")
                 .font(.caption).foregroundStyle(pal.muted).multilineTextAlignment(.center).frame(minHeight: 44)
         }
     }
