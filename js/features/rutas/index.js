@@ -186,58 +186,95 @@ function bindBack() {
 }
 
 // ---------- Mis rutas ----------
+// Pantalla de inicio de Rutas: el mapa ocupa toda la pantalla y los botones
+// van alrededor, como en GymTrack (Órbita), con aspecto de vidrio.
+let homeFilter = '';
 async function showHome() {
   screen = 'home';
   routes = await listRoutes().catch(() => []);
   root.innerHTML = `
-    ${header('Rutas')}
-    <div class="rt-map rt-map-home" id="rtMap"></div>
-    <div class="rt-body">
-      <div class="rt-actions">
-        <button type="button" class="secondary" id="rtImport">${ico('upload')} Importar ruta</button>
-        <button type="button" class="primary" id="rtNew">${ico('plus')} Nueva ruta</button>
+    <div class="rt-home">
+      <div class="rt-map rt-map-full" id="rtMap"></div>
+      <button type="button" class="rt-back rt-back-float" data-back="gym">${ico('back')}<span>GymTrack</span></button>
+      <button type="button" class="rt-glass rt-info-btn" id="rtInfo" aria-label="Información de Rutas">i</button>
+      <div class="rt-sync rt-sync-float" id="rtSync" hidden></div>
+      <div class="rt-orbit rt-orbit-l">
+        <button type="button" class="rt-orb" id="rtSaved"><span class="rt-glass rt-orb-ico">${ico('list', 22)}<i class="rt-orb-badge" id="rtSavedN" hidden></i></span><span class="rt-orb-lbl">Mis rutas</span></button>
+        <button type="button" class="rt-orb" id="rtImport"><span class="rt-glass rt-orb-ico">${ico('upload', 22)}</span><span class="rt-orb-lbl">Importar</span></button>
+        ${IS_NATIVE ? `<button type="button" class="rt-orb" id="rtZones"><span class="rt-glass rt-orb-ico">${ico('download', 22)}</span><span class="rt-orb-lbl">Sin señal</span></button>` : ''}
       </div>
-      ${IS_NATIVE ? `<button type="button" class="secondary rt-wide" id="rtZones">${ico('download')} Mapas sin señal</button>` : ''}
+      <button type="button" class="rt-start" id="rtNew">${ico('play', 22)}<span>Nueva ruta</span></button>
       <input type="file" id="rtFile" accept="${ACCEPT}" multiple hidden>
-      <div class="rt-sync" id="rtSync" hidden></div>
-      <div class="rt-filter" id="rtFilter">
-        <button type="button" class="on" data-sport="">Todas</button>
-        ${Object.entries(SPORTS).map(([k, s]) => `<button type="button" data-sport="${k}">${s.label}</button>`).join('')}
-      </div>
-      <div class="rt-list" id="rtList"></div>
-      <p class="rt-note">${IS_NATIVE ? 'Graba con la pantalla apagada y usa el barómetro del iPhone.' : 'Vista previa web: sirve para ver las pantallas y probar guardar en tu cuenta. La grabación con pantalla apagada y los mapas sin señal van en la app de iPhone.'}</p>
     </div>`;
   bindBack();
   root.querySelector('#rtImport').onclick = () => root.querySelector('#rtFile').click();
   root.querySelector('#rtFile').onchange = e => importFiles(e.target.files);
   root.querySelector('#rtNew').onclick = () => startNew();
+  root.querySelector('#rtSaved').onclick = () => savedSheet();
+  root.querySelector('#rtInfo').onclick = () => infoSheet();
   const zonesBtn = root.querySelector('#rtZones');
   if (zonesBtn) zonesBtn.onclick = () => zonesSheet();
-  let filter = '';
-  root.querySelectorAll('#rtFilter button').forEach(b => b.onclick = () => {
-    filter = b.dataset.sport;
-    root.querySelectorAll('#rtFilter button').forEach(x => x.classList.toggle('on', x === b));
-    paintList(filter);
-  });
-  paintList('');
+  paintSavedCount();
   paintSync();
 
-  const m = await mountMap(root.querySelector('#rtMap'));
+  const m = await mountMap(root.querySelector('#rtMap'), {}, { toggleTop: true });
   if (m && screen === 'home') {
-    paintHomeMap(filter);
+    paintHomeMap(homeFilter);
   }
   // Rutas grabadas en el iPhone que la web todavía no guardó
   const fromNative = await takeNativeRoutes();
-  if (fromNative && screen === 'home') { routes = await listRoutes().catch(() => routes); paintList(filter); }
+  if (fromNative && screen === 'home') { routes = await listRoutes().catch(() => routes); paintList(homeFilter); paintSavedCount(); }
   // Rutas de la cuenta que no están en este teléfono
   const added = await pullRoutes(new Set(routes.map(r => r.id)));
   // Subir las que quedaron pendientes
   for (const r of routes.filter(r => !r.synced && !r.light)) await pushRoute(r);
   if (screen !== 'home') return;
   if (added.length) routes = await listRoutes().catch(() => routes);
-  paintList(filter);
+  paintList(homeFilter);
+  paintSavedCount();
   paintSync();
-  if (map) paintHomeMap(filter);
+  if (map) paintHomeMap(homeFilter);
+}
+
+function paintSavedCount() {
+  const b = root?.querySelector('#rtSavedN');
+  if (!b) return;
+  b.hidden = !routes.length;
+  b.textContent = routes.length > 99 ? '99+' : String(routes.length);
+}
+
+// Lista de rutas guardadas, en una ventanita
+function savedSheet() {
+  sheet(`<h3>Mis rutas</h3>
+    <div class="rt-filter" id="rtFilter">
+      <button type="button" data-sport="">Todas</button>
+      ${Object.entries(SPORTS).map(([k, s]) => `<button type="button" data-sport="${k}">${s.label}</button>`).join('')}
+    </div>
+    <div class="rt-list" id="rtList"></div>
+    <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`, el => {
+    const mark = () => el.querySelectorAll('#rtFilter button').forEach(x => x.classList.toggle('on', x.dataset.sport === homeFilter));
+    el.querySelectorAll('#rtFilter button').forEach(b => b.onclick = () => {
+      homeFilter = b.dataset.sport;
+      mark();
+      paintList(homeFilter);
+      paintHomeMap(homeFilter);
+    });
+    mark();
+    paintList(homeFilter);
+  });
+}
+
+// El texto que antes ocupaba media pantalla, ahora detrás del botón "i"
+function infoSheet() {
+  sheet(`<h3>Rutas</h3>
+    <p class="rt-muted">Grabá tus caminatas, senderos, carreras y vueltas en bici, o importá un GPX, KML o FIT de Wikiloc, Strava o Garmin.</p>
+    <p class="rt-muted">${IS_NATIVE ? 'Graba con la pantalla apagada y usa el barómetro del iPhone.' : 'Vista previa web: sirve para ver las pantallas y probar guardar en tu cuenta. La grabación con pantalla apagada y los mapas sin señal van en la app de iPhone.'}</p>
+    <p class="rt-muted">El botón Satélite / Mapa cambia entre la foto satelital y el mapa de senderos con curvas de nivel.</p>
+    ${!demoVisible() ? '<button type="button" class="secondary rt-wide" id="rtShowDemo">Mostrar la ruta de prueba</button>' : ''}
+    <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`, el => {
+    const d = el.querySelector('#rtShowDemo');
+    if (d) d.onclick = () => { setDemoVisible(true); closeSheet(); savedSheet(); };
+  });
 }
 
 function paintHomeMap(filter) {
@@ -250,7 +287,7 @@ function paintHomeMap(filter) {
     if (!b) return;
     bb = bb ? [[Math.min(bb[0][0], b[0][0]), Math.min(bb[0][1], b[0][1])], [Math.max(bb[1][0], b[1][0]), Math.max(bb[1][1], b[1][1])]] : b;
   });
-  if (bb) fit(map, bb, { padding: 30, maxZoom: 14 });
+  if (bb) fit(map, bb, { padding: { top: 120, bottom: 140, left: 90, right: 40 }, maxZoom: 14 });
 }
 
 function paintSync() {
@@ -288,7 +325,7 @@ function paintList(filter) {
       </div>
     </button>`;
   }).join('');
-  list.querySelectorAll('.rt-card').forEach(c => c.onclick = () => openDetail(c.dataset.id));
+  list.querySelectorAll('.rt-card').forEach(c => c.onclick = () => { closeSheet(); openDetail(c.dataset.id); });
 }
 
 // Tarjeta de la ruta de prueba (no se guarda ni cuenta en estadísticas)
