@@ -41,17 +41,83 @@ If Windows blocks the file: right‑click › Properties › Unblock.
 3. **Preparar todo** (once): pick your `Xcode_27.1.xip` with *Buscar...*.
    A black Ubuntu window opens. There **you type** your Ubuntu (sudo)
    password and, in `xtool setup`, your second Apple ID, password and code
-   (option 1: Password). The window never sees or saves them. It only
-   remembers the .xip path, the Apple ID email (to copy and paste) and the
-   Ubuntu user name, in `%LOCALAPPDATA%\GymTrackInstalador\ajustes.json`.
+   (option 1: Password). xtool then keeps its own sign-in (a token, until it
+   expires), so later installs don't ask again.
    If Ubuntu (WSL) is missing, it installs it first: restart, open Ubuntu
    once to make your user, then open the installer again.
 4. **Buscar iPhones**, pick the phone, then **Instalar**. It pulls the latest
    code from GitHub into `~/gymtracksantiago`, builds and installs. The log
-   shows each step.
-5. Every 7 days: plug in the phone, open the window and tap **Instalar**
-   again. If Apple asks you to sign in again, tap **Iniciar sesión Apple de
-   nuevo**. **Crear .ipa para SideStore** puts `GymTrack.ipa` on your Desktop.
+   shows each step. The list says **Cable** or **Wi-Fi** for each iPhone.
+5. If Apple asks you to sign in again, tap **Iniciar sesión Apple de nuevo**.
+   **Crear .ipa para SideStore** puts the `.ipa` on your Desktop.
+
+### Over Wi-Fi (after the first time with the cable)
+
+1. With the cable and Apple Devices open: pick the iPhone › General › turn on
+   **Show this iPhone when on Wi‑Fi** › Apply (iTunes: "Sync with this iPhone
+   over Wi‑Fi"). Install once by cable.
+2. After that, with the iPhone and the PC on the same Wi‑Fi (iPhone unlocked
+   or charging), **Buscar iPhones** shows it as **Wi‑Fi** and **Instalar**
+   works without the cable. The button **Wi-Fi: primera vez** shows these steps.
+3. If it isn't found or the Wi‑Fi install fails, use the cable. It works the
+   same way.
+
+How it works: Apple's service on Windows lists the iPhone on Wi‑Fi; xtool
+(`xtool dev run --udid <id> --network`) then talks to the phone straight
+from Ubuntu over the network (the relay is only for listing and pairing).
+
+### Automatic: renew and update by itself
+
+Tick **Renovar y actualizar solo, al iniciar Windows** (part 4 of the window).
+It adds a Windows task, **GymTrack renovar iPhone**, that starts when you sign
+in to Windows, with no window (a small GymTrack icon by the clock, with
+*Renovar ahora*, *Abrir instalador* and *Salir*). While the PC is on, it
+checks every hour:
+
+- **Renew:** when the last good install is **5 days** old (the free
+  signature lasts 7), it installs again. That leaves 2 days of retries.
+- **New version:** once a day it checks GitHub. If anything that goes into
+  the app changed (web files or `ios/` for GymTrack, `ios-native/` for
+  GymTrack N), it builds and installs the new version. If nothing changed it
+  doesn't build. It installs over the existing app (same bundle ID), so the
+  data and sign-in inside the app should stay.
+- It uses the iPhone of the last install, by cable or Wi‑Fi, and the app
+  picked last in the window. If the phone isn't there, it tries again next
+  hour without bothering you.
+- It only notifies you when something needs you: the Apple sign-in expired,
+  or from day 6 when it still couldn't renew. A failed build never touches
+  the app that is already on the iPhone.
+- The task runs "with highest privileges" (no admin prompt at each start), so
+  it can fix the port 27015 rule by itself if Ubuntu's address changes after
+  a restart. It only touches that rule when the address changed.
+
+Untick it to remove the task and its copy of the files completely. Log:
+`%LOCALAPPDATA%\GymTrackInstalador\fondo.log`.
+
+### Remember the Apple ID password (optional)
+
+Only for the **separate** Apple ID. Tick **Recordar la contraseña**, type it
+in the window and tap **Guardar**. Then, when the Apple sign-in expires, the
+installer signs in again by itself: **one try only**, so the account doesn't
+get locked. If Apple asks for the 2‑step code or refuses, it stops and tells
+you; you type the code yourself in **Iniciar sesión Apple de nuevo**.
+**Olvidarla** deletes it.
+
+### What is stored, and where
+
+All in `%LOCALAPPDATA%\GymTrackInstalador\` on your PC:
+
+- `ajustes.json`: path of the Xcode .xip, Apple ID **email**, Ubuntu user
+  name, app picked (GymTrack or GymTrack N). No passwords.
+- `estado.json`: date, version (commit) and iPhone of the last install.
+- `apple-id.dat`: only if you saved it, the Apple ID password, **encrypted
+  with Windows DPAPI for your Windows user** (only your user on this PC can
+  read it). Never in plain text, the log, the repo or the window's output.
+  It goes to xtool through its standard input, not as a command argument.
+- `app\`: copy of the installer files for the automatic task.
+- In Ubuntu, xtool keeps its own sign-in token.
+
+Never stored: the Ubuntu (sudo) password and the 2‑step codes.
 
 What it changes on Windows: a `netsh interface portproxy` rule that sends
 port 27015 on the Windows address that Ubuntu sees to Apple's service on
@@ -71,7 +137,10 @@ only the 27015 one with `netsh interface portproxy delete v4tov4 listenport=2701
 
 Files: `GymTrack-Instalar.bat` (opens the window), `GymTrackInstalador.ps1`
 (the window), `gymtrack.sh` (the Ubuntu part; also runs by hand:
-`bash gymtrack.sh check|setup|devices|install|ipa`).
+`bash gymtrack.sh check|setup|devices|install|ipa|changed|authstatus`).
+
+> Not tested yet on a real PC: Wi‑Fi installs through Apple's Windows
+> service, the automatic task, the toast messages and the password sign-in.
 
 ---
 
@@ -242,5 +311,5 @@ Notes:
   - `Health.swift`: Apple Health.
 - `scripts/copy-web.sh`: copies the web app into `ios/Web` (not saved in git).
 - `run.sh`: copy + build + install (`./run.sh`) or make the `.ipa` (`./run.sh ipa`).
-  `GYMTRACK_UDID=<id> ./run.sh` installs on that iPhone, if your xtool has `--udid`.
+  `GYMTRACK_UDID=<id> GYMTRACK_CONN=usb|network ./run.sh` installs on that iPhone, by cable or Wi‑Fi.
 - `windows/`: the Windows installer window (see the top of this file).
