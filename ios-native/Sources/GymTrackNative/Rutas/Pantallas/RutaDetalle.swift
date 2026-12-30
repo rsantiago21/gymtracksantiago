@@ -97,7 +97,7 @@ private struct Detalle: View {
             }
         }
         .fullScreenCover(isPresented: $share) { CompartirRuta(route: route) }
-        .sheet(item: $shot) { s in FotoSheet(route: route, shot: s, remove: route.demo ? nil : { remove(s) }) }
+        .sheet(item: $shot) { s in RutaFotoSheet(route: route, shot: s, remove: route.demo ? nil : { remove(s) }) }
         .alert(confirm == .hide ? "¿Quitar la ruta de prueba?" : "¿Borrar esta ruta?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
             Button("Cancelar", role: .cancel) {}
             Button(c == .hide ? "Quitar" : "Borrar", role: .destructive) {
@@ -212,7 +212,7 @@ private struct Detalle: View {
                 if list.isEmpty {
                     picker { Label(adding ?? "Agregar fotos", systemImage: "photo.on.rectangle.angled").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 56)
                         .background(pal.panel2, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(pal.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))) }
-                } else { Fotos(route: route, list: list) { shot = $0 } }
+                } else { RutaFotos(route: route, list: list) { shot = $0 } }
             }
         }
     }
@@ -538,7 +538,7 @@ enum RutasClima {
 }
 
 // Fotos para pasar de lado, "1 de 6".
-private struct Fotos: View {
+private struct RutaFotos: View {
     let route: Route, list: [RouteShot]
     let open: (RouteShot) -> Void
     @State private var at: String?
@@ -546,7 +546,7 @@ private struct Fotos: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 0) {
                 ForEach(list) { s in
-                    Button { open(s) } label: { Foto(route: route, shot: s) }.buttonStyle(.plain)
+                    Button { open(s) } label: { RutaFoto(route: route, shot: s) }.buttonStyle(.plain)
                         .containerRelativeFrame(.horizontal).id(s.id)
                 }
             }
@@ -560,7 +560,7 @@ private struct Fotos: View {
         }
     }
 }
-private struct Foto: View {
+private struct RutaFoto: View {
     @Environment(\.pal) private var pal
     let route: Route, shot: RouteShot
     @State private var image: UIImage?
@@ -582,7 +582,7 @@ private struct Foto: View {
         .task(id: shot.id) { image = await RutaFuentes.image(route, shot.id); missing = image == nil }
     }
 }
-private struct FotoSheet: View {
+private struct RutaFotoSheet: View {
     let route: Route, shot: RouteShot
     let remove: (() -> Void)?
     @Environment(\.dismiss) private var dismiss

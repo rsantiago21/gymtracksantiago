@@ -17,7 +17,7 @@
 #   ipa [carpeta] [app]    crea el .ipa (SideStore) y lo copia a esa carpeta de Windows
 #
 # [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto) o
-#        "nativo" (GymTrack N, todo nativo, carpeta ios-native/).
+#        "nativo" (GymTrack nativa, todo nativo, carpeta ios-native/).
 set -uo pipefail
 
 REPO_URL="https://github.com/rsantiago21/gymtracksantiago"
@@ -188,7 +188,7 @@ RC
 
 # Carpeta, nombre y .ipa de cada app.
 app_dir()  { [ "${1:-web}" = "nativo" ] && echo "$REPO_DIR/ios-native" || echo "$REPO_DIR/ios"; }
-app_name() { [ "${1:-web}" = "nativo" ] && echo "GymTrack N" || echo "GymTrack"; }
+app_name() { [ "${1:-web}" = "nativo" ] && echo "GymTrack nativa" || echo "GymTrack"; }
 app_ipa()  { [ "${1:-web}" = "nativo" ] && echo "GymTrackNative.ipa" || echo "GymTrack.ipa"; }
 
 prep_build() {
@@ -256,7 +256,7 @@ do_ipa() {
 # Archivos que van adentro de cada app (para saber si hay versión nueva).
 app_paths() {
   if [ "${1:-web}" = "nativo" ]; then
-    printf '%s\n' ios-native assets/icons ':(exclude)ios-native/README.md'
+    printf '%s\n' ios-native assets/ejercicios ':(exclude)ios-native/README.md'
   else
     printf '%s\n' index.html reset-password.html style.css app.js config.js supabase-client.js \
       manifest.webmanifest sw.js js assets ios ':(exclude)ios/windows' ':(exclude)ios/README.md'

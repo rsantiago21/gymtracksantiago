@@ -99,28 +99,10 @@ enum Lienzo {
         return out
     }
 
-    // El logo de GymTrack (los trazos de assets/icons/logo.svg) y el nombre.
+    // El logo de GymTrack y el nombre.
     static func brand(_ c: CGContext, _ cx: Double, _ y: Double, _ h: Double, halo: Bool = false) {
-        let lw = h * 1.72, gap = h * 0.36, x = cx - (lw + gap + width("GymTrack", h)) / 2
-        let bars = CGMutablePath(), pulse = CGMutablePath()
-        for (a, b, w, hh, r) in [(70.0, 186.0, 34.0, 140.0, 12.0), (114, 150, 40, 212, 14), (358, 150, 40, 212, 14), (408, 186, 34, 140, 12)] {
-            bars.addRoundedRect(in: CGRect(x: a, y: b, width: w, height: hh), cornerWidth: r, cornerHeight: r)
-        }
-        pulse.addLines(between: [(154.0, 256.0), (200, 256), (226, 206), (262, 310), (290, 230), (308, 256), (358, 256)].map { CGPoint(x: $0.0, y: $0.1) })
-        c.saveGState()
-        c.translateBy(x: x, y: y - h * 0.87); c.scaleBy(x: lw / 384, y: lw / 384); c.translateBy(x: -64, y: -144)
-        c.setLineJoin(.round); c.setLineCap(.round)
-        if halo {
-            c.saveGState()
-            c.setShadow(offset: .zero, blur: 8, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.55)); c.setStrokeColor(dark(0.62))
-            c.setLineWidth(34); c.addPath(bars); c.strokePath()
-            c.setLineWidth(58); c.addPath(pulse); c.strokePath()
-            c.restoreGState()
-        }
-        let teal = color("#0ee8e1")
-        c.setFillColor(teal); c.addPath(bars); c.fillPath()
-        c.setStrokeColor(teal); c.setLineWidth(24); c.addPath(pulse); c.strokePath()
-        c.restoreGState()
+        let lw = h * 1.9, gap = h * 0.36, x = cx - (lw + gap + width("GymTrack", h)) / 2
+        Logo.draw(c, in: CGRect(x: x, y: y - h * 0.36 - lw / Logo.ratio / 2, width: lw, height: lw / Logo.ratio), halo: halo)
         text(c, "GymTrack", x + lw + gap, y, Style(size: h, halo: halo))
     }
 }

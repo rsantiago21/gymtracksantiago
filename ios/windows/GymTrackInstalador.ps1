@@ -519,12 +519,12 @@ $lblApp = New-Ctl System.Windows.Forms.Label 12 26 40 20 $g3
 $lblApp.Text = 'App:'
 $cmbApp = New-Ctl System.Windows.Forms.ComboBox 56 22 486 24 $g3
 $cmbApp.DropDownStyle = 'DropDownList'
-[void]$cmbApp.Items.Add('GymTrack (la web adentro, carpeta ios)')
-[void]$cmbApp.Items.Add('GymTrack N (toda nativa, carpeta ios-native)')
+[void]$cmbApp.Items.Add('GymTrack vieja (la web adentro, carpeta ios)')
+[void]$cmbApp.Items.Add('GymTrack nativa (la completa, carpeta ios-native)')
 $cmbApp.SelectedIndex = $(if ($Settings.app -eq 'nativo') { 1 } else { 0 })
 $cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); Save-Settings })
 function Get-AppChoice { if ($cmbApp.SelectedIndex -eq 1) { 'nativo' } else { 'web' } }
-function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack N' } else { 'GymTrack' } }
+function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack nativa' } else { 'GymTrack' } }
 $btnInstall = New-Ctl System.Windows.Forms.Button 12 58 300 36 $g3
 $btnInstall.Text = 'Instalar en el iPhone elegido'
 $btnIpa = New-Ctl System.Windows.Forms.Button 322 58 220 36 $g3

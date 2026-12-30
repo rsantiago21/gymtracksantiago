@@ -224,7 +224,7 @@ private struct PuntoSheet: View {
                 Button("Quitar la foto") { self.photo = nil; picked = nil }.buttonStyle(.secondary)
             } else {
                 HStack(spacing: 10) {
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) { Button { camera = true } label: { Label("Tomar foto", systemImage: "camera") }.buttonStyle(.secondary) }
+                    if Camara.available, !Camara.denied { Button { camera = true } label: { Label("Tomar foto", systemImage: "camera") }.buttonStyle(.secondary) }
                     PhotosPicker(selection: $picked, matching: .images) { Label("De la galería", systemImage: "photo") }.buttonStyle(.secondary)
                 }
             }
@@ -236,24 +236,10 @@ private struct PuntoSheet: View {
         .onChange(of: picked) { _, p in
             Task { if let d = try? await p?.loadTransferable(type: Data.self) { photo = await Task.detached { UIImage(data: d) }.value } }
         }
-        .fullScreenCover(isPresented: $camera) { Camara { photo = $0 }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $camera) { Camara { i in camera = false; if let i { photo = i } }.ignoresSafeArea() }
         .alert("Sin GPS", isPresented: $failed) { Button("Ok", role: .cancel) {} } message: { Text("No se pudo marcar el punto todavía.") }
     }
 }
-private struct Camara: UIViewControllerRepresentable {
-    @Environment(\.dismiss) private var dismiss
-    let done: (UIImage) -> Void
-    func makeCoordinator() -> C { C(self) }
-    func makeUIViewController(context: Context) -> UIImagePickerController { let p = UIImagePickerController(); p.sourceType = .camera; p.delegate = context.coordinator; return p }
-    func updateUIViewController(_ p: UIImagePickerController, context: Context) {}
-    final class C: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let v: Camara
-        init(_ v: Camara) { self.v = v }
-        func imagePickerController(_ p: UIImagePickerController, didFinishPickingMediaWithInfo i: [UIImagePickerController.InfoKey: Any]) { if let m = i[.originalImage] as? UIImage { v.done(m) }; v.dismiss() }
-        func imagePickerControllerDidCancel(_ p: UIImagePickerController) { v.dismiss() }
-    }
-}
-
 private struct TerminarSheet: View {
     @ObservedObject private var route = RouteSession.shared
     @Environment(\.pal) private var pal

@@ -16,8 +16,9 @@ struct LoginView: View {
             pal.bg.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 16) {
+                    LogoView().frame(width: 150).padding(.top, 60)
                     HStack(spacing: 0) { Text("GYM"); Text("TRACK").foregroundStyle(pal.accent) }
-                        .font(.system(size: 34, weight: .black)).padding(.top, 70)
+                        .font(.system(size: 34, weight: .black))
                     Text(creating ? "Crear cuenta" : "Iniciar sesión").font(.title3.bold()).padding(.bottom, 8)
                     TextField("Correo", text: $email)
                         .keyboardType(.emailAddress).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
