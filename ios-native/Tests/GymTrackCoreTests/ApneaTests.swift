@@ -163,9 +163,9 @@ final class ApneaTests: XCTestCase {
     // ---------- Textos ----------
     func testTexts() {
         let p = ApneaPrefs()
-        XCTAssertEqual(ApneaTexts.how(.co2, record: 142, prefs: p), "Aguantás siempre 1:10, el 50 % de tu récord de 2:22, y respirás cada vez menos: de 2:00 a 0:15.")
-        XCTAssertEqual(ApneaTexts.how(.o2, record: nil, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: del 40 % al 80 % de tu récord.")
-        XCTAssertEqual(ApneaTexts.how(.o2, record: 142, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: de 0:55 (40 %) a 1:55 (80 %) de tu récord de 2:22.")
+        XCTAssertEqual(ApneaTexts.how(.co2, record: 142, prefs: p), "Aguantás siempre 1:10, el 50\u{00a0}% de tu récord de 2:22, y respirás cada vez menos: de 2:00 a 0:15.")
+        XCTAssertEqual(ApneaTexts.how(.o2, record: nil, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: del 40\u{00a0}% al 80\u{00a0}% de tu récord.")
+        XCTAssertEqual(ApneaTexts.how(.o2, record: 142, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: de 0:55 (40\u{00a0}%) a 1:55 (80\u{00a0}%) de tu récord de 2:22.")
         XCTAssertEqual(ApneaTexts.difference(.co2, record: 142, prefs: p), "Aguantás igual, descansás menos.")
         var flat = p; flat.co2BreathStep = 0
         XCTAssertEqual(ApneaTexts.difference(.co2, record: 142, prefs: flat), "Aguantás y descansás igual.")

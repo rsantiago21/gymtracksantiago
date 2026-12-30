@@ -219,12 +219,13 @@ final class ApneaRunner: ObservableObject {
         }
     }
 
-    // Solo para las fotos de prueba: una sesión por la mitad, en silencio.
+    // Solo para las fotos de prueba: una sesión por la mitad, andando de verdad.
     func demoSession() {
         let store = ApneaStore.shared
         guard Demo.on, let rec = store.current else { return }
         var r = ApneaRun(table: .co2, record: rec.sec, rounds: store.rounds(.co2), now: Date().addingTimeInterval(-470))
         r.advance()
         run = r
+        begin(at: Date())
     }
 }

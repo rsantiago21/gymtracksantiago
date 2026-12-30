@@ -18,15 +18,15 @@ public enum ApneaTexts {
         let rounds = Apnea.table(type, record: record ?? 60, prefs: p)
         guard let a = rounds.first, let z = rounds.last else { return "" }
         if type == .co2 {
-            let hold = record != nil ? "\(Apnea.time(a.hold)), el \(p.co2Pct) % \(ofRec)," : "el \(p.co2Pct) % \(ofRec)"
+            let hold = record != nil ? "\(Apnea.time(a.hold)), el \(p.co2Pct)\u{00a0}% \(ofRec)," : "el \(p.co2Pct)\u{00a0}% \(ofRec)"
             return a.breathe == z.breathe
                 ? "Aguantás siempre \(hold) y respirás \(Apnea.time(a.breathe)) entre apneas."
                 : "Aguantás siempre \(hold) y respirás cada vez menos: de \(Apnea.time(a.breathe)) a \(Apnea.time(z.breathe))."
         }
         if p.o2StartPct == p.o2MaxPct {
-            return "Respirás siempre \(Apnea.time(p.o2Breath)) y aguantás \(record != nil ? "\(Apnea.time(a.hold)), " : "")el \(p.o2MaxPct) % \(ofRec)."
+            return "Respirás siempre \(Apnea.time(p.o2Breath)) y aguantás \(record != nil ? "\(Apnea.time(a.hold)), " : "")el \(p.o2MaxPct)\u{00a0}% \(ofRec)."
         }
-        let range = record != nil ? "de \(Apnea.time(a.hold)) (\(p.o2StartPct) %) a \(Apnea.time(z.hold)) (\(p.o2MaxPct) %)" : "del \(p.o2StartPct) % al \(p.o2MaxPct) %"
+        let range = record != nil ? "de \(Apnea.time(a.hold)) (\(p.o2StartPct)\u{00a0}%) a \(Apnea.time(z.hold)) (\(p.o2MaxPct)\u{00a0}%)" : "del \(p.o2StartPct)\u{00a0}% al \(p.o2MaxPct)\u{00a0}%"
         return "Respirás siempre \(Apnea.time(p.o2Breath)) y aguantás cada vez más: \(range) \(ofRec)."
     }
 

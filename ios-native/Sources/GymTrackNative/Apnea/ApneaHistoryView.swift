@@ -31,7 +31,7 @@ struct ApneaHistoryItem: Identifiable {
         }
         let tables = d.sessions.map { s in
             ApneaHistoryItem(id: s.id, date: s.date, symbol: "lungs", title: "\(s.table?.label ?? "Tabla") · \(s.fullRounds)/\(s.rounds.count)",
-                             detail: "apnea más larga \(Apnea.time(s.longest)) · récord \(Apnea.time(s.record))", tag: s.completed ? "completa" : nil)
+                             detail: "más larga \(Apnea.time(s.longest)) · récord \(Apnea.time(s.record))", tag: s.completed ? "completa" : nil)
         }
         return (records + tables).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     }
