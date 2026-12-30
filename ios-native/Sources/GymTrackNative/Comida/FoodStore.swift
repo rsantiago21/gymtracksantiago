@@ -99,17 +99,18 @@ final class FoodStore: ObservableObject {
 
     // Abre Comida con la ventana de añadir encima (botón de la silueta).
     func openAdd(meal: String? = nil) {
-        pendingAdd = FoodAdd(meal: meal)
+        pendingAdd = FoodAdd(start: meal)
         Router.shared.sheet = .comida
     }
 }
 
 // Con qué se abre la ventana "Añadir comida". meal: para cambiar un tiempo ya
-// anotado. items: empieza con eso en la lista.
+// anotado. start: el que se propone, y se puede cambiar. items: empieza con eso.
 struct FoodAdd: Identifiable {
     let id = UUID()
     var day = Dates.iso()
     var meal: String?
+    var start: String?
     var items: [Food.Eaten] = []
 }
 

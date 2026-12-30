@@ -216,7 +216,9 @@ private struct WeekCard: View {
 
 // ---------- El día completo ----------
 struct ComidaSheet: View {
-    var body: some View { SheetPage("Comida") { DayView() } }
+    var body: some View {
+        SheetPage("Comida") { if Demo.screen == "comida-panel" { ComidaPanel() } else { DayView() } }     // panel: solo para las fotos
+    }
 }
 
 private struct DayView: View {
@@ -242,7 +244,7 @@ private struct DayView: View {
             FoodErrorLine()
             if day.meals.isEmpty { EmptyNote(date == Dates.iso() ? "Todavía no anotaste nada hoy." : "No anotaste nada este día.") }
             ForEach(day.meals) { m in
-                MealCard(meal: m, copy: date == Dates.iso() ? nil : { adding = FoodAdd(items: m.items.map(\.what)) }) {
+                MealCard(meal: m, copy: date == Dates.iso() ? nil : { adding = FoodAdd(start: m.name, items: m.items.map(\.what)) }) {
                     adding = FoodAdd(day: date, meal: m.name)
                 }
             }
@@ -261,7 +263,7 @@ private struct DayView: View {
         try? await Task.sleep(nanoseconds: 450_000_000)                      // que termine de subir esta ventana
         if let ask { adding = ask; return }
         if Demo.screen == "comida-objetivos" { showGoals = true }
-        if Demo.screen == "comida-anadir" {
+        if ["comida-anadir", "comida-teclado"].contains(Demo.screen) {
             let list: [(String, Double, Double?)] = [("pollo-pechuga-cocida", 180, nil), ("arroz-cocido", 200, nil), ("huevo", 100, 2)]
             adding = FoodAdd(meal: "Merienda", items: list.compactMap { x in Food.byId[x.0].map { Food.Eaten($0, grams: x.1, qty: x.2) } })
         }

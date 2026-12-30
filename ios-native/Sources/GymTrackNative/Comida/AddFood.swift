@@ -23,6 +23,7 @@ final class AddFoodModel: ObservableObject {
 
     init(_ a: FoodAdd) {
         var d = Food.Draft(FoodStore.shared.log, day: a.day, meal: a.meal)
+        if let n = a.start { d.pick(meal: n) }
         d.add(a.items)
         draft = d
     }
@@ -141,6 +142,11 @@ private struct AddFoodBody: View {
         }
         .background(pal.bg.ignoresSafeArea())
         .interactiveDismissDisabled(m.draft.dirty)
+        .task {                                             // foto de prueba: recién elegido, con el teclado
+            guard Demo.screen == "comida-teclado", let f = Food.byId["tortilla-maiz"] else { return }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            go(m.pick(f))
+        }
         .confirmationDialog("¿Salir sin guardar?", isPresented: $askLeave, titleVisibility: .visible) {
             Button("Salir", role: .destructive) { dismiss() }
             Button("Seguir aquí", role: .cancel) {}
