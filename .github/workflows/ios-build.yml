@@ -70,6 +70,25 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
 
+  # Las cuentas de la app nativa, y que la pantalla bloqueada no quede vacía al
+  # armarla en Linux, que es como la arma la PC.
+  nucleo:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container: swift:6.4-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enlace de la pantalla bloqueada
+        run: |
+          apt-get update -q && apt-get install -y -q lld-18 >/dev/null
+          ./ci/enlace.sh
+      - name: Pruebas de GymTrackCore
+        run: ./ci/nucleo.sh
+
   build-native:
     # Con el iPhone simulado no hace falta: ese trabajo también la compila (caben pocas Mac a la vez).
     if: github.event_name != 'workflow_dispatch' || !inputs.simular

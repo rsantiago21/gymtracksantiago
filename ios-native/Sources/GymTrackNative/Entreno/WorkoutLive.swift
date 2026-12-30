@@ -28,7 +28,11 @@ enum WorkoutLive {
         }
     }
     private static func push(_ session: WorkoutSession) {
-        guard let d = session.draft, d.finishedAt == nil, Store.shared.settings.activeNotice, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
+        guard let d = session.draft, d.finishedAt == nil, Store.shared.settings.activeNotice else { end(); return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            if UIApplication.shared.applicationState == .active { LiveProblem.say(nil) }
+            end(); return
+        }
         // La de este entreno, aunque la app se haya cerrado y abierto.
         if activity == nil {
             for a in Activity<WorkoutActivityAttributes>.activities {
@@ -48,8 +52,11 @@ enum WorkoutLive {
             queue { await a.update(content) }
         } else if !d.blocks.isEmpty {
             // Solo se puede crear con la app abierta; si no, se crea al volver.
-            activity = try? Activity.request(attributes: WorkoutActivityAttributes(name: d.name, startedAt: d.startedAt), content: content, pushType: nil)
-            if activity != nil { sent = state }
+            guard UIApplication.shared.applicationState == .active else { return }
+            do {
+                activity = try Activity.request(attributes: WorkoutActivityAttributes(name: d.name, startedAt: d.startedAt), content: content, pushType: nil)
+                sent = state
+            } catch { LiveProblem.say(error) }
         }
     }
     // Esperar a que lo último llegue a la pantalla (botones con el teléfono bloqueado).

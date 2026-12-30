@@ -38,6 +38,7 @@ public enum Sport: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     public var maxSpeed: Double { switch self { case .caminata, .senderismo: return 4; case .correr: return 9; case .bici: return 25 } }
     public var pace: Bool { self != .bici }
+    public var onFoot: Bool { self != .bici }          // se pueden contar los pasos
     public var autoPause: Bool { self == .correr || self == .bici }
     public var symbol: String {
         switch self {

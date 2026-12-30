@@ -33,7 +33,7 @@ final class ApneaStore: ObservableObject {
         }
         guard account != seen else { return }
         seen = account
-        if Demo.on && account.isNull { show(ApneaData.demo()); return }
+        if Demo.on && account.isNull { show(ProcessInfo.processInfo.environment["GYMTRACK_APNEA"] == "vacia" ? ApneaData() : ApneaData.demo()); return }
         // La cuenta va segunda: en los ajustes de las tablas vale lo último que se vio ahí.
         let merged = ApneaData.merge(account: phone, phone: account)
         show(merged)

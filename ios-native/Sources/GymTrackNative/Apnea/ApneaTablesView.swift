@@ -83,10 +83,10 @@ private struct ApneaTile: View {
                     .frame(maxWidth: .infinity, minHeight: 42)
                     .background(pal.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
             }
-            .padding(14).frame(maxWidth: .infinity, minHeight: 210, alignment: .leading).contentShape(Rectangle())
+            .padding(14).frame(maxWidth: .infinity, minHeight: 210, alignment: .leading)
+            .glass(RoundedRectangle(cornerRadius: 20), interactive: true).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glass(RoundedRectangle(cornerRadius: 20), interactive: true)
     }
 }
 

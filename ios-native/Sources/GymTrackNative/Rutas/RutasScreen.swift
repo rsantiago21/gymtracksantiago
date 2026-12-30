@@ -20,6 +20,7 @@ final class RutasModel: ObservableObject {
         if s.isOn || s.ready { screen = .record }
         else if case .detail(let id) = screen, id != DemoRoutes.colorsId, id != DemoRoutes.photosId, RouteStore.shared.full(id) == nil { screen = .home }
         Task { await RouteStore.shared.sync() }
+        if screen == .home { Task { await s.askPermission() } }          // por si no contestó al abrir la app
     }
     func open(_ id: String, offerMaps offer: Bool = false) { offerMaps = offer; screen = .detail(id) }
     func newRoute(following g: RouteGuide? = nil) { RouteSession.shared.prepare(guide: g); screen = .record }

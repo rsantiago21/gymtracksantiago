@@ -21,6 +21,60 @@ final class RutasTests: XCTestCase {
         XCTAssertLessThan(st.movingTime, 40)
     }
 
+    // Caminar adentro de la casa: vueltas de 8 m con el GPS malo de un cuarto.
+    // El GPS solo no puede distinguirlo de estar quieto; los pasos sí.
+    private func house(_ t: RouteTrack, steps: Bool, acc: Double, seconds: Int = 180, stairs: Bool = false) {
+        var g = SystemRandomNumberGenerator()
+        for s in 0..<seconds {
+            let x = 4 * sin(Double(s) / 4), y = 3 * cos(Double(s) / 4)
+            let baro = stairs ? min(3, Double(s) / 20) : 0
+            t.feed(fix(x + .random(in: -3...3, using: &g), y + .random(in: -3...3, using: &g), Double(s), acc: acc), baro: baro)
+            if steps, s % 3 == 2 { t.step(total: Double(s + 1) * 0.9, baro: baro, now: t0 + Double(s) * 1000) }
+        }
+    }
+    func testCaminarEnLaCasa() throws {
+        for acc in [8.0, 14, 40] {                                      // con 40 m ninguna lectura del GPS sirve
+            let t = RouteTrack()
+            t.start(sport: .caminata, autoPause: false, now: t0)
+            house(t, steps: true, acc: acc, stairs: true)
+            let st = t.stats(now: t0 + 180_000)
+            XCTAssertEqual(st.distance, 162, accuracy: 30, "±\(acc)"); XCTAssertEqual(st.gain, 3, accuracy: 1.1, "±\(acc)")
+            XCTAssertGreaterThan(st.movingTime, 150); XCTAssertTrue(t.isBySteps(now: t0 + 180_000) || acc < 10)
+            // Cerrarse grabando no lo pierde.
+            let back = RouteTrack(); back.restore(try JSONDecoder().decode(RouteDraft.self, from: JSONEncoder().encode(XCTUnwrap(t.draft(now: t0 + 180_000, guide: nil)))))
+            XCTAssertEqual(back.stats(now: t0 + 180_000).distance, st.distance, accuracy: 1)
+            if acc < 25 {
+                let r = try XCTUnwrap(t.finish(name: "Casa", now: t0 + 180_000), "se guarda aunque no haya línea")
+                XCTAssertEqual(r.stats.distance, st.distance, accuracy: 1)
+            }
+        }
+    }
+    // Sin pasos, con el mismo GPS, sigue en cero: es estar quieto.
+    func testQuietoSinPasos() {
+        let t = RouteTrack()
+        t.start(sport: .caminata, autoPause: false, now: t0)
+        house(t, steps: false, acc: 14)
+        XCTAssertLessThan(t.stats(now: t0 + 180_000).distance, 12)
+    }
+    // De la casa a la calle: los pasos y la línea no se suman dos veces.
+    func testPasosYLineaNoSeRepiten() throws {
+        let t = RouteTrack()
+        t.start(sport: .caminata, autoPause: false, now: t0)
+        for s in 0..<600 {
+            t.feed(fix(Double(s) * 1.2, 0, Double(s), speed: 1.2), baro: 0)
+            if s % 3 == 2 { t.step(total: Double(s + 1) * 1.25, baro: 0, now: t0 + Double(s) * 1000) }
+        }
+        XCTAssertEqual(t.stats(now: t0 + 600_000).distance, 719, accuracy: 25)
+        // Un túnel de un minuto sin GPS: lo cubren los pasos y al salir no se duplica.
+        for s in 600..<660 where s % 3 == 2 { t.step(total: Double(s + 1) * 1.25, baro: 0, now: t0 + Double(s) * 1000) }
+        XCTAssertGreaterThan(t.stats(now: t0 + 660_000).distance, 750)
+        for s in 660..<720 { t.feed(fix(Double(s) * 1.2, 0, Double(s), speed: 1.2), baro: 0) }
+        XCTAssertEqual(t.stats(now: t0 + 720_000).distance, 863, accuracy: 30)
+        t.pause(now: t0 + 720_000); let d = t.stats(now: t0 + 720_000).distance
+        t.step(total: 5000, baro: 0, now: t0 + 730_000)
+        XCTAssertEqual(t.stats(now: t0 + 730_000).distance, d, accuracy: 0.01, "en pausa no cuenta")
+    }
+
     func testCaminarPausarTerminar() throws {
         let t = RouteTrack()
         t.start(sport: .senderismo, autoPause: false, now: t0)

@@ -85,6 +85,8 @@ struct StageView: View {
     let lens: StageLens
     let panelUp: Bool
     let lower: () -> Void
+    var footInset: CGFloat = 0               // lugar para los botones redondos, a los lados
+    @ObservedObject private var intro = Intro.shared
     @State private var turn = 0.0            // giro en grados
     @State private var shownBack = StageState.shared.back
     @State private var pop: StageSlot?
@@ -95,10 +97,12 @@ struct StageView: View {
                 ZStack(alignment: .topLeading) {
                     Color.black.opacity(0.0001)
                         .onTapGesture { if pop != nil { pop = nil } else if panelUp { lower() } }
-                    BodyView(back: shownBack, paint: lens.paint, selected: lens.selected, onTap: { z in
+                    BodyView(back: shownBack, paint: lens.paint, selected: lens.selected, build: intro.build, onTap: { z in
                         if pop != nil { pop = nil; return }
                         lens.onTap?(z)
                     })
+                    .shadow(color: pal.accent.opacity(intro.playing ? 0.75 : 0), radius: intro.playing ? 22 : 0)      // brilla mientras se arma
+                    .animation(.easeOut(duration: 0.5), value: intro.playing)
                     .rotation3DEffect(.degrees(turn), axis: (0, 1, 0), perspective: 0.4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
@@ -112,7 +116,7 @@ struct StageView: View {
                             }
                             .frame(width: min(124, g.size.width * 0.31), alignment: slot.left ? .leading : .trailing)
                             .offset(x: slot.left ? 12 : g.size.width - min(124, g.size.width * 0.31) - 12, y: top(slot, g.size.height))
-                            .opacity(hidden ? 0 : 1).allowsHitTesting(!hidden)
+                            .opacity(hidden ? 0 : intro.ui).allowsHitTesting(!hidden)
                         }
                     }
                     if let slot = pop, let w = widgets[slot] {
@@ -142,7 +146,7 @@ struct StageView: View {
                     .padding(2).overlay(Capsule().stroke(pal.line, lineWidth: 1))
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .frame(height: 38).padding(.horizontal, 12)
+            .frame(height: 38).padding(.horizontal, 12 + footInset).opacity(intro.ui)
         }
         .onChange(of: state.back) { _, b in flip(b) }
         .onChange(of: panelUp) { _, up in if up { pop = nil } }

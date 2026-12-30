@@ -68,6 +68,12 @@ public final class TrackFilter {
         if let c = curStop, now - c > 20000 { return stopped + now - c }
         return stopped
     }
+    // Quieto para el GPS pero dando pasos (adentro de la casa): eso no es estar parado.
+    public func walked(from: Double, to: Double) {
+        guard open, mode == .still, let c = curStop else { return }
+        if from - c > 20000 { stopped += from - c }
+        curStop = max(c, to)
+    }
     public func end(now: Double) { stopped = stoppedMs(now: now); curStop = nil; open = false }
     public func restore(stoppedMs: Double) { stopped = stoppedMs }
 

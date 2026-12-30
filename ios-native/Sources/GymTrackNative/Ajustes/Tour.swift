@@ -83,7 +83,7 @@ private struct TourStep {
                  section: .rutinas, target: { TourStep.button(RutinasStage.widgets(), "Nueva", "Crear") }),
         TourStep(title: "Tu progreso", text: "Deslizá el panel hacia arriba y ves tu peso, la fuerza de cada ejercicio, la comida y la apnea.",
                  section: .progreso, up: true, target: { .panel }),
-        TourStep(title: "Más y Ajustes", text: "En Más están tu perfil, el historial, el coach y los ajustes. Ahí cambiás el tema, el color y las unidades, y podés volver a ver este tutorial.",
+        TourStep(title: "Más y Ajustes", text: "En Más están tu perfil, el historial y los ajustes. El coach y la calculadora son los dos botones redondos de arriba de la barra. Ahí cambiás el tema, el color y las unidades, y podés volver a ver este tutorial.",
                  section: .inicio, target: { .tab(4) }),
         TourStep(title: "¡Listo!", text: "Ya sabés dónde está todo. ¡A entrenar!", section: .inicio),
     ]

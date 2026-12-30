@@ -10,6 +10,7 @@ struct Shell: View {
     @ObservedObject private var stage = StageState.shared
     @ObservedObject private var training = WorkoutSession.shared
     @ObservedObject private var route = RouteSession.shared
+    @ObservedObject private var intro = Intro.shared
     @Environment(\.pal) private var pal
     @State private var drag: CGFloat = 0
     @State private var dockHeight: CGFloat = 0
@@ -29,15 +30,22 @@ struct Shell: View {
             ZStack(alignment: .top) {
                 pal.bg
                 VStack(spacing: 0) {
-                    topBar.padding(.top, g.safeAreaInsets.top).frame(height: 46 + g.safeAreaInsets.top)
-                    StageView(widgets: widgets, lens: lens, panelUp: router.panelUp) { move(false) }
+                    topBar.padding(.top, g.safeAreaInsets.top).frame(height: 46 + g.safeAreaInsets.top).opacity(intro.ui)
+                    StageView(widgets: widgets, lens: lens, panelUp: router.panelUp, lower: { move(false) }, footInset: training ? 52 : 0)
                 }
                 // Mismo alto en todas las secciones; solo se achica si hay un cuadro abajo.
                 .frame(height: full - bar - bottom - (training ? max(dock, peek) : dock + peek))
 
                 panel(height: full - top - bar - bottom)
                     .offset(y: top)
+                    .opacity(intro.ui)
                     .zIndex(training && router.panelUp ? 3 : 1)
+
+                // En las puntas del título del panel: suben y bajan con él y no tapan lo de adentro.
+                // Entrenando, justo encima del cuadro del entreno.
+                floating.offset(y: training && !router.panelUp ? full - bar - bottom - max(dock, peek) - 46 : top + 10)
+                    .opacity(intro.ui)
+                    .zIndex(4)
 
                 VStack(spacing: 8) {
                     Spacer()
@@ -46,8 +54,15 @@ struct Shell: View {
                         .onPreferenceChange(HeightKey.self) { h in Task { @MainActor in if h != dockHeight { withAnimation(.easeOut(duration: 0.25)) { dockHeight = h } } } }
                     tabs.frame(height: bar - 8).padding(.horizontal, 14).padding(.bottom, bottom - 2)
                 }
+                .opacity(intro.ui)
                 .zIndex(2)
 
+                if intro.playing {
+                    // Un toque la termina, igual que en la web.
+                    Color.black.opacity(0.0001).contentShape(Rectangle()).onTapGesture { intro.skip() }
+                        .accessibilityElement().accessibilityLabel("Abriendo GymTrack").accessibilityIdentifier("animacion-apertura")
+                        .zIndex(7)
+                }
                 EntrenoHost().zIndex(8)
                 if let t = router.toast { toast(t).padding(.top, g.safeAreaInsets.top + 8).zIndex(9) }
             }
@@ -61,6 +76,10 @@ struct Shell: View {
         .sheet(item: $router.sheet) { SheetSwitch(sheet: $0) }
         .fullScreenCover(item: $router.full) { FullSwitch(full: $0) }
         .task { Firma.check(); if !Demo.on { await store.refresh() } }
+        .task {
+            await intro.play()
+            await RouteSession.shared.askPermission()        // la ubicación, apenas se abre la app
+        }
         // El mapa de Rutas se prepara desde Entrenar, para que abra sin esperar.
         .onChange(of: router.section) { _, s in
             guard s == .entrenar, !Demo.on else { return }
@@ -168,6 +187,24 @@ struct Shell: View {
             if training.isActive { WorkoutDock() }
         }
         .padding(.horizontal, 10)
+    }
+    // Coach y Calculadora, redondos y flotando como en la web.
+    private var floating: some View {
+        HStack {
+            round("star", "Coach") { router.sheet = .coach }
+            Spacer()
+            round("plus.forwardslash.minus", "Calculadora") { router.sheet = .calculadora }
+        }
+        .padding(.horizontal, 14)
+    }
+    private func round(_ symbol: String, _ say: String, _ run: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); Keyboard.close(); run() } label: {
+            Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(pal.accent)
+                .frame(width: 46, height: 46)
+                .glass(Circle(), interactive: true)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(say)
     }
     private var tabs: some View {
         HStack(spacing: 0) {
