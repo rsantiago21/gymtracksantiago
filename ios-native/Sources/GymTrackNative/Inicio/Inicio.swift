@@ -136,16 +136,21 @@ private struct TodayFoodSpot: View {
 
 // ---------- Panel ----------
 struct InicioPanel: View {
+    // Fotos de prueba: inicio-tarjetas-panel, inicio-analisis-panel, inicio-elegir.
+    @State private var picking = Demo.screen == "inicio-elegir"
     var body: some View {
         VStack(spacing: 14) {
-            InicioBodyCard()
-            InicioTodayCard()
-            InicioWeekCard()
-            InicioQuickCard()
+            if !Demo.screen.contains("tarjetas"), !Demo.screen.contains("analisis") { InicioBodyCard() }
+            if !Demo.screen.contains("analisis") {
+                InicioTodayCard()
+                InicioWeekCard()
+                InicioQuickCard()
+            }
             InicioAnalysisCard()
             InicioRangeCard()
             InicioRecentCard()
         }
+        .sheet(isPresented: $picking) { MusclePickerSheet(zone: nil) { _ in } }
         .task { await WeekRecapSheet.showOnSunday() }
     }
 }

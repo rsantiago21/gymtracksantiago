@@ -158,6 +158,7 @@ private struct MuscleProgressView: View {
     @ViewBuilder private func content(_ p: MuscleProgress) -> some View {
         let u = store.units
         VStack(alignment: .leading, spacing: 14) {
+            Text("Últimos 30 días").font(.footnote).foregroundStyle(pal.muted)
             MuscleStatRow(items: stats(p))
             if p.points.count >= 2 {
                 Text("Volumen por entreno (\(u.label))").font(.footnote).foregroundStyle(pal.muted)
@@ -173,7 +174,7 @@ private struct MuscleProgressView: View {
         let u = store.units
         let volume: String = Num.grouped(u.display(p.volume)) + " " + u.label
         let best: String = p.best1RM > 0 ? u.full(p.best1RM) : "—"
-        return [MuscleStatRow.Item("Series · 30 días", String(p.sets)), MuscleStatRow.Item("Volumen · 30 días", volume), MuscleStatRow.Item("Récord estimado", best)]
+        return [MuscleStatRow.Item("Series", String(p.sets)), MuscleStatRow.Item("Volumen", volume), MuscleStatRow.Item("Récord estimado", best)]
     }
     private func line(_ p: MuscleProgress) -> MuscleChart.Line {
         let u = store.units
