@@ -136,6 +136,15 @@ final class ProgresoTests: XCTestCase {
         XCTAssertEqual(PhotoLog.days("2026-11-30", "2026-12-30"), 30)
     }
 
+    func testTrainingGoals() {
+        let w = web["profile"]
+        XCTAssertEqual(TrainingGoals.options.map(\.id), w["GOAL_OPTIONS"].array!.map { $0["key"].string! })
+        XCTAssertEqual(TrainingGoals.options.map(\.label), w["GOAL_OPTIONS"].array!.map { $0["label"].string! })
+        XCTAssertEqual(TrainingGoals.maxSets, w["GOAL_MAX_SETS"].int)
+        XCTAssertEqual(TrainingGoals.suggested, w["DEFAULT_GOALS_BY_OBJ"].object!.mapValues { $0.object!.compactMapValues(\.number) })
+        for g in TrainingGoals.groups { XCTAssertEqual(g.label, w["MUSCLE_LABELS"][g.id].string) }
+    }
+
     func testRanges() {
         let now = Dates.day("2026-12-30")!
         let p = [0, 10, 40, 400].reversed().map { TrendPoint(date: Dates.addDays(now, -$0), value: Double($0)) }

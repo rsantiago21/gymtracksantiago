@@ -78,5 +78,7 @@ out.training = { in: { workouts, exercises, anatomy }, setsWeek, month: workouts
   records: REC.exerciseRecords(workouts).map(x => ({ name: x.name, key: x.key, sets: x.sets, last: x.lastRecordDate, heaviest: mk(x.heaviest), mostReps: mk(x.mostReps), best: mk(x.best1rm) })),
   zones: ['chest', 'quads', 'lats', 'biceps_long', 'abs', 'neck'].map(z => { const ex = ZM.exercisesForMuscles([z]);
     return { zone: z, rows: ex.map(e => [e.id, e.sessionCount, e.volume]), stats: ZM.aggregateZoneStats(ex, 30), series: ZM.zoneVolumeSeries(ex) }; }) };
+const PF = load('js/features/progress/profile.js', ['GOAL_OPTIONS', 'DEFAULT_GOALS_BY_OBJ', 'MUSCLE_LABELS', 'GOAL_MAX_SETS'], { state, document });
+out.profile = PF;
 fs.writeFileSync(`${root}/ios-native/Tests/GymTrackCoreTests/Datos/progreso.json`, JSON.stringify(out));
 console.log(out.metrics.length, out.summaries.length, workouts.length);
