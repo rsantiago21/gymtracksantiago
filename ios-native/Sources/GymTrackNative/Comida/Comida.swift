@@ -223,7 +223,6 @@ private struct DayView: View {
     @Environment(\.pal) private var pal
     @ObservedObject private var store = FoodStore.shared
     @ObservedObject private var app = Store.shared
-    @ObservedObject private var health = HealthFood.shared
     @State private var date = Dates.iso()
     @State private var adding: FoodAdd?
     @State private var showGoals = false
@@ -301,17 +300,7 @@ private struct DayView: View {
             }
             .buttonStyle(.plain)
             Divider().overlay(pal.line)
-            Toggle(isOn: $health.enabled) {
-                HStack(spacing: 10) {
-                    Image(systemName: "heart.fill").foregroundStyle(pal.accent).frame(width: 24)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Anotar en Salud").font(.subheadline.weight(.semibold))
-                        Text("Lo que añadís, cambiás o borrás se pasa solo.").font(.caption).foregroundStyle(pal.muted)
-                    }
-                }
-            }
-            .tint(pal.accent).frame(minHeight: 44)
-            if health.enabled, let n = health.note { Text(n).font(.caption).foregroundStyle(pal.danger) }
+            HealthFoodToggle()
             Text("Por ahora la comida se guarda solo en este teléfono.").font(.caption).foregroundStyle(pal.muted)
         }
     }
@@ -319,6 +308,27 @@ private struct DayView: View {
         if g.isEmpty { return "Sin metas todavía" }
         let parts = [g.protein.map { "\(Food.big($0)) g proteína" }, g.kcal.map { "\(Food.big($0)) kcal" }].compactMap { $0 }
         return parts.joined(separator: " · ") + (g.auto ? " · según tu cuerpo" : " · a mano")
+    }
+}
+
+// Interruptor de Salud (también para Ajustes).
+struct HealthFoodToggle: View {
+    @Environment(\.pal) private var pal
+    @ObservedObject private var health = HealthFood.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $health.enabled) {
+                HStack(spacing: 10) {
+                    Image(systemName: "heart.fill").foregroundStyle(pal.accent).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Anotar comida en Salud").font(.subheadline.weight(.semibold))
+                        Text("Lo que añadís, cambiás o borrás se pasa solo.").font(.caption).foregroundStyle(pal.muted)
+                    }
+                }
+            }
+            .tint(pal.accent).frame(minHeight: 44)
+            if health.enabled, let n = health.note { Text(n).font(.caption).foregroundStyle(pal.danger) }
+        }
     }
 }
 
