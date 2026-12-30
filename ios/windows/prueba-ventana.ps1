@@ -1,4 +1,4 @@
-# Prueba automática de la ventana (solo con GYMTRACK_UITEST=1, en GitHub Actions).
+﻿# Prueba automática de la ventana (solo con GYMTRACK_UITEST=1, en GitHub Actions).
 # Aprieta cada botón como lo haría una persona y anota cualquier error.
 # No hace nada en una PC normal: GymTrackInstalador.ps1 solo lo carga en modo prueba.
 
