@@ -26,7 +26,11 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     autoPaused: false,
     last: null,            // última lectura (aunque sea mala)
     stats: routeStats([]),
+    activeSeconds: 0,      // tiempo grabando (sin contar las pausas)
+    activeSince: null,
   };
+  // Tiempo total grabando, sin pausas: corre aunque estés quieto.
+  rec.elapsed = () => rec.activeSeconds + (rec.activeSince ? (Date.now() - rec.activeSince) / 1000 : 0);
   let watchId = null, lastMoveAt = 0, saveTimer = null, wakeLock = null;
 
   const emit = () => onUpdate && onUpdate(rec);
@@ -80,6 +84,7 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     rec.watch();
     rec.state = 'recording';
     rec.startedAt = rec.startedAt || Date.now();
+    rec.activeSince = Date.now();
     lastMoveAt = Date.now();
     rec.segments.push([]);
     keepAwake(true);
@@ -87,8 +92,12 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     saveTimer = setInterval(() => saveDraft(rec.snapshot()).catch(() => {}), 5000);
     emit();
   };
-  rec.pause = () => { rec.state = 'paused'; rec.autoPaused = false; saveDraft(rec.snapshot()).catch(() => {}); emit(); };
-  rec.resume = () => { rec.state = 'recording'; lastMoveAt = Date.now(); rec.segments.push([]); emit(); };
+  rec.pause = () => {
+    if (rec.activeSince) rec.activeSeconds += (Date.now() - rec.activeSince) / 1000;
+    rec.activeSince = null;
+    rec.state = 'paused'; rec.autoPaused = false; saveDraft(rec.snapshot()).catch(() => {}); emit();
+  };
+  rec.resume = () => { rec.state = 'recording'; rec.activeSince = Date.now(); lastMoveAt = Date.now(); rec.segments.push([]); emit(); };
   rec.addWaypoint = (w) => {
     const at = rec.last;
     if (!at) return null;
@@ -104,8 +113,10 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     clearInterval(saveTimer);
     keepAwake(false);
     clearDraft().catch(() => {});
+    if (rec.activeSince) rec.activeSeconds += (Date.now() - rec.activeSince) / 1000;
+    rec.activeSince = null;
     rec.segments = rec.segments.filter(s => s.length > 1);
-    rec.stats = routeStats(rec.segments);
+    rec.stats = { ...routeStats(rec.segments), totalTime: rec.activeSeconds };
     rec.state = 'idle';
   };
   // Termina y devuelve la ruta (igual que la versión de iPhone).
@@ -120,10 +131,10 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
   rec.discard = () => rec.stop();
   rec.snapshot = () => ({
     id: rec.id, sport: rec.sport, startedAt: rec.startedAt, segments: rec.segments,
-    waypoints: rec.waypoints, state: rec.state, savedAt: Date.now(),
+    waypoints: rec.waypoints, state: rec.state, savedAt: Date.now(), activeSeconds: rec.elapsed(),
   });
   rec.restore = (d) => {
-    Object.assign(rec, { id: d.id, sport: d.sport, startedAt: d.startedAt, segments: d.segments || [], waypoints: d.waypoints || [] });
+    Object.assign(rec, { id: d.id, sport: d.sport, startedAt: d.startedAt, segments: d.segments || [], waypoints: d.waypoints || [], activeSeconds: d.activeSeconds || 0, activeSince: null });
     rec.autoPause = sportOf(rec.sport).autoPause;
     rec.stats = routeStats(rec.segments);
     rec.state = 'paused';
@@ -142,7 +153,9 @@ function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false }
     segments: [], waypoints: [], state: 'idle',
     autoPause: sportOf(sport).autoPause, autoPaused: false,
     last: null, stats: routeStats([]), native: true, follow: null,
+    elapsedBase: 0, elapsedAt: Date.now(),
   };
+  rec.elapsed = () => rec.elapsedBase + (rec.state === 'recording' ? (Date.now() - rec.elapsedAt) / 1000 : 0);
   let timer = null, points = 0;
   const emit = () => onUpdate && onUpdate(rec);
 
@@ -159,6 +172,8 @@ function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false }
       rec.waypoints = st.waypoints || [];
       rec.follow = st.follow || null;
       rec.stats = { ...rec.stats, distance: st.distance, movingTime: st.movingTime, totalTime: st.totalTime, gain: st.gain, loss: st.loss };
+      rec.elapsedBase = st.totalTime || 0;
+      rec.elapsedAt = Date.now();
       rec.error = st.permission === 'denied' || st.permission === 'restricted'
         ? 'Sin permiso de ubicación. Activalo en Ajustes > GymTrack > Ubicación.' : '';
       if (st.points < points) { rec.segments = []; points = 0; }
