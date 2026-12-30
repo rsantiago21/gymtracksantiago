@@ -229,8 +229,7 @@ enum TrailMap {
                 guard l.index, let q = lines.max(by: { $0.count < $1.count }), q.count > 24 else { continue }
                 let m = q.count / 2, a = q[m - 5], b = q[m + 5], w = Double(simd_distance(a, b)) * k
                 guard w > 12 else { continue }
-                var ang = atan2(Double(b.y - a.y), Double(b.x - a.x))
-                if ang > .pi / 2 { ang -= .pi } else if ang < -.pi / 2 { ang += .pi }
+                let ang = Self.upright(Double(b.x - a.x), Double(b.y - a.y))
                 tags.append(Tag(text: "\(l.ele) m", at: CGPoint(x: Double(q[m].x) * k, y: Double(q[m].y) * k), angle: ang))
             }
             return tags
@@ -328,17 +327,30 @@ enum TrailMap {
                 guard !n.isEmpty, !done.contains(n) else { continue }
                 let need = Double(n.count) * size * 0.56 + 12
                 for part in f.parts {
-                    let p = part.map { point($0, l.extent) }.filter { $0.x > 8 && $0.y > 8 && $0.x < side - 8 && $0.y < side - 8 }
-                    guard p.count >= 2, let a = p.first, let b = p.last, hypot(b.x - a.x, b.y - a.y) > need else { continue }
+                    let inner = CGRect(x: 0, y: 0, width: side, height: side).insetBy(dx: 8, dy: 8)
+                    let p: [CGPoint] = part.map { point($0, l.extent) }.filter { inner.contains($0) }
+                    guard p.count >= 2, let a = p.first, let b = p.last, Self.gap(a, b) > need else { continue }
                     // El tramo del medio donde entra el texto casi recto.
-                    let mid = p[p.count / 2]
-                    guard let q0 = p[..<(p.count / 2 + 1)].last(where: { hypot($0.x - mid.x, $0.y - mid.y) > need / 2 }) ?? p.first,
-                          let q1 = p[(p.count / 2)...].first(where: { hypot($0.x - mid.x, $0.y - mid.y) > need / 2 }) ?? p.last else { continue }
-                    var ang = atan2(q1.y - q0.y, q1.x - q0.x)
-                    if ang > .pi / 2 { ang -= .pi } else if ang < -.pi / 2 { ang += .pi }
+                    let k = p.count / 2, mid = p[k], half = need / 2
+                    var q0 = a, q1 = b
+                    if let i = (0...k).reversed().first(where: { Self.gap(p[$0], mid) > half }) { q0 = p[i] }
+                    if let i = (k..<p.count).first(where: { Self.gap(p[$0], mid) > half }) { q1 = p[i] }
+                    let ang = Self.upright(Double(q1.x - q0.x), Double(q1.y - q0.y))
                     if text(n, at: mid, size: size, color: col, angle: ang, used: &used, inside: true) { done.insert(n); break }
                 }
             }
+        }
+
+        private static func gap(_ a: CGPoint, _ b: CGPoint) -> Double {
+            let dx = Double(a.x - b.x), dy = Double(a.y - b.y)
+            return (dx * dx + dy * dy).squareRoot()
+        }
+        // Ángulo de una línea para que el texto nunca quede de cabeza.
+        private static func upright(_ dx: Double, _ dy: Double) -> Double {
+            let a: Double = Foundation.atan2(dy, dx)
+            if a > Double.pi / 2 { return a - Double.pi }
+            if a < -Double.pi / 2 { return a + Double.pi }
+            return a
         }
 
         // Texto con borde claro. inside: solo si entra completo en el pedazo.
@@ -348,9 +360,10 @@ enum TrailMap {
             let para = NSMutableParagraphStyle(); para.alignment = .center; para.lineBreakMode = .byWordWrapping
             var at: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .medium), .paragraphStyle: para]
             let box = (s as NSString).boundingRect(with: CGSize(width: angle == 0 ? 96 : 400, height: 100), options: [.usesLineFragmentOrigin], attributes: at, context: nil).size
-            let w = ceil(box.width), hh = ceil(box.height)
-            let rw = abs(w * cos(angle)) + abs(hh * sin(angle)), rh = abs(w * sin(angle)) + abs(hh * cos(angle))
-            let r = CGRect(x: p.x - rw / 2, y: p.y - rh / 2, width: rw, height: rh).insetBy(dx: -3, dy: -2)
+            let w = Double(box.width).rounded(.up), hh = Double(box.height).rounded(.up)
+            let cs: Double = abs(Foundation.cos(angle)), sn: Double = abs(Foundation.sin(angle))
+            let rw: Double = w * cs + hh * sn, rh: Double = w * sn + hh * cs
+            let r = CGRect(x: Double(p.x) - rw / 2, y: Double(p.y) - rh / 2, width: rw, height: rh).insetBy(dx: -3, dy: -2)
             if inside, !CGRect(x: 0, y: 0, width: side, height: side).contains(r) { return false }
             if !free { if used.contains(where: { $0.intersects(r) }) { return false }; used.append(r) }
             guard r.intersects(CGRect(x: 0, y: 0, width: side, height: side)) else { return true }
