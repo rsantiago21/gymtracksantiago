@@ -299,3 +299,15 @@ body.rt-away-on .page.active { padding-bottom: calc(var(--dock-h, 0px) + 84px); 
 .rt .rt-follow { top: calc(var(--safe-top) + 58px); }
 .rt-map-full .rt-map-msg, .rt-home .rt-map-msg { top: calc(var(--safe-top) + 112px); }
 .rt-map-full .rt-sat-credit, .rt-home .rt-sat-credit { top: calc(var(--safe-top) + 108px); left: 10px; }
+
+/* Nueva ruta abajo, cerca del borde, con Abrir ruta a su izquierda (Santiago, 30 dic).
+   Centrados, así no tapan el botón i de créditos del mapa (abajo a la derecha). */
+.rt-bottom-row {
+  position: absolute; z-index: 5; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--safe-bottom) + 14px);
+  display: flex; align-items: center; gap: 14px;
+}
+.rt-bottom-row .rt-start { position: static; transform: none; bottom: auto; left: auto; min-width: 170px; }
+.rt-bottom-row .rt-start:active { transform: scale(.97); }
+.rt-bottom-row .rt-orb { width: 64px; }
+.rt-orbit-l { bottom: calc(var(--safe-bottom) + 110px); }
