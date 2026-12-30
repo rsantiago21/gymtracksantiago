@@ -248,6 +248,16 @@ enum Haptics {
     @MainActor static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
 
+// Que la pantalla no se apague mientras alguien lo pida (entreno, apnea, ruta, video).
+@MainActor
+enum KeepAwake {
+    private static var who: Set<String> = []
+    static func set(_ name: String, _ on: Bool) {
+        if on { who.insert(name) } else { who.remove(name) }
+        UIApplication.shared.isIdleTimerDisabled = !who.isEmpty
+    }
+}
+
 // Barra de avance.
 struct Bar: View {
     @Environment(\.pal) private var pal

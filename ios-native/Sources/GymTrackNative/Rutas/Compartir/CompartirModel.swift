@@ -66,7 +66,7 @@ final class CompartirModel: ObservableObject {
     func close() {
         [imageJob, flatJob, droneJob, videoJob, photosJob].forEach { $0?.cancel() }
         drone?.stop()
-        UIApplication.shared.isIdleTimerDisabled = false
+        KeepAwake.set("video", false)
         // El menú de compartir puede seguir copiando el archivo un momento.
         let f = folder
         DispatchQueue.global().asyncAfter(deadline: .now() + 60) { try? FileManager.default.removeItem(at: f) }
@@ -157,7 +157,7 @@ final class CompartirModel: ObservableObject {
         guard progress == nil else { return }
         dropVideo()
         progress = 0; left = nil; leftApp = false
-        UIApplication.shared.isIdleTimerDisabled = true
+        KeepAwake.set("video", true)
         let began = Date(), url = path("mp4")
         let advance: @MainActor (Double) -> Void = { [weak self] p in
             guard let self, self.progress != nil else { return }
@@ -190,7 +190,7 @@ final class CompartirModel: ObservableObject {
                 say((error as? ShareError)?.message ?? (leftApp ? "Se cortó al salir de GymTrack. Tocá Crear video otra vez." : "No se pudo crear el video. Probá otra vez o con uno más corto."))
             }
             progress = nil; left = nil; videoJob = nil
-            UIApplication.shared.isIdleTimerDisabled = false
+            KeepAwake.set("video", false)
         }
     }
     func cancelVideo() { videoJob?.cancel() }

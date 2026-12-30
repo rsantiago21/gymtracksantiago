@@ -169,3 +169,17 @@ final class RutasTests: XCTestCase {
         XCTAssertNil(Forecast([:], now: now))
     }
 }
+
+extension RutasTests {
+    func testFotos() {
+        var r = DemoRoutes.colors
+        let line = r.segments[0], far = line[line.count / 2], near = line[line.count / 4]
+        r.waypoints = [Waypoint(id: "w", lat: far.lat, lon: far.lon, name: "Mirador", type: .mirador, photo: true), Waypoint(id: "x", lat: 0, lon: 0)]
+        let a = RoutePhotos.entry(id: "a", lat: near.lat, lon: near.lon, time: 5, in: r.segments)
+        let b = RoutePhotos.entry(id: "b", lat: near.lat + 0.1, lon: near.lon, time: 9, in: r.segments)
+        XCTAssertNotNil(a.lat); XCTAssertNil(b.lat)
+        r.photos = [b, a, RoutePhotos.entry(id: "c", lat: nil, lon: nil, time: 2, in: r.segments)]
+        let l = RoutePhotos.list(r)
+        XCTAssertEqual(l.map(\.id), ["a", "w", "c", "b"]); XCTAssertTrue(l[0].label.hasPrefix("A ")); XCTAssertEqual(l[1].label, "Mirador"); XCTAssertEqual(l[2].label, "")
+    }
+}

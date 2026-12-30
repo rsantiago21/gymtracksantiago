@@ -106,7 +106,7 @@ final class WorkoutSession: ObservableObject {
     private func sync() {
         WorkoutLive.sync(self)
         let awake = isActive && store.settings.keepAwake
-        if awake != keepingAwake { keepingAwake = awake; UIApplication.shared.isIdleTimerDisabled = awake }
+        if awake != keepingAwake { keepingAwake = awake; KeepAwake.set("entreno", awake) }
         if store.settings.lockAlarm != lockAlarm { lockAlarm = store.settings.lockAlarm; rest.rearm() }
     }
     private var keepingAwake = false, lockAlarm = false

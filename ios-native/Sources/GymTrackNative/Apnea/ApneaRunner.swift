@@ -20,7 +20,6 @@ final class ApneaRunner: ObservableObject {
 
     private var cues: [(at: Date, kind: ApneaCue.Kind)] = []
     private var loop: Task<Void, Never>?
-    private var awakeBefore = false
     private static let file = "apnea-sesion.json", group = "apnea"
 
     private var voice: Bool { ApneaStore.shared.data.prefs.voice }
@@ -53,8 +52,7 @@ final class ApneaRunner: ObservableObject {
         }
     }
     private func begin(at now: Date) {
-        awakeBefore = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
+        KeepAwake.set("apnea", true)
         save()
         arm(now)
         loop?.cancel()
@@ -145,7 +143,7 @@ final class ApneaRunner: ObservableObject {
         loop?.cancel(); loop = nil
         cues = []
         Notices.shared.cancel(group: Self.group)
-        UIApplication.shared.isIdleTimerDisabled = awakeBefore
+        KeepAwake.set("apnea", false)
         if lockSound { keepAlive?(false) }
         let store = ApneaStore.shared, fresh = now.timeIntervalSince(r.endedAt ?? now) < 1.5
         if let rec = r.newRecord {

@@ -1,12 +1,313 @@
+// La ruta que se está grabando: GPS (también con la pantalla apagada),
+// barómetro, avisos si te salís de la ruta que seguís, copia en el teléfono
+// cada 5 segundos y el cuadro de la pantalla bloqueada. Las cuentas están en
+// RouteTrack (GymTrackCore), con pruebas.
+import AudioToolbox
+import CoreLocation
+import CoreMotion
 import GymTrackCore
+import GymTrackShared
 import SwiftUI
 
-// La ruta que se está grabando.
 @MainActor
-final class RouteSession: ObservableObject {
+final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = RouteSession()
+
+    // Hay algo grabado: grabando o en pausa.
     @Published private(set) var isOn = false
-    func restore() {}
+    @Published private(set) var paused = false
+    @Published private(set) var stats = RouteStats()
+    @Published private(set) var last: GpsReading?
+    @Published private(set) var autoPaused = false
+    @Published private(set) var denied = false
+    @Published private(set) var guide: RouteGuide?
+    @Published private(set) var offRoute = false
+    @Published private(set) var lineDistance: Double?          // m hasta la ruta que se sigue
+    @Published private(set) var remaining: Double?
+    @Published var ready = false                               // pantalla "Listo para empezar"
+
+    private let track = RouteTrack()
+    private var follow: RouteFollow?
+    private let gps = CLLocationManager(), altimeter = CMAltimeter()
+    private var baro: Double?, background: CLBackgroundActivitySession?
+    private var saver: Timer?
+    private let writer = DispatchQueue(label: "gymtrack.ruta.borrador")
+    private static let draftFile = "ruta-borrador.json"
+
+    var sport: Sport { track.sport }
+    var id: String { track.id }
+    var waypoints: [Waypoint] { track.waypoints }
+    var segments: [[GeoPoint]] { track.segments }
+    var revision: Int { track.revision }
+    var startedAt: Double? { track.startedAt }
+    private var now: Double { Date().timeIntervalSince1970 * 1000 }
+    // Segundos grabados (corre aunque estés quieto; en pausa, no).
+    func elapsed(_ at: Date = Date()) -> Double { track.elapsed(now: at.timeIntervalSince1970 * 1000) }
+
+    private override init() {
+        super.init()
+        gps.delegate = self
+        gps.desiredAccuracy = kCLLocationAccuracyBest
+        gps.distanceFilter = kCLDistanceFilterNone
+        gps.activityType = .fitness
+        gps.pausesLocationUpdatesAutomatically = false
+        LockScreenActions.shared.pauseRoute = { [weak self] in self?.pause(); await RouteLive.flush() }
+        LockScreenActions.shared.resumeRoute = { [weak self] in self?.resume(); await RouteLive.flush() }
+        let c = NotificationCenter.default
+        c.addObserver(self, selector: #selector(wentBack), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        c.addObserver(self, selector: #selector(cameFront), name: UIApplication.willEnterForegroundNotification, object: nil)
+        c.addObserver(self, selector: #selector(saveNow), name: UIApplication.willTerminateNotification, object: nil)
+    }
+
+    // Al abrir la app: si se estaba grabando, vuelve en pausa con todo.
+    func restore() {
+        if Demo.on { return }
+        guard let d = Disk.read(RouteDraft.self, Self.draftFile) else { RouteLive.clean(); return }
+        track.restore(d)
+        guide = d.guide; follow = d.guide.map(RouteFollow.init)
+        isOn = true; paused = true
+        updates(precise: false)
+        refresh()
+    }
+
+    // ---------- Listo para empezar ----------
+    // Mira el GPS sin grabar nada.
+    func prepare(guide g: RouteGuide?) {
+        guard !isOn else { return }
+        guide = g; follow = g.map(RouteFollow.init); ready = true
+        denied = false; offRoute = false; lineDistance = nil; remaining = follow?.total
+        if Demo.on { return }
+        if gps.authorizationStatus == .notDetermined { gps.requestWhenInUseAuthorization() }
+        checkPermission()
+        gps.desiredAccuracy = kCLLocationAccuracyBest
+        gps.startUpdatingLocation()
+        startBarometer()
+        Task { await Notices.shared.askPermission() }
+    }
+    func leaveReady() {
+        guard ready else { return }
+        ready = false
+        if !isOn { guide = nil; follow = nil; stopUpdates() }
+    }
+
+    // ---------- Botones ----------
+    func start(_ s: Sport) {
+        guard !isOn, !denied else { return }
+        RutasPrefs.shared.sport = s
+        ready = false
+        track.start(sport: s, autoPause: s.autoPause, now: now)
+        isOn = true; paused = false
+        if !Demo.on { updates(precise: true) }
+        KeepAwake.set("ruta", true)
+        refresh(); saveNow()
+        Haptics.success()
+    }
+    func pause() {
+        guard isOn, !paused else { return }
+        track.pause(now: now); paused = true; autoPaused = false
+        if !Demo.on { updates(precise: false) }          // el GPS sigue, con poca batería, para poder seguir desde la pantalla bloqueada
+        KeepAwake.set("ruta", false)
+        refresh(); saveNow()
+    }
+    func resume() {
+        guard isOn, paused else { return }
+        if !Demo.on { checkPermission(); updates(precise: true) }
+        track.resume(now: now); paused = false
+        KeepAwake.set("ruta", true)
+        refresh(); saveNow()
+    }
+    @discardableResult
+    func addPoint(_ type: WaypointType, name: String, note: String, photo: UIImage?) -> Bool {
+        let id = UUID().uuidString.lowercased()
+        let saved = photo.map { RouteStore.shared.savePhoto($0, id: id) } ?? false
+        guard track.addWaypoint(type: type, name: name, desc: note, photo: saved, now: now, id: id) != nil else { return false }
+        objectWillChange.send(); saveNow()
+        return true
+    }
+    // Guarda la ruta. El borrador se borra solo cuando ya quedó guardada.
+    func finish(name: String) async -> Route? {
+        guard isOn else { return nil }
+        let done = track.finish(name: name, now: now)
+        ended()
+        guard var r = done else { clearDraft(); return nil }
+        RouteStore.shared.save(r)                         // ya segura, aunque falle lo que sigue
+        clearDraft()
+        if !Demo.on {
+            let fixed = await MapTiles.fixHeights(r.segments)
+            if fixed != r.segments {
+                r.segments = fixed
+                let s = Geo.stats(fixed); r.stats.maxEle = s.maxEle; r.stats.minEle = s.minEle
+            }
+        }
+        RouteStore.shared.save(r, soon: true)
+        let final = r
+        Task { if let problem = await RouteHealth.save(final) { Router.shared.say(problem) } }
+        return r
+    }
+    func discard() {
+        RouteStore.shared.dropPhotos(track.waypoints.filter(\.photo).map(\.id))
+        track.reset(); ended(); clearDraft()
+    }
+    private func ended() {
+        isOn = false; paused = false; autoPaused = false; guide = nil; follow = nil; offRoute = false; lineDistance = nil; remaining = nil
+        stats = RouteStats(); last = nil
+        stopUpdates(); KeepAwake.set("ruta", false)
+        RouteLive.end()
+        Notices.shared.cancel(group: "ruta")
+    }
+
+    // ---------- GPS y barómetro ----------
+    private func checkPermission() { denied = [.denied, .restricted].contains(gps.authorizationStatus) }
+    private func updates(precise: Bool) {
+        gps.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
+        gps.allowsBackgroundLocationUpdates = true
+        gps.showsBackgroundLocationIndicator = true
+        if background == nil { background = CLBackgroundActivitySession() }
+        gps.startUpdatingLocation()
+        startBarometer()
+        if saver == nil {
+            saver = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        }
+    }
+    private func stopUpdates() {
+        gps.stopUpdatingLocation()
+        gps.allowsBackgroundLocationUpdates = false
+        background?.invalidate(); background = nil
+        altimeter.stopRelativeAltitudeUpdates(); baroOn = false; baro = nil
+        saver?.invalidate(); saver = nil
+    }
+    private var baroOn = false
+    private func startBarometer() {
+        guard !baroOn, CMAltimeter.isRelativeAltitudeAvailable() else { return }
+        baroOn = true
+        altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in
+            guard let v = d?.relativeAltitude.doubleValue else { return }
+            MainActor.assumeIsolated { self?.baro = v }
+        }
+    }
+    nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        MainActor.assumeIsolated {
+            checkPermission()
+            if !denied, ready || isOn, !Demo.on { gps.startUpdatingLocation() }
+        }
+    }
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations list: [CLLocation]) {
+        MainActor.assumeIsolated { for l in list where l.horizontalAccuracy >= 0 { handle(l) } }
+    }
+    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {}       // sigue intentando solo
+
+    private func handle(_ l: CLLocation) {
+        // Lo primero que da iOS a veces es una posición vieja.
+        guard l.timestamp.timeIntervalSinceNow > -15 else { return }
+        let good = l.verticalAccuracy > 0
+        feed(GpsReading(lat: l.coordinate.latitude, lon: l.coordinate.longitude, ele: good ? l.altitude : nil, acc: l.horizontalAccuracy,
+                        altAcc: good ? l.verticalAccuracy : nil, speed: l.speed >= 0 ? l.speed : nil, time: l.timestamp.timeIntervalSince1970 * 1000))
+    }
+    private func feed(_ r: GpsReading) {
+        track.feed(r, baro: baro)
+        last = r
+        if let f = follow, !paused {
+            let event = f.handle(r)
+            lineDistance = f.distance; remaining = f.remaining
+            if isOn { offRoute = f.offRoute; if let event { alert(event) } }
+        }
+        if isOn { refresh() }
+    }
+    private func refresh() {
+        let t = now
+        stats = track.stats(now: t); autoPaused = track.isAutoPaused(now: t)
+        RouteLive.sync(self)
+    }
+    // Quieto no llegan lecturas nuevas: igual se guarda y se revisa la auto-pausa.
+    private func tick() { refresh(); saveNow() }
+
+    // ---------- Aviso de que te saliste ----------
+    private func alert(_ e: RouteFollow.Event) {
+        let title: String, body: String
+        switch e {
+        case .off(let d): title = "Te saliste de la ruta"; body = "Estás a \(Int(d.rounded())) m de la línea."
+        case .back: title = "De vuelta en la ruta"; body = remaining.map { "Faltan \(RouteFormat.km($0))." } ?? ""
+        }
+        let off = offRoute
+        CueAudio.shared.playTones(off ? [.init(delay: 0, frequency: 880, length: 0.18), .init(delay: 0.26, frequency: 880, length: 0.18), .init(delay: 0.52, frequency: 660, length: 0.4)]
+                                      : [.init(delay: 0, frequency: 660, length: 0.14), .init(delay: 0.18, frequency: 990, length: 0.22)], volume: 1)
+        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+        if UIApplication.shared.applicationState != .active {
+            Notices.shared.schedule(group: "ruta-fuera", [.init(at: Date(), title: title, body: body, sound: false)])
+        }
+    }
+
+    // ---------- Copia por si iOS cierra la app ----------
+    @objc private func saveNow() {
+        guard !Demo.on, let d = track.draft(now: now, guide: guide) else { return }
+        writer.async { Disk.write(d, Self.draftFile) }
+    }
+    private func clearDraft() { writer.async { Disk.remove(Self.draftFile) } }
+    @objc private func wentBack() {
+        saveNow()
+        if ready, !isOn { gps.stopUpdatingLocation() }             // sin grabar no se usa el GPS de fondo
+        RouteLive.buttonNotice(self)
+    }
+    @objc private func cameFront() {
+        checkPermission()
+        if ready, !Demo.on { gps.startUpdatingLocation() }
+        Notices.shared.cancel(group: "ruta"); Notices.shared.cancel(group: "ruta-fuera")
+        if isOn { refresh() }
+    }
+
+    // ---------- Iphone simulado ----------
+    // Media ruta de prueba ya caminada.
+    func demo(recording: Bool, guide g: RouteGuide? = nil) {
+        guard Demo.on else { return }
+        let pts = DemoRoutes.colors.segments[0], n = pts.count / 2
+        guide = g; follow = g.map(RouteFollow.init)
+        if recording {
+            let begin = now - Double(n) * 3000
+            track.start(sport: .senderismo, autoPause: false, now: begin); isOn = true
+            for (i, p) in pts.prefix(n).enumerated() {
+                feed(GpsReading(lat: p.lat, lon: p.lon, ele: p.ele, acc: 5, altAcc: 4, speed: 1.2, time: begin + Double(i) * 3000))
+            }
+            track.addWaypoint(type: .mirador, name: "Mirador", desc: "Se ve todo el valle", photo: false, now: now)
+        } else { feed(GpsReading(lat: pts[0].lat, lon: pts[0].lon, ele: pts[0].ele, acc: 5, altAcc: 4, speed: 0, time: now)); ready = true }
+    }
 }
-struct RouteBar: View { var body: some View { EmptyView() } }
-@MainActor enum RutasEntrada { static func open(_ url: URL) {} }
+
+// La barra "Ruta en curso", igual a la del entreno. Se ve en todas las
+// secciones mientras graba o está en pausa; tocarla vuelve a la grabación.
+struct RouteBar: View {
+    @ObservedObject private var route = RouteSession.shared
+    @ObservedObject private var router = Router.shared
+    @Environment(\.pal) private var pal
+    var body: some View {
+        Button { Haptics.tap(); router.full = .rutas } label: {
+            HStack(spacing: 11) {
+                Circle().fill(route.paused ? pal.muted : pal.orange).frame(width: 10, height: 10)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(route.sport.label) · \(route.paused ? "Pausado" : "Grabando")").font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(RouteFormat.km(route.stats.distance)).font(.caption).foregroundStyle(pal.muted)
+                }
+                Spacer(minLength: 6)
+                RouteClockText().font(.title3.bold().monospacedDigit())
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(pal.muted)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .glass(RoundedRectangle(cornerRadius: 18))
+        .accessibilityLabel("Ruta en curso: volver a Rutas")
+    }
+}
+
+// Reloj de la grabación, parejo: cambia justo cuando cambia el segundo.
+struct RouteClockText: View {
+    @ObservedObject private var route = RouteSession.shared
+    var body: some View {
+        if route.paused { Text(RouteFormat.duration(floor(route.elapsed()))) }
+        else {
+            TimelineView(.periodic(from: Date().addingTimeInterval(-route.elapsed().truncatingRemainder(dividingBy: 1)), by: 1)) { t in
+                Text(RouteFormat.duration(floor(route.elapsed(t.date) + 0.05)))
+            }
+        }
+    }
+}

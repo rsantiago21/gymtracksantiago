@@ -154,9 +154,9 @@ public final class RouteTrack {
     }
 
     @discardableResult
-    public func addWaypoint(type: WaypointType, name: String, desc: String, photo: Bool, now: Double) -> Waypoint? {
+    public func addWaypoint(type: WaypointType, name: String, desc: String, photo: Bool, now: Double, id: String = UUID().uuidString.lowercased()) -> Waypoint? {
         guard state != .idle, let at = last else { return nil }
-        let w = Waypoint(lat: at.lat, lon: at.lon, ele: ele, time: now, name: String(name.prefix(60)), desc: String(desc.prefix(300)), type: type, photo: photo)
+        let w = Waypoint(id: id, lat: at.lat, lon: at.lon, ele: ele, time: now, name: String(name.prefix(60)), desc: String(desc.prefix(300)), type: type, photo: photo)
         waypoints.append(w); revision += 1
         return w
     }
