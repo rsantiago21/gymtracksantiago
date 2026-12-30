@@ -41,10 +41,11 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
         public var total: Int
         public var restStart: Date?          // nil = sin descanso en curso
         public var restEnd: Date?
+        public var clockStart: Date?         // desde cuándo corre el reloj del entreno, sin las pausas; nil = en pausa
 
-        public init(exercise: String, setText: String, done: Int, total: Int, restStart: Date?, restEnd: Date?) {
+        public init(exercise: String, setText: String, done: Int, total: Int, restStart: Date?, restEnd: Date?, clockStart: Date? = nil) {
             self.exercise = exercise; self.setText = setText; self.done = done; self.total = total
-            self.restStart = restStart; self.restEnd = restEnd
+            self.restStart = restStart; self.restEnd = restEnd; self.clockStart = clockStart
         }
     }
 

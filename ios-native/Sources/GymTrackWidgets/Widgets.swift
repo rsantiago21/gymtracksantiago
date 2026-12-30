@@ -150,7 +150,7 @@ struct WorkoutLiveActivity: Widget {
                         Text(ctx.state.exercise).font(.subheadline.weight(.semibold)).lineLimit(1)
                         Text(ctx.state.setText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     } else {
-                        Text("\(ctx.state.done) series hechas").font(.caption).foregroundStyle(.secondary)
+                        Text("\(ctx.state.done) series hechas · falta terminar").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -199,8 +199,15 @@ private struct RestHeadline: View {
                 Text("descanso").font(.caption).foregroundStyle(accent)
             }
         } else {
-            Text(state.restEnd != nil ? "¡A darle!" : name)
-                .font(.title3.bold()).foregroundStyle(accent).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(state.restEnd != nil ? "¡A darle!" : state.clockStart == nil ? "En pausa" : name)
+                    .font(.title3.bold()).foregroundStyle(state.clockStart == nil ? orange : accent).lineLimit(1)
+                if let c = state.clockStart {
+                    Text(timerInterval: c...c.addingTimeInterval(60 * 60 * 24), countsDown: false)
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        .frame(maxWidth: 64, alignment: .leading)
+                }
+            }
         }
     }
 }

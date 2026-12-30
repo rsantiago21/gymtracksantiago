@@ -1,11 +1,320 @@
+// El entreno en curso. Se guarda en el teléfono con cada cambio y vuelve solo
+// si iOS cierra la app.
+//
+//   WorkoutSession.shared.start(routine:) / startBlank() / repeatWorkout(_:)
+// se pueden llamar desde cualquier pantalla: muestran primero qué se va a
+// hacer y el entreno (y su reloj) empieza recién con el botón grande Empezar.
+import Combine
 import GymTrackCore
+import GymTrackShared
 import SwiftUI
+import UIKit
 
-// El entreno en curso.
+// Con qué se empieza.
+enum StartPlan: Equatable {
+    case routines([Routine]), blank, workout(Workout)
+    var title: String {
+        switch self {
+        case .routines(let r): return r.map(\.name).joined(separator: " + ")
+        case .blank: return "Entreno libre"
+        case .workout(let w): return StartPlan.clean(w.name)
+        }
+    }
+    // Nombre con que se guarda: "Empuje — 30/12".
+    var draftName: String { self == .blank ? "Entrenamiento \(Dates.short(Date()))" : "\(title) — \(Dates.short(Date()))" }
+    // Al repetir "Empuje — 12/12" no se acumulan las fechas.
+    static func clean(_ name: String) -> String {
+        name.replacingOccurrences(of: #"( — | )\d{1,2}/\d{1,2}$"#, with: "", options: .regularExpression)
+    }
+}
+
+enum EntrenoSheet: Identifiable, Equatable {
+    case ready(StartPlan), load, add, replace(UUID), zone(String), byMuscle, order, finish, rest, info(Exercise), recap(WorkoutRecap)
+    var id: String {
+        switch self {
+        case .ready: return "ready"; case .load: return "load"; case .add: return "add"; case .replace: return "replace"; case .zone(let z): return "zone-\(z)"
+        case .byMuscle: return "muscle"; case .order: return "order"; case .finish: return "finish"; case .rest: return "rest"; case .info(let e): return "info-\(e.id)"; case .recap: return "recap"
+        }
+    }
+}
+
+struct RecordCard: Equatable, Identifiable { var id = UUID(); var title: String, name: String, detail: String, before: String }
+struct WorkoutRecap: Equatable { var name: String; var blocks: [WorkoutBlock]; var minutes: Int; var records: [RecordCard]; var offline: Bool }
+
 @MainActor
 final class WorkoutSession: ObservableObject {
     static let shared = WorkoutSession()
-    @Published private(set) var isActive = false
-    func restore() {}
+    @Published private(set) var draft: WorkoutDraft?
+    @Published var sheet: EntrenoSheet?
+    @Published var askDiscard = false
+    @Published private(set) var celebration: RecordCard?
+    @Published private(set) var flash: Set<String> = []    // músculos que brillan al hacer un récord
+    private(set) var records: [RecordCard] = []             // los de este entreno, para el resumen
+
+    var isActive: Bool { draft != nil }
+    var isPaused: Bool { draft?.isPaused ?? false }
+    let rest = RestTimer.shared
+    private let store = Store.shared
+    private var watching = Set<AnyCancellable>()
+    private var loadedUser: String?
+    private var face: UUID?
+
+    // ---------- Guardado ----------
+    // Un archivo por cuenta: si se cambia de usuario, cada uno conserva lo suyo.
+    private func file(_ user: String?) -> String { "entreno-\(user ?? "local").json" }
+    private func persist() {
+        guard !Demo.on else { return }
+        if let draft { Disk.write(draft, file(loadedUser)) } else { Disk.remove(file(loadedUser)) }
+    }
+
+    // Al abrir la app: el entreno que había quedado abierto.
+    func restore() {
+        LockScreenActions.shared.finishSet = { [weak self] in await self?.finishFromLockScreen() }
+        LockScreenActions.shared.addRest = { [weak self] s in self?.rest.add(s); await WorkoutLive.flush() }
+        rest.onChange = { [weak self] in self?.sync() }
+        if Demo.on { loadDemo(); return }
+        load(store.session?.userId)
+        store.$session.map { $0?.userId }.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] u in if let self, let u, u != self.loadedUser { self.load(u) } }.store(in: &watching)
+        store.$settings.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sync() }.store(in: &watching)
+    }
+    private func load(_ user: String?) {
+        loadedUser = user
+        rest.onChange = {}
+        var d = Disk.read(WorkoutDraft.self, file(user))
+        // Se cerró justo al guardarlo: si ya está en el historial, no repetirlo.
+        if let at = d?.finishedAt {
+            if store.db.workouts.contains(where: { abs($0.date.timeIntervalSince(at)) < 0.01 }) { d = nil; Disk.remove(file(user)) } else { d?.finishedAt = nil }
+        }
+        draft = d
+        if d != nil { rest.restore() } else { rest.stop() }
+        rest.onChange = { [weak self] in self?.sync() }
+        turnBody()
+        sync()
+    }
+    // Todo cambio al entreno pasa por acá.
+    func change(_ f: (inout WorkoutDraft) -> Void) {
+        guard var d = draft else { return }
+        f(&d)
+        guard d != draft else { return }
+        draft = d
+        persist()
+        turnBody()
+        sync()
+    }
+    // Lo de afuera de la pantalla: pantalla bloqueada y brillo encendido.
+    private func sync() {
+        WorkoutLive.sync(self)
+        let awake = isActive && store.settings.keepAwake
+        if awake != keepingAwake { keepingAwake = awake; UIApplication.shared.isIdleTimerDisabled = awake }
+        if store.settings.lockAlarm != lockAlarm { lockAlarm = store.settings.lockAlarm; rest.rearm() }
+    }
+    private var keepingAwake = false, lockAlarm = false
+
+    // ---------- Empezar ----------
+    func start(routine: Routine) { open(.ready(.routines([routine]))) }
+    func start(routines: [Routine]) { open(.ready(.routines(routines))) }
+    func preview(_ routine: Routine) { start(routine: routine) }
+    func startBlank() { open(.ready(.blank)) }
+    func repeatWorkout(_ w: Workout) { open(.ready(.workout(w))) }
+
+    // Abre una ventana del entreno, cerrando antes la que haya encima.
+    func open(_ s: EntrenoSheet) {
+        let router = Router.shared
+        router.sheet = nil; router.full = nil
+        // La ficha de un ejercicio y el tiempo de descanso se ven sin cambiar de sección.
+        if case .info = s {} else if s != .rest, router.section != .entrenar { router.go(.entrenar, panel: false) }
+        Task {
+            sheet = nil
+            for _ in 0..<40 where Self.presenting { try? await Task.sleep(nanoseconds: 60_000_000) }
+            sheet = s
+        }
+    }
+    private static var presenting: Bool {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.contains { $0.presentedViewController != nil }
+    }
+
+    // Los ejercicios con que abriría ese plan (también para la vista previa).
+    func blocks(_ plan: StartPlan, prefill: Bool) -> [DraftBlock] {
+        switch plan {
+        case .blank: return []
+        case .routines(let list):
+            return list.flatMap { r in exercises(r).map { ex in
+                DraftBlock.make(ex, last: last(ex), planned: RoutineReader.planned(ex, in: r, db: store.db, settings: store.settings), prefill: prefill)
+            } }
+        case .workout(let w):
+            // Las mismas series con sus pesos y reps, sin marcar.
+            return w.ex.compactMap { b in
+                guard let ex = b.exerciseId.flatMap({ store.index.byId[$0] }) ?? store.index.find(b.name) else { return nil }
+                return DraftBlock(exercise: ex, sets: b.sets.isEmpty ? [DraftSet()] : b.sets.map { DraftSet($0) })
+            }
+        }
+    }
+    func exercises(_ r: Routine) -> [Exercise] { r.exerciseIds.compactMap { store.index.byId[$0] }.map { store.index.find($0.name) ?? $0 } }
+    func last(_ ex: Exercise) -> [SetRecord]? {
+        let k = ex.name.lowercased()
+        for w in store.db.workouts { if let b = w.ex.first(where: { $0.name.lowercased() == k && !$0.sets.isEmpty }) { return b.sets } }
+        return nil
+    }
+
+    // El botón grande. Con un entreno abierto: agrega al que hay o lo reemplaza.
+    func begin(_ plan: StartPlan, prefill: Bool = true, replace: Bool) {
+        let list = blocks(plan, prefill: prefill)
+        if draft != nil && !replace {
+            change { $0.blocks += list }
+        } else {
+            close()
+            var d = WorkoutDraft(name: plan.draftName)
+            d.blocks = list
+            draft = d
+            persist(); turnBody(); sync()
+        }
+        Haptics.success()
+        Router.shared.go(.entrenar, panel: false)
+        if draft?.blocks.isEmpty == true { open(.add) } else { sheet = nil }
+    }
+    // Agrega con las series de la última vez.
+    func add(exercise ex: Exercise) { add([ex]) }
+    func add(_ list: [Exercise]) {
+        guard !list.isEmpty else { return }
+        let new = list.map { DraftBlock.make($0, last: last($0)) }
+        change { d in
+            let empty = d.current == nil
+            d.blocks += new
+            if empty || new.count == 1 { d.currentId = new[0].sets[0].id }
+        }
+        Haptics.tap()
+    }
+
+    // ---------- Series ----------
+    // Lo de la vez anterior por ejercicio, calculado una vez.
+    private var hintCache: [UUID: (key: Int, hints: BlockHints)] = [:]
+    func hints(_ b: DraftBlock) -> BlockHints {
+        var h = Hasher()
+        h.combine(store.version); h.combine(b.exercise.id); h.combine(b.sets.map(\.kind)); h.combine(b.sets.first?.target); h.combine(b.planInfo)
+        let key = h.finalize()
+        if let c = hintCache[b.id], c.key == key { return c.hints }
+        let v = BlockHints.make(b, workouts: store.db.workouts, units: store.units)
+        hintCache[b.id] = (key, v)
+        return v
+    }
+    func prev(_ id: UUID) -> SetRecord? {
+        guard let d = draft, let s = d.find(id) else { return nil }
+        return hints(d.blocks[s.block]).prev(s.set)
+    }
+    func canFinish(_ id: UUID) -> Bool { draft?.canFinish(id, prev: prev(id)) ?? false }
+
+    // El ✓ de una serie: la marca, arranca el descanso y pasa a la siguiente.
+    @discardableResult
+    func toggle(_ id: UUID) -> Bool {
+        guard let d = draft, let at = d.find(id) else { return false }
+        let p = prev(id), block = d.blocks[at.block]
+        var result = WorkoutDraft.Toggle.missing
+        change { result = $0.toggle(id, prev: p); if result == .done { $0.resume() } }
+        switch result {
+        case .missing:
+            Router.shared.say(block.type == "cardio" ? "Anotá los minutos primero" : block.type == "time" ? "Anotá los segundos primero" : block.type == "reps" ? "Anotá las reps primero" : "Anotá el peso y las reps primero")
+            return false
+        case .undone: Haptics.tap()
+        case .done:
+            Haptics.thump()
+            checkRecord(id)
+            if let c = draft?.current, let next = draft?.blocks[c.block].exercise {
+                rest.start(seconds: store.settings.restSeconds(block.exercise.id), exerciseId: block.exercise.id, label: store.name(next))
+            } else { rest.stop() }                                            // era la última
+        }
+        return true
+    }
+    private func finishFromLockScreen() async {
+        if let d = draft, let c = d.current { toggle(d.blocks[c.block].sets[c.set].id) }
+        await WorkoutLive.flush()
+    }
+
+    // ---------- Récords ----------
+    private func checkRecord(_ id: UUID) {
+        guard let d = draft, let at = d.find(id), let (hit, mark) = d.record(id, workouts: store.db.workouts) else { return }
+        change { $0.update(id) { $0.recordShown = "\(mark.w)x\(mark.reps)" } }
+        let u = store.units, ex = d.blocks[at.block].exercise
+        func text(_ w: Double, _ r: Int) -> String { w > 0 ? "\(u.fine(w)) \(u.label) × \(r)" : "\(r) reps" }
+        let card = RecordCard(title: hit.kind == .weight ? "¡Récord de peso!" : "¡Récord de reps!", name: store.name(ex), detail: text(mark.w, mark.reps),
+                              before: hit.prevReps > 0 ? "Antes: \(text(hit.prevW, hit.prevReps))" : "")
+        records.removeAll { $0.name == card.name && $0.title == card.title }
+        records.append(card)
+        guard UIApplication.shared.applicationState == .active else { return }
+        celebrate(card, zones: Set((BodyData.shared.heat.shares(ex) ?? [:]).filter { $0.value >= 0.15 }.keys.map { $0.hasPrefix("chest") ? "chest" : $0 }))
+    }
+    func celebrate(_ card: RecordCard, zones: Set<String>) {
+        celebration = card; flash = zones
+        Haptics.success()
+        if Demo.on { return }                                                 // que salga en la foto
+        Task {
+            try? await Task.sleep(nanoseconds: 2_400_000_000)
+            if celebration?.id == card.id { flash = [] }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if celebration?.id == card.id { celebration = nil }
+        }
+    }
+    func closeCelebration() { celebration = nil; flash = [] }
+
+    // ---------- Pausar, terminar, descartar ----------
+    func togglePause() {
+        if isPaused { change { $0.resume() }; rest.resume() } else { change { $0.pause() }; rest.pause() }
+        Haptics.tap()
+    }
+    // Terminar: si hay algo marcado, primero se ve el resumen.
+    func askFinish() {
+        guard let d = draft else { return }
+        if d.finished().isEmpty { Router.shared.say("Marcá al menos una serie como hecha antes de terminar") } else { Keyboard.close(); open(.finish) }
+    }
+    func finish() {
+        guard var d = draft else { return }
+        let blocks = d.finished()
+        guard !blocks.isEmpty else { return }
+        let now = Date(), minutes = Int((d.elapsed(now) / 60).rounded())
+        let name = d.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // La hora de fin queda anotada antes: si la app se cierra a mitad, no se pierde ni se repite.
+        d.finishedAt = now
+        draft = d
+        persist()
+        store.saveWorkout(name: name.isEmpty ? "Entrenamiento" : name, blocks: blocks, durationMinutes: minutes > 0 ? minutes : nil, performedAt: now)
+        let recap = WorkoutRecap(name: name.isEmpty ? "Entrenamiento" : name, blocks: blocks, minutes: minutes, records: records, offline: !store.online)
+        close()
+        Router.shared.panelUp = false
+        open(.recap(recap))
+    }
+    func discard() {
+        close()
+        Router.shared.panelUp = false
+        Router.shared.say("Entreno descartado")
+    }
+    private func close() {
+        draft = nil
+        hintCache = [:]; records = []; face = nil
+        closeCelebration()
+        persist()
+        rest.stop()
+        sync()
+    }
+
+    // Girar la silueta al lado que más trabaja el ejercicio actual.
+    private func turnBody() {
+        guard let d = draft, let c = d.current else { return }
+        let b = d.blocks[c.block]
+        guard face != b.id else { return }
+        face = b.id
+        guard let s = BodyData.shared.heat.shares(b.exercise) else { return }
+        let back = s.filter { Zones.view($0.key) == "back" }.values.reduce(0, +)
+        StageState.shared.back = back > s.values.reduce(0, +) - back
+    }
+
+    // ---------- Fotos de prueba ----------
+    private func loadDemo() {
+        guard Demo.screen.contains("curso"), let r = store.db.routines.last else { return }
+        var d = WorkoutDraft(name: StartPlan.routines([r]).draftName, startedAt: Date().addingTimeInterval(-23 * 60))
+        d.blocks = blocks(.routines([r]), prefill: true)
+        for (i, b) in d.blocks.prefix(2).enumerated() { for s in b.sets.prefix(i == 0 ? 9 : 1) { d.toggle(s.id, prev: nil) } }
+        draft = d
+        turnBody()
+        rest.start(seconds: 90, label: d.current.map { store.name(d.blocks[$0.block].exercise) } ?? "")
+    }
 }
-struct WorkoutDock: View { var body: some View { EmptyView() } }

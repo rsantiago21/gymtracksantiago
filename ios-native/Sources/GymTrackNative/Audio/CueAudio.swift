@@ -7,6 +7,9 @@
 //    .duckOthers: la música BAJA de volumen, suena el aviso, y al terminar
 //    la sesión se apaga con .notifyOthersOnDeactivation para que la música
 //    vuelva a su volumen. Nunca se pausa.
+//  - hold(true) deja sonando un silencio mezclado con la música para que la
+//    app siga despierta con la pantalla bloqueada y pueda avisar ahí también
+//    (Ajustes, "Sonido con pantalla bloqueada").
 import AVFoundation
 import Foundation
 
@@ -24,6 +27,11 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     private var player: AVAudioPlayer?
     private var releaseWork: DispatchWorkItem?
     private var ducking = false
+    private var holder: AVAudioPlayer?       // el silencio de hold()
+
+    // Los tres pitidos del fin de descanso, los mismos de la web.
+    static let restTones: [Tone] = [.init(delay: 0, frequency: 880, length: 0.18), .init(delay: 0.25, frequency: 880, length: 0.18),
+                                    .init(delay: 0.5, frequency: 1320, length: 0.18)]
 
     override init() {
         super.init()
@@ -37,6 +45,34 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     // Sesión de reposo: mezclar, no bajar ni pausar.
     func configureIdle() {
         try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+    }
+
+    // ---- Seguir despierta con la pantalla bloqueada ----
+    func hold(_ on: Bool) {
+        DispatchQueue.main.async {
+            if !on {
+                guard let h = self.holder else { return }
+                self.holder = nil
+                h.stop()
+                if !self.ducking { self.release() }
+                return
+            }
+            guard self.holder == nil else { return }
+            let (wav, _) = Self.makeWAV(tones: [Tone(delay: 0, frequency: 0, length: 1)], volume: 0)
+            guard let p = try? AVAudioPlayer(data: wav) else { return }
+            p.numberOfLoops = -1
+            self.holder = p
+            if !self.ducking { self.startHolder() }
+        }
+    }
+    private func startHolder() {
+        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? session.setActive(true)
+        holder?.play()
+    }
+    private func release() {
+        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+        configureIdle()
     }
 
     // ---- Pitidos ----
@@ -83,11 +119,11 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        endDuck(after: 0.25)
+        DispatchQueue.main.async { self.endDuck(after: 0.25) }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        endDuck(after: 0.25)
+        DispatchQueue.main.async { self.endDuck(after: 0.25) }
     }
 
     // ---- Bajar y subir la música ----
@@ -115,20 +151,24 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
                 return
             }
             self.player = nil
-            try? self.session.setActive(false, options: [.notifyOthersOnDeactivation])
-            self.configureIdle()
             self.ducking = false
+            self.holder?.pause()               // apagar la sesión es lo que devuelve el volumen a la música
+            self.release()
+            if self.holder != nil { self.startHolder() }
         }
         releaseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0, seconds), execute: work)
     }
 
     @objc private func onInterruption(_ note: Notification) {
-        // Llamada u otra app: soltar todo, sin intentar retomar.
+        // Llamada u otra app: soltar todo, sin intentar retomar (el aviso del iPhone queda).
+        guard (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else { return }
         DispatchQueue.main.async {
             self.releaseWork?.cancel()
             self.player?.stop()
             self.player = nil
+            self.holder?.stop()
+            self.holder = nil
             self.ducking = false
             self.configureIdle()
         }

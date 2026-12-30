@@ -21,7 +21,8 @@ struct Shell: View {
             let bottom = max(g.safeAreaInsets.bottom, 10)
             let full = g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
             let dock = dockHeight > 0 ? dockHeight + 8 : 0
-            let training = training.isActive
+            // Entrenando, en Entrenar el cuadro reemplaza al panel bajado.
+            let training = training.isActive && router.section == .entrenar
             let downTop = training ? full : full - bar - bottom - dock - peek
             let upTop = full * 0.30
             let top = max(g.safeAreaInsets.top, min(full, (router.panelUp ? upTop : downTop) + drag))
@@ -31,8 +32,8 @@ struct Shell: View {
                     topBar.padding(.top, g.safeAreaInsets.top).frame(height: 46 + g.safeAreaInsets.top)
                     StageView(widgets: widgets, lens: lens, panelUp: router.panelUp) { move(false) }
                 }
-                // Mismo alto siempre, así la silueta no cambia de tamaño entre secciones.
-                .frame(height: full - bar - bottom - peek)
+                // Mismo alto en todas las secciones; solo se achica si hay un cuadro abajo.
+                .frame(height: full - bar - bottom - (training ? max(dock, peek) : dock + peek))
 
                 panel(height: full - top - bar - bottom)
                     .offset(y: top)
@@ -42,11 +43,12 @@ struct Shell: View {
                     Spacer()
                     docks
                         .background(GeometryReader { d in Color.clear.preference(key: HeightKey.self, value: d.size.height) })
-                        .onPreferenceChange(HeightKey.self) { h in Task { @MainActor in dockHeight = h } }
+                        .onPreferenceChange(HeightKey.self) { h in Task { @MainActor in if h != dockHeight { withAnimation(.easeOut(duration: 0.25)) { dockHeight = h } } } }
                     tabs.frame(height: bar - 8).padding(.horizontal, 14).padding(.bottom, bottom - 2)
                 }
                 .zIndex(2)
 
+                EntrenoHost().zIndex(8)
                 if let t = router.toast { toast(t).padding(.top, g.safeAreaInsets.top + 8).zIndex(9) }
             }
             .frame(height: full, alignment: .top)
@@ -87,6 +89,7 @@ struct Shell: View {
         HStack(spacing: 0) {
             Text("GYM").fontWeight(.black); Text("TRACK").fontWeight(.black).foregroundStyle(pal.accent)
             Spacer()
+            if router.section == .entrenar, let d = training.draft { WorkoutClock(draft: d).padding(.trailing, 10) }
             if !store.online {
                 Label("Sin señal", systemImage: "wifi.slash").font(.caption).foregroundStyle(pal.muted)
             } else if store.loading {
@@ -121,7 +124,9 @@ struct Shell: View {
 
             PanelScroll(enabled: router.panelUp, pulled: { move(false) }) {
                 SectionPanel(section: router.section)
-                    .padding(.horizontal, 16).padding(.bottom, 28)
+                    .padding(.horizontal, 16)
+                    // Que un cuadro abajo (ruta o entreno en curso) no tape lo último.
+                    .padding(.bottom, 28 + (training.isActive && router.section == .entrenar || dockHeight == 0 ? 0 : dockHeight + 8))
             }
             .id(router.section)
             .overlay { if !router.panelUp { Color.black.opacity(0.0001).onTapGesture { move(true) }.gesture(dragGesture) } }
