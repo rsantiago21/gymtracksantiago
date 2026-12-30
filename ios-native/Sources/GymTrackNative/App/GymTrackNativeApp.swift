@@ -40,6 +40,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 private struct Root: View {
     @ObservedObject private var store = Store.shared
     var body: some View {
-        if store.session == nil { LoginView() } else { Shell() }
+        if store.session == nil || Demo.on && Demo.screen == "login" { LoginView() } else { Shell() }
     }
 }

@@ -376,10 +376,10 @@ struct MapaView: View {
     var insets = EdgeInsets()
     @ObservedObject private var map = RutasMapa.shared
     @State private var late = false
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.pal) private var pal
     // Que la hora y la señal se lean sobre cualquier mapa.
     private var shade: some View {
-        LinearGradient(colors: [(scheme == .light ? Color.white : .black).opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [(pal.isLight ? Color.white : .black).opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
             .frame(height: 96).allowsHitTesting(false)
     }
     var body: some View {
