@@ -311,3 +311,12 @@ body.rt-away-on .page.active { padding-bottom: calc(var(--dock-h, 0px) + 84px); 
 .rt-bottom-row .rt-start:active { transform: scale(.97); }
 .rt-bottom-row .rt-orb { width: 64px; }
 .rt-orbit-l { bottom: calc(var(--safe-bottom) + 110px); }
+
+/* Pantalla de "listo" antes de grabar (Nueva ruta) */
+.rt-ready { gap: 12px; }
+.rt-ready-title { font-size: 17px; flex: 1; }
+.rt-ready-sports { justify-content: center; flex-wrap: wrap; }
+.rt-ready-go {
+  min-height: 62px; border-radius: 18px; font-size: 20px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+}
