@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-30-rutas-curvas';
+const VERSION = 'gt-2026-12-30-rutas-pendiente';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -113,6 +113,7 @@ const SHELL = [
   'js/features/rutas/gpx.js',
   'js/features/rutas/import.js',
   'js/features/rutas/map.js',
+  'js/features/rutas/demo.js',
   'js/features/rutas/recorder.js',
   'js/features/rutas/store.js',
   'js/features/rutas/sync.js',
