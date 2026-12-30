@@ -4,7 +4,8 @@
 // el navegador deja de grabar cuando se bloquea la pantalla. La grabación
 // real (pantalla apagada, barómetro) va en la app de iPhone, en Swift.
 // =========================================================
-import { distM, routeStats, sportOf } from './geo.js';
+import { distM, routeStats, sportOf, climb } from './geo.js';
+import { createTrackFilter } from './track-filter.js';
 import { saveDraft, clearDraft } from './store.js';
 import { IS_NATIVE, nativeCall } from '../../core/native.js';
 
@@ -31,7 +32,14 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
   };
   // Tiempo total grabando, sin pausas: corre aunque estés quieto.
   rec.elapsed = () => rec.activeSeconds + (rec.activeSince ? (Date.now() - rec.activeSince) / 1000 : 0);
-  let watchId = null, lastMoveAt = 0, saveTimer = null, wakeLock = null;
+  let watchId = null, saveTimer = null, wakeLock = null;
+  // Quieto no suma: el filtro decide cuándo te movés de verdad (track-filter.js).
+  const filter = createTrackFilter();
+  const calcStats = () => {
+    const st = routeStats(rec.segments);
+    const { gain, loss } = climb(rec.segments.flat(), filter.climbThreshold());
+    return { ...st, gain, loss, movingTime: Math.max(0, rec.elapsed() - filter.stoppedMs() / 1000) };
+  };
 
   const emit = () => onUpdate && onUpdate(rec);
 
@@ -42,21 +50,18 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     if (rec.state !== 'recording') { emit(); return; }
     if (!(c.accuracy <= MAX_ACC)) { emit(); return; }   // lectura mala: se muestra pero no se usa
     let seg = rec.segments.at(-1);
-    if (!seg) { seg = []; rec.segments.push(seg); }
+    if (!seg) { seg = []; rec.segments.push(seg); filter.begin(seg, point[3]); }
     const prev = seg.at(-1);
     if (prev) {
       const d = distM(prev, point);
       const dt = Math.max(0.001, (point[3] - prev[3]) / 1000);
-      if (d / dt > sportOf(rec.sport).maxSpeed * 1.5 && d > 15) { emit(); return; }  // salto imposible
-      if (d < 1) {                                   // quieto
-        if (rec.autoPause && point[3] - lastMoveAt > 10000) rec.autoPaused = true;
-        emit(); return;
-      }
+      if (d / dt > sportOf(rec.sport).maxSpeed * 1.5 && d > 15 && filter.mode === 'moving') { emit(); return; }  // salto imposible
     }
-    lastMoveAt = point[3];
-    rec.autoPaused = false;
-    seg.push(point);
-    rec.stats = routeStats(rec.segments);
+    filter.push({ lat: c.latitude, lon: c.longitude, ele: point[2], acc: c.accuracy,
+      altAcc: Number.isFinite(c.altitudeAccuracy) ? c.altitudeAccuracy : null,
+      speed: Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null, time: point[3] });
+    rec.autoPaused = !!(rec.autoPause && filter.mode === 'still' && point[3] - filter.lastMoveAt > 10000);
+    rec.stats = calcStats();
     emit();
   }
 
@@ -85,8 +90,7 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     rec.state = 'recording';
     rec.startedAt = rec.startedAt || Date.now();
     rec.activeSince = Date.now();
-    lastMoveAt = Date.now();
-    rec.segments.push([]);
+    const seg = []; rec.segments.push(seg); filter.begin(seg);
     keepAwake(true);
     clearInterval(saveTimer);
     saveTimer = setInterval(() => saveDraft(rec.snapshot()).catch(() => {}), 5000);
@@ -95,9 +99,10 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
   rec.pause = () => {
     if (rec.activeSince) rec.activeSeconds += (Date.now() - rec.activeSince) / 1000;
     rec.activeSince = null;
+    filter.end();
     rec.state = 'paused'; rec.autoPaused = false; saveDraft(rec.snapshot()).catch(() => {}); emit();
   };
-  rec.resume = () => { rec.state = 'recording'; rec.activeSince = Date.now(); lastMoveAt = Date.now(); rec.segments.push([]); emit(); };
+  rec.resume = () => { rec.state = 'recording'; rec.activeSince = Date.now(); const seg = []; rec.segments.push(seg); filter.begin(seg); emit(); };
   rec.addWaypoint = (w) => {
     const at = rec.last;
     if (!at) return null;
@@ -113,10 +118,13 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     clearInterval(saveTimer);
     keepAwake(false);
     clearDraft().catch(() => {});
+    const moving = calcStats().movingTime;
     if (rec.activeSince) rec.activeSeconds += (Date.now() - rec.activeSince) / 1000;
     rec.activeSince = null;
+    filter.end();
     rec.segments = rec.segments.filter(s => s.length > 1);
-    rec.stats = { ...routeStats(rec.segments), totalTime: rec.activeSeconds };
+    const { gain, loss } = climb(rec.segments.flat(), filter.climbThreshold());
+    rec.stats = { ...routeStats(rec.segments), gain, loss, movingTime: Math.min(moving, rec.activeSeconds), totalTime: rec.activeSeconds };
     rec.state = 'idle';
   };
   // Termina y devuelve la ruta (igual que la versión de iPhone).

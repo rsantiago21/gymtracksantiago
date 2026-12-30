@@ -136,7 +136,8 @@ export function fmtDuration(s) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 export function fmtPaceOrSpeed(distance, seconds, sportKey) {
-  if (!distance || !seconds) return usesPace(sportKey) ? '–:– /km' : '0 km/h';
+  // Con menos de 50 m el ritmo no dice nada (y el GPS lo vuelve loco).
+  if (!distance || !seconds || distance < 50) return usesPace(sportKey) ? '–:– /km' : '0 km/h';
   if (usesPace(sportKey)) {
     const secPerKm = seconds / (distance / 1000);
     if (!Number.isFinite(secPerKm) || secPerKm > 5999) return '–:– /km';
