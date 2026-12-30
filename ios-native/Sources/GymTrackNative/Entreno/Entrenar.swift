@@ -69,7 +69,7 @@ enum EntrenarStage: SectionStage {
                 .ml: .button("point.topleft.down.to.point.bottomright.curvepath", "Rutas") { router.full = .rutas },
                 .bl: .button("lungs", "Apnea") { router.full = .apnea },
                 .tr: .button("list.bullet", "Cargar rutina") { session.open(.load) },
-                .mr: .button("plus", "Entreno libre") { session.startBlank() },
+                .mr: .button("plus", "Entreno\nlibre") { session.startBlank() },
                 .br: .button("clock.arrow.circlepath", "Historial") { router.sheet = .historial }]
     }
 

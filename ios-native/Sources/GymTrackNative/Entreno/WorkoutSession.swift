@@ -246,6 +246,7 @@ final class WorkoutSession: ObservableObject {
     func celebrate(_ card: RecordCard, zones: Set<String>) {
         celebration = card; flash = zones
         Haptics.success()
+        if Demo.on { return }                                                 // que salga en la foto
         Task {
             try? await Task.sleep(nanoseconds: 2_400_000_000)
             if celebration?.id == card.id { flash = [] }

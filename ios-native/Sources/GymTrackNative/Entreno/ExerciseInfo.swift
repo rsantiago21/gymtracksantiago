@@ -1,6 +1,8 @@
 // Ficha de un ejercicio: el dibujo en movimiento, qué músculos trabaja, cómo
 // se hace, tu historial, y cambiarle el nombre corto o el dibujo.
 //   .sheet(item: $exercise) { ExerciseInfoSheet(exercise: $0) }
+// TODO(líder): nativa-rutinas trae otra ExerciseInfoSheet (Ejercicios/Ficha.swift) con lo
+// mismo y además Editar y Archivar. Al unirlas, quedarse con esa y borrar este archivo.
 import GymTrackCore
 import SwiftUI
 

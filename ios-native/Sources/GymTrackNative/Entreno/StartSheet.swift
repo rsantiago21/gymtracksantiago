@@ -172,8 +172,8 @@ private struct ReadyView: View {
             }
         }
         let work = b.sets.filter { $0.kind != .warmup }, n = work.count
-        let reps = Set(work.compactMap(\.reps))
-        if reps.count == 1, let r = reps.first { return "\(n) × \(r)" }
+        let reps = work.compactMap(\.reps)
+        if reps.count == n, let lo = reps.min(), let hi = reps.max() { return "\(n) × " + (lo == hi ? "\(lo)" : "\(lo)-\(hi)") }
         return "\(n) \(n == 1 ? "serie" : "series")"
     }
 }
