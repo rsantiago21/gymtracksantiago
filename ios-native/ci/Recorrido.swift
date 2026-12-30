@@ -148,7 +148,7 @@ final class Recorrido: XCTestCase {
         tap("GymTrack"); shot("salir"); tap("Volver", exact: true); shot("barra")
         see("Grabando")
         tap("Ruta en curso"); sleep(2)
-        XCUIDevice.shared.press(.home); sleep(12); shot("isla")
+        XCUIDevice.shared.press(.home); sleep(3); shot("isla"); sleep(10); shot("isla-despues")
         app.activate(); sleep(3); shot("vuelta")
         tap("Pausar"); see("En pausa"); shot("pausa")
         tap("Seguir", exact: true); sleep(10)

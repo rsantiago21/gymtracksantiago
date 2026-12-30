@@ -18,6 +18,7 @@ enum RouteLive {
     static func sync(_ s: RouteSession) {
         guard !Demo.fakeRoute, s.isOn else { return }
         let phase = UIApplication.shared.applicationState, allowed = ActivityAuthorizationInfo().areActivitiesEnabled
+        note("permitido \(allowed) fase \(phase.rawValue) hay \(Live.activities.map { "\($0.activityState)" }) mía \(activity.map { "\($0.activityState)" } ?? "no") cerrada \(closed == s.id)")
         if activity == nil, allowed {
             // La que quedó si iOS cerró la app en medio de la ruta.
             activity = Live.activities.first { $0.activityState == .active || $0.activityState == .stale }
@@ -44,11 +45,23 @@ enum RouteLive {
         let content = ActivityContent(state: state, staleDate: nil)
         if let a = activity { queue { await a.update(content) } }
         else {
-            activity = try? Live.request(attributes: RouteActivityAttributes(sport: s.sport.label, symbol: s.sport.symbol), content: content, pushType: nil)
+            do { activity = try Live.request(attributes: RouteActivityAttributes(sport: s.sport.label, symbol: s.sport.symbol), content: content, pushType: nil) }
+            catch { note("no se pudo: \(error)") }
             guard activity != nil else { return }
         }
         sent = (state, now)
         if changed, UIApplication.shared.applicationState != .active { buttonNotice(s) }
+    }
+    // Solo en las pruebas del iPhone simulado: qué pasó con el cuadro.
+    private static var lastNote = ""
+    private static func note(_ t: @autoclosure () -> String) {
+        guard Demo.on else { return }
+        let t = t()
+        guard t != lastNote else { return }
+        lastNote = t; fputs("\(Date()) cuadro de la ruta: \(t)\n", stderr)
+        let u = URL(fileURLWithPath: "/tmp/gymtrack-recorrido/cuadro.txt")
+        guard let h = try? FileHandle(forWritingTo: u) else { try? Data("\(Date()) \(t)\n".utf8).write(to: u); return }
+        _ = try? h.seekToEnd(); try? h.write(contentsOf: Data("\(Date()) \(t)\n".utf8)); try? h.close()
     }
     static func flush() async { await tail?.value }
     static func end() {
