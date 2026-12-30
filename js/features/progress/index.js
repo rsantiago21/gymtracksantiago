@@ -2,10 +2,11 @@
 // js/features/progress/index.js
 // Progreso: un solo lugar para seguir todo: Cuerpo / Ejercicios / Comida / Apnea.
 // =========================================================
-import { $, $$, esc, todayLocalISO } from '../../core/utils.js';
+import { $, $$, esc, todayLocalISO, parseNum, kgToDisplay, displayToKg, unitLabel } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { saveLocal } from '../../core/persistence.js';
 import { renderBodyweightCard } from './bodyweight.js';
+import { bodyGoals, fmtGoal } from './goals.js';
 import { initMeasurements } from './measurements.js';
 import { initProfile, openProfileModal } from './profile.js';
 import { initPhotos, photosCardHtml, renderPhotosCard } from './photos.js';
@@ -133,13 +134,13 @@ function renderCuerpo() {
         </svg>
         <span>Registrar peso</span>
       </button>
-      <button class="ghost-btn" id="openGoalWeight" type="button">
+      <button class="ghost-btn" id="openGoals" type="button">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"/>
           <circle cx="12" cy="12" r="6"/>
           <circle cx="12" cy="12" r="2"/>
         </svg>
-        <span>Peso meta</span>
+        <span>Metas</span>
       </button>
     </div>
 
@@ -181,7 +182,7 @@ function renderCuerpo() {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.id === 'openAddWeight') openAddWeightModal();
-    if (btn.id === 'openGoalWeight') openGoalWeightModal();
+    if (btn.id === 'openGoals') openGoalsModal();
   };
 }
 
@@ -353,24 +354,39 @@ export function openAddWeightModal() {
 }
 
 // =========================================================
-// Modal: peso meta
+// Modal: metas de peso y % de grasa (cada una opcional)
 // =========================================================
-function openGoalWeightModal() {
+// Se abre con el botón Metas, tocando una meta del resumen o "Metas" al lado
+// de la silueta (también en Inicio).
+document.addEventListener('gymtrack:goals', () => openGoalsModal());
+
+export function openGoalsModal() {
+  document.getElementById('goalsModal')?.remove();
   const g = state.db.userGoals || {};
+  const now = bodyGoals();
+  const unit = unitLabel();
+  const weightTxt = g.target_weight_kg != null ? String(kgToDisplay(g.target_weight_kg)) : '';
+  const fatTxt = g.target_body_fat_pct != null ? String(g.target_body_fat_pct) : '';
+  const field = (id, label, val, unitTxt, today) => `
+    <label class="goal-field" for="${id}">
+      <span><b>${label}</b><small>${today}</small></span>
+      <span class="goal-input"><input id="${id}" type="text" inputmode="decimal" data-numeric="decimal" autocomplete="off" placeholder="—" value="${val}"><i>${unitTxt}</i></span>
+    </label>`;
 
   const modal = document.createElement('div');
   modal.className = 'measure-modal';
+  modal.id = 'goalsModal';
   modal.innerHTML = `
     <div class="measure-modal-box">
       <div class="panel-head">
-        <h2>Peso meta</h2>
-        <button class="close" type="button" data-close>×</button>
+        <h2>Metas</h2>
+        <button class="close" type="button" data-close aria-label="Cerrar">×</button>
       </div>
       <div class="form">
-        <label class="muted">Peso objetivo (kg)</label>
-        <input id="gwWeight" class="input" type="number" step="0.01" inputmode="decimal" value="${g.target_weight_kg ?? ''}">
-        <label class="muted">% grasa objetivo (opcional)</label>
-        <input id="gwFat" class="input" type="number" step="0.01" inputmode="decimal" value="${g.target_body_fat_pct ?? ''}">
+        ${field('gwWeight', 'Peso', weightTxt, unit, now.weight.now != null ? `hoy ${fmtGoal(now.weight.now)} ${unit}` : 'sin peso anotado')}
+        ${field('gwFat', 'Grasa', fatTxt, '%', now.fat.now != null ? `hoy ${fmtGoal(now.fat.now)} %` : 'sin medir todavía')}
+        <p class="goal-note">Podés poner solo una. Vacía = sin meta.</p>
+        <p class="goal-error" role="alert" hidden></p>
         <button class="primary" id="gwSave" type="button">Guardar</button>
       </div>
     </div>`;
@@ -379,21 +395,30 @@ function openGoalWeightModal() {
   modal.querySelector('[data-close]').onclick = () => modal.remove();
   modal.onclick = e => { if (e.target === modal) modal.remove(); };
 
-  modal.querySelector('#gwSave').onclick = async () => {
-    const weightRaw = modal.querySelector('#gwWeight').value.trim();
-    const fatRaw = modal.querySelector('#gwFat').value.trim();
-    const weight = weightRaw === '' ? null : +weightRaw;
-    const fat = fatRaw === '' ? null : +fatRaw;
+  const fail = msg => { const el = modal.querySelector('.goal-error'); el.textContent = msg; el.hidden = false; };
+  const save = modal.querySelector('#gwSave');
+  save.onclick = async () => {
+    const wTxt = modal.querySelector('#gwWeight').value.trim();
+    const fTxt = modal.querySelector('#gwFat').value.trim();
+    const w = parseNum(wTxt), fat = parseNum(fTxt);
+    if (wTxt && !(w > 0)) { fail('Revisá el peso.'); return; }
+    if (fTxt && !(fat > 0 && fat < 70)) { fail('Revisá el % de grasa.'); return; }
+    // Sin cambios se guarda el valor exacto que ya estaba (sin redondeos)
+    const weightKg = wTxt === weightTxt ? g.target_weight_kg ?? null : displayToKg(w);
 
+    save.disabled = true;
     try {
       if (USE_SUPABASE) {
-        await SB.upsertGoals(weight, fat);
+        await SB.upsertGoals(weightKg, fat);
       } else {
-        state.db.userGoals = { target_weight_kg: weight, target_body_fat_pct: fat };
+        state.db.userGoals = { target_weight_kg: weightKg, target_body_fat_pct: fat };
         saveLocal();
       }
       modal.remove();
       if (_onDataChanged) await _onDataChanged();
-    } catch (e) { alert('Error: ' + e.message); }
+    } catch (e) { save.disabled = false; fail('No se pudo guardar: ' + e.message); }
   };
+  modal.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save.click(); }
+  });
 }

@@ -4,6 +4,7 @@
 // Solo pinta en los contenedores del nuevo layout.
 // =========================================================
 import { icon } from '../../core/icons.js';
+import { bodyFatInfo, bodyGoals, fmtGoal, openGoals } from './goals.js';
 import { $, $$, esc, fmtDateLong, todayLocalISO, kgToDisplay, unitLabel } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { saveLocal } from '../../core/persistence.js';
@@ -23,7 +24,7 @@ export function renderBodyweightCard(onDataChanged) {
   const goal = state.db.userGoals?.target_weight_kg;
   const unit = unitLabel();
 
-  // Resumen rápido arriba (peso, ritmo, objetivo, % grasa)
+  // Resumen rápido arriba (peso, metas de peso y grasa, ritmo)
   renderSummary(logs, goal, unit);
 
   // Métricas derivadas
@@ -187,29 +188,6 @@ function weeklyTrend(logs) {
   return null;
 }
 
-function bodyFatInfo() {
-  const profile = state.db.userProfile || {};
-  const navyM = [...(state.db.body_measurements || [])]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .find(m => m.waist && m.neck);
-  let navy = null;
-  if (navyM && profile.height_cm && profile.sex) {
-    const v = calcNavyBodyFat({
-      sex: profile.sex, heightCm: profile.height_cm,
-      neck: navyM.neck, waist: navyM.waist, hips: navyM.hips
-    });
-    if (v != null) navy = { value: +v, date: navyM.date, method: 'US Navy (medidas)' };
-  }
-  const logged = [...state.db.bodyweight]
-    .filter(l => l.body_fat_pct != null && l.body_fat_pct !== '')
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
-  const scale = logged ? { value: +logged.body_fat_pct, date: logged.date, method: 'registrado con el peso' } : null;
-  if (!navy && !scale) return null;
-  const main = !navy ? scale : !scale ? navy : (scale.date >= navy.date ? scale : navy);
-  const other = main === scale ? navy : scale;
-  return { main, other };
-}
-
 function renderSummary(logs, goal, unit) {
   const el = $('#bwSummary');
   if (!el) return;
@@ -245,43 +223,35 @@ function renderSummary(logs, goal, unit) {
       : `${trend.perWeek < 0 ? 'Bajando' : 'Subiendo'} · últimas ${Math.round(trend.days / 7)} semanas`;
   }
 
-  // Objetivo
-  let goalVal = 'Sin objetivo', goalHint = 'Tocá “Peso meta”', goalClass = '';
-  if (goal != null) {
+  // A este ritmo, cuándo llega al peso meta (o si se aleja)
+  if (goal != null && trend && Math.abs(trend.perWeek) >= 0.05 && Math.abs(goal - last.weight) >= 0.3) {
     const remainingKg = goal - last.weight;
-    const remaining = kgToDisplay(Math.abs(remainingKg));
-    if (Math.abs(remainingKg) < 0.3) {
-      goalVal = `${fmt1(kgToDisplay(goal))} ${u}`;
-      goalHint = '¡Estás en tu objetivo!';
-      goalClass = 'good';
-    } else {
-      goalVal = `${remainingKg > 0 ? 'Subir' : 'Bajar'} ${fmt1(remaining)} ${u}`;
-      if (!trend || Math.abs(trend.perWeek) < 0.05) {
-        goalHint = `Meta ${fmt1(kgToDisplay(goal))} ${u}`;
-      } else if (Math.sign(trend.perWeek) === Math.sign(remainingKg)) {
-        const weeks = Math.abs(remainingKg / trend.perWeek);
-        const eta = new Date(lastT + weeks * 7 * DAY);
-        goalHint = weeks > 104
-          ? `Meta ${fmt1(kgToDisplay(goal))} · más de 2 años a este ritmo`
-          : `~${Math.max(1, Math.round(weeks))} sem a este ritmo (${eta.toLocaleDateString('es-CR', { month: 'short', year: 'numeric' })})`;
-        goalClass = 'good';
-      } else {
-        goalHint = `Meta ${fmt1(kgToDisplay(goal))} · a este ritmo te alejás`;
-        goalClass = 'warn';
-      }
-    }
+    if (Math.sign(trend.perWeek) === Math.sign(remainingKg)) {
+      const weeks = Math.abs(remainingKg / trend.perWeek);
+      const eta = new Date(lastT + weeks * 7 * DAY);
+      paceHint += weeks > 104
+        ? ' · meta en más de 2 años a este ritmo'
+        : ` · meta en ~${Math.max(1, Math.round(weeks))} sem a este ritmo (${eta.toLocaleDateString('es-CR', { month: 'short', year: 'numeric' })})`;
+    } else paceHint += ' · a este ritmo te alejás de la meta';
   }
 
-  // % grasa
+  // Metas: cada una con lo de hoy y lo que falta. Tocarlas abre la ventana.
+  const goals = bodyGoals();
   const bf = bodyFatInfo();
-  let bfVal = '—', bfHint = 'Sin datos';
+  let bfNote = '';
   if (bf) {
-    bfVal = `${fmt1(bf.main.value)}%`;
-    bfHint = `${bf.main.method} · ${fmtShort(bf.main.date)}`;
+    bfNote = `${bf.main.method} · ${fmtShort(bf.main.date)}`;
     if (bf.other && Math.abs(bf.other.value - bf.main.value) >= 2) {
-      bfHint += ` (${bf.other.method === 'US Navy (medidas)' ? 'Navy' : 'registrado'}: ${fmt1(bf.other.value)}%)`;
+      bfNote += ` (${bf.other.method === 'US Navy (medidas)' ? 'Navy' : 'registrado'}: ${fmt1(bf.other.value)} %)`;
     }
   }
+  const goalCell = (label, g, noNow, note = '') => `
+      <button type="button" class="bw-sum-cell bw-goal${g.done ? ' good' : ''}" data-goals>
+        <span>${label}</span>
+        ${g.goal != null ? `<b>${fmtGoal(g.goal)} ${esc(g.unit)}</b>` : '<em>Poner meta</em>'}
+        ${g.goal != null && g.now != null ? `<em>${esc(g.text)}${g.done || g.unit === '%' ? '' : ' ' + esc(g.unit)}</em>` : ''}
+        <small>${g.now != null ? `hoy ${fmtGoal(g.now)} ${esc(g.unit)}` : noNow}${note ? ` · ${esc(note)}` : ''}</small>
+      </button>`;
 
   el.innerHTML = `
     <div class="bw-sum-main">
@@ -295,15 +265,12 @@ function renderSummary(logs, goal, unit) {
       </div>
     </div>
     <div class="bw-sum-grid">
-      <div class="bw-sum-cell">
+${goalCell('Meta de peso', goals.weight, 'sin peso anotado')}
+      ${goalCell('Meta de grasa', goals.fat, 'sin medir todavía', bfNote)}
+      <div class="bw-sum-cell bw-pace">
         <span>Ritmo</span><b>${esc(paceVal)}</b><small>${esc(paceHint)}</small>
-      </div>
-      <div class="bw-sum-cell ${goalClass}">
-        <span>Objetivo</span><b>${esc(goalVal)}</b><small>${esc(goalHint)}</small>
-      </div>
-      <div class="bw-sum-cell">
-        <span>% grasa</span><b>${esc(bfVal)}</b><small>${esc(bfHint)}</small>
       </div>
     </div>`;
   el.querySelector('.bw-add-tap').onclick = () => document.dispatchEvent(new CustomEvent('gymtrack:addWeight'));
+  el.querySelectorAll('[data-goals]').forEach(b => { b.onclick = openGoals; });
 }
