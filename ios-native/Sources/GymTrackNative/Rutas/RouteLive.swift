@@ -42,7 +42,7 @@ enum RouteLive {
         if changed || now.timeIntervalSince(line.at) >= 15 { line = (Geo.thumbnail(s.segments), now) }
         let state = RouteActivityAttributes.ContentState(line: line.points, distance: s.stats.distance, elapsed: s.elapsed(now), runningSince: s.paused ? nil : now,
             gain: s.stats.gain, pace: RouteFormat.paceOrSpeed(distance: s.stats.distance, seconds: s.stats.movingTime, pace: RutasPrefs.shared.pace(s.sport)), offRoute: s.offRoute)
-        let content = ActivityContent(state: state, staleDate: nil)
+        let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)      // arriba del entreno si están los dos
         if let a = activity { queue { await a.update(content) } }
         else {
             do { activity = try Live.request(attributes: RouteActivityAttributes(sport: s.sport.label, symbol: s.sport.symbol), content: content, pushType: nil) }

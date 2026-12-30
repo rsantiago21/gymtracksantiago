@@ -16,6 +16,10 @@ xcodebuild test -project sim/Sim.xcodeproj -scheme GymTrackSim -destination "id=
 st=$?
 grep -E "Recorrido.swift:[0-9]+: error|Test Case .*(passed|failed)|error:" recorrido.log | sort -u | head -80
 cp /tmp/gymtrack-recorrido/* "$out/" 2>/dev/null
+# Con la pantalla bloqueada: qué hizo iOS con los botones.
+if [[ " $* " == *Bloqueo* ]]; then
+  xcrun simctl spawn "$udid" log show --last 12m --style compact --info --debug --predicate 'eventMessage CONTAINS "RouteIntent" OR eventMessage CONTAINS "SetIntent" OR eventMessage CONTAINS "RestIntent" OR (process == "linkd" AND eventMessage CONTAINS "gymtrack")' 2>/dev/null | cut -c1-600 | tail -400 > "$out/botones.txt"
+fi
 for f in "$out"/test*.jpg; do sips -Z 1100 "$f" >/dev/null; done
 find ~/Library/Logs/DiagnosticReports -name '*GymTrack*' -mmin -60 -exec cp {} "$out/" \; 2>/dev/null
 [ $st = 0 ] || tail -5 recorrido.log

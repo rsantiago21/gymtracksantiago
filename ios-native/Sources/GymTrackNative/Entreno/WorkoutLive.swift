@@ -42,7 +42,7 @@ enum WorkoutLive {
 
         let state = state(session, d)
         guard state != sent else { return }
-        let content = ActivityContent(state: state, staleDate: state.restEnd)
+        let content = ActivityContent(state: state, staleDate: state.restEnd, relevanceScore: 50)
         if let a = activity {
             sent = state
             queue { await a.update(content) }
