@@ -61,6 +61,9 @@ If Windows blocks the file: right‑click › Properties › Unblock.
    works without the cable. The button **Wi-Fi: primera vez** shows these steps.
 3. If it isn't found or the Wi‑Fi install fails, use the cable. It works the
    same way.
+4. iTunes or Apple Devices has to be open on Windows for the iPhone to show
+   on Wi‑Fi. The installer opens it minimized when it needs it (also in the
+   automatic mode, then closes it again if it opened it).
 
 How it works: Apple's service on Windows lists the iPhone on Wi‑Fi; xtool
 (`xtool dev run --udid <id> --network`) then talks to the phone straight
@@ -78,7 +81,7 @@ checks every hour:
   signature lasts 7), it installs again. That leaves 2 days of retries.
 - **New version:** once a day it checks GitHub. If anything that goes into
   the app changed (web files or `ios/` for GymTrack, `ios-native/` for
-  GymTrack N), it builds and installs the new version. If nothing changed it
+  GymTrack nativa), it builds and installs the new version. If nothing changed it
   doesn't build. It installs over the existing app (same bundle ID), so the
   data and sign-in inside the app should stay.
 - It uses the iPhone of the last install, by cable or Wi‑Fi, and the app
@@ -103,18 +106,32 @@ get locked. If Apple asks for the 2‑step code or refuses, it stops and tells
 you; you type the code yourself in **Iniciar sesión Apple de nuevo**.
 **Olvidarla** deletes it.
 
+### It updates itself
+
+Each time the window opens (and once a day in the automatic mode) it checks
+GitHub, `main` branch of this repo, for a newer `ios/windows`. If there is
+one, it downloads the three files over https to a temporary folder, checks
+them, swaps them (keeping a backup until the swap is done) and opens again.
+If the download fails or a file looks wrong, it keeps the version that
+worked. It never updates during an install. Settings, the saved password and
+the automatic task stay as they are. `version.txt` beside the files says
+which version is there.
+
 ### What is stored, and where
 
 All in `%LOCALAPPDATA%\GymTrackInstalador\` on your PC:
 
 - `ajustes.json`: path of the Xcode .xip, Apple ID **email**, Ubuntu user
-  name, app picked (GymTrack or GymTrack N). No passwords.
+  name, app picked (GymTrack or GymTrack nativa). No passwords.
 - `estado.json`: date, version (commit) and iPhone of the last install.
 - `apple-id.dat`: only if you saved it, the Apple ID password, **encrypted
   with Windows DPAPI for your Windows user** (only your user on this PC can
   read it). Never in plain text, the log, the repo or the window's output.
   It goes to xtool through its standard input, not as a command argument.
 - `app\`: copy of the installer files for the automatic task.
+- `ultima-instalacion.log`: the full output of the last install (send it if
+  something fails). `fondo.log`: what the automatic mode did, and any error
+  of the window with the script line where it happened.
 - In Ubuntu, xtool keeps its own sign-in token.
 
 Never stored: the Ubuntu (sudo) password and the 2‑step codes.

@@ -17,7 +17,7 @@
 #   ipa [carpeta] [app]    crea el .ipa (SideStore) y lo copia a esa carpeta de Windows
 #
 # [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto) o
-#        "nativo" (GymTrack N, todo nativo, carpeta ios-native/).
+#        "nativo" (GymTrack nativa, todo nativo, carpeta ios-native/).
 set -uo pipefail
 
 REPO_URL="https://github.com/rsantiago21/gymtracksantiago"
@@ -188,7 +188,7 @@ RC
 
 # Carpeta, nombre y .ipa de cada app.
 app_dir()  { [ "${1:-web}" = "nativo" ] && echo "$REPO_DIR/ios-native" || echo "$REPO_DIR/ios"; }
-app_name() { [ "${1:-web}" = "nativo" ] && echo "GymTrack N" || echo "GymTrack"; }
+app_name() { [ "${1:-web}" = "nativo" ] && echo "GymTrack nativa" || echo "GymTrack"; }
 app_ipa()  { [ "${1:-web}" = "nativo" ] && echo "GymTrackNative.ipa" || echo "GymTrack.ipa"; }
 
 prep_build() {
@@ -233,8 +233,34 @@ do_install() {
   prep_build
   cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   say "Compilando e instalando $name (la primera vez tarda varios minutos)..."
-  [ "$GYMTRACK_CONN" = "network" ] && say "Instalando por Wi-Fi (el iPhone tiene que estar en la misma red)."
-  stdbuf -oL -eL ./run.sh || fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
+  if [ "$GYMTRACK_CONN" = "network" ]; then
+    say "Instalando por Wi-Fi (el iPhone en la misma red, con iTunes o Apple Devices abierto en Windows)."
+  fi
+  local logf="$HOME/.gymtrack-instalador/ultima-instalacion.log" st errline
+  mkdir -p "$HOME/.gymtrack-instalador"
+  stdbuf -oL -eL ./run.sh 2>&1 | tee "$logf"
+  st="${PIPESTATUS[0]}"
+  if [ "$st" != 0 ]; then
+    say ""
+    # xtool no abre la app después de instalar, así que si llegó a "Verifying 100%"
+    # la app quedó instalada aunque después haya salido un error.
+    if tr '\r' '\n' < "$logf" | grep -qE '^\[Verifying\] *100%'; then
+      say "INSTALADO_CON_AVISO"
+      say "La app quedó instalada, pero xtool terminó con un error al final."
+    else
+      # ¿Falló al compilar (antes de tocar el iPhone) o al instalar?
+      # compilar = no compiló; enviar = compiló pero no llegó al iPhone; instalar = falló en el iPhone.
+      if tr '\r' '\n' < "$logf" | grep -q 'Installing to device'; then say "STAGE|instalar"
+      elif tr '\r' '\n' < "$logf" | grep -q 'Build complete'; then say "STAGE|enviar"
+      else say "STAGE|compilar"; fi
+      tr '\r' '\n' < "$logf" | grep -E ': error: |^error: ' | head -5 | sed 's/^/BUILDERR|/'
+      errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]|: error: ' | tail -1)"
+      [ -n "$errline" ] || errline="$(tr '\r' '\n' < "$logf" | grep -v '^[[:space:]]*$' | tail -1)"
+      say "ERRORLINE|$errline"
+      if xtool auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi
+      fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
+    fi
+  fi
   say "COMMIT|$(git -C "$REPO_DIR" rev-parse HEAD)"
   say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
@@ -256,7 +282,7 @@ do_ipa() {
 # Archivos que van adentro de cada app (para saber si hay versión nueva).
 app_paths() {
   if [ "${1:-web}" = "nativo" ]; then
-    printf '%s\n' ios-native assets/icons ':(exclude)ios-native/README.md'
+    printf '%s\n' ios-native assets/ejercicios ':(exclude)ios-native/README.md'
   else
     printf '%s\n' index.html reset-password.html style.css app.js config.js supabase-client.js \
       manifest.webmanifest sw.js js assets ios ':(exclude)ios/windows' ':(exclude)ios/README.md'
@@ -311,3 +337,5 @@ case "$action" in
   relogin) do_relogin "$@" ;;
   *)       fail "Acción desconocida: $action" ;;
 esac
+# Salir acá mismo: si al copiar se colara algo después (un \r de Windows), no se ejecuta.
+exit $?

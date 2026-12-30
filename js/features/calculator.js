@@ -15,6 +15,10 @@ const SETS = {
   kg: { plates: [20, 15, 10, 5, 2.5, 1.25], bars: [20, 15, 10] },
   lb: { plates: [45, 35, 25, 10, 5, 2.5],   bars: [45, 35, 25] }
 };
+// Lo más que se puede poner, y cuántos discos entran: unos 15 finos en cada
+// manga de una barra olímpica; en una máquina, el doble. Igual que en la app nativa.
+const LIMIT = { kg: 500, lb: 1100 };
+const room = () => (isBar() ? 15 : 30);
 // Colores por posición (del más pesado al más liviano).
 const COLORS = ['blue', 'yellow', 'green', 'white', 'red', 'silver'];
 const HEIGHTS = [100, 90, 78, 62, 50, 42];   // % de alto del disco
@@ -25,7 +29,8 @@ const pc = {
   bar: null,       // peso de la barra
   target: null,    // peso que escribió la persona
   plates: [],      // por lado (barra) o en total (máquina), de mayor a menor
-  fromTarget: true // true: los discos salen del peso escrito
+  fromTarget: true, // true: los discos salen del peso escrito
+  limit: ''         // por qué no subió lo último que tocó
 };
 
 const fmt = n => String(+(+n).toFixed(2)).replace('.', ',');
@@ -87,9 +92,8 @@ function openCalcSheet() {
     const w = parseNum($('#exerciseLog .set-row:not(.done) .weight')?.value);
     const appUnit = state.settings?.units === 'lb' ? 'lb' : 'kg';
     if (w && w > 0 && appUnit === pc.unit) {
-      pc.target = w;
-      pc.fromTarget = true;
-      $('#pcTarget').value = fmt(w);
+      setTarget(w);
+      $('#pcTarget').value = fmt(pc.target);
     }
   }
   solve();
@@ -102,6 +106,7 @@ function closeCalcSheet() {
   pc.target = null;
   pc.plates = [];
   pc.fromTarget = true;
+  pc.limit = '';
   const t = $('#pcTarget');
   if (t) t.value = '';
   renderPlates();
@@ -153,8 +158,8 @@ function buildPlates() {
     if (active && active !== input && active.tagName === 'INPUT') active.blur();
   });
   input.oninput = () => {
-    pc.target = parseNum(input.value);
-    pc.fromTarget = true;
+    setTarget(parseNum(input.value));
+    if (pc.limit) input.value = fmt(pc.target);
     solve();
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
@@ -172,8 +177,7 @@ function buildPlates() {
     let next = dir > 0 ? Math.floor(base / s + 1e-9) * s + s : Math.ceil(base / s - 1e-9) * s - s;
     if (isBar() && next < pc.bar) next = pc.bar;
     if (next < 0) next = 0;
-    pc.target = +next.toFixed(2);
-    pc.fromTarget = true;
+    setTarget(+next.toFixed(2));
     $('#pcTarget').value = fmt(pc.target);
     solve();
   });
@@ -181,9 +185,18 @@ function buildPlates() {
     pc.target = null;
     pc.plates = [];
     pc.fromTarget = true;
+    pc.limit = '';
     $('#pcTarget').value = '';
     renderPlates();
   };
+}
+
+const overText = () => `El máximo es ${fmt(LIMIT[pc.unit])} ${pc.unit}`;
+function setTarget(v) {
+  const over = (v ?? 0) > LIMIT[pc.unit] + 0.001;
+  pc.limit = over ? overText() : '';
+  pc.target = over ? LIMIT[pc.unit] : v;
+  pc.fromTarget = true;
 }
 
 function setUnit(unit, convert) {
@@ -198,19 +211,27 @@ function setUnit(unit, convert) {
     const total = pc.target ?? (pc.plates.length ? totalOf(pc.plates) : null);
     if (total != null) {
       const conv = unit === 'lb' ? total * KG_TO_LB : total / KG_TO_LB;
-      pc.target = +(Math.round(conv / step()) * step()).toFixed(2);
+      pc.target = Math.min(LIMIT[unit], +(Math.round(conv / step()) * step()).toFixed(2));
       $('#pcTarget').value = fmt(pc.target);
     }
     pc.fromTarget = true;
   }
+  pc.limit = '';
   buildPicker();
   solve();
 }
 
 // Cambió barra o modo: si los discos venían del peso escrito, se recalculan;
-// si la persona los cargó a mano, se dejan y cambia el total.
+// si la persona los cargó a mano, se dejan y cambia el total. Si así se pasan
+// del máximo o no entran, se vuelven a armar.
 function keepTotalOrSolve() {
+  pc.limit = '';
   if (pc.fromTarget) return solve();
+  if (totalOf(pc.plates) > LIMIT[pc.unit] + 0.001 || pc.plates.length > room()) {
+    setTarget(totalOf(pc.plates));
+    $('#pcTarget').value = fmt(pc.target);
+    return solve();
+  }
   pc.target = totalOf(pc.plates);
   $('#pcTarget').value = pc.plates.length ? fmt(pc.target) : '';
   renderPlates();
@@ -236,7 +257,11 @@ function buildPicker() {
     <button type="button" class="pc-chip pc-${COLORS[i]}" data-pc-add="${p}" aria-label="Sumar disco de ${fmt(p)}">${fmt(p)}</button>`
   ).join('');
   $$('#pcPick [data-pc-add]').forEach(b => b.onclick = () => {
-    pc.plates.push(+b.dataset.pcAdd);
+    const p = +b.dataset.pcAdd;
+    pc.limit = totalOf([...pc.plates, p]) > LIMIT[pc.unit] + 0.001 ? overText()
+      : pc.plates.length >= room() ? `Ya no caben más discos${isBar() ? ' en la barra' : ''}` : '';
+    if (pc.limit) return renderPlates();
+    pc.plates.push(p);
     pc.plates.sort((a, b) => b - a);
     pc.fromTarget = false;
     pc.target = totalOf(pc.plates);
@@ -285,6 +310,7 @@ function renderPlates() {
       <div class="pc-side pc-right"><span class="pc-pin"></span>${side}</div>
     </div>`;
   $$('#pcVisual [data-pc-del]').forEach(b => b.onclick = () => {
+    pc.limit = '';
     pc.plates.splice(+b.dataset.pcDel, 1);
     pc.fromTarget = false;
     pc.target = totalOf(pc.plates);
@@ -322,6 +348,8 @@ function renderPlates() {
       note = `<div class="pc-note">Total: <b>${fmt(total)} ${u}</b></div>`;
     }
   }
+  // El renglón del máximo va en lugar del total: el alto es fijo, de dos líneas.
+  if (pc.limit) note = `<div class="pc-note pc-limit">${pc.limit}</div>`;
   $('#pcStatus').innerHTML = head + note;
 
   $('#pcPickLbl').textContent = bar ? 'Toca un disco para sumarlo a cada lado' : 'Toca un disco para sumarlo';

@@ -15,12 +15,39 @@ on:
       - 'ios-native/**'
       - '.github/workflows/ios-build.yml'
   workflow_dispatch:
+    inputs:
+      pantallas:
+        description: Pantallas para fotografiar en el iPhone simulado
+        default: inicio
+      simular:
+        description: Abrir las pantallas en el iPhone simulado
+        type: boolean
+        default: true
+      pruebas:
+        description: Pruebas que usan la app (testRuta testEntreno...; vacío = ninguna, todas = todas)
+        default: ''
+      mac:
+        description: Mac para el iPhone simulado (xcode-27, macos-26, macos-26-intel)
+        default: macos-26
+      xtool:
+        description: Empaquetar también con xtool, como el instalador de Windows
+        type: boolean
+        default: false
+      paquete:
+        description: Usar en las pruebas la app armada por xtool, como en la PC
+        type: boolean
+        default: false
+      web:
+        description: Compilar también la app con la web adentro
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.web
     # Mac Intel: las Mac arm64 de GitHub a veces no tienen lugar y el trabajo se cancela.
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -43,19 +70,134 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
 
+  # Las cuentas de la app nativa, y que la pantalla bloqueada no quede vacía al
+  # armarla en Linux, que es como la arma la PC.
+  nucleo:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container: swift:6.4-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enlace de la pantalla bloqueada
+        run: |
+          apt-get update -q && apt-get install -y -q lld-18 >/dev/null
+          ./ci/enlace.sh
+      - name: Pruebas de GymTrackCore
+        run: ./ci/nucleo.sh
+
   build-native:
+    # Con el iPhone simulado no hace falta: ese trabajo también la compila (caben pocas Mac a la vez).
+    if: github.event_name != 'workflow_dispatch' || !inputs.simular
     # Mac Intel: las Mac arm64 de GitHub a veces no tienen lugar y el trabajo se cancela.
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+    # macOS 26 trae Xcode 26, que hace falta para el vidrio líquido de iOS 26.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-native
     steps:
       - uses: actions/checkout@v4
       - name: Revisar Info.plist
-        run: plutil -lint ios-native/Info.plist
-      - name: Compilar la app nativa para iPhone (sin firmar)
-        working-directory: ios-native
         run: |
-          xcodebuild build \
-            -scheme GymTrackNative \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO
+          xcodebuild -version
+          plutil -lint Info.plist Widgets-Info.plist
+          ./scripts/copy-icon.sh
+      - name: Pantalla de arranque
+        run: ./ci/arranque.sh
+      - name: Compilar la app nativa para iPhone (sin firmar)
+        run: |
+          set -o pipefail
+          xcodebuild build -scheme GymTrackNative-Package -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build-iphone.log 2>&1 \
+            || { grep -E "error:|warning: unre" build-iphone.log | sort -u | head -150; exit 1; }
+      - name: Botones de la pantalla bloqueada (App Intents)
+        run: ./ci/intents.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intents
+          path: ios-native/intents-xcode
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # La app abierta en un iPhone simulado, con datos de mentira: una foto por
+  # pantalla y aviso si se cierra. Solo cuando se pide a mano, o al entrar a main.
+  iphone-simulado:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.simular)
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 100
+    permissions:
+      contents: write      # solo para dejar las fotos en la rama capturas-nativa/...
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar para el iPhone simulado
+        run: |
+          case "$(xcodebuild -version)" in *"Xcode 27"*) ;; *) x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x";; esac; xcodebuild -version
+          set -o pipefail
+          ./scripts/copy-icon.sh
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ci/sim-project.rb
+          xcodebuild build -project sim/Sim.xcodeproj -scheme GymTrackSim -destination 'generic/platform=iOS Simulator' \
+            ARCHS="$(uname -m)" -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO > build-sim.log 2>&1 \
+            || { grep -E "error:|rror " build-sim.log | sort -u | head -80; tail -30 build-sim.log; exit 1; }
+      - name: Abrir cada pantalla en el iPhone simulado
+        timeout-minutes: 40
+        run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas ${{ inputs.pantallas || 'inicio' }}
+      - name: Armarla con xtool, como en la PC
+        if: inputs.paquete
+        run: |
+          brew install xtool-org/tap/xtool
+          ./scripts/copy-icon.sh
+          xtool dev build --triple "$(uname -m)-apple-ios-simulator"
+          plutil -p xtool/GymTrackNative.app/Info.plist; plutil -p xtool/GymTrackNative.app/PlugIns/*.appex/Info.plist
+          otool -l xtool/GymTrackNative.app/GymTrackNative | grep -A6 LC_BUILD_VERSION
+      - name: Usar la app como una persona
+        if: always() && inputs.pruebas
+        timeout-minutes: 45
+        env:
+          PAQUETE: ${{ inputs.paquete && 'xtool/GymTrackNative.app' || '' }}
+        run: ./ci/recorrido.sh capturas ${{ inputs.pruebas != 'todas' && inputs.pruebas || '' }}
+      # Las fotos también quedan en una rama aparte, para verlas sin bajar nada.
+      - name: Guardar las fotos en su rama
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          PRUEBAS: ${{ inputs.pruebas }}
+          ETIQUETA: ${{ inputs.paquete && '-xtool' || '' }}
+        run: |
+          [ -d capturas ] || exit 0
+          cp ../vercel.json capturas/ 2>/dev/null || true      # sin vista previa de Vercel
+          cd capturas && git init -q -b fotos . && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Fotos de ${GITHUB_REF_NAME} ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}${PRUEBAS:+-${PRUEBAS%% *}}${ETIQUETA}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: ios-native/capturas
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Lo mismo que hace el instalador de Windows: armar la app con xtool (sin
+  # firmar) y revisar que adentro esté todo. Solo a mano.
+  paquete-xtool:
+    if: github.event_name == 'workflow_dispatch' && inputs.xtool
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bajar xtool
+        run: brew install xtool-org/tap/xtool
+      - name: Armar el .ipa
+        run: ./run.sh ipa
+      - name: Revisar lo que trae
+        run: ./ci/ipa.sh xtool/GymTrackNative.ipa

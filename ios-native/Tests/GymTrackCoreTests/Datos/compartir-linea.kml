@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Volcán Turrialba</name><Style id="a"><LineStyle><color>ff0000ff</color></LineStyle></Style>
+<Folder><name>Puntos</name><Placemark><name>Río Aquiares</name><description>&lt;img src="a.jpg"/&gt;Puente  viejo</description><Point><coordinates>-83.70,9.95,1200</coordinates></Point></Placemark>
+<Placemark><name>Entrada</name><Point><coordinates> -83.71,9.96 </coordinates></Point></Placemark></Folder>
+<Placemark><name>Camino</name><description><![CDATA[Subida<br>larga]]></description><MultiGeometry><LineString><tessellate>1</tessellate><coordinates>
+-83.70,9.95,1200.5 -83.701,9.951,1210
+-83.702,9.952,1222.5
+</coordinates></LineString><LineString><coordinates>-83.703,9.953,1230 -83.704,9.954,1240</coordinates></LineString></MultiGeometry></Placemark></Document></kml>

@@ -11,14 +11,14 @@
 #
 # Con -Fondo corre sin ventana (lo arranca la tarea "GymTrack renovar iPhone" al
 # iniciar sesión en Windows): renueva cada 5 días y actualiza cuando hay versión nueva.
-param([switch]$Fondo)
+param([switch]$Fondo, [switch]$SoloActualizar, [string]$Actualizado = '')
 
 $ErrorActionPreference = 'Continue'
 
 # --- Administrador -----------------------------------------------------------
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 $IsAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $IsAdmin -and -not $Fondo) {
+if (-not $IsAdmin -and -not $Fondo -and -not $SoloActualizar) {
     $argLine = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '"'
     try { Start-Process powershell.exe -Verb RunAs -ArgumentList $argLine } catch {}
     exit
@@ -27,6 +27,8 @@ if (-not $IsAdmin -and -not $Fondo) {
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+# Un error en un botón o un timer no debe mostrar el cuadro de .NET: va al log.
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
 
 $env:WSL_UTF8 = '1'
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -45,16 +47,57 @@ $RenewDays = 5        # renueva a los 5 días (la firma gratis dura 7): quedan 2
 $WarnDays = 6         # desde el día 6, avisa si todavía no pudo
 $UpdateEveryHours = 20
 
-function Show-Error([string]$msg) {
-    [System.Windows.Forms.MessageBox]::Show($msg, 'GymTrack', 'OK', 'Error') | Out-Null
+$TestMode = [bool]$env:GYMTRACK_UITEST   # solo para la prueba automática en GitHub
+function Show-Message([string]$msg, [string]$title = 'GymTrack', [string]$icon = 'Information') {
+    if ($TestMode) { Write-AppLog "MENSAJE: $msg"; return }
+    [System.Windows.Forms.MessageBox]::Show($msg, $title, 'OK', $icon) | Out-Null
+}
+function Show-Error([string]$msg) { Show-Message $msg 'GymTrack' 'Error' }
+
+# Texto seguro: un comando que no imprime nada da "nada" (no ""), y llamar
+# .Trim() sobre eso rompía "Preparar todo". As-Text siempre devuelve texto.
+function As-Text($x) {
+    if ($null -eq $x) { return '' }
+    return ((@($x) | ForEach-Object { [string]$_ }) -join "`n")
 }
 
+$script:AppLogBox = $null
+function Write-AppLog([string]$s) {
+    try {
+        $dir = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+        $f = Join-Path $dir 'fondo.log'
+        if ((Test-Path $f) -and (Get-Item $f).Length -gt 2MB) { Remove-Item $f -Force }
+        Add-Content -Path $f -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $s) -Encoding UTF8
+    } catch {}
+    if ($env:GYMTRACK_UITEST_LOG) { try { Add-Content -Path $env:GYMTRACK_UITEST_LOG -Value $s -Encoding UTF8 } catch {} }
+}
+function Report-Error($err, [string]$where = '') {
+    # Mensaje + línea del script, en el log de la ventana y en fondo.log.
+    $msg = ''; $trace = ''
+    if ($err -is [System.Management.Automation.ErrorRecord]) { $msg = $err.Exception.Message; $trace = $err.ScriptStackTrace }
+    elseif ($err -is [Exception]) {
+        $msg = $err.Message
+        $e2 = $err; while ($e2) { if ($e2 -is [System.Management.Automation.IContainsErrorRecord]) { $trace = $e2.ErrorRecord.ScriptStackTrace; break }; $e2 = $e2.InnerException }
+    } else { $msg = As-Text $err }
+    $line = "ERROR ($where): $msg"
+    if ($trace) { $line += " | " + (($trace -split "`n") -join ' <- ') }
+    Write-AppLog $line
+    if ($env:GYMTRACK_UITEST_ERRORS) { try { Add-Content -Path $env:GYMTRACK_UITEST_ERRORS -Value $line -Encoding UTF8 } catch {} }
+    if ($script:AppLogBox) {
+        try { $script:AppLogBox.AppendText(($line -replace "`n", "`r`n") + "`r`n"); $lblStatus.Text = 'Algo falló. El detalle está en el log de abajo (y en fondo.log).' } catch {}
+    }
+}
+[System.Windows.Forms.Application]::add_ThreadException({ param($s0, $ev) Report-Error $ev.Exception 'ventana' })
+
 # --- Ajustes (sin contraseñas) -------------------------------------------------
-$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'web' }
+$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'nativo'; appChosen = '' }
 if (Test-Path $SettingsFile) {
     try {
         $j = Get-Content -Raw -Path $SettingsFile | ConvertFrom-Json
-        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
+        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app', 'appChosen')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
+        # Hasta que la elijas a mano, arranca en la nativa (la que usás ahora).
+        if ($Settings.appChosen -ne 'si') { $Settings.app = 'nativo' }
     } catch {}
 }
 function Save-Settings {
@@ -81,10 +124,22 @@ function Quote-Arg([string]$a) {
 }
 
 function Copy-BashScript {
-    # Copia gymtrack.sh a Ubuntu (sin los \r de Windows).
-    $text = ([IO.File]::ReadAllText($BashSrc)) -replace "`r", ''
-    $text | & wsl.exe -d $script:Distro --cd '~' --exec sh -c 'mkdir -p .gymtrack-instalador && cat > .gymtrack-instalador/gymtrack.sh'
-    if ($LASTEXITCODE -ne 0) { throw 'No pude copiar gymtrack.sh a Ubuntu.' }
+    # Copia gymtrack.sh a Ubuntu sin ningún \r de Windows. Antes se pasaba con "|",
+    # y Windows PowerShell le agregaba un \r\n al final: bash terminaba con
+    # "$'\r': command not found" y una instalación buena parecía fallida.
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((([IO.File]::ReadAllText($BashSrc)) -replace "`r", ''))
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'wsl.exe'
+    $psi.Arguments = ((@('-d', $script:Distro, '--cd', '~', '--exec', 'sh', '-c', 'mkdir -p .gymtrack-instalador && cat > .gymtrack-instalador/gymtrack.sh') | ForEach-Object { Quote-Arg $_ }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $p.StandardInput.Close()
+    $null = $p.StandardError.ReadToEndAsync()
+    $null = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    if ($p.ExitCode -ne 0) { throw 'No pude copiar gymtrack.sh a Ubuntu.' }
 }
 
 function Get-WslArgLine([string[]]$BashArgs) {
@@ -147,7 +202,7 @@ $timer.Add_Tick({
         $text = $j.Text.ToString()
         Remove-Item $j.Out -ErrorAction SilentlyContinue
         Set-Busy $false ''
-        if ($j.OnDone) { & $j.OnDone $code $text }
+        if ($j.OnDone) { try { & $j.OnDone $code $text } catch { Report-Error $_ 'al terminar una tarea' } }
     }
 })
 
@@ -192,9 +247,9 @@ function Set-Relay([string]$WinIp) {
 function Invoke-RelaySetup {
     if (-not (Test-AppleService)) { return @{ ok = $false; msg = 'No encuentro el servicio de Apple (puerto 27015). Abrí Apple Devices o iTunes.' } }
     $mirrored = & wsl.exe -d $script:Distro --exec bash -c 'timeout 2 bash -c ''exec 3<>/dev/tcp/127.0.0.1/27015'' 2>/dev/null && echo si'
-    if (([string]$mirrored).Trim() -eq 'si') { return @{ ok = $true; msg = 'Ubuntu ya llega al servicio de Apple por 127.0.0.1 (red mirrored). No hace falta puente.' } }
+    if ((As-Text $mirrored).Trim() -eq 'si') { return @{ ok = $true; msg = 'Ubuntu ya llega al servicio de Apple por 127.0.0.1 (red mirrored). No hace falta puente.' } }
     $out = & wsl.exe -d $script:Distro --exec sh -c "ip route show default | awk '{print `$3; exit}'"
-    $ip = ([string]($out | Select-Object -First 1)).Trim()
+    $ip = (As-Text ($out | Select-Object -First 1)).Trim()
     if (-not $ip) { return @{ ok = $false; msg = 'No sé la IP de Windows que ve Ubuntu.' } }
     # Si el puente ya apunta a esa IP, no se toca nada.
     $already = (netsh interface portproxy show v4tov4) | Where-Object { ($_.Trim() -split '\s+')[0] -eq $ip -and ($_.Trim() -split '\s+')[1] -eq '27015' }
@@ -206,9 +261,9 @@ function Invoke-RelaySetup {
 
 # --- Estado de la última instalación -----------------------------------------
 function Load-State {
-    $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = '' }
+    $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = ''; lastSelfCheck = ''; lastAttempt = '' }
     if (Test-Path $StateFile) {
-        try { $j = Get-Content -Raw -Path $StateFile | ConvertFrom-Json; foreach ($k in @($s.Keys)) { if ($j.$k) { $s[$k] = [string]$j.$k } } } catch {}
+        try { $j = Get-Content -Raw -Path $StateFile | ConvertFrom-Json; foreach ($k in @($s.Keys)) { $v = $j.$k; if ($v -is [datetime]) { $s[$k] = $v.ToUniversalTime().ToString('o') } elseif ($v) { $s[$k] = [string]$v } } } catch {}
     }
     return $s
 }
@@ -228,8 +283,117 @@ function Record-Install([string]$text, [string]$app, [string]$udid, [string]$con
     if ($m.Success) { $st.commit = $m.Groups[1].Value }
     Save-State $st
 }
+$LastInstallLog = Join-Path $SettingsDir 'ultima-instalacion.log'
+function Save-LastInstallLog([string]$text) {
+    try {
+        if (-not (Test-Path $SettingsDir)) { New-Item -ItemType Directory -Path $SettingsDir | Out-Null }
+        Set-Content -Path $LastInstallLog -Value $text -Encoding UTF8
+    } catch {}
+}
+# Quedó instalada si gymtrack.sh llegó a imprimir el commit (solo lo hace después
+# de instalar), aunque el código de salida diga otra cosa.
+function Test-Installed([int]$code, [string]$text) {
+    return ($code -eq 0) -or ($text -match '(?m)^COMMIT\|[0-9a-f]{40}')
+}
+# Si hay una instalación buena en ultima-instalacion.log que no quedó registrada
+# (pasó con la versión que confundía el final), registrarla con la hora del archivo.
+function Recover-InstallFromLog {
+    try {
+        if (-not (Test-Path $LastInstallLog)) { return }
+        $st = Load-State
+        $text = As-Text (Get-Content -Path $LastInstallLog -Raw)
+        $m = [regex]::Match($text, '(?m)^COMMIT\|([0-9a-f]{40})')
+        if (-not $m.Success) { return }
+        $when = (Get-Item $LastInstallLog).LastWriteTimeUtc
+        if ($st.lastInstall) {
+            $prev = [datetime]::Parse($st.lastInstall, $null, 'RoundtripKind').ToUniversalTime()
+            if ($prev -ge $when.AddMinutes(-1)) { return }
+        }
+        $u = [regex]::Match($text, 'Installing to device: .*\(udid: ([0-9A-Fa-f-]+)\)')
+        $app = 'web'; if ($text -match 'GymTrack nativa') { $app = 'nativo' }
+        $st.lastInstall = $when.ToString('o'); $st.commit = $m.Groups[1].Value; $st.app = $app
+        if ($u.Success) { $st.udid = $u.Groups[1].Value }
+        $st.noticeKey = ''
+        Save-State $st
+        Write-AppLog ('Registré la instalación de ' + $when.ToLocalTime().ToString('dd/MM HH:mm') + ' que había quedado sin registrar.')
+    } catch { Report-Error $_ 'registrar instalación anterior' }
+}
+function Get-ErrorLine([string]$text) {
+    $m = [regex]::Matches($text, '(?m)^ERRORLINE\|(.*)$')
+    if ($m.Count -gt 0) { $e = $m[$m.Count - 1].Groups[1].Value.Trim(); if ($e) { return $e } }
+    $e2 = @(($text -split "`n") | Where-Object { ($_ -match '^(Error|error|fatal)[: ]|^ERROR:') -and ($_ -notmatch 'La instalación falló') } | Select-Object -Last 1)
+    if ($e2.Count -gt 0) { return (As-Text $e2[0]).Trim() }
+    return ''
+}
+# Arma el mensaje de una instalación fallida a partir de la línea de error real
+# (no de palabras sueltas en todo el log, que daba avisos equivocados).
+# --- iTunes / Apple Devices (para el iPhone por Wi-Fi) ------------------------
+# El servicio de Apple de Windows solo muestra el iPhone por Wi-Fi mientras
+# iTunes o Apple Devices está abierto. Si hace falta, se abre minimizado y,
+# si lo abrimos nosotros, se cierra al terminar.
+Add-Type -Namespace GymTrack -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int cmd);' -ErrorAction SilentlyContinue
+function Get-AppleSyncProcess {
+    return (Get-Process -Name 'iTunes', 'AppleDevices', 'Apple Devices' -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+function Start-AppleSyncApp {
+    # Devuelve $true si lo abrió (para cerrarlo después).
+    if (Get-AppleSyncProcess) { return $false }
+    try {
+        $exe = @("$env:ProgramFiles\iTunes\iTunes.exe", "${env:ProgramFiles(x86)}\iTunes\iTunes.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+        if ($exe) { Start-Process -FilePath $exe -WindowStyle Minimized }
+        else {
+            $app = Get-StartApps -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(iTunes|Apple Devices|Dispositivos Apple)$' } | Select-Object -First 1
+            if (-not $app) { return $false }
+            Start-Process -FilePath ('shell:AppsFolder\' + $app.AppID)
+        }
+        # Minimizarlo apenas tenga ventana (las apps de la Store no aceptan "minimizado" al abrir).
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 500
+            $p = Get-AppleSyncProcess
+            if ($p -and $p.MainWindowHandle -ne [IntPtr]::Zero) { [void][GymTrack.Win]::ShowWindowAsync($p.MainWindowHandle, 6); break }
+        }
+        return $true
+    } catch { Report-Error $_ 'abrir iTunes'; return $false }
+}
+function Stop-AppleSyncApp {
+    $p = Get-AppleSyncProcess
+    if ($p) { try { [void]$p.CloseMainWindow() } catch {} }
+}
+function Format-ErrLine([string]$e) { if ($e -match '^(?i)error') { return $e } else { return "Error: $e" } }
+function Get-InstallFailureMessage([string]$text, [string]$conn) {
+    $errLine = Get-ErrorLine $text
+    $buildErr = @([regex]::Matches($text, '(?m)^BUILDERR\|(.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() } | Where-Object { $_ } |
+        ForEach-Object { $_ -replace '^.*?/(Sources/|ios-native/|ios/)', '$1' } | Select-Object -First 5)
+    if ($text -match '(?m)^STAGE\|compilar') {
+        $msg = 'La versión nueva no compiló. La app que ya está en el iPhone no se tocó.'
+        if ($buildErr.Count -gt 0) { $msg += "`nPrimeros errores:`n" + ($buildErr -join "`n") }
+        elseif ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
+        return @{ msg = $msg; auth = $false }
+    }
+    if ($text -match '(?m)^STAGE\|enviar') {
+        if ($conn -eq 'network') { $msg = 'La app se compiló bien; falló el envío por Wi-Fi. Conectá el cable y tocá Instalar.' }
+        else { $msg = 'La app se compiló bien, pero no llegó al iPhone. Revisá el cable, desbloqueá el iPhone y tocá Instalar.' }
+        $msg += "`nLa app que ya está en el iPhone no se tocó."
+        if ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
+        if ($conn -eq 'network' -and -not (Get-AppleSyncProcess)) { $msg += "`niTunes / Apple Devices estaba cerrado: con el iPhone por Wi-Fi tiene que estar abierto (puede estar minimizado)." }
+        return @{ msg = $msg; auth = (Test-AuthProblem $text) }
+    }
+    $msg = 'La instalación falló.'
+    if ($errLine) { $msg += "`n$(Format-ErrLine $errLine)" }
+    $auth = $false
+    if ($text -match 'Developer Mode') { $msg += "`nActivá el Modo de desarrollador en el iPhone (Ajustes > Privacidad y seguridad), reiniciá y tocá Instalar otra vez." }
+    elseif (Test-AuthProblem $text) { $auth = $true; $msg += "`nParece que la sesión de Apple venció: tocá ""Iniciar sesión Apple de nuevo"" y después Instalar." }
+    elseif ($errLine -match '(?i)(muxError|could not connect|device not found|no device|lockdown|pairing)') { $msg += "`nNo se pudo hablar con el iPhone: abrí Apple Devices, desbloqueá el iPhone y probá otra vez (o tocá Preparar todo para rearmar el puente)." }
+    elseif ($errLine -match '(?i)bundle.?id') { $msg += "`nEl bundle ID está ocupado: hay que cambiar bundleID en xtool.yml." }
+    if ($conn -eq 'network' -and -not $auth) { $msg += "`nFue por Wi-Fi: probá también con el cable (fila ""Cable"")." }
+    return @{ msg = $msg; auth = $auth }
+}
 function Test-AuthProblem([string]$text) {
-    return ($text -match '(?i)(xtool auth|logged out|log ?in|unauthori[sz]ed|session|expired|invalid.*token|token.*invalid|401)')
+    # Solo si xtool dice que no hay sesión, o la línea de error real habla de la cuenta.
+    # (Antes miraba palabras sueltas en todo el log y daba falsas alarmas.)
+    if ($text -match '(?m)^AUTH\|no') { return $true }
+    $e = Get-ErrorLine $text
+    return ($e -match '(?i)(xtool auth|not logged in|logged out|log in again|authenticat|unauthori[sz]ed|incorrect password|invalid (apple id|credentials|password)|session (has )?expired)')
 }
 
 # --- Contraseña del Apple ID aparte (opcional, cifrada con DPAPI) -------------
@@ -242,7 +406,7 @@ function Save-ApplePassword([string]$plain) {
 function Get-ApplePasswordPlain {
     if (-not (Test-Path $SecretFile)) { return $null }
     try {
-        $sec = (Get-Content -Path $SecretFile -Raw).Trim() | ConvertTo-SecureString
+        $sec = (As-Text (Get-Content -Path $SecretFile -Raw)).Trim() | ConvertTo-SecureString
         $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
         try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
     } catch { return $null }
@@ -293,13 +457,87 @@ function Parse-Devices([string]$text) {
 }
 function ConnArg([string]$c) { if ($c -eq 'WiFi') { return 'network' } elseif ($c -eq 'USB') { return 'usb' } else { return '' } }
 
+# --- El instalador se actualiza solo (desde GitHub, rama main) ----------------
+# Baja los archivos de ios/windows del repo de GymTrack por https a una carpeta
+# temporal, los revisa y recién ahí los cambia, guardando copia de los viejos.
+# Si algo falla, quedan los que andaban. Nunca durante una instalación.
+$RepoRaw = 'https://raw.githubusercontent.com/rsantiago21/gymtracksantiago'
+$RepoApi = 'https://api.github.com/repos/rsantiago21/gymtracksantiago'
+$InstallerFiles = @('GymTrackInstalador.ps1', 'gymtrack.sh', 'GymTrack-Instalar.bat')
+function Get-InstallerVersion([string]$dir) {
+    $f = Join-Path $dir 'version.txt'
+    if (Test-Path $f) { return (As-Text (Get-Content -Path $f -Raw)).Trim() }
+    return ''
+}
+function Get-LatestInstallerRef {
+    if ($env:GYMTRACK_UPDATE_REF) { return $env:GYMTRACK_UPDATE_REF }
+    $r = Invoke-RestMethod -Uri "$RepoApi/commits?sha=main&path=ios/windows&per_page=1" -UseBasicParsing -TimeoutSec 20 -Headers @{ 'User-Agent' = 'GymTrackInstalador' }
+    return [string](@($r)[0].sha)
+}
+function Update-Installer([string]$dir) {
+    $tmp = $null
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $ref = Get-LatestInstallerRef
+        if ($ref -notmatch '^[0-9a-f]{40}$') { return @{ updated = $false; ok = $false; msg = 'No pude saber cuál es la última versión del instalador.' } }
+        if ((Get-InstallerVersion $dir) -eq $ref) { return @{ updated = $false; ok = $true; msg = 'El instalador está al día.' } }
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ('gymtrack-actualizar-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        foreach ($f in $InstallerFiles) {
+            Invoke-WebRequest -Uri "$RepoRaw/$ref/ios/windows/$f" -OutFile (Join-Path $tmp $f) -UseBasicParsing -TimeoutSec 60 -Headers @{ 'User-Agent' = 'GymTrackInstalador' }
+        }
+        # Revisar antes de cambiar nada: que estén completos y sean lo que parecen.
+        $ps = Join-Path $tmp 'GymTrackInstalador.ps1'
+        $tk = $null; $pe = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($ps, [ref]$tk, [ref]$pe)
+        if ($pe -and $pe.Count -gt 0) { throw 'el archivo nuevo de la ventana viene incompleto o con errores' }
+        if (-not (Select-String -Path $ps -Pattern 'function Update-Installer' -SimpleMatch -Quiet)) { throw 'el archivo nuevo no parece el instalador' }
+        if ((As-Text (Get-Content -Path (Join-Path $tmp 'gymtrack.sh') -Raw)) -notmatch '^#!/usr/bin/env bash') { throw 'gymtrack.sh nuevo no parece el correcto' }
+        if (-not (Select-String -Path (Join-Path $tmp 'GymTrack-Instalar.bat') -Pattern 'GymTrackInstalador.ps1' -SimpleMatch -Quiet)) { throw 'el .bat nuevo no parece el correcto' }
+        # Windows quiere CRLF en .bat y .ps1 (GitHub los da con LF); la ventana con BOM por los acentos.
+        foreach ($f in @('GymTrackInstalador.ps1', 'GymTrack-Instalar.bat')) {
+            $p = Join-Path $tmp $f
+            $txt = ([IO.File]::ReadAllText($p)) -replace "`r?`n", "`r`n"
+            [IO.File]::WriteAllText($p, $txt, (New-Object System.Text.UTF8Encoding($f -like '*.ps1')))
+        }
+        # Cambiar, con copia de respaldo; si algo falla a la mitad, se vuelve atrás.
+        $done = @()
+        try {
+            foreach ($f in $InstallerFiles) {
+                $dst = Join-Path $dir $f
+                if (Test-Path $dst) { Copy-Item -Path $dst -Destination "$dst.bak" -Force }
+                Copy-Item -Path (Join-Path $tmp $f) -Destination $dst -Force
+                $done += $f
+            }
+            Set-Content -Path (Join-Path $dir 'version.txt') -Value $ref -Encoding ASCII
+        } catch {
+            foreach ($f in $done) { $dst = Join-Path $dir $f; if (Test-Path "$dst.bak") { Copy-Item -Path "$dst.bak" -Destination $dst -Force } }
+            throw
+        }
+        foreach ($f in $InstallerFiles) { Remove-Item -Path (Join-Path $dir "$f.bak") -Force -ErrorAction SilentlyContinue }
+        return @{ updated = $true; ok = $true; ref = $ref; msg = "El instalador se actualizó solo (versión $($ref.Substring(0, 7)))." }
+    } catch {
+        return @{ updated = $false; ok = $false; msg = ('No pude actualizar el instalador (sigue la versión que tenías): ' + $_.Exception.Message) }
+    } finally {
+        if ($tmp) { Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+if ($SoloActualizar) {
+    $r = Update-Installer $Here
+    Write-AppLog $r.msg
+    Write-Output $r.msg
+    if ($r.ok) { exit 0 } else { exit 1 }
+}
+
 # --- Modo automático (tarea al iniciar sesión) --------------------------------
 function Test-AutoTask { return [bool](Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) }
 function Copy-AppFiles {
     if (-not (Test-Path $AppDir)) { New-Item -ItemType Directory -Path $AppDir | Out-Null }
     if ((Resolve-Path $Here).Path -ne (Resolve-Path $AppDir).Path) {
-        foreach ($f in @('GymTrackInstalador.ps1', 'gymtrack.sh', 'GymTrack-Instalar.bat')) {
-            Copy-Item -Path (Join-Path $Here $f) -Destination (Join-Path $AppDir $f) -Force
+        foreach ($f in @('GymTrackInstalador.ps1', 'gymtrack.sh', 'GymTrack-Instalar.bat', 'version.txt')) {
+            $src = Join-Path $Here $f
+            if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $AppDir $f) -Force }
         }
     }
 }
@@ -348,15 +586,38 @@ function Invoke-AutoCycle([bool]$Force) {
     $mx = New-Object System.Threading.Mutex($false, 'Local\GymTrackInstalando')
     if (-not $mx.WaitOne(0)) { return }
     try {
+        # Primero, ¿hay versión nueva del instalador? (como mucho una vez cada 20 h)
+        $stU = Load-State
+        $sinceU = 999
+        if ($stU.lastSelfCheck) { try { $sinceU = ((Get-Date).ToUniversalTime() - [datetime]::Parse($stU.lastSelfCheck, $null, 'RoundtripKind').ToUniversalTime()).TotalHours } catch {} }
+        if (-not $TestMode -and $sinceU -ge $UpdateEveryHours) {
+            $stU.lastSelfCheck = (Get-Date).ToUniversalTime().ToString('o'); Save-State $stU
+            $u = Update-Installer $Here
+            Write-FondoLog $u.msg
+            if ($u.updated) {
+                # Arranca la versión nueva (sigue con permisos de administrador) y esta se cierra.
+                Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Fondo -Actualizado ' + $u.ref.Substring(0, 7))
+                $script:RestartForUpdate = $true
+                return
+            }
+        }
         $script:Distro = Get-UbuntuDistro
         if (-not $script:Distro) { Write-FondoLog 'No encuentro Ubuntu.'; return }
         try { Copy-BashScript } catch { Write-FondoLog $_.Exception.Message; return }
         $relay = Invoke-RelaySetup
         if (-not $relay.ok) { Write-FondoLog $relay.msg }
 
+        Recover-InstallFromLog
         $st = Load-State
         $app = 'web'; if ($Settings.app) { $app = $Settings.app }
         $age = Get-AgeDays $st
+        # Nunca reinstalar en bucle: después de un intento, esperar 3 horas al siguiente.
+        if (-not $Force -and $st.lastAttempt) {
+            try {
+                $sinceA = ((Get-Date).ToUniversalTime() - [datetime]::Parse($st.lastAttempt, $null, 'RoundtripKind').ToUniversalTime()).TotalHours
+                if ($sinceA -lt 3) { return }
+            } catch {}
+        }
         $renew = $Force -or ($age -ge $RenewDays) -or ($st.app -and $st.app -ne $app)
         $update = $false
         if (-not $renew) {
@@ -372,6 +633,21 @@ function Invoke-AutoCycle([bool]$Force) {
 
         $d = Invoke-WslSync @('devices')
         $devsFound = Parse-Devices $d.Text
+        $openedSync = $false
+        $haveUsb = @($devsFound | Where-Object { $_.conn -eq 'USB' -and (-not $st.udid -or $_.udid -eq $st.udid) }).Count -gt 0
+        if (-not $haveUsb -and -not (Get-AppleSyncProcess)) {
+            # Por Wi-Fi el iPhone solo aparece con iTunes / Apple Devices abierto.
+            $openedSync = Start-AppleSyncApp
+            if ($openedSync) {
+                Write-FondoLog 'Abrí iTunes / Apple Devices minimizado para ver el iPhone por Wi-Fi.'
+                for ($i = 0; $i -lt 9; $i++) {
+                    Start-Sleep -Seconds 5
+                    $d = Invoke-WslSync @('devices')
+                    $devsFound = Parse-Devices $d.Text
+                    if (@($devsFound | Where-Object { -not $st.udid -or $_.udid -eq $st.udid }).Count -gt 0) { break }
+                }
+            }
+        }
         $dev = $null
         if ($st.udid) {
             $mine = @($devsFound | Where-Object { $_.udid -eq $st.udid })
@@ -380,6 +656,7 @@ function Invoke-AutoCycle([bool]$Force) {
         }
         if (-not $dev -and $devsFound.Count -eq 1) { $dev = $devsFound[0] }
         if (-not $dev) {
+            if ($openedSync) { Stop-AppleSyncApp }
             Write-FondoLog 'No veo el iPhone (ni por Wi-Fi ni por cable). Pruebo más tarde.'
             if ($age -ge $WarnDays) { Notify-Once 'sin-iphone' 'GymTrack vence pronto' 'No encuentro el iPhone. Ponelo en el mismo Wi-Fi que la PC (desbloqueado) o conectalo por cable.' }
             return
@@ -391,38 +668,51 @@ function Invoke-AutoCycle([bool]$Force) {
             if (-not $rl.ok) {
                 if ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".' }
                 else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".' }
+                if ($openedSync) { Stop-AppleSyncApp }
                 return
             }
         }
 
+        $stA = Load-State; $stA.lastAttempt = (Get-Date).ToUniversalTime().ToString('o'); Save-State $stA
         $why = 'renovar'; if ($update) { $why = 'versión nueva' }
         Write-FondoLog "Instalando ($why) en $($dev.name) por $($dev.conn)..."
         $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn))
-        if ($r.Code -ne 0 -and (Test-AuthProblem $r.Text)) {
+        Save-LastInstallLog $r.Text
+        if (-not (Test-Installed $r.Code $r.Text) -and (Test-AuthProblem $r.Text)) {
             $rl = Invoke-Relogin
-            if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)) }
-            elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
-            else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
+            if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)); Save-LastInstallLog $r.Text }
+            elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; if ($openedSync) { Stop-AppleSyncApp }; return }
+            else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; if ($openedSync) { Stop-AppleSyncApp }; return }
         }
-        if ($r.Code -eq 0) {
+        if ($openedSync) { Stop-AppleSyncApp }
+        if (Test-Installed $r.Code $r.Text) {
             Record-Install $r.Text $app $dev.udid (ConnArg $dev.conn)
             Write-FondoLog "Listo ($why)."
         } else {
             $tail = (($r.Text -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 15) -join ' | '
-            Write-FondoLog ('Falló: ' + $tail)
+            Write-FondoLog ('Falló: ' + (Get-ErrorLine $r.Text) + ' | ' + $tail)
             if ($age -ge $WarnDays) { Notify-Once 'fallo' 'GymTrack: no pude renovar' 'La app vence pronto. Abrí el instalador y tocá Instalar para ver el detalle.' }
         }
     } finally { $mx.ReleaseMutex(); $mx.Dispose() }
 }
 
+if ($Fondo -and $TestMode) {
+    # Prueba automática: un ciclo completo y salir.
+    try { Invoke-AutoCycle $true } catch { Report-Error $_ 'prueba modo automático' }
+    exit
+}
 if ($Fondo) {
     $one = New-Object System.Threading.Mutex($false, 'Local\GymTrackFondo')
-    if (-not $one.WaitOne(0)) { exit }
+    $wait = 0; if ($Actualizado) { $wait = 60000 }   # la versión vieja se está cerrando
+    $got = $false
+    try { $got = $one.WaitOne($wait) } catch [System.Threading.AbandonedMutexException] { $got = $true }
+    if (-not $got) { exit }
+    if ($Actualizado) { Write-FondoLog "Modo automático reiniciado con el instalador nuevo ($Actualizado)." }
     $script:Tray = New-Object System.Windows.Forms.NotifyIcon
     $script:Tray.Icon = [System.Drawing.SystemIcons]::Information
     $script:Tray.Text = 'GymTrack: renovación automática'
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    [void]$menu.Items.Add('Renovar ahora', $null, { Invoke-AutoCycle $true })
+    [void]$menu.Items.Add('Renovar ahora', $null, { try { Invoke-AutoCycle $true } catch { Report-Error $_ 'Renovar ahora' } })
     [void]$menu.Items.Add('Abrir instalador', $null, { Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -File "' + $PSCommandPath + '"') })
     [void]$menu.Items.Add('Salir (hasta el próximo inicio)', $null, { $script:Tray.Visible = $false; [System.Windows.Forms.Application]::Exit() })
     $script:Tray.ContextMenuStrip = $menu
@@ -430,10 +720,10 @@ if ($Fondo) {
     Write-FondoLog 'Modo automático iniciado.'
     $first = New-Object System.Windows.Forms.Timer
     $first.Interval = 3 * 60 * 1000   # 3 minutos después de iniciar sesión
-    $first.Add_Tick({ $first.Stop(); Invoke-AutoCycle $false })
+    $first.Add_Tick({ $first.Stop(); try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' }; if ($script:RestartForUpdate) { $script:Tray.Visible = $false; [System.Windows.Forms.Application]::Exit() } })
     $every = New-Object System.Windows.Forms.Timer
     $every.Interval = 60 * 60 * 1000  # después, cada hora
-    $every.Add_Tick({ Invoke-AutoCycle $false })
+    $every.Add_Tick({ try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' }; if ($script:RestartForUpdate) { $script:Tray.Visible = $false; [System.Windows.Forms.Application]::Exit() } })
     $first.Start(); $every.Start()
     [System.Windows.Forms.Application]::Run()
     $script:Tray.Dispose()
@@ -443,8 +733,21 @@ if ($Fondo) {
 # --- Ventana -----------------------------------------------------------------
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'GymTrack para iPhone'
-$form.Size = New-Object System.Drawing.Size(820, 920)
+# Que entre en la pantalla con cualquier escala de Windows: la ventana se ajusta al
+# área de trabajo, se puede agrandar o maximizar, la parte de arriba se desplaza
+# y el log (lo que se está corriendo) queda siempre abajo a la vista.
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form.Size = New-Object System.Drawing.Size([math]::Min(840, $wa.Width), [math]::Min(940, $wa.Height))
+$form.MinimumSize = New-Object System.Drawing.Size(520, 420)
 $form.StartPosition = 'CenterScreen'
+$bottom = New-Object System.Windows.Forms.Panel
+$bottom.Dock = 'Bottom'; $bottom.Height = 170
+$bottom.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 8)
+$main = New-Object System.Windows.Forms.Panel
+$main.Dock = 'Fill'; $main.AutoScroll = $true
+$form.Controls.Add($main)
+$form.Controls.Add($bottom)
+$main.BringToFront()
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 
 function New-Ctl($type, $x, $y, $w, $h, $parent) {
@@ -456,7 +759,7 @@ function New-Ctl($type, $x, $y, $w, $h, $parent) {
 }
 
 # 1. Preparar
-$g1 = New-Ctl System.Windows.Forms.GroupBox 12 8 780 250 $form
+$g1 = New-Ctl System.Windows.Forms.GroupBox 12 8 780 250 $main
 $g1.Text = '1. Preparar la PC (una vez)'
 $checks = New-Ctl System.Windows.Forms.ListView 12 22 470 150 $g1
 $checks.View = 'Details'; $checks.FullRowSelect = $true; $checks.HeaderStyle = 'Nonclickable'
@@ -502,7 +805,7 @@ $lblNote = New-Ctl System.Windows.Forms.Label 12 214 760 30 $g1
 $lblNote.Text = 'La contraseña de Ubuntu (y la del Apple ID la primera vez) se escriben en la ventana negra de Ubuntu que se abre. La de Ubuntu nunca se guarda.'
 
 # 2. iPhone
-$g2 = New-Ctl System.Windows.Forms.GroupBox 12 264 780 170 $form
+$g2 = New-Ctl System.Windows.Forms.GroupBox 12 264 780 170 $main
 $g2.Text = '2. Elegir el iPhone (por cable, o por Wi-Fi después de la primera vez)'
 $devs = New-Ctl System.Windows.Forms.ListView 12 22 600 136 $g2
 $devs.View = 'Details'; $devs.FullRowSelect = $true; $devs.MultiSelect = $false; $devs.HideSelection = $false
@@ -513,18 +816,18 @@ $btnWifi = New-Ctl System.Windows.Forms.Button 622 62 148 32 $g2
 $btnWifi.Text = 'Wi-Fi: primera vez'
 
 # 3. Instalar
-$g3 = New-Ctl System.Windows.Forms.GroupBox 12 440 780 135 $form
+$g3 = New-Ctl System.Windows.Forms.GroupBox 12 440 780 135 $main
 $g3.Text = '3. Instalar (también sirve para renovar los 7 días)'
 $lblApp = New-Ctl System.Windows.Forms.Label 12 26 40 20 $g3
 $lblApp.Text = 'App:'
 $cmbApp = New-Ctl System.Windows.Forms.ComboBox 56 22 486 24 $g3
 $cmbApp.DropDownStyle = 'DropDownList'
-[void]$cmbApp.Items.Add('GymTrack (la web adentro, carpeta ios)')
-[void]$cmbApp.Items.Add('GymTrack N (toda nativa, carpeta ios-native)')
+[void]$cmbApp.Items.Add('GymTrack vieja (la web adentro, carpeta ios)')
+[void]$cmbApp.Items.Add('GymTrack nativa (la completa, carpeta ios-native)')
 $cmbApp.SelectedIndex = $(if ($Settings.app -eq 'nativo') { 1 } else { 0 })
-$cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); Save-Settings })
+$cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); $Settings.appChosen = 'si'; Save-Settings })
 function Get-AppChoice { if ($cmbApp.SelectedIndex -eq 1) { 'nativo' } else { 'web' } }
-function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack N' } else { 'GymTrack' } }
+function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack nativa' } else { 'GymTrack' } }
 $btnInstall = New-Ctl System.Windows.Forms.Button 12 58 300 36 $g3
 $btnInstall.Text = 'Instalar en el iPhone elegido'
 $btnIpa = New-Ctl System.Windows.Forms.Button 322 58 220 36 $g3
@@ -533,7 +836,7 @@ $progress = New-Ctl System.Windows.Forms.ProgressBar 12 104 756 18 $g3
 $progress.Style = 'Continuous'; $progress.Value = 0
 
 # 4. Automático
-$g4 = New-Ctl System.Windows.Forms.GroupBox 12 581 780 150 $form
+$g4 = New-Ctl System.Windows.Forms.GroupBox 12 581 780 150 $main
 $g4.Text = '4. Automático (con la PC prendida)'
 $chkAuto = New-Ctl System.Windows.Forms.CheckBox 12 22 760 22 $g4
 $chkAuto.Text = 'Renovar y actualizar solo, al iniciar Windows (cada 5 días, o cuando haya versión nueva en GitHub)'
@@ -548,10 +851,14 @@ $btnPwForget = New-Ctl System.Windows.Forms.Button 690 70 80 24 $g4
 $btnPwForget.Text = 'Olvidarla'
 $lblPw = New-Ctl System.Windows.Forms.Label 30 98 740 44 $g4
 
-$lblStatus = New-Ctl System.Windows.Forms.Label 12 737 780 20 $form
+$lblStatus = New-Object System.Windows.Forms.Label
+$lblStatus.Dock = 'Top'; $lblStatus.Height = 22; $lblStatus.AutoEllipsis = $true
 $lblStatus.Text = 'Revisando...'
-$log = New-Ctl System.Windows.Forms.TextBox 12 759 780 110 $form
-$log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true
+$log = New-Object System.Windows.Forms.TextBox
+$log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true; $log.Dock = 'Fill'
+$bottom.Controls.Add($log)
+$bottom.Controls.Add($lblStatus)
+$script:AppLogBox = $log
 $log.Font = New-Object System.Drawing.Font('Consolas', 8.5)
 
 function Add-Log([string]$s) {
@@ -666,7 +973,8 @@ $chkPw.Add_CheckedChanged({
         $txtPw.Enabled = $true; $btnPwSave.Enabled = $true; $txtPw.Focus() | Out-Null
         $lblPw.Text = 'Escribí la contraseña del Apple ID aparte (el correo va en el paso 1) y tocá Guardar.'
     } elseif (Test-ApplePassword) {
-        if ([System.Windows.Forms.MessageBox]::Show('¿Olvidar la contraseña guardada?', 'GymTrack', 'YesNo', 'Question') -eq 'Yes') { Forget-ApplePassword }
+        $ans = 'Yes'; if (-not $TestMode) { $ans = [System.Windows.Forms.MessageBox]::Show('¿Olvidar la contraseña guardada?', 'GymTrack', 'YesNo', 'Question') }
+        if ($ans -eq 'Yes') { Forget-ApplePassword }
         Update-AutoLabels
     } else { Update-AutoLabels }
 })
@@ -687,7 +995,7 @@ $btnWifi.Add_Click({
         "3. Instalá una vez por cable con este instalador.`n" +
         "4. Después: iPhone y PC en el mismo Wi-Fi, con el iPhone desbloqueado o cargando. Tocá Buscar iPhones: aparece con Conexión = Wi-Fi.`n`n" +
         "Si no aparece o falla por Wi-Fi, usá el cable: funciona igual."
-    [System.Windows.Forms.MessageBox]::Show($m, 'GymTrack: Wi-Fi') | Out-Null
+    Show-Message $m 'GymTrack: Wi-Fi'
 })
 
 $btnXip.Add_Click({
@@ -731,6 +1039,9 @@ $btnCheck.Add_Click({ Run-Check })
 $btnDevs.Add_Click({
     if (-not $script:Distro) { Show-Error 'Primero tocá Preparar todo.'; return }
     $devs.Items.Clear()
+    if (-not (Get-AppleSyncProcess) -and -not $TestMode) {
+        if (Start-AppleSyncApp) { Say 'Abrí iTunes / Apple Devices minimizado: el iPhone por Wi-Fi solo aparece con eso abierto. Si no aparece, esperá unos segundos y buscá otra vez.' }
+    }
     Start-BgJob @('devices') {
         param($code, $text)
         $found = 0
@@ -759,34 +1070,35 @@ $btnInstall.Add_Click({
     if (-not $script:InstMutex.WaitOne(0)) { $script:InstMutex.Dispose(); $script:InstMutex = $null; Show-Error 'El modo automático está instalando ahora. Esperá unos minutos.'; return }
     Copy-BashScript
     $log.Clear()
+    if ($conn -eq 'network' -and -not (Get-AppleSyncProcess) -and -not $TestMode) {
+        if (Start-AppleSyncApp) { Say 'Abrí iTunes / Apple Devices minimizado (hace falta para instalar por Wi-Fi).'; Start-Sleep -Seconds 5 }
+    }
     $script:AppName = Get-AppName
     $script:Inst = @{ udid = $udid; conn = $conn; app = (Get-AppChoice) }
     Start-BgJob @('install', $udid, (Get-AppChoice), $conn) {
         param($code, $text)
         if ($script:InstMutex) { $script:InstMutex.ReleaseMutex(); $script:InstMutex.Dispose(); $script:InstMutex = $null }
-        if ($code -eq 0) {
+        Save-LastInstallLog $text
+        if (Test-Installed $code $text) {
             Record-Install $text $script:Inst.app $script:Inst.udid $script:Inst.conn
             Update-AutoLabels
+            $extra = ''
+            if ($text -match 'INSTALADO_CON_AVISO') { $extra = "`n`nxtool terminó con un aviso después de instalar; la app quedó instalada. El detalle está en $LastInstallLog" }
             $lblStatus.Text = "Listo: $($script:AppName) quedó instalado. En 7 días tocá Instalar otra vez para renovar."
-            [System.Windows.Forms.MessageBox]::Show("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar.", 'GymTrack') | Out-Null
+            Show-Message ("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar." + $extra)
             return
         }
-        $hint = 'La instalación falló. El detalle está abajo.'
-        if ($text -match 'Developer Mode') { $hint = 'Activá el Modo de desarrollador en el iPhone (Ajustes > Privacidad y seguridad), reiniciá y tocá Instalar otra vez.' }
-        elseif (Test-AuthProblem $text) {
-            $hint = 'Parece que la sesión de Apple venció. Tocá "Iniciar sesión Apple de nuevo" y después Instalar.'
-            if (Test-ApplePassword) {
-                Say 'Probando entrar de nuevo con la contraseña guardada (un intento)...'
-                $rl = Invoke-Relogin
-                if ($rl.ok) { $hint = 'Volví a entrar a tu cuenta de Apple. Tocá Instalar otra vez.' }
-                else { $hint = 'No pude entrar solo (puede que Apple pida el código de 2 pasos). Tocá "Iniciar sesión Apple de nuevo".' }
-            }
+        $f = Get-InstallFailureMessage $text $script:Inst.conn
+        $hint = $f.msg
+        if ($f.auth -and (Test-ApplePassword)) {
+            Say 'Probando entrar de nuevo con la contraseña guardada (un intento)...'
+            $rl = Invoke-Relogin
+            if ($rl.ok) { $hint += "`nVolví a entrar a tu cuenta de Apple. Tocá Instalar otra vez." }
+            else { $hint += "`nNo pude entrar solo (puede que Apple pida el código de 2 pasos)." }
         }
-        elseif ($script:Inst.conn -eq 'network') { $hint = 'Falló por Wi-Fi. Probá con el cable: conectalo, Buscar iPhones, elegí la fila "Cable" e Instalar.' }
-        elseif ($text -match '(?i)(muxError|27015|Connecting)') { $hint = 'No se pudo hablar con el iPhone. Abrí Apple Devices, desbloqueá el iPhone, tocá Preparar todo (rearma el puente) e Instalar.' }
-        elseif ($text -match '(?i)bundle.?id') { $hint = 'El bundle ID está ocupado: cambiá bundleID en xtool.yml (ios o ios-native).' }
-        elseif ($text -match 'No encuentro .*ios-native') { $hint = 'La app nativa todavía no está en GitHub (main). Elegí la otra app o esperá a que se publique.' }
-        $lblStatus.Text = $hint
+        $hint += "`n`nEl detalle completo quedó en $LastInstallLog (lo podés mandar)."
+        $lblStatus.Text = ($hint -split "`n")[0]
+        Say $hint
         Show-Error $hint
     } $true 'Compilando e instalando (la primera vez tarda varios minutos)...'
 })
@@ -805,11 +1117,26 @@ $btnIpa.Add_Click({
 })
 
 $form.Add_Shown({
+    if ($Actualizado) { Say "El instalador se actualizó solo (versión $Actualizado). Tu configuración y la contraseña guardada siguen igual." }
+    elseif (-not $TestMode) {
+        $lblStatus.Text = 'Buscando versión nueva del instalador...'; $form.Refresh()
+        $u = Update-Installer $Here
+        if ($u.updated) {
+            # Abrir la versión nueva (ya con permisos de administrador) y cerrar esta.
+            Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Actualizado ' + $u.ref.Substring(0, 7))
+            $form.Close()
+            return
+        }
+        if (-not $u.ok) { Say $u.msg }
+    }
     $timer.Start(); $visTimer.Start()
     try { if (Test-AutoTask) { Copy-AppFiles } } catch {}
+    Recover-InstallFromLog
     Update-AutoLabels
     Run-Check
 })
 $form.Add_FormClosing({ if ($script:Job) { try { $script:Job.Proc.Kill() } catch {} } })
 
-try { [void]$form.ShowDialog() } catch { Show-Error $_.Exception.Message }
+if ($TestMode) { . (Join-Path $Here 'prueba-ventana.ps1') }
+
+try { [void]$form.ShowDialog() } catch { Report-Error $_ 'ventana' }
