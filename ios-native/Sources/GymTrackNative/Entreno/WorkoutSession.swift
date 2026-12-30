@@ -6,6 +6,7 @@
 // hacer y el entreno (y su reloj) empieza recién con el botón grande Empezar.
 import Combine
 import GymTrackCore
+import GymTrackShared
 import SwiftUI
 import UIKit
 
@@ -113,6 +114,7 @@ final class WorkoutSession: ObservableObject {
     // ---------- Empezar ----------
     func start(routine: Routine) { open(.ready(.routines([routine]))) }
     func start(routines: [Routine]) { open(.ready(.routines(routines))) }
+    func preview(_ routine: Routine) { start(routine: routine) }
     func startBlank() { open(.ready(.blank)) }
     func repeatWorkout(_ w: Workout) { open(.ready(.workout(w))) }
 
