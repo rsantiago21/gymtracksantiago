@@ -451,8 +451,7 @@ async function showRecord() {
     }
     renderLive(rec);
   }
-  clearInterval(showRecord._t);
-  showRecord._t = setInterval(() => { if (screen === 'record') renderClock(); }, 1000);
+  startClock();
 }
 
 function paintButtons() {
@@ -461,7 +460,7 @@ function paintButtons() {
   if (rec.state === 'idle') {
     el.innerHTML = `<button type="button" class="primary rt-big" id="rtStart">${ico('play')} Empezar</button>
       <button type="button" class="secondary" id="rtCancel">Cancelar</button>`;
-    el.querySelector('#rtStart').onclick = async () => { await rec.start(); paintButtons(); };
+    el.querySelector('#rtStart').onclick = async () => { await rec.start(); paintButtons(); startClock(); };
     el.querySelector('#rtCancel').onclick = () => { rec.discard(); stopGuide(); rec = null; showHome(); };
     return;
   }
@@ -470,16 +469,42 @@ function paintButtons() {
     <button type="button" class="secondary" id="rtPoint">${ico('pin')} Punto</button>
     <button type="button" class="primary rt-big" id="rtPause">${paused ? ico('play') + ' Seguir' : ico('pause') + ' Pausar'}</button>
     <button type="button" class="secondary" id="rtStop">${ico('stop')} Terminar</button>`;
-  el.querySelector('#rtPause').onclick = () => { paused ? rec.resume() : rec.pause(); paintButtons(); };
+  el.querySelector('#rtPause').onclick = () => { paused ? rec.resume() : rec.pause(); paintButtons(); startClock(); };
   el.querySelector('#rtPoint').onclick = () => waypointSheet();
   el.querySelector('#rtStop').onclick = () => finishSheet();
 }
 
+// Reloj de Grabar. Antes se redondeaba y se dibujaba con un intervalo de
+// 1 s desfasado del segundo real (y otra vez con cada lectura del GPS), así
+// que a veces un segundo duraba más y otro menos. Ahora se muestra el
+// segundo entero y el próximo dibujo se programa justo cuando cambia.
+let clockTimer = null;
+let clockShown = -1;
+function startClock() {
+  clearTimeout(clockTimer);
+  clockShown = -1;
+  const tick = () => {
+    if (screen !== 'record' || !rec || !root) return;
+    renderClock();
+    const ms = (rec.elapsed ? rec.elapsed() : 0) * 1000;
+    const wait = rec.state === 'recording' ? 1000 - (ms % 1000) + 20 : 500;
+    clockTimer = setTimeout(tick, wait);
+  };
+  tick();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'record') startClock(); });
+
 function renderClock() {
   if (!rec || !root) return;
   const t = root.querySelector('#rtTime');
+  if (!t) return;
   // Tiempo grabando (corre aunque estés quieto); el ritmo usa el tiempo en movimiento.
-  if (t) t.textContent = fmtDuration(rec.elapsed ? rec.elapsed() : rec.stats.movingTime);
+  const secs = Math.floor(rec.elapsed ? rec.elapsed() : rec.stats.movingTime);
+  // Un ajuste chico del iPhone nunca hace que el reloj vuelva un segundo atrás.
+  if (rec.state === 'recording' && secs < clockShown && clockShown - secs < 3) return;
+  if (secs === clockShown) return;
+  clockShown = secs;
+  t.textContent = fmtDuration(secs);
 }
 
 function renderLive(r) {
@@ -560,7 +585,7 @@ function waypointSheet() {
 
 function finishSheet() {
   const wasRecording = rec.state === 'recording';
-  if (wasRecording) { rec.pause(); paintButtons(); }
+  if (wasRecording) { rec.pause(); paintButtons(); startClock(); }
   const def = `${sportOf(rec.sport).label} ${new Date(rec.startedAt || Date.now()).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}`;
   sheet(`<h3>Terminar ruta</h3>
     <p class="rt-muted">${fmtKm(rec.stats.distance)} · ${fmtDuration(rec.stats.movingTime)} · ↑ ${fmtM(rec.stats.gain)}</p>
@@ -570,7 +595,7 @@ function finishSheet() {
       <button type="button" class="primary" id="rtSave">Guardar</button>
     </div>
     <button type="button" class="textbtn rt-wide rt-danger" id="rtDiscard">Descartar ruta</button>`, el => {
-    el.querySelector('#rtBackRec').onclick = () => { closeSheet(); if (wasRecording) { rec.resume(); paintButtons(); } };
+    el.querySelector('#rtBackRec').onclick = () => { closeSheet(); if (wasRecording) { rec.resume(); paintButtons(); startClock(); } };
     el.querySelector('#rtSave').onclick = async e => {
       e.currentTarget.disabled = true;
       e.currentTarget.textContent = 'Guardando…';
