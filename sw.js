@@ -8,8 +8,17 @@
 //  - Las consultas a Supabase (datos) NO pasan por aquí: la app maneja
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
+//
+// Versiones nuevas (Santiago, 30 dic: la app se reiniciaba sola al rato de
+// abrirla, por ejemplo al entrar a Rutas):
+//  - Cada versión sirve SUS archivos guardados (primero lo guardado), así una
+//    página vieja nunca mezcla archivos nuevos al abrir algo que carga después
+//    (Rutas, el mapa).
+//  - La versión nueva se baja por detrás y ESPERA. La página la activa solo
+//    mientras la app está abriendo (o al volver después de un rato sin nada
+//    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-30-prueba-toque';
+const VERSION = 'gt-2026-12-30-actualizar-al-abrir';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -136,9 +145,24 @@ self.addEventListener('install', (event) => {
       const rt = await caches.open(RUNTIME_CACHE);
       if (!(await rt.match(SUPABASE_LIB))) await rt.add(SUPABASE_LIB);
     } catch {}
-    await self.skipWaiting();
+    // Las páginas de antes de este cambio no saben pedir la versión nueva:
+    // con ellas se toma el control enseguida, como antes (un último reinicio).
+    if (await hasOldPages()) await self.skipWaiting();
   })());
 });
+
+// Pregunta a cada pestaña abierta si sabe esperar la versión nueva.
+async function hasOldPages() {
+  const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (!list.length) return false;
+  const answers = await Promise.all(list.map(c => new Promise(resolve => {
+    const ch = new MessageChannel();
+    const t = setTimeout(() => resolve(false), 2000);
+    ch.port1.onmessage = (ev) => { clearTimeout(t); resolve(ev.data === 'gt-waits'); };
+    try { c.postMessage({ type: 'gt-hello' }, [ch.port2]); } catch { clearTimeout(t); resolve(false); }
+  })));
+  return answers.some(ok => !ok);
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -154,6 +178,8 @@ self.addEventListener('activate', (event) => {
 // librería de Supabase, que no se conocen de antemano) para guardarlos.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  // La página pide usar ya la versión nueva (solo lo hace mientras abre).
+  if (data.type === 'skip-waiting') { self.skipWaiting(); return; }
   if (data.type === 'cache-urls' && Array.isArray(data.urls)) {
     event.waitUntil(cacheUrls(data.urls));
   }
@@ -192,15 +218,32 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    event.respondWith(networkFirst(req, { fallback: 'index.html' }));
+    event.respondWith(versionFirst(req, { fallback: 'index.html' }));
     return;
   }
   if (url.pathname.includes('/assets/ejercicios/')) {
     event.respondWith(staleWhileRevalidate(req, RUNTIME_CACHE));
     return;
   }
-  event.respondWith(networkFirst(req));
+  event.respondWith(versionFirst(req));
 });
+
+// Archivos de la app: primero lo guardado de ESTA versión (así no se mezclan
+// versiones); lo que no está guardado se pide a la red y se guarda.
+async function versionFirst(req, { fallback } = {}) {
+  const cache = await caches.open(SHELL_CACHE);
+  const nav = req.mode === 'navigate';
+  const hit = await cache.match(req, { ignoreSearch: nav });
+  if (hit) return hit;
+  try {
+    const res = await fetch(req);
+    if (res.ok && res.type === 'basic' && !nav) cache.put(req, res.clone()).catch(() => {});
+    if (res.ok || !nav) return res;
+  } catch {}
+  const fb = fallback && await cache.match(fallback);
+  if (fb) return fb;
+  return networkFirst(req, { fallback });
+}
 
 async function networkFirst(req, { fallback } = {}) {
   const cache = await caches.open(SHELL_CACHE);

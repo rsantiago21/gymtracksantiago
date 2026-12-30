@@ -286,33 +286,82 @@ function onPillClick() {
 export function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   if (!/^https:|^http:\/\/localhost|^http:\/\/127\./.test(location.href)) return;
-  // Cuando llega una versión nueva, la app se recarga sola para usarla, salvo
-  // con un entreno abierto o escribiendo (entonces espera a la próxima vez).
-  const hadController = !!navigator.serviceWorker.controller;
+  // Versión nueva (Santiago, 30 dic): se aplica solo mientras la app abre,
+  // antes de tocar nada; nunca a mitad de uso (entreno, ruta grabando,
+  // escribiendo, una ventana abierta). Si llega más tarde, espera a la
+  // próxima apertura o a volver a la app después de un rato sin nada en curso.
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  const OPENING_MS = 12000;        // la app "está abriendo" durante estos segundos sin tocar nada
+  const AWAY_MS = 15 * 60 * 1000;  // volver después de esto cuenta como abrir
+  let openedAt = Date.now();
+  let touched = false;
+  let hiddenAt = 0;
+  let applying = false;
   let reloaded = false;
-  const reloadIfSafe = () => {
-    if (reloaded || !hadController) return;
-    if (document.querySelector('#exerciseLog .exercise-card')) return;
-    const a = document.activeElement;
-    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-    if (document.querySelector('#modal:not(.hidden), .xp, .tour')) return;
-    reloaded = true;
-    location.reload();
+  let reg = null;
+
+  const markTouched = () => { touched = true; };
+  const watchTouch = () => {
+    touched = false;
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, markTouched, { once: true, capture: true }));
   };
-  navigator.serviceWorker.addEventListener('controllerchange', reloadIfSafe);
+  watchTouch();
+
+  const busy = () => {
+    if (document.querySelector('#exerciseLog .exercise-card')) return true;          // entreno abierto
+    if (typeof window.gtRouteBusy === 'function' && window.gtRouteBusy()) return true; // ruta grabando o en pausa
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    if (document.querySelector('#modal:not(.hidden), .xp, .tour, .rt-sheet')) return true;
+    return false;
+  };
+  const opening = () => !touched && Date.now() - openedAt < OPENING_MS && !busy();
+
+  const reload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+  const applyIfOpening = () => {
+    if (!reg || !reg.waiting || applying || !opening()) return;
+    applying = true;
+    reg.waiting.postMessage({ type: 'skip-waiting' });
+  };
+
+  // La versión nueva pregunta si esta página sabe esperar: sí.
+  sw.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'gt-hello' && e.ports && e.ports[0]) e.ports[0].postMessage('gt-waits');
+  });
+  let pendingReload = false;
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController && !applying) return;     // primera instalación: nada que recargar
+    if (applying || opening()) reload();
+    else pendingReload = true;                   // tomó el control a mitad de uso: recargar en la próxima apertura
+  });
+
   window.addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('sw.js');
-      await navigator.serviceWorker.ready;
+      reg = await sw.register('sw.js');
+      // Una versión nueva bajada en otra visita: aplicarla ahora que abre.
+      applyIfOpening();
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        nw?.addEventListener('statechange', () => { if (nw.state === 'installed') applyIfOpening(); });
+      });
+      await sw.ready;
       // Guardar también lo que ya se cargó en esta visita (p. ej. la
       // librería de Supabase y sus módulos internos).
       const urls = performance.getEntriesByType('resource').map(e => e.name)
         .filter(u => /^https:\/\/esm\.sh\//.test(u) || u.startsWith(location.origin));
-      (reg.active || navigator.serviceWorker.controller)?.postMessage({ type: 'cache-urls', urls });
-      // Buscar una versión nueva cada vez que se vuelve a la app (el iPhone
-      // deja la app abierta en segundo plano y no la recarga solo).
+      (reg.active || sw.controller)?.postMessage({ type: 'cache-urls', urls });
+      // El iPhone deja la app abierta en segundo plano: volver después de un
+      // rato, sin nada en curso, cuenta como abrir.
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+        if (hiddenAt && Date.now() - hiddenAt >= AWAY_MS && !busy()) {
+          openedAt = Date.now();
+          watchTouch();
+          if (pendingReload) { reload(); return; }
+          applyIfOpening();
+        }
+        reg.update().catch(() => {});
       });
     } catch (e) { console.warn('Service worker no registrado', e); }
   });
