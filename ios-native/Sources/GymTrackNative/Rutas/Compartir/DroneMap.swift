@@ -103,6 +103,9 @@ final class DroneMap: NSObject, MKMapViewDelegate {
         map.showsCompass = false; map.showsScale = false; map.showsUserLocation = false
         map.isUserInteractionEnabled = false
         map.overrideUserInterfaceStyle = .dark
+        // La marca y el aviso legal de Apple, lejos de las esquinas redondas.
+        map.insetsLayoutMarginsFromSafeArea = false
+        map.layoutMargins = UIEdgeInsets(top: 8, left: 26, bottom: 16, right: 26)
         map.addAnnotations(marks); map.addAnnotations(points); map.addAnnotation(head)
     }
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
