@@ -158,7 +158,7 @@ struct Shell: View {
                 withAnimation(.spring(duration: 0.36, bounce: 0.12)) { drag = 0; if abs(far) > 40 { router.panelUp = far < 0 } }
             }
     }
-    private func move(_ up: Bool) { Keyboard.close(); withAnimation(.spring(duration: 0.36, bounce: 0.12)) { router.panelUp = up } }
+    private func move(_ up: Bool) { Keyboard.close(); withAnimation(.spring(duration: 0.36, bounce: 0.12)) { drag = 0; router.panelUp = up } }
 
     // ---------- Abajo ----------
     @ViewBuilder private var docks: some View {
