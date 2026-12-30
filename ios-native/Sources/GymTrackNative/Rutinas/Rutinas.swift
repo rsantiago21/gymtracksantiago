@@ -136,7 +136,8 @@ enum RutinasDemo {
     static func openEditor() async {
         guard Demo.on, ["rutinas-panel", "rutinas-editor", "rutinas-plan", "rutinas-elegir"].contains(Demo.screen), RutinasState.shared.editing == nil else { return }
         let store = Store.shared
-        guard let r = store.db.routines.first else { return }
+        guard var r = store.db.routines.first else { return }
+        if Demo.screen == "rutinas-plan" { r.exerciseIds = Array(r.exerciseIds.prefix(1)) }     // para que el plan se vea en la foto
         store.setSettings { s in
             s["routineSets"]["1"] = ["ex": ["1": ["sets": 4, "reps": "8-10", "n": "press de banca"], "2": ["sets": 3, "reps": "10-12", "n": "press inclinado con mancuernas"],
                                             "4": ["sets": 3, "reps": "15", "n": "elevaciones laterales"]]]

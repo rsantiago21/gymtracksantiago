@@ -161,7 +161,7 @@ private struct ExerciseInfoContent: View {
                  : exercise.isMine ? "Se quitará también de tus rutinas." : "Se quita del catálogo y de tus rutinas. Lo encontrás en Archivados.")
         }
         .task {
-            guard Demo.on, Demo.screen == "ejercicios-editor" else { return }
+            guard Demo.on, ["ejercicios-editor", "ejercicios-musculos"].contains(Demo.screen) else { return }
             try? await Task.sleep(nanoseconds: 700_000_000)
             editing = true
         }

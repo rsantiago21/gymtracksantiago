@@ -50,7 +50,7 @@ struct EjerciciosSheet: View {
     }
 
     private func openDemo() async {
-        guard Demo.on, ["ejercicios-editor", "ejercicios-ficha"].contains(Demo.screen) else { return }
+        guard Demo.on, ["ejercicios-editor", "ejercicios-ficha", "ejercicios-musculos"].contains(Demo.screen) else { return }
         try? await Task.sleep(nanoseconds: 900_000_000)
         info = store.db.exercises.first
     }

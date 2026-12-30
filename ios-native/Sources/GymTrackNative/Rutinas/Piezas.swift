@@ -171,7 +171,10 @@ final class RutinasData {
         let ex = store.index.exercises(of: r).map { e in
             (exercise: e, name: store.name(e), goal: RoutineSets.label(for: e, in: r, settings: store.settings, exercises: store.db.exercises))
         }
-        let i = Info(exercises: ex, heat: Heat.normalize(t), muscles: Heat.top(t, limit: 3).map(\.label))
+        // El pecho viene partido en alto, medio y bajo: en la tarjeta va junto.
+        var whole: [String: Double] = [:]
+        for (z, v) in t { whole[z.hasPrefix("chest") ? "chest" : z, default: 0] += v }
+        let i = Info(exercises: ex, heat: Heat.normalize(t), muscles: Heat.top(whole, limit: 3).map(\.label))
         infos[r.id] = i
         return i
     }

@@ -51,6 +51,7 @@ private struct ExerciseEditorBody: View {
                 }
                 .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 28)
             }
+            .defaultScrollAnchor(Demo.screen == "ejercicios-musculos" ? .center : .top)
             .closesKeyboard()
         }
         .background(pal.bg.ignoresSafeArea())
