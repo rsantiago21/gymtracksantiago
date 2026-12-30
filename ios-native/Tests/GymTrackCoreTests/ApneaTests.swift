@@ -1,0 +1,177 @@
+// Apnea contra la web: Datos/apnea-web.json sale de correr el JS de
+// js/features/apnea con las mismas entradas.
+import XCTest
+@testable import GymTrackCore
+
+final class ApneaTests: XCTestCase {
+    private static let web: JSON = {
+        let url = Bundle.module.url(forResource: "apnea-web", withExtension: "json", subdirectory: "Datos")!
+        return try! JSONDecoder().decode(JSON.self, from: Data(contentsOf: url))
+    }()
+    private var web: JSON { Self.web }
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    override func setUp() { NSTimeZone.default = TimeZone(identifier: "UTC")! }
+
+    func testPrefs() {
+        for c in web["prefs"].array! { XCTAssertEqual(ApneaPrefs(json: c["in"]).json, c["out"], "\(c["in"])") }
+    }
+    func testTables() {
+        for c in web["tables"].array! {
+            let r = Apnea.table(ApneaType(rawValue: c["type"].string!)!, record: c["pb"].number!, prefs: ApneaPrefs(json: c["prefs"]))
+            XCTAssertEqual(JSON.from(r), c["rounds"], "\(c["type"]) \(c["pb"]) \(c["prefs"])")
+            XCTAssertEqual(Apnea.total(r), c["total"].int)
+        }
+    }
+    func testTimes() {
+        for c in web["times"].array! { XCTAssertEqual(Apnea.time(c["s"].number!), c["t"].string) }
+        XCTAssertEqual(Apnea.spoken(119.6), "2 minutos")
+        XCTAssertEqual(Apnea.spoken(61), "1 minuto 1 segundo")
+        XCTAssertEqual(Apnea.spoken(45), "45 segundos")
+    }
+    func testCues() {
+        for c in web["cues"].array! {
+            let phases = c["phases"].array!.map { ApneaPhase(.init(rawValue: $0["kind"].string!)!, $0["sec"].int!, round: $0["round"].int ?? 0) }
+            let got = Apnea.cues(phases, offset: c["offset"].number!).map { JSON.object(["at": .number($0.at), "type": .string($0.kind.rawValue)]) }
+            XCTAssertEqual(.array(got), c["cues"])
+        }
+    }
+    func testPlan() {
+        for (i, d) in web["spread"].array!.enumerated() { XCTAssertEqual(ApneaPlan.spread(i), d.array!.map { $0.string! }) }
+        for c in web["plan"].array! {
+            let data = ApneaData(json: c["data"]), st = ApneaPlanStatus(data, now: Dates.parse(c["now"].string!)!), w = c["status"]
+            XCTAssertEqual(data.nextTable.rawValue, c["next"].string)
+            XCTAssertEqual(st == nil, w.isNull)
+            guard let st else { continue }
+            XCTAssertEqual(st.today?.rawValue, w["today"].string, "\(c["now"]) \(c["data"]["plan"])")
+            XCTAssertEqual(st.done?.rawValue, w["done"].string)
+            XCTAssertEqual(st.next.type.rawValue, w["next"]["type"].string)
+            XCTAssertEqual(st.next.inDays, w["next"]["inDays"].int)
+            XCTAssertEqual(st.next.day, w["next"]["day"].string)
+        }
+    }
+    func testMerge() {
+        for c in web["merge"].array! {
+            let d = ApneaData.merge(account: c["account"], phone: c["phone"])
+            XCTAssertEqual(d.json, c["out"])
+            XCTAssertEqual(d.bestRecord?.raw ?? .null, c["best"])
+            XCTAssertEqual(ApneaData(json: d.json), d)                        // ida y vuelta
+        }
+    }
+
+    // Una tabla hecha en la web mientras el teléfono estaba sin señal no se pierde al subir.
+    func testUploadKeepsBoth() {
+        var base = ApneaData(); base.add(ApneaRecord(sec: 100, date: t0, id: "r"))
+        var web = base, phone = base
+        web.add(ApneaSession(type: .co2, record: 100, rounds: [], stopped: false, date: t0, id: "web"))
+        web.prefs.rounds = 5
+        phone.add(ApneaSession(type: .o2, record: 100, rounds: [], stopped: false, date: t0.addingTimeInterval(60), id: "tel"))
+        phone.remove(["r"])
+        let up = ApneaData(json: ApneaData.upload(base: base.json, account: web.json, phone: phone.json))
+        XCTAssertEqual(up.sessions.map(\.id), ["web", "tel"])
+        XCTAssertEqual(up.records.count, 0)
+        XCTAssertEqual(up.deleted, ["r"])
+        XCTAssertEqual(up.prefs.rounds, 5)
+        phone.prefs.rounds = 7
+        XCTAssertEqual(ApneaData(json: ApneaData.upload(base: base.json, account: web.json, phone: phone.json)).prefs.rounds, 7)
+    }
+    func testSameShapeAsWeb() {
+        let r = ApneaRecord(sec: 90.4, date: t0, id: "x").raw
+        XCTAssertEqual(r.object?["contraction"], .null)                       // la clave va, con null
+        XCTAssertEqual(Set(r.object!.keys), ["id", "date", "sec", "contraction", "manual"])
+        XCTAssertEqual(r["date"], "2027-01-15T08:00:00.000Z")
+        let s = ApneaSession(type: .co2, record: 90, rounds: [.init(breathe: 120, hold: 45, held: 45, full: true)], stopped: false, date: t0, id: "y").raw
+        XCTAssertEqual(Set(s.object!.keys), ["id", "date", "type", "pb", "rounds", "completed", "stopped"])
+        XCTAssertEqual(s["rounds"][0], ["breathe": 120, "hold": 45, "held": 45, "full": true])
+        XCTAssertTrue(ApneaData.newId().hasPrefix("ap_"))
+    }
+    func testCurrentRecord() {
+        var d = ApneaData()
+        XCTAssertNil(d.currentRecord())
+        d.add(ApneaRecord(sec: 200, date: t0.addingTimeInterval(-90 * 86400), id: "viejo"))
+        XCTAssertEqual(d.currentRecord(now: t0)?.id, "viejo")
+        d.add(ApneaRecord(sec: 120, date: t0.addingTimeInterval(-5 * 86400), id: "a"))
+        d.add(ApneaRecord(sec: 110, date: t0.addingTimeInterval(-86400), id: "b"))
+        XCTAssertEqual(d.currentRecord(now: t0)?.id, "a")
+        XCTAssertEqual(d.bestRecord?.id, "viejo")
+    }
+
+    // ---------- La sesión ----------
+    private let two = [ApneaRound(breathe: 30, hold: 20), ApneaRound(breathe: 15, hold: 20)]
+    private func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
+
+    func testRunSleepsAndWakes() {
+        var r = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)
+        XCTAssertFalse(r.advance(at(29.9)))
+        XCTAssertTrue(r.advance(at(55)))                                      // durmió 25 s: cae en la 2.ª respiración
+        XCTAssertEqual(r.phase, ApneaPhase(.breathe, 15, round: 1))
+        XCTAssertEqual(r.elapsed(at(55)), 5, accuracy: 0.001)
+        XCTAssertEqual(r.phrase, "Respira. Última ronda")
+        r.advance(at(500))                                                    // volvió mucho después
+        XCTAssertEqual(r.endedAt, at(85))                                     // con la hora en que de verdad terminó
+        XCTAssertEqual(r.session?.completed, true)
+        XCTAssertEqual(r.session?.stopped, false)
+        XCTAssertEqual(r.session?.date, at(85))
+    }
+    func testRunBreatheEarlyPauseStop() {
+        var r = ApneaRun(table: .o2, record: 40, rounds: two, now: t0)
+        XCTAssertFalse(r.breathed(at(10)))                                    // respirando no hace nada
+        XCTAssertTrue(r.breathed(at(42.4)))                                   // aguantó 12,4 de 20
+        XCTAssertEqual(r.results[0], ApneaResult(breathe: 30, hold: 20, held: 12, full: false))
+        r.togglePause(at(47.4))
+        XCTAssertFalse(r.advance(at(900)))
+        XCTAssertEqual(r.elapsed(at(900)), 5, accuracy: 0.001)
+        XCTAssertTrue(r.cues(at(900)).isEmpty)
+        r.togglePause(at(1000))
+        XCTAssertEqual(r.cues(at(1000)).last?.at.timeIntervalSince(at(1000)) ?? 0, 30, accuracy: 0.001)
+        r.stop(at(1015))                                                      // 5 s de la última apnea
+        XCTAssertEqual(r.results[1].held, 5)
+        XCTAssertEqual(r.session?.stopped, true)
+        XCTAssertEqual(r.session?.completed, false)
+        let same = try! JSONDecoder().decode(ApneaRun.self, from: JSONEncoder().encode(r))
+        XCTAssertEqual(same, r)
+    }
+    func testRunStoppedWithNothing() {
+        var r = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)
+        r.stop(at(20))
+        XCTAssertNil(r.session)
+    }
+    func testRecordRun() {
+        var r = ApneaRun(prepSec: 30, now: t0)
+        XCTAssertEqual(r.cues(t0).first { $0.kind == .hold }?.at, at(30))
+        r.markContraction(at(10)); XCTAssertNil(r.contraction)
+        r.breathed(at(20))                                                    // saltar la preparación
+        XCTAssertEqual(r.phase?.kind, .open)
+        r.markContraction(at(80)); r.markContraction(at(90))
+        r.breathed(at(125.4))
+        XCTAssertEqual(r.newRecord?.sec, 105)
+        XCTAssertEqual(r.newRecord?.contraction, 60)
+        var short = ApneaRun(prepSec: 30, now: t0)
+        short.breathed(at(1)); short.breathed(at(4))
+        XCTAssertNil(short.newRecord)
+        var cut = ApneaRun(prepSec: 30, now: t0)
+        cut.breathed(at(1)); cut.stop(at(90))
+        XCTAssertNil(cut.newRecord)
+    }
+    func testNoticesFit() {
+        for t in ApneaType.allCases {
+            var p = ApneaPrefs(); p.rounds = 12
+            let run = ApneaRun(table: t, record: 900, rounds: Apnea.table(t, record: 900, prefs: p), now: t0)
+            XCTAssertLessThanOrEqual(run.cues(t0).filter { $0.kind != .tick }.count, 60)
+        }
+    }
+
+    // ---------- Textos ----------
+    func testTexts() {
+        let p = ApneaPrefs()
+        XCTAssertEqual(ApneaTexts.how(.co2, record: 142, prefs: p), "Aguantás siempre 1:10, el 50 % de tu récord de 2:22, y respirás cada vez menos: de 2:00 a 0:15.")
+        XCTAssertEqual(ApneaTexts.how(.o2, record: nil, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: del 40 % al 80 % de tu récord.")
+        XCTAssertEqual(ApneaTexts.how(.o2, record: 142, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: de 0:55 (40 %) a 1:55 (80 %) de tu récord de 2:22.")
+        XCTAssertEqual(ApneaTexts.difference(.co2, record: 142, prefs: p), "Aguantás igual, descansás menos.")
+        var flat = p; flat.co2BreathStep = 0
+        XCTAssertEqual(ApneaTexts.difference(.co2, record: 142, prefs: flat), "Aguantás y descansás igual.")
+        let d = ApneaData.demo(now: t0)
+        XCTAssertEqual(ApneaToday(d, now: t0)?.state, .today)
+        XCTAssertNil(ApneaToday(ApneaData(), now: t0))
+        XCTAssertEqual(ApneaData(json: d.json), d)
+    }
+}
