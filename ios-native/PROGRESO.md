@@ -10,16 +10,20 @@ Rama: `nativa-completa`. Se entrega **una sola versión**, cuando está todo.
   mapa de senderos propio con curvas de nivel, zonas sin señal, copia a la cuenta, entrenamiento en Salud.
 - Pantalla bloqueada: ruta y descanso.
 
-## Falta
-- Repasar todas las pantallas en los tres temas y con letra grande (fotos en las ramas `capturas-nativa/...`).
-- PR y pasar a main (Vercel: no justo antes de las 12:35 AM; el video 3D de la web sale el jueves 31 a las 10 AM).
+## Probado
+- 108 pruebas de `GymTrackCore` (Linux) y la app entera compila para iPhone y la empaqueta xtool, como en la PC.
+- En el iPhone simulado, tocando como una persona (`ci/Recorrido.swift`): entreno completo, crear rutina, anotar comida,
+  tabla de apnea, temas y colores, todos los menús, grabar una ruta con GPS que se mueve, pausar, guardar, cerrar la app
+  a la fuerza y recuperarla, ruta guardada, seguir una ruta, y **Pausar / Seguir con el teléfono bloqueado**.
+- Fotos en claro, oscuro, negro y con letra gigante.
 
 ## Para después (no está en la web tampoco)
 - Compartir la ubicación en vivo (decisión 28 del plan): necesita una tabla y una página en la web.
 - Contar las rutas como cardio en "Tu semana".
 
 ## Solo se puede confirmar en un iPhone real
-- GPS con la pantalla apagada, botones de la pantalla bloqueada, música y voces, cámara, Salud, avisos.
+- GPS de verdad con la pantalla apagada, botones de la pantalla bloqueada con Face ID, música y voces, cámara, Salud, avisos.
+- Subir y bajar datos de la cuenta real (en las pruebas son datos de mentira y un Supabase de mentira).
 
 ## Revisión a fondo (30 dic)
 Se leyó todo el código por partes y se arreglaron unos 50 errores: cola sin señal con dueño por cuenta, borrar lo que se
