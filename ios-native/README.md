@@ -1,44 +1,34 @@
-# GymTrack native iPhone app (all SwiftUI)
+# GymTrack for iPhone (all native)
 
-This is the **all-native** GymTrack: every screen is SwiftUI, no web page
-inside. It uses the **same Supabase account and data** as the web app, so
-workouts you save here show up on the web, and the other way around.
+The whole GymTrack app in SwiftUI, with no web page inside. It uses the
+**same Supabase account and tables** as the web, so what you save on one shows
+up on the other, and it works with no signal: changes wait on the phone and
+upload later.
 
-It is a separate app from `ios/` (the one with the web inside). It has its
-own name on the phone, **"GymTrack N"**, and its own ID, so you can have
-both.
+It has its own ID, separate from `ios/` (the old app with the web inside), so
+both can be installed. Once this one works for you, delete the old one.
 
-## What it does now (version 0.1)
+## What it has
 
-- **Sign in** with your GymTrack email and password (and "forgot password").
-- **Inicio:** workouts this week, last workout, start a free workout.
-- **Rutinas:** your routines; tap one to start it.
-- **Workout screen:**
-  - each exercise starts with the weights and reps from **last time**;
-  - type kg × reps (comma or dot), tap the type to switch
-    normal / warm-up (C) / drop (D) / failure (F);
-  - tap ✓ when a set is done: the **rest timer** starts;
-  - add sets, swipe to delete a set, add or remove exercises;
-  - the workout is **saved on the phone with every change**, so closing the
-    app does not lose it.
-- **Rest timer:** −15 / +15 / skip. When it ends, a voice or beeps play and
-  your **music goes down for a moment, then back up** (never pauses). With
-  the screen locked, a normal iPhone notification arrives.
-- **Saving:** only sets marked ✓ are saved. With no signal, the workout
-  waits on the phone and uploads later, without duplicates (same rule as the
-  web).
-- **Historial:** past workouts by month, with sets; you can delete one.
-- **Ajustes:** rest time, voice or beeps, keep the screen on, sign out.
+- **Inicio** with the body silhouette, **Entrenar**, **Progreso** and
+  **Rutinas**, with the panel that slides up, themes and accent colors.
+- **Workout:** sets with last time's numbers, rest timer with voice or beeps
+  that never pause the music, plate calculator, summary at the end.
+- **Routines and exercises:** create, edit, reorder; sets and reps per exercise.
+- **Historial**, records, measurements, progress photos, goals, coach.
+- **Comida:** food log and targets; goes to Apple Health by itself.
+- **Apnea:** tables by day of the week, record test, sessions with voice.
+- **Rutas:** GPS recording with the screen off, barometer, GPX / KML / KMZ /
+  FIT import, slope colors, height profile, photos, weather, following a route
+  with off-route alerts, trail map with contour lines, maps for no signal,
+  sharing as a sticker, image, flat video or 3D drone video.
+- **Lock screen:** the route (Pausar / Seguir) and the rest between sets.
 
-Not in this version yet (still on the web): creating or editing routines and
-exercises, the body silhouette, progress charts, food, coach, apnea, body
-measurements.
+## Install
 
-## Build and install
-
-**Easiest (Windows):** open `ios\windows\GymTrack-Instalar.bat`, and in
-step 3 pick **"GymTrack N (toda nativa)"** in the App list, then tap
-**Instalar en el iPhone elegido** (or **Crear .ipa para SideStore**).
+**Easiest (Windows):** open `ios\windows\GymTrack-Instalar.bat`, pick
+**"GymTrack nativa (la completa)"** in the App list, then tap **Instalar en el
+iPhone elegido**.
 
 By hand: do the setup in `../ios/README.md` first (WSL, Swift, USB, Xcode,
 xtool). Then:
@@ -49,10 +39,12 @@ cd gymtracksantiago/ios-native
 ./run.sh ipa      # make xtool/GymTrackNative.ipa for SideStore
 ```
 
-A free Apple ID can sign **3 apps** at a time. SideStore + GymTrack (web
-inside) + GymTrack N = 3.
+A free Apple ID signs the app for **7 days** and allows **3 apps** at a time.
+The installer can renew it by itself.
 
-## Not tested yet
+## Working on it
 
-Nothing here has run on a real iPhone. The GitHub check only proves the
-Swift code compiles.
+`GUIA.md` explains the code, `PROGRESO.md` says what is done, what is missing
+and what only a real iPhone can confirm. The logic is in `GymTrackCore`, with
+tests that run on Linux (`swift test`). GitHub compiles the screens on a Mac
+and can open them on a simulated iPhone (workflow "iPhone app (compilar)").
