@@ -140,7 +140,7 @@ function goalsSpot() {
   const line = ([name, g]) => `<span class="sw-goal${g.done ? ' done' : ''}"><b>${fmtGoal(g.goal)}<small class="sw-unit"> ${esc(g.unit)}</small></b><small class="sw-sub">${g.done ? '¡cumplida!' : esc(g.text)}</small></span>`;
   return {
     html: `<span class="sw-label">Metas</span>${set.map(line).join('')}${set.length === 1 ? `<small class="sw-sub sw-goal-add">+ ${weight.goal == null ? 'peso' : 'grasa'}</small>` : ''}`,
-    aria: `Metas. ${set.map(([name, g]) => `${name}: ${fmtGoal(g.goal)} ${g.unit}, ${g.text}`).join('. ')}. Tocá para cambiarlas`,
+    aria: `Metas. ${set.map(([name, g]) => `${name}: ${fmtGoal(g.goal)} ${g.unit}, ${g.say}`).join('. ')}. Tocá para cambiarlas`,
     onTap: openGoals
   };
 }
