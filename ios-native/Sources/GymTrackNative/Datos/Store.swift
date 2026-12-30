@@ -147,23 +147,36 @@ final class Store: ObservableObject {
 
     func saveBodyweight(weight: Double, date: String, bodyFat: Double?, note: String = "") {
         outbox.bodyweight.removeAll { $0.date == date }
+        cancelDelete("bodyweight_logs", remote.bodyweight.filter { $0.date == date }.map(\.id))
         outbox.bodyweight.append(.init(date: date, weight: weight, bodyFat: bodyFat, note: note))
         changed()
     }
     func deleteBodyweight(_ log: BodyweightLog) {
         outbox.bodyweight.removeAll { $0.date == log.date }
-        if !log.id.hasPrefix("pending") { outbox.deletes.append(.init(table: "bodyweight_logs", id: log.id)) }
+        delete("bodyweight_logs", log.id, saved: remote.bodyweight.filter { $0.date == log.date }.map(\.id))
         changed()
     }
     func saveMeasurement(date: String, values: [String: Double], notes: String = "") {
         outbox.measurements.removeAll { $0.date == date }
+        cancelDelete("body_measurements", remote.measurements.filter { $0.date == date }.map(\.id))
         outbox.measurements.append(.init(date: date, values: values, notes: notes))
         changed()
     }
     func deleteMeasurement(_ m: Measurement) {
         outbox.measurements.removeAll { $0.date == m.date }
-        if !m.id.hasPrefix("pending") { outbox.deletes.append(.init(table: "body_measurements", id: m.id)) }
+        delete("body_measurements", m.id, saved: remote.measurements.filter { $0.date == m.date }.map(\.id))
         changed()
+    }
+    // Hay una fila por día. Borrar un cambio sin subir también borra la fila de
+    // ese día que ya estaba en la cuenta (si no, volvería el valor viejo)...
+    private func delete(_ table: String, _ id: String, saved: [String]) {
+        for x in id.hasPrefix("pending") ? saved : [id] where !outbox.deletes.contains(.init(table: table, id: x)) {
+            outbox.deletes.append(.init(table: table, id: x))
+        }
+    }
+    // ...y volver a guardar ese día cancela el borrado, que se llevaría lo nuevo.
+    private func cancelDelete(_ table: String, _ ids: [String]) {
+        outbox.deletes.removeAll { $0.table == table && ids.contains($0.id) }
     }
     func saveGoals(_ g: UserGoals) { outbox.goals = g; changed() }
     func saveProfile(_ p: UserProfile) { outbox.profile = p; changed() }
