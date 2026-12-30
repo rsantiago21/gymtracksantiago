@@ -12,6 +12,7 @@ import { esc, kgToDisplay, unitLabel, lastNDays, inRange, startOfWeek, daysBetwe
 import { state, todayDayKey } from './state.js';
 import { workSets } from './set-kind.js';
 import { foodDaySummary, foodLastDays, openFoodLog } from '../features/food/index.js';
+import { bodyGoals, fmtGoal, openGoals } from '../features/progress/goals.js';
 
 const SLOTS = ['tl', 'tr', 'ml', 'mr', 'bl', 'br'];
 let lastPage = 'dashboard';
@@ -124,6 +125,26 @@ function foodSpot() {
   };
 }
 
+// Metas de peso y grasa con lo que falta (Inicio y Progreso). Tocarlo abre la
+// ventana para cambiarlas. Lo pidió Santiago (30 dic) en lugar de las series por día.
+function goalsSpot() {
+  const { weight, fat } = bodyGoals();
+  const set = [['peso', weight], ['grasa', fat]].filter(([, g]) => g.goal != null);
+  if (!set.length) {
+    return {
+      html: `<span class="sw-label">Metas</span><b class="sw-goal-new">Poner metas</b><small class="sw-sub">peso y grasa</small>`,
+      aria: 'Metas: todavía no pusiste. Tocá para poner tu peso y % de grasa',
+      onTap: openGoals
+    };
+  }
+  const line = ([name, g]) => `<span class="sw-goal${g.done ? ' done' : ''}"><b>${fmtGoal(g.goal)}<small class="sw-unit"> ${esc(g.unit)}</small></b><small class="sw-sub">${g.done ? '¡cumplida!' : esc(g.text)}</small></span>`;
+  return {
+    html: `<span class="sw-label">Metas</span>${set.map(line).join('')}${set.length === 1 ? `<small class="sw-sub sw-goal-add">+ ${weight.goal == null ? 'peso' : 'grasa'}</small>` : ''}`,
+    aria: `Metas. ${set.map(([name, g]) => `${name}: ${fmtGoal(g.goal)} ${g.unit}, ${g.text}`).join('. ')}. Tocá para cambiarlas`,
+    onTap: openGoals
+  };
+}
+
 function button(icon, label, onClick, primary = false) {
   return { html: `<span class="sw-ico" aria-hidden="true">${icon}</span><span class="sw-btn-label">${esc(label)}</span>`, onClick, button: true, primary };
 }
@@ -222,7 +243,7 @@ function widgetsFor(page) {
       tl: ring('Meta semanal', thisWeek, goal),
       tr: stat('Racha', `${streak}`, streak === 1 ? 'semana' : 'semanas'),
       bl: foodSpot() || stat('Series', per.reduce((a, b) => a + b, 0), 'últimos 7 días'),
-      br: bars('Esta semana', per, 'series por día', dayNames(7))
+      br: goalsSpot()
     };
   }
 
@@ -273,7 +294,6 @@ function widgetsFor(page) {
   if (page === 'progress') {
     const logs = [...(state.db.bodyweight || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const lastW = logs[logs.length - 1];
-    const goal = state.db.userGoals?.target_weight_kg;
     const { desde, hasta } = lastNDays(30);
     const month = workouts().filter(w => inRange(w.date, desde, hasta)).length;
     const unit = unitLabel();
@@ -284,7 +304,7 @@ function widgetsFor(page) {
     }
     return {
       tl: weightSpot(lastW ? kgToDisplay(lastW.weight) : '—', lastW ? sub : 'tocá para anotar'),
-      tr: stat('Meta', goal ? kgToDisplay(goal) : '—', goal ? unit : 'sin meta'),
+      tr: goalsSpot(),
       bl: stat('Entrenos', month, 'últimos 30 días'),
       br: bars('Series', setsPerWeek(6), 'por semana', weekNames(6))
     };

@@ -644,7 +644,7 @@ select{
 .bw-sum-side{text-align:right;font-size:13px;font-weight:600}
 .bw-sum-side span,.bw-sum-side small{display:block}
 .bw-sum-side small{font-size:11px;font-weight:400;margin-top:2px}
-.bw-sum-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bw-sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .bw-sum-cell{
   background:var(--panel);border:1px solid var(--line);
   border-radius:10px;padding:9px 10px;min-width:0;
@@ -652,9 +652,24 @@ select{
 .bw-sum-cell span{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
 .bw-sum-cell b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bw-sum-cell small{display:block;color:var(--muted);font-size:10px;line-height:1.3;margin-top:3px}
-.bw-sum-cell.good b{color:var(--green)}
-.bw-sum-cell.warn b{color:var(--orange)}
-.bw-sum-cell.warn small{color:var(--orange)}
+/* Metas de peso y grasa: hoy, meta y lo que falta. Tocarlas abre la ventana */
+.bw-goal{display:grid;align-content:start;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.bw-goal:active{opacity:.7}
+.bw-goal b{font-size:18px}
+.bw-goal em{display:block;margin-top:3px;font-style:normal;font-size:13px;font-weight:700;color:var(--accent)}
+.bw-goal small{font-size:11px}
+.bw-goal.good em{color:var(--green)}
+.bw-pace{grid-column:1/-1}
+.goal-field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;cursor:text}
+.goal-field > span:first-child{display:grid;gap:2px}
+.goal-field b{font-size:16px}
+.goal-field small{font-size:13px;color:var(--muted)}
+.goal-input{display:flex;align-items:center;gap:6px;width:130px;height:48px;padding:0 14px;box-sizing:border-box;border-radius:14px;border:1px solid transparent;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.goal-input:focus-within{border-color:var(--accent)}
+.goal-input input{flex:1;min-width:0;width:100%;border:0;background:none;color:var(--text);font:inherit;font-size:20px;font-weight:700;text-align:right;outline:none}
+.goal-input i{flex:none;width:18px;font-style:normal;color:var(--muted)}
+.goal-note{margin:0;font-size:13px;color:var(--muted);text-align:center}
+.goal-error{margin:0;font-size:13px;color:var(--danger);text-align:center}
 .bw-sum-empty{text-align:center;padding:8px 0;font-size:13px}
 
 /* Progreso — secciones plegables ("Ver todo") */
@@ -3603,6 +3618,12 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 
 /* Dato de comida alrededor de la silueta (Inicio y Progreso → Comida) */
 .sw-unit{font-size:.55em;color:var(--muted);font-weight:700}
+/* Metas de peso y grasa al lado de la silueta */
+.sw-goal{display:grid;gap:0;max-width:100%}
+.sw-goal b{font-size:23px;font-weight:800;line-height:1.1;white-space:nowrap}
+.sw-goal.done .sw-sub{color:var(--green)}
+.sw-goal-new{font-size:18px;font-weight:800;line-height:1.15;color:var(--accent)}
+.sw-goal-add{color:var(--accent)}
 .sw-food-bar{display:block;width:72px;max-width:100%;height:4px;border-radius:3px;background:var(--line);overflow:hidden;margin:2px 0 1px}
 .sw-food-bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .stage-widget.tr .sw-food-bar,.stage-widget.br .sw-food-bar{margin-left:auto}
