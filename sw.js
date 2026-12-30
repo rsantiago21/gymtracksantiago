@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-30-colores-listos';
+const VERSION = 'gt-2026-12-30-rutas-compartir';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -140,6 +140,11 @@ const SHELL = [
   'js/features/rutas/store.js',
   'js/features/rutas/sync.js',
   'js/features/rutas/rutas.css',
+  'js/features/rutas/share.js',
+  'js/features/rutas/share-draw.js',
+  'js/features/rutas/share-video.js',
+  'js/features/rutas/share.css',
+  'assets/vendor/mp4-muxer/mp4-muxer.mjs',
   'assets/vendor/maplibre/maplibre-gl.js',
   'assets/vendor/maplibre/maplibre-gl.css',
   'assets/vendor/maplibre-contour/index.min.js',

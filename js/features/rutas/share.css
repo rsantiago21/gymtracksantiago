@@ -1,0 +1,79 @@
+/* =========================================================
+   Compartir una ruta (share.js). Siempre oscuro, con la ruta
+   desenfocada detrás para que se vea el vidrio.
+   ========================================================= */
+.rt-share {
+  --text: #f2f4f7; --muted: #aab2bd;
+  position: fixed; inset: 0; z-index: 30; color: var(--text);
+  display: flex; flex-direction: column; gap: 12px;
+  padding: calc(var(--safe-top) + 8px) 0 calc(var(--safe-bottom) + 6px);
+  background: rgba(10,12,16,.72);
+  -webkit-backdrop-filter: blur(34px) saturate(160%); backdrop-filter: blur(34px) saturate(160%);
+  animation: rtsIn .2s ease;
+  touch-action: none;                    /* que la ruta de atrás no se mueva */
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .rt-share { background: #0e1116; } }
+@keyframes rtsIn { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .rt-share { animation: none; } }
+.rt-share [hidden] { display: none !important; }
+
+.rts-top { display: grid; grid-template-columns: 42px 1fr 42px; align-items: center; gap: 10px; padding: 0 12px; flex: none; }
+.rts-top b { text-align: center; font-size: 17px; font-weight: 800; }
+
+.rts-tabs {
+  position: relative; flex: none; align-self: center; width: min(330px, calc(100% - 48px));
+  display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 999px;
+}
+.rts-tabs button {
+  position: relative; z-index: 1; min-height: 38px; padding: 0; border: 0; border-radius: 999px; background: none;
+  color: rgba(255,255,255,.72); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-shadow: inherit;
+}
+.rts-tabs button[aria-selected="true"] { color: #fff; }
+.rts-tabs i {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.10)); border: 1px solid rgba(255,255,255,.28);
+  transform: translateX(calc(var(--tab, 0) * 100%));
+}
+
+.rts-row {
+  flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x;
+}
+.rts-row::-webkit-scrollbar { display: none; }
+.rts-slide { flex: 0 0 100%; min-width: 0; height: 100%; padding: 2px 24px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; scroll-snap-stop: always; }
+.rts-box { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 14px 40px rgba(0,0,0,.4); }
+.rts-box img, .rts-box canvas, .rts-box video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.rts-box img:not([src]) { visibility: hidden; }
+.rts-story { height: 100%; aspect-ratio: 9 / 16; max-height: calc((100vw - 48px) * 16 / 9); background: #0e1116; }
+.rts-story video { position: absolute; inset: 0; }
+/* Cuadritos: lo que se ve detrás es transparente */
+.rts-checker {
+  max-width: 100%; max-height: 100%; min-height: 200px; display: flex;
+  background: repeating-conic-gradient(#3a414b 0 25%, #2c323a 0 50%) 0 0 / 22px 22px;
+}
+.rts-checker img { width: auto; height: auto; max-width: 100%; max-height: 100%; min-width: 0; }
+
+.rts-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 16px; width: 100%; max-width: 460px; align-self: center; box-sizing: border-box; }
+.rts-opts { min-height: 38px; display: flex; align-items: center; justify-content: center; }
+.rts-opts p, .rts-msg { margin: 0; font-size: 14px; line-height: 1.35; color: var(--muted); text-align: center; }
+.rts-msg { color: #fff; font-weight: 600; }
+.rts-secs { display: flex; gap: 8px; }
+.rts-secs button {
+  min-width: 62px; min-height: 38px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700;
+  color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.rts-secs button.on { background: rgba(255,255,255,.92); color: #0b0d10; border-color: transparent; }
+.rts-secs button:disabled { opacity: .5; }
+.rts-btns { display: flex; gap: 10px; }
+.rts-btns .rt-pill { flex: 1 1 0; }
+.rts-btns .rts-go {
+  position: relative; overflow: hidden; flex-grow: 1.5; font-size: 17px; font-variant-numeric: tabular-nums;
+  color: var(--accent-contrast, #101500); text-shadow: none; border-color: rgba(255,255,255,.45);
+  background: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,0)), color-mix(in srgb, var(--accent) 88%, transparent);
+}
+.rts-btns .rts-go svg { color: inherit; filter: none; }
+.rts-btns .rts-go:disabled { opacity: .55; }
+.rts-btns .rts-go.busy { opacity: 1; color: #fff; background: rgba(255,255,255,.10); }
+.rts-go.busy i { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.rts-go.busy span { position: relative; }
+.rts-gpx { align-self: center; min-height: 40px; padding: 0 16px; font-size: 13px; font-weight: 600; color: var(--muted); }

@@ -136,7 +136,7 @@ export function detailHtml(route, info, { ico, native }) {
     <div class="rt-dbar" id="rtDbar"><div class="rt-dbar-in">
       <button type="button" class="rt-glass rt-round" data-back="home" aria-label="Volver a Rutas">${ico('back')}</button>
       <b class="rt-dbar-title" aria-hidden="true">${esc(route.name || 'Ruta')}</b>
-      ${route.demo ? '<span class="rt-round"></span>' : `<button type="button" class="rt-glass rt-round" id="rtShare" aria-label="Exportar GPX">${ico('share')}</button>`}
+      <button type="button" class="rt-glass rt-round" id="rtShare" aria-label="Compartir">${ico('share')}</button>
     </div></div>
     <div class="rt-map rt-map-detail${info.prof ? ' has-prof' : ''}" id="rtMap">
       <button type="button" class="rt-glass rt-round rt-full-btn" id="rtFull" aria-label="Mapa en pantalla completa">${ico('full')}</button>
@@ -167,7 +167,7 @@ export function detailHtml(route, info, { ico, native }) {
         <button type="button" class="secondary" id="rtRouteMap">${ico('download')} Mapa sin señal</button>
       </div>` : ''}
       <div class="rt-actions">
-        <button type="button" class="secondary" id="rtExport">${ico('share')} Exportar GPX</button>
+        <button type="button" class="secondary" id="rtShare2">${ico('share')} Compartir</button>
         <button type="button" class="secondary rt-danger" id="rtDelete">${ico('trash')} Borrar</button>
       </div>
       <p class="rt-note">${route.synced ? 'Guardada en tu cuenta.' : 'Solo en este teléfono por ahora.'}${route.light ? ' Línea simplificada: no se pudo bajar el archivo completo.' : ''}</p>`}
