@@ -110,7 +110,7 @@ public struct MuscleCard: Sendable {
 }
 
 // ---------- Progreso de una zona (zone-modal.js) ----------
-public struct ZoneProgress: Sendable {
+public struct MuscleProgress: Sendable {
     public struct Ex: Sendable, Identifiable {
         public let exercise: Exercise, sessions: Int, volume: Double, last: Date
         public var id: Int { exercise.id }
@@ -138,13 +138,13 @@ public struct ZoneProgress: Sendable {
 
     public init(_ zones: [String], _ db: Database, index: ExerciseIndex, now: Date = Date()) {
         let from = Dates.calendar.date(byAdding: .day, value: -30, to: now) ?? now
-        let want = Set(ZoneProgress.catalog(zones, db, index: ExerciseIndex(db.exercises, archived: []), mainOnly: true).map { $0.name.lowercased() })
+        let want = Set(MuscleProgress.catalog(zones, db, index: ExerciseIndex(db.exercises, archived: []), mainOnly: true).map { $0.name.lowercased() })
         struct Acc { var n = 0, volume = 0.0, last = Date.distantPast }
         var acc: [String: Acc] = [:], sets = 0, volume = 0.0, best = 0.0, points: [Point] = []
         for w in db.workouts {
             var total = 0.0, seen: Set<String> = []
             for b in w.ex {
-                let name = ZoneProgress.key(b, index)
+                let name = MuscleProgress.key(b, index)
                 guard want.contains(name), seen.insert(name).inserted else { continue }
                 let work = b.workSets
                 let v = work.reduce(0) { $0 + $1.w * Double($1.reps) }
@@ -165,9 +165,18 @@ public struct ZoneProgress: Sendable {
     static func key(_ b: WorkoutBlock, _ index: ExerciseIndex) -> String { (b.exerciseId.flatMap { index.byId[$0]?.name } ?? b.name).lowercased() }
 
     // ---------- Un ejercicio ----------
+    // Qué se muestra: sin peso anotado el 1RM sería cero, así que van reps, segundos o minutos.
+    public enum Metric: Sendable { case weight, reps, time, cardio }
     public struct Session: Sendable, Identifiable {
         public let id: String, date: Date, name: String, block: WorkoutBlock, best1RM: Double, volume: Double
-        public var minutes: Double { block.sets.reduce(0) { $0 + Double($1.durationSec ?? 0) } / 60 }
+        public func value(_ m: Metric) -> Double {
+            switch m {
+            case .weight: return best1RM
+            case .reps: return Double(block.workSets.map(\.reps).max() ?? 0)
+            case .time: return Double(block.workSets.compactMap(\.durationSec).max() ?? 0)
+            case .cardio: return Double(block.sets.reduce(0) { $0 + ($1.durationSec ?? 0) }) / 60
+            }
+        }
     }
     // Todas las veces que se hizo, de la más vieja a la más nueva.
     public static func sessions(_ ex: Exercise, _ db: Database, index: ExerciseIndex) -> [Session] {
@@ -178,4 +187,25 @@ public struct ZoneProgress: Sendable {
                            volume: b.workSets.reduce(0) { $0 + $1.w * Double($1.reps) })
         }.sorted { $0.date < $1.date }
     }
+    public static func metric(_ ex: Exercise, _ sessions: [Session]) -> Metric {
+        if ex.type == "cardio" { return .cardio }
+        let sets = sessions.flatMap(\.block.workSets)
+        if sets.contains(where: { $0.w > 0 }) { return .weight }
+        if sets.contains(where: { $0.reps > 0 }) { return .reps }
+        return sets.contains { ($0.durationSec ?? 0) > 0 } ? .time : .weight
+    }
+}
+
+// Ejercicios de un músculo para elegir: los que lo trabajan y los de la otra
+// cabeza (muscle-sheet.js). El hombro de lado se toca junto con el de frente.
+public struct MuscleExercises: Sendable {
+    public let direct: [Exercise], also: [Exercise]
+    public init(_ zone: String, _ db: Database, index: ExerciseIndex) {
+        let direct = MuscleProgress.catalog(Zones.cardZones(zone), db, index: index)
+        let ids = Set(direct.map(\.id))
+        let other = zone == "front_delts" ? "side_delts" : Zones.sibling(zone)
+        self.direct = direct
+        also = other.map { MuscleProgress.catalog([$0], db, index: index).filter { !ids.contains($0.id) } } ?? []
+    }
+    public var all: [Exercise] { direct + also }
 }

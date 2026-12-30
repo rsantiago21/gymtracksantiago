@@ -18,6 +18,7 @@ enum AppSheet: Identifiable, Equatable {
     case mas, historial, ejercicios, perfil, ajustes, admin, coach, calculadora
     case metas, peso, comida
     case musculo(String)                    // clave de zona
+    case semana, recap                      // resumen de la semana y del entreno recién terminado (RecapView.show)
     var id: String { String(describing: self) }
 }
 

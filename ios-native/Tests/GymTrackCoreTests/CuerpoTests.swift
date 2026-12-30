@@ -134,7 +134,7 @@ final class CuerpoTests: XCTestCase {
     func testProgresoDeZona() {
         for c in Self.cases {
             for (z, w) in c.want["zones"].object! {
-                let p = ZoneProgress([z], c.db, index: c.index, now: now)
+                let p = MuscleProgress([z], c.db, index: c.index, now: now)
                 let want = Dictionary(uniqueKeysWithValues: w["ex"].array!.map { ($0[0].int!, $0) })
                 XCTAssertEqual(Set(p.exercises.map(\.id)), Set(want.keys), "\(c.kind) \(z)")
                 for e in p.exercises { XCTAssertEqual(e.sessions, want[e.id]?[1].int); XCTAssertEqual(e.volume, want[e.id]?[2].number ?? -1, accuracy: 1e-6) }
@@ -144,8 +144,8 @@ final class CuerpoTests: XCTestCase {
                 let units = Units(c.settings.units)
                 for (a, b) in zip(p.points, w["points"].array!) { XCTAssertEqual(units.display(a.value), b[1].number!, accuracy: 0.11) }
             }
-            for e in ZoneProgress(["lats"], c.db, index: c.index, now: now).exercises {
-                XCTAssertEqual(ZoneProgress.sessions(e.exercise, c.db, index: c.index).count, e.sessions)
+            for e in MuscleProgress(["lats"], c.db, index: c.index, now: now).exercises {
+                XCTAssertEqual(MuscleProgress.sessions(e.exercise, c.db, index: c.index).count, e.sessions)
             }
         }
     }
@@ -169,7 +169,17 @@ final class CuerpoTests: XCTestCase {
         let sets = [SetRecord(w: 100, reps: 5)]
         db.workouts = [Workout(id: "a", name: "A", date: now, ex: [WorkoutBlock(exerciseId: 1, name: "Sentadilla", sets: sets)]),
                        Workout(id: "b", name: "B", date: now.addingTimeInterval(-86400), ex: [WorkoutBlock(exerciseId: 2, name: "Sentadilla", sets: sets)])]
-        let p = ZoneProgress(["quads"], db, index: ExerciseIndex(db.exercises, archived: []), now: now)
+        let p = MuscleProgress(["quads"], db, index: ExerciseIndex(db.exercises, archived: []), now: now)
         XCTAssertEqual(p.exercises.map(\.id), [2]); XCTAssertEqual(p.exercises.first?.sessions, 2); XCTAssertEqual(p.sets, 2)
+    }
+    func testElegirPorMusculo() {
+        let c = Self.cases[0]
+        let front = MuscleExercises("front_delts", c.db, index: c.index)
+        XCTAssertTrue(front.direct.contains { $0.name == "Press militar" })
+        XCTAssertTrue(front.also.contains { $0.name == "Elevaciones laterales" })
+        XCTAssertFalse(front.also.contains { $0.name == "Press militar" })     // no se repite
+        XCTAssertEqual(MuscleExercises("chest_upper", c.db, index: c.index).direct.count, 3)
+        // Un archivado no sale para elegir.
+        XCTAssertFalse(MuscleExercises("lats", c.db, index: ExerciseIndex(c.db.exercises, archived: [6])).all.contains { $0.id == 6 })
     }
 }

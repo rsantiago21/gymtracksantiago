@@ -2,12 +2,14 @@
 //   BodyView(back: false, paint: .heat(["chest": 1, "lats": 0.4]), selected: [], onTap: { zona in ... })
 import GymTrackCore
 import SwiftUI
+import UIKit
 
 enum BodyPaint: Equatable {
     case none
     case heat([String: Double])         // zona → 0...1, más series más fuerte
     case recovery([String: Double])     // zona → 0 (cansado) ... 1 (listo)
     case picked([String])               // zonas elegidas, con el color de acento
+    case week([String: Double])         // zona → series de la semana: poco, bien o mucho
 }
 
 // Trazos ya leídos, una sola vez.
@@ -46,6 +48,7 @@ struct BodyView: View {
     var paint: BodyPaint = .none
     var selected: Set<String> = []          // zonas resaltadas; las demás se apagan un poco
     var animate = true                      // encender los músculos de a uno al cambiar
+    var duration = 0.9
     var onTap: ((String) -> Void)?
     @State private var light = 1.0          // 0 apagado → 1 encendido
 
@@ -82,8 +85,9 @@ struct BodyView: View {
     }
 
     private func run() {
+        if UIAccessibility.isReduceMotionEnabled { light = 1; return }
         light = 0
-        withAnimation(.easeOut(duration: 0.9)) { light = 1 }
+        withAnimation(.easeOut(duration: duration)) { light = 1 }
     }
     private var isRecovery: Bool { if case .recovery = paint { return true }; return false }
 
@@ -99,6 +103,8 @@ struct BodyView: View {
             for (z, v) in r { for p in Zones.pieces[z] ?? [] { out[p] = min(out[p] ?? 1, max(0, min(1, v))) } }
         case .picked(let list):
             for z in list { for p in Zones.pieces[z] ?? [] { out[p] = 1 } }
+        case .week(let sets):
+            for (z, v) in sets where v > 0 { for p in Zones.pieces[z] ?? [] { out[p] = max(out[p] ?? 0, v) } }
         }
         return out
     }
@@ -106,6 +112,7 @@ struct BodyView: View {
         switch paint {
         case .recovery: return Palette.recovery(v)
         case .picked: return pal.accent
+        case .week: return WeekRecap.status(v).map(\.color) ?? pal.muted
         default: return pal.heatColor(v)
         }
     }
@@ -166,7 +173,17 @@ private struct LightCanvas: View, Animatable {
 // Frente y espalda lado a lado (resúmenes).
 struct BodyPair: View {
     var paint: BodyPaint
+    var selected: Set<String> = []
+    var duration = 0.9
+    var onTap: ((String) -> Void)?
     var body: some View {
-        HStack(spacing: 4) { BodyView(back: false, paint: paint); BodyView(back: true, paint: paint) }
+        HStack(spacing: 4) {
+            BodyView(back: false, paint: paint, selected: selected, duration: duration, onTap: onTap)
+            BodyView(back: true, paint: paint, selected: selected, duration: duration, onTap: onTap)
+        }
     }
+}
+
+extension WeekRecap.Status {
+    var color: Color { Color(hex: self == .under ? "#4c8dff" : self == .ok ? "#2fbf71" : "#ff5147") }
 }
