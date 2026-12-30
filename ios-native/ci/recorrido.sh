@@ -12,7 +12,7 @@ p="9.9340,-84.0780 9.9352,-84.0772 9.9366,-84.0775 9.9378,-84.0760 9.9390,-84.07
 xcrun simctl location "$udid" start --speed=2 --interval=1 $p $(echo $p | tr ' ' '\n' | tail -r | tr '\n' ' ')
 only=(); for t in "$@"; do only+=("-only-testing:GymTrackUI/Recorrido/$t"); done
 xcodebuild test -project sim/Sim.xcodeproj -scheme GymTrackSim -destination "id=$udid" -derivedDataPath build-sim ARCHS="$(uname -m)" \
-  CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO "${only[@]}" > recorrido.log 2>&1
+  CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO ${only[@]+"${only[@]}"} > recorrido.log 2>&1
 st=$?
 grep -E "Recorrido.swift:[0-9]+: error|Test Case .*(passed|failed)|error:" recorrido.log | sort -u | head -80
 cp /tmp/gymtrack-recorrido/* "$out/" 2>/dev/null
