@@ -12,12 +12,13 @@ import { SPORTS, sportOf, routeStats, bounds, simplify, fmtKm, fmtDuration, fmtP
 import { buildGpx, WPT_TYPES, wptType, NOTES_MAX } from './gpx.js';
 import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
 import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
-import { pushRoute, pullRoutes, deleteRemote, loadFull, loadPhoto, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, showGuide, setMe, setProbe, collapseCredits, fit, addLayerToggle, SLOPE_CLASSES, clearScreen } from './map.js';
-import { describe, detailHtml, statsHtml, badgeHtml, notesHtml, weatherHtml, bindProfile } from './detail.js';
+import { pushRoute, pullRoutes, deleteRemote, deleteRemotePhoto, loadFull, loadPhoto, syncState } from './sync.js';
+import { createMap, showRoutes, showRoute, showGuide, setMe, setProbe, setWaypoints, collapseCredits, fit, addLayerToggle, SLOPE_CLASSES, clearScreen } from './map.js';
+import { describe, detailHtml, statsHtml, badgeHtml, notesHtml, weatherHtml, photosHtml, bindProfile } from './detail.js';
+import { photoEntry } from './photos.js';
 import { timing, timesOk, fmtDate } from './route-stats.js';
 import { forecastFor } from './weather.js';
-import { DEMO_ID, demoRoute, demoVisible, setDemoVisible } from './demo.js';
+import { DEMO_ID, PHOTO_DEMO_ID, demoRoute, photoDemoBase, photoDemoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 
 let root = null;
@@ -322,10 +323,10 @@ function infoSheet() {
     <p class="rt-muted">Grabá tus caminatas, senderos, carreras y vueltas en bici, o importá un GPX, KML o FIT de Wikiloc, Strava o Garmin.</p>
     <p class="rt-muted">${IS_NATIVE ? 'Graba con la pantalla apagada y usa el barómetro del iPhone.' : 'Vista previa web: sirve para ver las pantallas y probar guardar en tu cuenta. La grabación con pantalla apagada y los mapas sin señal van en la app de iPhone.'}</p>
     <p class="rt-muted">El botón Satélite / Mapa cambia entre la foto satelital y el mapa de senderos con curvas de nivel.</p>
-    ${!demoVisible() ? '<button type="button" class="secondary rt-wide" id="rtShowDemo">Mostrar la ruta de prueba</button>' : ''}
+    ${!demoVisible() || !demoVisible(PHOTO_DEMO_ID) ? '<button type="button" class="secondary rt-wide" id="rtShowDemo">Mostrar las rutas de prueba</button>' : ''}
     <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`, el => {
     const d = el.querySelector('#rtShowDemo');
-    if (d) d.onclick = () => { setDemoVisible(true); closeSheet(); savedSheet(); };
+    if (d) d.onclick = () => { setDemoVisible(true); setDemoVisible(true, PHOTO_DEMO_ID); closeSheet(); savedSheet(); };
   });
 }
 
@@ -356,12 +357,13 @@ function paintList(filter) {
   if (!list) return;
   const shown = routes.filter(r => !filter || r.sport === filter);
   const demo = demoVisible() && (!filter || filter === 'senderismo') ? demoCard() : '';
+  const base = demoVisible(PHOTO_DEMO_ID) && photoDemoBase(shown);
   if (!shown.length) {
     list.innerHTML = demo + `<div class="rt-empty">${routes.length ? 'No hay rutas de este deporte.' : 'Todavía no hay rutas. Importá un GPX de Wikiloc, Strava o Garmin, o grabá una nueva.'}</div>`;
     bindCards(list);   // la ruta de prueba se puede abrir aunque no haya rutas guardadas
     return;
   }
-  list.innerHTML = demo + shown.map(r => {
+  list.innerHTML = demo + (base ? photoDemoCard(base) : '') + shown.map(r => {
     const st = r.stats || routeStats(r.segments);
     const t = timing(r, st);
     // Sin fecha en el archivo se dice cuándo se importó, no como si fuera el día de la caminata.
@@ -400,6 +402,16 @@ function demoCard() {
       <span><b>${fmtKm(st.distance)}</b></span>
       <span>↑ ${fmtM(st.gain)}</span>
     </div>
+  </button>`;
+}
+
+// La copia de su ruta con fotos de ejemplo.
+function photoDemoCard(base) {
+  const st = base.stats || routeStats(base.segments);
+  return `<button type="button" class="rt-card rt-card-demo" data-id="${PHOTO_DEMO_ID}">
+    <div class="rt-card-top"><b>Prueba con fotos: a Tapantí</b><span class="rt-chip">Prueba</span></div>
+    <div class="rt-card-sub">Copia de tu ruta con fotos de ejemplo.</div>
+    <div class="rt-card-stats"><span><b>${fmtKm(st.distance)}</b></span><span>↑ ${fmtM(st.gain)}</span><span>6 fotos</span></div>
   </button>`;
 }
 
@@ -485,7 +497,10 @@ function defaultName(r) {
 
 // ---------- Ver una ruta ----------
 async function openDetail(id, { offerMaps = false } = {}) {
-  let route = id === DEMO_ID ? demoRoute() : await getRoute(id);
+  const base = id === PHOTO_DEMO_ID ? photoDemoBase(await listRoutes().catch(() => [])) : null;
+  let route = id === DEMO_ID ? demoRoute()
+    : id === PHOTO_DEMO_ID ? base && photoDemoRoute(base.light ? await loadFull(base) : base)
+    : await getRoute(id);
   if (!route) return showHome();
   if (screen !== 'detail') history.pushState({ rutas: 'detail' }, '');
   screen = 'detail';
@@ -500,7 +515,7 @@ async function openDetail(id, { offerMaps = false } = {}) {
   const $ = s => root.querySelector(s);
   const on = (s, fn) => { const el = $(s); if (el) el.onclick = fn; };
   on('#rtHideDemo', () => confirmSheet('¿Quitar la ruta de prueba?', 'Deja de aparecer en Abrir ruta.', 'Quitar', () => {
-    setDemoVisible(false);
+    setDemoVisible(false, route.id);
     history.back();
   }));
   on('#rtRename', () => renameSheet(route));
@@ -512,7 +527,7 @@ async function openDetail(id, { offerMaps = false } = {}) {
     cancelPush(route.id);
     await deleteRoute(route.id);
     await deleteRemote(route);
-    for (const w of route.waypoints || []) if (w.photo) deletePhoto(w.id).catch(() => {});
+    for (const w of [...(route.waypoints || []), ...(route.photos || [])]) if (w.photo) deletePhoto(w.id).catch(() => {});
     history.back();
   }));
 
@@ -529,12 +544,14 @@ async function openDetail(id, { offerMaps = false } = {}) {
 
   const bindNotes = () => on('#rtNotesEdit', () => notesSheet(route, () => { const box = $('#rtNotesBox'); if (box) { box.innerHTML = notesHtml(route); bindNotes(); } }));
   bindNotes();
-  loadPhotos(route);
+  freePhotoUrls();
+  bindPhotos(route);
 
   const m = await mountMap($('#rtMap'), {}, { toggleTop: false });
   if (m && screen === 'detail' && $('#rtFull')) {
     collapseCredits(m);
     showRoute(m, route);
+    paintPhotoPins(route);
     const bb = bounds(route.segments, route.waypoints);
     const refit = () => fit(m, bb, { padding: detailPadding() });
     refit();
@@ -555,7 +572,7 @@ function detailPadding() {
   const prof = root.querySelector('#rtProf')?.offsetHeight || 0;
   const room = (el?.clientHeight || 400) - bar - prof;
   const edge = Math.max(4, Math.min(22, room / 6));
-  return { top: bar + edge, bottom: prof + edge + 24, left: 34, right: 64 };   // 24: el crédito del satélite
+  return { top: bar + edge, bottom: prof + edge, left: 30, right: 100 };   // 100: los botones del mapa
 }
 function setDetailFull(on) {
   detailFull = on;
@@ -604,27 +621,93 @@ function notesSheet(route, done) {
   });
 }
 
-// Fotos de los puntos, para pasar con el dedo.
-async function loadPhotos(route) {
+// Fotos de la ruta, para pasar con el dedo, y agregar o quitar.
+function paintPhotos(route) {
+  const box = root.querySelector('#rtPhotos');
+  if (!box) return;
+  box.innerHTML = photosHtml(route);
+  bindPhotos(route);
+}
+async function bindPhotos(route) {
+  paintPhotoPins(route);
+  const input = root.querySelector('#rtPhotoFile');
+  if (input) input.onchange = () => addPhotos(route, [...input.files]);
   const row = root.querySelector('#rtPhotosRow');
   if (!row) return;
   const n = root.querySelector('#rtPhotosN');
   const paint = () => {
     const total = row.children.length;
-    if (!total) { root.querySelector('#rtPhotos')?.remove(); return; }
+    if (!total) { row.parentElement.remove(); return; }
     n.textContent = `${Math.min(total, Math.round(row.scrollLeft / (row.clientWidth || 1)) + 1)} de ${total}`;
   };
   row.onscroll = paint;
   paint();
   await Promise.all([...row.children].map(async fig => {
-    const w = route.waypoints.find(x => x.id === fig.dataset.photo);
-    const blob = w ? await loadPhoto(route, w).catch(() => null) : null;
-    if (!blob) { fig.remove(); return; }
-    const img = fig.querySelector('img');
-    img.src = URL.createObjectURL(blob);
-    fig.onclick = () => photoSheet(img.src, w);
+    const w = photoById(route, fig.dataset.photo);
+    const src = w && await photoUrl(route, w);
+    if (!src) { fig.remove(); return; }
+    fig.querySelector('img').src = src;
+    fig.onclick = () => openPhoto(route, w);
   }));
   if (row.isConnected) paint();
+}
+const photoById = (route, id) => [...(route.waypoints || []), ...(route.photos || [])].find(x => x.id === id);
+
+// Las direcciones temporales de las fotos se reusan y se sueltan al salir.
+const photoUrls = new Map();
+async function photoUrl(route, w) {
+  if (!photoUrls.has(w.id)) {
+    const blob = await loadPhoto(route, w).catch(() => null);
+    if (!blob) return null;
+    if (!photoUrls.has(w.id)) photoUrls.set(w.id, URL.createObjectURL(blob));
+  }
+  return photoUrls.get(w.id);
+}
+function freePhotoUrls() { photoUrls.forEach(u => URL.revokeObjectURL(u)); photoUrls.clear(); }
+
+async function openPhoto(route, w) {
+  const src = await photoUrl(route, w);
+  if (src) photoSheet(src, w, route.demo ? null : () => removePhoto(route, w));
+}
+function paintPhotoPins(route) {
+  if (!map || screen !== 'detail') return;
+  const pins = (route.photos || []).filter(p => Number.isFinite(p.lat)).map(p => ({ ...p, gallery: true }));
+  setWaypoints(map, [...(route.waypoints || []), ...pins], p => { if (p.gallery) openPhoto(route, p); });
+}
+
+async function addPhotos(route, files) {
+  if (!files.length) return;
+  const label = root.querySelector('#rtPhotoAdd');
+  const say = t => { const sp = label?.querySelector('span'); if (sp) sp.textContent = t; };
+  label?.classList.add('busy');
+  let failed = 0;
+  route.photos = route.photos || [];
+  for (let i = 0; i < files.length; i++) {
+    say(files.length > 1 ? `Agregando ${i + 1} de ${files.length}…` : 'Agregando…');
+    try {
+      const entry = await photoEntry(files[i], route.segments);
+      const small = await shrinkPhoto(files[i]);
+      if (small === files[i]) throw new Error('formato');   // no se pudo leer como imagen
+      await savePhoto(entry.id, small);
+      route.photos.push(entry);
+    } catch { failed++; }
+  }
+  await saveEdit(route);
+  if (screen !== 'detail' || !root.querySelector('#rtPhotos')) return;
+  paintPhotos(route);
+  if (failed) alertSheet('Faltaron fotos', failed === 1 ? 'Una foto no se pudo abrir.' : `${failed} fotos no se pudieron abrir.`);
+}
+
+function removePhoto(route, w) {
+  confirmSheet('¿Quitar esta foto?', 'Se borra de la ruta, en este teléfono y en tu cuenta. En tu galería no cambia nada.', 'Quitar', async () => {
+    if ((route.photos || []).includes(w)) route.photos = route.photos.filter(p => p !== w);
+    else if ((route.photos || []).some(p => p.id === w.id)) route.photos = route.photos.filter(p => p.id !== w.id);
+    else { w.photo = false; w.photoSynced = false; }
+    await saveEdit(route);
+    await deletePhoto(w.id).catch(() => {});
+    if (screen === 'detail') paintPhotos(route);
+    deleteRemotePhoto(route, w.id);
+  });
 }
 
 // El clima va al final y por su cuenta: si tarda o falla, no se nota.
@@ -1074,9 +1157,12 @@ async function zonesSheet() {
   });
 }
 
-function photoSheet(src, w) {
-  sheet(`<h3>${esc(w.name || wptType(w.type).label)}</h3><img class="rt-photo-big" src="${src}" alt="">
-    <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`);
+function photoSheet(src, w, onRemove) {
+  sheet(`<h3>${esc(w.name || (w.type ? wptType(w.type).label : w.time ? fmtDate(w.time) : 'Foto'))}</h3><img class="rt-photo-big" src="${src}" alt="">
+    <div class="rt-actions">${onRemove ? `<button type="button" class="secondary rt-danger" id="rtPhotoDel">${ico('trash')} Quitar</button>` : ''}<button type="button" class="secondary" data-close>Cerrar</button></div>`, el => {
+    const d = el.querySelector('#rtPhotoDel');
+    if (d) d.onclick = () => { closeSheet(); onRemove(); };
+  });
 }
 
 function renameSheet(route) {

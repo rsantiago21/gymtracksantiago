@@ -5,13 +5,34 @@
 import { distM } from './geo.js';
 
 export const DEMO_ID = 'ruta-de-prueba';
-const HIDE_KEY = 'gymtrack_rutas_prueba_oculta';
+export const PHOTO_DEMO_ID = 'ruta-de-prueba-fotos';
+const HIDE_KEYS = { [DEMO_ID]: 'gymtrack_rutas_prueba_oculta', [PHOTO_DEMO_ID]: 'gymtrack_rutas_prueba_fotos_oculta' };
 
-export function demoVisible() {
-  try { return localStorage.getItem(HIDE_KEY) !== '1'; } catch { return true; }
+export function demoVisible(id = DEMO_ID) {
+  try { return localStorage.getItem(HIDE_KEYS[id]) !== '1'; } catch { return true; }
 }
-export function setDemoVisible(on) {
-  try { on ? localStorage.removeItem(HIDE_KEY) : localStorage.setItem(HIDE_KEY, '1'); } catch {}
+export function setDemoVisible(on, id = DEMO_ID) {
+  try { on ? localStorage.removeItem(HIDE_KEYS[id]) : localStorage.setItem(HIDE_KEYS[id], '1'); } catch {}
+}
+
+// Copia de prueba con fotos (Santiago, 30 dic): se arma en el teléfono a
+// partir de la ruta "Humo de Pejibaye a Tapantí" que él importó. El recorrido
+// no va en el código porque es de su autor en Wikiloc. No se guarda.
+export const photoDemoBase = routes => routes.find(r => r.source === 'imported' && /humo de pejibaye/i.test(r.name || ''));
+export function photoDemoRoute(base) {
+  const flat = base.segments.flat();
+  const at = (f, type, name, i) => {
+    const p = flat[Math.floor((flat.length - 1) * f)];
+    return { id: `prueba-foto-${i}`, lat: p[0], lon: p[1], ele: p[2] ?? null, time: null, type, name, desc: 'Punto de ejemplo', photo: true, sample: i };
+  };
+  return {
+    ...base, id: PHOTO_DEMO_ID, demo: true, name: 'Prueba con fotos: Humo de Pejibaye a Tapantí',
+    notes: '', difficulty: null, photos: [], synced: false,
+    waypoints: [
+      at(.08, 'arbol', 'Entrada al bosque', 0), at(.24, 'agua', 'Río', 1), at(.42, 'otro', 'Niebla', 2),
+      at(.6, 'cascada', 'Cascada', 4), at(.76, 'mirador', 'Mirador', 3), at(.93, 'campamento', 'Atardecer', 5),
+    ],
+  };
 }
 
 // lat, lon, altura (m), cada ~25 m
@@ -34,7 +55,7 @@ export function demoRoute() {
     t += d / (kmh / 3.6) * 1000;
     pts[i][3] = Math.round(t);
   }
-  const wp = (lat, lon, ele, type, name, desc) => ({ id: `prueba-${type}`, lat, lon, ele, time: null, type, name, desc });
+  const wp = (lat, lon, ele, type, name, desc, sample) => ({ id: `prueba-${type}`, lat, lon, ele, time: null, type, name, desc, ...(sample != null ? { photo: true, sample } : {}) });
   _route = {
     id: DEMO_ID,
     demo: true,
@@ -45,10 +66,10 @@ export function demoRoute() {
     segments: [pts],
     waypoints: [
       wp(9.921, -83.865, 2277, 'cruce', 'Cruce', 'Punto de ejemplo'),
-      wp(9.9305, -83.855, 2497, 'agua', 'Agua', 'Punto de ejemplo en el tramo plano'),
+      wp(9.9305, -83.855, 2497, 'agua', 'Agua', 'Punto de ejemplo en el tramo plano', 1),
       wp(9.940, -83.851, 2690, 'peligro', 'Subida muy empinada', 'Punto de ejemplo'),
-      wp(9.946, -83.856, 2774, 'mirador', 'Mirador', 'Lo más alto de la ruta'),
-      wp(9.938, -83.878, 2470, 'campamento', 'Descanso', 'Punto de ejemplo'),
+      wp(9.946, -83.856, 2774, 'mirador', 'Mirador', 'Lo más alto de la ruta', 3),
+      wp(9.938, -83.878, 2470, 'campamento', 'Descanso', 'Punto de ejemplo', 5),
     ],
     synced: false,
   };

@@ -658,7 +658,8 @@ select{
 .bw-goal b{font-size:18px}
 .bw-goal em{display:block;margin-top:3px;font-style:normal;font-size:13px;font-weight:700;color:var(--accent)}
 .bw-goal small{font-size:11px}
-.bw-goal.good em{color:var(--green)}
+.bw-goal .bw-left{color:var(--text)}
+.bw-goal.good .bw-left{color:var(--green)}
 .bw-pace{grid-column:1/-1}
 .goal-field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;cursor:text}
 .goal-field > span:first-child{display:grid;gap:2px}
@@ -1206,6 +1207,10 @@ select{
   background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0)),var(--accent);
   box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 22%,transparent);
 }
+
+/* Los botones de Rutas son de vidrio oscuro también en Claro: un acento profundo
+   (Marino, Negro) ahí no se vería, así que el ícono va aclarado. */
+[data-theme="light"] .rt-pill svg{color:color-mix(in srgb,var(--accent) 45%,#fff)}
 
 .color-picker-row{display:flex;align-items:center;gap:12px}
 .color-picker-row input[type="color"]{
@@ -5078,16 +5083,21 @@ body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
 
 /* =========================================
    Series y reps de cada ejercicio en el editor de rutina (Santiago, 29 dic)
-   Una fila por ejercicio: agarre, nombre, series × reps y quitar. La fila
-   "Todos" va con las mismas columnas y llena los demás.
+   Una fila por ejercicio: agarre, nombre, series × reps y quitar, con las
+   palabras Series y Reps arriba de los cuadros (sin fila "Todos").
    ========================================= */
 .rt-item{ gap: 6px; }
-#modalBody .rt-name{
+/* Todo queda a la altura de los cuadros; Series y Reps van encima */
+.rt-item > .rt-name{
+  align-self: flex-end; min-height: 42px; display: flex; align-items: center;
   font-size: 14px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
 }
-.rt-goal{ flex: none; width: 120px; display: flex; align-items: center; justify-content: space-between; }
-.rt-goal .rt-x{ color: var(--muted); font-size: 14px; font-weight: 700; }
+.rt-item > .rt-num{ align-self: flex-end; margin-bottom: 10px; }
+.rt-item > .rt-grip, .rt-item > .rt-item-actions{ align-self: flex-end; height: 42px; align-items: center; }
+.rt-goal{ flex: none; width: 120px; display: flex; align-items: flex-end; justify-content: space-between; }
+.rt-goal label{ display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.rt-goal label small{ color: var(--muted); font-size: 11px; line-height: 14px; font-weight: 600; }
+.rt-goal .rt-x{ color: var(--muted); font-size: 14px; font-weight: 700; line-height: 42px; }
 #modalBody .rt-in{
   flex: none; min-height: 42px; padding: 0 2px; text-align: center; border-radius: 12px;
   font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
@@ -5098,28 +5108,9 @@ body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
 #modalBody .rt-in::placeholder{ color: var(--muted); font-weight: 500; }
 #modalBody .rt-in[data-f="sets"]{ width: 40px; }
 #modalBody .rt-in:not([data-f="sets"]){ width: 64px; }
-.rt-goal-plan{ justify-content: center; color: var(--muted); font-size: 13px; }
-.rt-all{
-  display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px; border-radius: 16px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-edge, var(--line));
-}
-.rt-all[hidden]{ display: none; }
-.form > .rt-all{ margin: 0 -8px; max-width: none; }
-.rt-all-text{ flex: 1; min-width: 0; min-height: 42px; display: flex; flex-direction: column; justify-content: center; font-size: 14px; }
-.rt-all-text small{ color: var(--muted); font-size: 12px; }
-.rt-all .rt-goal{ align-items: flex-end; }
-.rt-all .rt-goal label{ display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.rt-all .rt-goal label small{ color: var(--muted); font-size: 11px; font-weight: 600; }
-.rt-all .rt-goal .rt-x{ line-height: 42px; }
-.rt-all-end{ flex: none; width: 34px; }
-.rt-all .rt-all-plan, .rt-all.is-plan .rt-all-text:not(.rt-all-plan), .rt-all.is-plan .rt-goal, .rt-all.is-plan .rt-all-end{ display: none; }
-.rt-all.is-plan .rt-all-plan{ display: flex; min-height: 24px; color: var(--muted); }
+.rt-goal-plan{ justify-content: center; min-height: 42px; align-items: center; color: var(--muted); font-size: 13px; }
 @media (max-width: 640px){
   .rt-item .rt-num, .rt-item .rt-move{ display: none; }
-}
-@media (min-width: 641px){
-  .rt-all-end{ width: 110px; }
 }
 .start-preview-list .sp-goal{ color: var(--accent); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 

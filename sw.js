@@ -129,6 +129,8 @@ const SHELL = [
   'js/features/rutas/detail.js',
   'js/features/rutas/route-stats.js',
   'js/features/rutas/weather.js',
+  'js/features/rutas/photos.js',
+  'js/features/rutas/sample-photos.js',
   'js/features/rutas/gpx.js',
   'js/features/rutas/import.js',
   'js/features/rutas/map.js',

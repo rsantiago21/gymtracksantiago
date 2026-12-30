@@ -246,10 +246,13 @@ function renderSummary(logs, goal, unit) {
     }
   }
   const goalCell = (label, g, noNow, note = '') => `
-      <button type="button" class="bw-sum-cell bw-goal${g.done ? ' good' : ''}" data-goals>
+      <button type="button" class="bw-sum-cell bw-goal${g.done ? ' good' : ''}" data-goals aria-label="${esc([
+        label, g.goal != null ? `${fmtGoal(g.goal)} ${g.unit}` : 'poner meta', g.goal != null && g.now != null ? g.say : '',
+        g.now != null ? `hoy ${fmtGoal(g.now)} ${g.unit}` : noNow
+      ].filter(Boolean).join(', '))}">
         <span>${label}</span>
         ${g.goal != null ? `<b>${fmtGoal(g.goal)} ${esc(g.unit)}</b>` : '<em>Poner meta</em>'}
-        ${g.goal != null && g.now != null ? `<em>${esc(g.text)}${g.done || g.unit === '%' ? '' : ' ' + esc(g.unit)}</em>` : ''}
+        ${g.goal != null && g.now != null ? `<em class="bw-left">${esc(g.text)}</em>` : ''}
         <small>${g.now != null ? `hoy ${fmtGoal(g.now)} ${esc(g.unit)}` : noNow}${note ? ` · ${esc(note)}` : ''}</small>
       </button>`;
 
