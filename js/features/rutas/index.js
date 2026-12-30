@@ -93,6 +93,8 @@ let awayEl = null;
 let awayTimer = null;
 const recActive = () => !!rec && (rec.state === 'recording' || rec.state === 'paused');
 export function isRecordingRoute() { return recActive(); }
+// Para js/core/offline.js: no aplicar una versión nueva mientras graba una ruta.
+window.gtRouteBusy = recActive;
 
 function paintAway() {
   clearTimeout(awayTimer); awayTimer = null;
