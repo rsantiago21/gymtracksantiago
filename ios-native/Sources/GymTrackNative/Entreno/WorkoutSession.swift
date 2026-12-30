@@ -49,7 +49,6 @@ final class WorkoutSession: ObservableObject {
     @Published var askDiscard = false
     @Published private(set) var celebration: RecordCard?
     @Published private(set) var flash: Set<String> = []    // músculos que brillan al hacer un récord
-    private(set) var records: [RecordCard] = []             // los de este entreno, para el resumen
 
     var isActive: Bool { draft != nil }
     var isPaused: Bool { draft?.isPaused ?? false }
@@ -75,11 +74,17 @@ final class WorkoutSession: ObservableObject {
         if Demo.on { loadDemo(); return }
         load(store.session?.userId)
         store.$session.map { $0?.userId }.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] u in if let self, let u, u != self.loadedUser { self.load(u) } }.store(in: &watching)
+            .sink { [weak self] u in if let self, u != self.loadedUser { self.load(u) } }.store(in: &watching)
+        // La pantalla bloqueada solo se puede crear con la app abierta: probar al volver.
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification).receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.sync() }.store(in: &watching)
         store.$settings.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sync() }.store(in: &watching)
     }
+    // Sin sesión (user nil) no se ve ninguno: el archivo queda para cuando vuelva a entrar.
     private func load(_ user: String?) {
         loadedUser = user
+        hintCache = [:]; face = nil
+        closeCelebration()
         rest.onChange = {}
         var d = Disk.read(WorkoutDraft.self, file(user))
         // Se cerró justo al guardarlo: si ya está en el historial, no repetirlo.
@@ -159,6 +164,7 @@ final class WorkoutSession: ObservableObject {
 
     // El botón grande. Con un entreno abierto: agrega al que hay o lo reemplaza.
     func begin(_ plan: StartPlan, prefill: Bool = true, replace: Bool) {
+        guard sheet != nil else { return }                                    // segundo toque mientras se cierra: agregaría todo otra vez
         let list = blocks(plan, prefill: prefill)
         if draft != nil && !replace {
             change { $0.blocks += list }
@@ -171,7 +177,8 @@ final class WorkoutSession: ObservableObject {
         }
         Haptics.success()
         Router.shared.go(.entrenar, panel: false)
-        if draft?.blocks.isEmpty == true { open(.add) } else { sheet = nil }
+        sheet = nil
+        if draft?.blocks.isEmpty == true { open(.add) }
     }
     // Agrega con las series de la última vez.
     func add(exercise ex: Exercise) { add([ex]) }
@@ -225,8 +232,13 @@ final class WorkoutSession: ObservableObject {
         }
         return true
     }
+    private var lockTap = Date.distantPast
     private func finishFromLockScreen() async {
-        if let d = draft, let c = d.current { toggle(d.blocks[c.block].sets[c.set].id) }
+        // Dos toques seguidos en la pantalla bloqueada no marcan dos series.
+        if abs(Date().timeIntervalSince(lockTap)) > 1.5, let d = draft, let c = d.current {
+            lockTap = Date()
+            toggle(d.blocks[c.block].sets[c.set].id)
+        }
         await WorkoutLive.flush()
     }
 
@@ -234,14 +246,15 @@ final class WorkoutSession: ObservableObject {
     private func checkRecord(_ id: UUID) {
         guard let d = draft, let at = d.find(id), let (hit, mark) = d.record(id, workouts: store.db.workouts) else { return }
         change { $0.update(id) { $0.recordShown = "\(mark.w)x\(mark.reps)" } }
-        let u = store.units, ex = d.blocks[at.block].exercise
-        func text(_ w: Double, _ r: Int) -> String { w > 0 ? "\(u.fine(w)) \(u.label) × \(r)" : "\(r) reps" }
-        let card = RecordCard(title: hit.kind == .weight ? "¡Récord de peso!" : "¡Récord de reps!", name: store.name(ex), detail: text(mark.w, mark.reps),
-                              before: hit.prevReps > 0 ? "Antes: \(text(hit.prevW, hit.prevReps))" : "")
-        records.removeAll { $0.name == card.name && $0.title == card.title }
-        records.append(card)
+        let ex = d.blocks[at.block].exercise
         guard UIApplication.shared.applicationState == .active else { return }
-        celebrate(card, zones: Set((BodyData.shared.heat.shares(ex) ?? [:]).filter { $0.value >= 0.15 }.keys.map { $0.hasPrefix("chest") ? "chest" : $0 }))
+        celebrate(card(ex, hit, mark), zones: Set((BodyData.shared.heat.shares(ex) ?? [:]).filter { $0.value >= 0.15 }.keys.map { $0.hasPrefix("chest") ? "chest" : $0 }))
+    }
+    private func card(_ ex: Exercise, _ hit: Records.Hit, _ mark: Records.Mark) -> RecordCard {
+        let u = store.units
+        func text(_ w: Double, _ r: Int) -> String { w > 0 ? "\(u.fine(w)) \(u.label) × \(r)" : "\(r) reps" }
+        return RecordCard(title: hit.kind == .weight ? "¡Récord de peso!" : "¡Récord de reps!", name: store.name(ex), detail: text(mark.w, mark.reps),
+                          before: hit.prevReps > 0 ? "Antes: \(text(hit.prevW, hit.prevReps))" : "")
     }
     func celebrate(_ card: RecordCard, zones: Set<String>) {
         celebration = card; flash = zones
@@ -272,6 +285,7 @@ final class WorkoutSession: ObservableObject {
         guard !blocks.isEmpty else { return }
         let now = Date(), minutes = Int((d.elapsed(now) / 60).rounded())
         let name = d.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let records = d.records(workouts: store.db.workouts).map { card($0.exercise, $0.hit, $0.mark) }     // antes de guardar este
         // La hora de fin queda anotada antes: si la app se cierra a mitad, no se pierde ni se repite.
         d.finishedAt = now
         draft = d
@@ -289,7 +303,7 @@ final class WorkoutSession: ObservableObject {
     }
     private func close() {
         draft = nil
-        hintCache = [:]; records = []; face = nil
+        hintCache = [:]; face = nil
         closeCelebration()
         persist()
         rest.stop()

@@ -193,6 +193,7 @@ private struct ScanForm: View {
     @State private var water: Double?
     @State private var note = ""
     @State private var error = ""
+    @State private var saved = false                       // dos toques seguidos no guardan dos
     private var units: Units { Store.shared.units }
 
     var body: some View {
@@ -216,12 +217,14 @@ private struct ScanForm: View {
     }
     private func save() {
         Keyboard.close()
+        guard !saved else { return }
         let made = Food.makeScan(date: Dates.iso(date), weight: weight, bodyFat: bodyFat, lean: lean, muscle: muscle, visceral: visceral, water: water,
                                  note: String(note.prefix(60)), units: units)
         switch made {
         case .failure(let p): error = p.text
         case .success(let s):
             guard FoodStore.shared.change({ $0.scans.append(s) }) else { error = FoodStore.shared.error ?? "No se pudo guardar."; return }
+            saved = true
             Haptics.success(); dismiss()
         }
     }

@@ -61,7 +61,10 @@ public struct ApneaRun: Codable, Hashable, Sendable {
     // "Respiré", "Tuve que respirar" y "Saltar": corta la fase de ahora.
     @discardableResult
     public mutating func breathed(_ now: Date = Date()) -> Bool {
-        advance(now)
+        // La preparación (o la apnea) justo se acabó sola: ese toque era para ella,
+        // no para cortar la fase que sigue.
+        let was = phase?.kind
+        if advance(now), was == .prep || was == .hold { return true }
         guard !isOver, !isPaused, let ph = phase, ph.kind != .breathe else { return false }
         let held = elapsed(now)
         if ph.kind == .open { recordSec = held; endedAt = now; return true }

@@ -1,6 +1,6 @@
 // La ruta que se está grabando: GPS (también con la pantalla apagada),
 // barómetro, avisos si te salís de la ruta que seguís, copia en el teléfono
-// cada 5 segundos y el cuadro de la pantalla bloqueada. Las cuentas están en
+// cada pocos segundos y el cuadro de la pantalla bloqueada. Las cuentas están en
 // RouteTrack (GymTrackCore), con pruebas.
 import AudioToolbox
 import CoreLocation
@@ -31,7 +31,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     private var follow: RouteFollow?
     private let gps = CLLocationManager(), altimeter = CMAltimeter()
     private var baro: Double?, background: CLBackgroundActivitySession?
-    private var saver: Timer?
+    private var saver: Timer?, savedAt = Date.distantPast, savedRevision = -1
     private let writer = DispatchQueue(label: "gymtrack.ruta.borrador")
     private static let draftFile = "ruta-borrador.json"
 
@@ -57,12 +57,13 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         let c = NotificationCenter.default
         c.addObserver(self, selector: #selector(wentBack), name: UIApplication.didEnterBackgroundNotification, object: nil)
         c.addObserver(self, selector: #selector(cameFront), name: UIApplication.willEnterForegroundNotification, object: nil)
-        c.addObserver(self, selector: #selector(saveNow), name: UIApplication.willTerminateNotification, object: nil)
+        c.addObserver(self, selector: #selector(closing), name: UIApplication.willTerminateNotification, object: nil)
     }
 
     // Al abrir la app: si se estaba grabando, vuelve en pausa con todo.
     func restore() {
         if Demo.fakeRoute { return }
+        Task { await RouteStore.shared.catchUp() }                 // lo que quedó sin subir
         guard let d = Disk.read(RouteDraft.self, Self.draftFile) else { RouteLive.clean(); return }
         track.restore(d)
         guide = d.guide; follow = d.guide.map(RouteFollow.init)
@@ -130,11 +131,24 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         guard isOn, !saving else { return nil }
         // La pantalla se queda en "Guardando" hasta el final.
         saving = true
-        defer { saving = false; ended() }
+        // Que termine (alturas y Salud) aunque se bloquee la pantalla.
+        let app = UIApplication.shared
+        var token = UIBackgroundTaskIdentifier.invalid
+        token = app.beginBackgroundTask { app.endBackgroundTask(token) }
+        let held = token
+        let backup = track.draft(now: now, guide: guide)
         let done = track.finish(name: name, now: now)
+        if let done, !RouteStore.shared.save(done), !Demo.on, let backup {
+            // Sin espacio en el teléfono: la grabación queda en pausa, sin perder nada.
+            track.restore(backup)
+            paused = true; autoPaused = false; saving = false
+            refresh(); app.endBackgroundTask(held)
+            return nil
+        }
         stopUpdates()
-        guard var r = done else { clearDraft(); return nil }
-        RouteStore.shared.save(r)                         // ya segura, aunque falle lo que sigue
+        RouteLive.end()                                   // con la app dormida ya no se podría quitar
+        defer { saving = false; ended() }
+        guard var r = done else { clearDraft(); app.endBackgroundTask(held); return nil }
         clearDraft()
         if !Demo.fakeRoute {
             let fixed = await MapTiles.fixHeights(r.segments)
@@ -145,7 +159,10 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
         RouteStore.shared.save(r, soon: true)
         let final = r
-        Task { if let problem = await RouteHealth.save(final) { Router.shared.say(problem) } }
+        Task {
+            if let problem = await RouteHealth.save(final) { Router.shared.say(problem) }
+            app.endBackgroundTask(held)
+        }
         return r
     }
     func discard() {
@@ -201,11 +218,17 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     nonisolated func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {}       // sigue intentando solo
 
     private func handle(_ l: CLLocation) {
-        // Lo primero que da iOS a veces es una posición vieja.
-        guard l.timestamp.timeIntervalSinceNow > -15 else { return }
+        let t = l.timestamp.timeIntervalSince1970 * 1000
+        if let p = last?.time {
+            // Repetida o en desorden.
+            if t <= p, p - t < 120_000 { return }
+        }
+        // Lo primero que da iOS a veces es una posición vieja. Grabando sí
+        // pueden llegar varias juntas con atraso: esas cuentan.
+        guard l.timestamp.timeIntervalSinceNow > -15 || (isOn && !paused && last != nil) else { return }
         let good = l.verticalAccuracy > 0
         feed(GpsReading(lat: l.coordinate.latitude, lon: l.coordinate.longitude, ele: good ? l.altitude : nil, acc: l.horizontalAccuracy,
-                        altAcc: good ? l.verticalAccuracy : nil, speed: l.speed >= 0 ? l.speed : nil, time: l.timestamp.timeIntervalSince1970 * 1000))
+                        altAcc: good ? l.verticalAccuracy : nil, speed: l.speed >= 0 ? l.speed : nil, time: t))
     }
     private func feed(_ r: GpsReading) {
         track.feed(r, baro: baro)
@@ -224,7 +247,15 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         RouteLive.sync(self)
     }
     // Quieto no llegan lecturas nuevas: igual se guarda y se revisa la auto-pausa.
-    private func tick() { refresh(); saveNow() }
+    // Una ruta de muchas horas pesa más: se guarda cada 5 a 30 segundos. En pausa,
+    // solo si algo cambió.
+    private func tick() {
+        refresh()
+        if paused { if savedRevision != track.revision { saveNow() }; return }
+        let size = track.pointCount + (guide?.segments.reduce(0) { $0 + $1.count } ?? 0)
+        let wait: Double = min(30, max(5, Double(size) / 400))
+        if Date().timeIntervalSince(savedAt) > wait - 1 { saveNow() }
+    }
 
     // ---------- Aviso de que te saliste ----------
     private func alert(_ e: RouteFollow.Event) {
@@ -245,19 +276,26 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     // ---------- Copia por si iOS cierra la app ----------
     @objc private func saveNow() {
         guard !Demo.fakeRoute, let d = track.draft(now: now, guide: guide) else { return }
+        savedAt = Date(); savedRevision = track.revision
         writer.async { Disk.write(d, Self.draftFile) }
+    }
+    // Al cerrar la app a mano: esperar a que quede escrita.
+    @objc private func closing() {
+        saveNow(); writer.sync {}
+        if isOn, !Demo.fakeRoute { RouteLive.endNow() }
     }
     private func clearDraft() { writer.async { Disk.remove(Self.draftFile) } }
     @objc private func wentBack() {
         saveNow()
         if ready, !isOn { gps.stopUpdatingLocation() }             // sin grabar no se usa el GPS de fondo
-        RouteLive.buttonNotice(self)
+        if !saving { RouteLive.buttonNotice(self) }
     }
     @objc private func cameFront() {
         checkPermission()
         if ready, !Demo.fakeRoute { gps.startUpdatingLocation() }
         Notices.shared.cancel(group: "ruta"); Notices.shared.cancel(group: "ruta-fuera")
         if isOn { refresh() }
+        Task { await RouteStore.shared.catchUp() }
     }
 
     // ---------- Iphone simulado ----------

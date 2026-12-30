@@ -57,6 +57,13 @@ final class ZonasMapa: ObservableObject {
     private struct Progress: Sendable { var done = 0, failed = 0, bytes = 0, full = false }
     private func run(_ id: String) {
         guard let a = areas.first(where: { $0.id == id }) else { return }
+        // Sin lugar en el teléfono fallarían todos, gastando los datos igual.
+        let need = MapEstimate(a.box, satellite: a.satellite).bytes + 150 << 20
+        let free = (try? MapTiles.root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+        if let free, free > 0, free < Int64(need) {
+            change(id) { $0.status = .error; $0.error = "No hay espacio en el teléfono para esta zona." }
+            return
+        }
         let app = UIApplication.shared
         var token = UIBackgroundTaskIdentifier.invalid
         // Al salir de la app iOS da un rato más; si se acaba, queda en pausa.
@@ -84,7 +91,7 @@ final class ZonasMapa: ObservableObject {
 
     nonisolated private static func fetch(_ a: MapArea, _ report: @escaping @MainActor (Progress) -> Void) async -> Progress {
         let list = a.dem.map { (MapTiles.Kind.dem, $0) } + a.vector.map { (MapTiles.Kind.vector, $0) } + a.sat.map { (MapTiles.Kind.sat, $0) }
-        var p = Progress(), next = 0, mapBytes = 0, seen = 0
+        var p = Progress(), next = 0, mapBytes = 0, seen = 0, bad = 0
         await withTaskGroup(of: (MapTiles.Kind, Int, Int?).self) { g in            // tipo, bytes nuevos, tamaño (nil: falló)
             func add() {
                 while next < list.count {
@@ -97,7 +104,9 @@ final class ZonasMapa: ObservableObject {
             for _ in 0..<4 { add() }                                                  // máximo 4 a la vez
             while let (k, new, size) = await g.next() {
                 if Task.isCancelled { g.cancelAll(); return }
-                if let size { p.done += 1; p.bytes += size } else { p.failed += 1 }
+                if let size { p.done += 1; p.bytes += size; bad = 0 } else { p.failed += 1; bad += 1 }
+                // Muchos seguidos sin bajar: no hay señal. El resto queda para Seguir.
+                if bad >= 40, next < list.count { p.failed += list.count - next; next = list.count }
                 if k != .sat { mapBytes += new; if mapBytes > MapArea.maxBytes { p.full = true } }
                 seen += 1
                 if seen % 10 == 0 { await report(p) }
@@ -108,7 +117,7 @@ final class ZonasMapa: ObservableObject {
     }
     nonisolated private static func one(_ k: MapTiles.Kind, _ t: TileId) async -> (new: Int, size: Int?) {
         let f = MapTiles.file(k, t)
-        if let n = try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize { return (0, n) }
+        if let d = MapTiles.local(k, t) { return (0, d.count) }
         for i in 0..<2 {
             if Task.isCancelled { return (0, nil) }
             switch await MapTiles.download(k, t) {

@@ -5,6 +5,7 @@
 //  - rutas/<usuario>/fotos/      fotos de los puntos y de la galería
 import Foundation
 import GymTrackCore
+import Network
 import UIKit
 
 @MainActor
@@ -24,8 +25,28 @@ final class RouteStore: ObservableObject {
     private var syncing = false, again = false
     private var delayed: [String: Task<Void, Never>] = [:]
     private let api = SupabaseAPI.shared
+    private let monitor = NWPathMonitor()
+    private var online = true
 
-    private init() {}
+    private init() {
+        // Al volver la señal sube lo que quedó pendiente.
+        monitor.pathUpdateHandler = { [weak self] p in
+            let ok = p.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let back = ok && !self.online
+                self.online = ok
+                if back { await self.catchUp() }
+            }
+        }
+        monitor.start(queue: .global(qos: .utility))
+    }
+    // Sube lo pendiente, si hay algo.
+    func catchUp() async {
+        open()
+        guard !gone.isEmpty || items.contains(where: { !$0.route.synced && !$0.route.light }) else { return }
+        await sync()
+    }
 
     // ---------- Archivos ----------
     private var dir: String { "rutas/\(user ?? "local")" }
@@ -40,11 +61,30 @@ final class RouteStore: ObservableObject {
         user = now; note = nil; missingTable = false
         _ = Disk.folder(dir)
         let i = Disk.read(Index.self, "\(dir)/lista.json") ?? Index()
-        items = i.items.sorted { $0.sortKey > $1.sortKey }; gone = i.gone
+        items = i.items; gone = i.gone
+        if user != nil { recover() }
+        items.sort { $0.sortKey > $1.sortKey }
         if Demo.on { items = RutaPrueba.items() }
     }
 
-    func full(_ id: String) -> Route? { Disk.read(Route.self, file(id)) ?? items.first { $0.id == id }?.route }
+    // Rutas guardadas que no están en la lista (la app se cerró justo antes de anotarlas).
+    private func recover() {
+        let known = Set(items.map(\.id) + gone.map(\.id))
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: Disk.folder(dir).path)) ?? []
+        for f in files where f.hasSuffix(".json") && f != "lista.json" {
+            let id = String(f.dropLast(5))
+            guard !known.contains(id), let r = Disk.read(Route.self, file(id)), r.id == id else { continue }
+            items.append(RouteItem(r))
+        }
+    }
+
+    // Sin el archivo queda la línea simplificada, y nunca se sube como si fuera la completa.
+    func full(_ id: String) -> Route? {
+        if let r = Disk.read(Route.self, file(id)) { return r }
+        guard var r = items.first(where: { $0.id == id })?.route else { return nil }
+        r.light = true
+        return r
+    }
     // La ruta completa; si todavía no está en el teléfono, la baja de la cuenta.
     func load(_ id: String) async -> Route? {
         guard let r = full(id) else { return nil }
@@ -59,22 +99,32 @@ final class RouteStore: ObservableObject {
         } catch { explain(error); return r }
     }
 
-    private func write(_ r: Route, remoteAt: Double? = nil) {
+    @discardableResult
+    private func write(_ r: Route, remoteAt: Double? = nil) -> Bool {
         Disk.write(r, file(r.id))
+        guard FileManager.default.fileExists(atPath: Disk.dir.appendingPathComponent(file(r.id)).path) else { return false }
         let i = RouteItem(r, remoteAt: remoteAt ?? items.first { $0.id == r.id }?.remoteAt)
         if let k = items.firstIndex(where: { $0.id == r.id }) { items[k] = i } else { items.append(i) }
         items.sort { $0.sortKey > $1.sortKey }
         saveIndex()
+        return true
     }
 
     // Guarda en el teléfono y un momento después en la cuenta (varios toques
-    // seguidos suben una sola vez).
-    func save(_ r: Route, soon: Bool = false) {
-        guard !r.demo else { return }
+    // seguidos suben una sola vez). false: no se pudo escribir en el teléfono.
+    @discardableResult
+    func save(_ r: Route, soon: Bool = false) -> Bool {
+        guard !r.demo else { return false }
         open()
         var r = r; r.synced = false
-        write(r)
-        guard !Demo.on else { return }
+        // La pantalla no se entera de qué fotos ya subieron: no se suben otra vez.
+        if let old = Disk.read(Route.self, file(r.id)) {
+            let up = Set(old.waypoints.filter { $0.photo && $0.photoSynced }.map(\.id) + old.photos.filter(\.photoSynced).map(\.id))
+            for k in r.waypoints.indices where r.waypoints[k].photo && up.contains(r.waypoints[k].id) { r.waypoints[k].photoSynced = true }
+            for k in r.photos.indices where up.contains(r.photos[k].id) { r.photos[k].photoSynced = true }
+        }
+        guard write(r) else { return false }
+        guard !Demo.on else { return true }
         delayed[r.id]?.cancel()
         delayed[r.id] = Task { [weak self] in
             if !soon { try? await Task.sleep(nanoseconds: 900_000_000) }
@@ -82,6 +132,7 @@ final class RouteStore: ObservableObject {
             self?.delayed[r.id] = nil
             await self?.sync()
         }
+        return true
     }
     func delete(_ r: Route) {
         delayed[r.id]?.cancel(); delayed[r.id] = nil
@@ -139,6 +190,10 @@ final class RouteStore: ObservableObject {
                 do { try await work() } catch { problem = problem ?? error; if error is URLError { return false } }
                 return user == uid
             }
+            // Pregunta chica primero: sin la tabla no se gastan datos subiendo archivos.
+            _ = await attempt { _ = try await api.selectJSON("routes", query: [URLQueryItem(name: "select", value: "id"), URLQueryItem(name: "limit", value: "1")]) }
+            guard user == uid else { return }
+            if let problem { explain(problem); return }
             for g in gone {
                 guard await attempt({
                     try await api.remove(bucket: "rutas", paths: g.paths)
@@ -146,15 +201,20 @@ final class RouteStore: ObservableObject {
                     if user == uid { gone.removeAll { $0.id == g.id }; saveIndex() }
                 }) else { break }
             }
-            for i in items where !i.route.synced && !i.route.light && !(problem is URLError) {
+            for i in items where !i.route.synced && !i.route.light && !blocked(problem) {
                 guard await attempt({ try await push(i.id, uid) }) else { break }
             }
             guard user == uid else { return }
-            if !(problem is URLError) { _ = await attempt { try await pull(uid) } }
+            if !blocked(problem) { _ = await attempt { try await pull(uid) } }
             guard user == uid else { return }
             if let problem { explain(problem); return }
             note = nil; missingTable = false
         } while again
+    }
+    // Con esto fallan todas igual: no se sigue probando una por una.
+    private func blocked(_ e: Error?) -> Bool {
+        guard let e else { return false }
+        return e is URLError || RouteCloud.isMissing(e.localizedDescription)
     }
     private func push(_ id: String, _ uid: String) async throws {
         guard let r = Disk.read(Route.self, file(id)), !r.light else { return }      // nunca la línea simplificada

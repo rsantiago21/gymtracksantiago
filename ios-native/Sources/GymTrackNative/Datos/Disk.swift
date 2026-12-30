@@ -16,13 +16,23 @@ enum Disk {
     }
     // Se puede leer con el teléfono bloqueado (después del primer desbloqueo):
     // hace falta para los botones de la pantalla bloqueada.
-    static func write<T: Encodable>(_ value: T, _ name: String) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: dir.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    // false si no se pudo (por ejemplo, el teléfono sin espacio).
+    @discardableResult
+    static func write<T: Encodable>(_ value: T, _ name: String) -> Bool {
+        guard let data = try? JSONEncoder().encode(value) else { return false }
+        do { try data.write(to: dir.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch { return false }
+        return true
     }
     static func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
         guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+    // Un archivo que se lee pero no se entiende (otra versión de la app) se
+    // guarda aparte en vez de perderlo al escribir encima.
+    static func setAside(_ name: String) {
+        let from = dir.appendingPathComponent(name)
+        guard (try? Data(contentsOf: from)) != nil else { return }
+        try? FileManager.default.moveItem(at: from, to: dir.appendingPathComponent("aparte-\(Int(Date().timeIntervalSince1970))-\(name)"))
     }
     static func remove(_ name: String) { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
 }

@@ -20,6 +20,8 @@ final class AddFoodModel: ObservableObject {
     @Published var savedTab = false
     @Published var savedEdit = false
     private var search: Task<Void, Never>?
+    private var saved = false                        // ya quedó anotado: otro toque no lo repite
+    private var lastRepeat = Date.distantPast
 
     init(_ a: FoodAdd) {
         var d = Food.Draft(FoodStore.shared.log, day: a.day, meal: a.meal)
@@ -43,7 +45,12 @@ final class AddFoodModel: ObservableObject {
         clearSearch(); open = id
         return named ? .protein(id) : .name(id)
     }
-    func repeating(_ list: [Food.Eaten]) { fresh(); draft.add(list); Haptics.tap() }
+    func repeating(_ list: [Food.Eaten]) {
+        // Un segundo toque muy seguido caería sobre otra fila: se ignora.
+        guard Date().timeIntervalSince(lastRepeat) > 0.35 else { return }
+        lastRepeat = Date()
+        fresh(); draft.add(list); Haptics.tap()
+    }
     func remove(_ r: Food.Row) {
         fresh()
         draft.update(r.id) { $0.gone = true }
@@ -83,6 +90,7 @@ final class AddFoodModel: ObservableObject {
 
     // Devuelve la fila que falta completar, o nil si quedó guardado.
     func save() -> Bool {
+        if saved { return true }
         if let p = draft.problem() {
             problem = p
             if let r = draft.rows.first(where: { $0.id == p.row }) {
@@ -96,6 +104,7 @@ final class AddFoodModel: ObservableObject {
             problem = Food.Problem(FoodStore.shared.error ?? "No se pudo guardar en el teléfono.")
             return false
         }
+        saved = true
         Haptics.success()
         return true
     }

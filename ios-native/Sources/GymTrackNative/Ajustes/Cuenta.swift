@@ -67,7 +67,7 @@ struct AccountSettings: View {
         guard store.pendingCount > 0 else { ask = .leave; return }
         busy = true
         Task {
-            await store.refresh()
+            await store.uploadPending()
             busy = false
             ask = store.pendingCount > 0 ? .leavePending(store.pendingCount) : .leave
         }

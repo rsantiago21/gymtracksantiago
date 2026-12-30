@@ -55,8 +55,21 @@ public enum RouteFiles {
                 (bytes, ext) = try Unpack.routeInZip(bytes)
             } else { break }
         }
-        if ext == "fit" || FitReader.isFit(bytes) { return try FitReader.read(bytes) }
-        return try XMLRoute.read(bytes, ext: ext)
+        if ext == "fit" || FitReader.isFit(bytes) { return try tidy(FitReader.read(bytes)) }
+        return try tidy(XMLRoute.read(bytes, ext: ext))
+    }
+    // Relojes y conversores escriben 0,0 cuando no hay GPS y alturas como -32768
+    // cuando no hay dato: no son lugares ni alturas de verdad.
+    private static func tidy(_ f: RouteFile) throws -> RouteFile {
+        func real(_ e: Double?) -> Double? { e.flatMap { $0 > -12_000 && $0 < 60_000 ? $0 : nil } }
+        var o = f
+        o.segments = f.segments.compactMap { s in
+            let t = s.filter { $0.lat != 0 || $0.lon != 0 }.map { p in var q = p; q.ele = real(p.ele); return q }
+            return t.isEmpty ? nil : t
+        }
+        o.waypoints = f.waypoints.filter { $0.lat != 0 || $0.lon != 0 }.map { w in var q = w; q.ele = real(w.ele); return q }
+        if o.segments.isEmpty && o.waypoints.isEmpty { throw RouteFileError("El archivo no tiene puntos con GPS.") }
+        return o
     }
 
     static func cleanName(_ file: String) -> String {

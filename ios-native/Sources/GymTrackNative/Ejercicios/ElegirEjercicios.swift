@@ -27,6 +27,7 @@ private struct PickerBody: View {
     @State private var zone: (label: String, ids: Set<Int>)?
     @State private var choosingZone = false
     @State private var info: Exercise?
+    @State private var finished = false                              // dos toques en «Agregar» no los agregan dos veces
 
     var body: some View {
         let shown = rows
@@ -109,6 +110,8 @@ private struct PickerBody: View {
         Haptics.tap()
     }
     private func finish() {
+        guard !finished else { return }
+        finished = true
         let list = picked.compactMap { store.index.byId[$0] }
         dismiss()
         if !list.isEmpty { onDone(list) }

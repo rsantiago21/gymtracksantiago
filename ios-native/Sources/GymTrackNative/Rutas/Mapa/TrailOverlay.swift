@@ -29,7 +29,7 @@ final class SatOverlay: MKTileOverlay {
     }
     override func loadTile(at p: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
         let t = TileId(p.z, p.x, p.y), done = Reply(result)
-        Task.detached(priority: .userInitiated) { done.send(Self.tile(t)) }
+        Task.detached(priority: .userInitiated) { done.send(autoreleasepool { Self.tile(t) }) }
     }
     private static let empty: Data? = {
         let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true

@@ -30,6 +30,11 @@ struct RutaDetalle: View {
             let i = await Task.detached(priority: .userInitiated) { RouteInfo(r) }.value
             info = i; route = r
         }
+        // La dificultad estimada y las velocidades dependen del deporte.
+        .onChange(of: route?.sport) { old, new in
+            guard old != nil, new != nil, let r = route else { return }
+            Task { info = await Task.detached(priority: .userInitiated) { RouteInfo(r) }.value }
+        }
     }
 }
 
@@ -283,15 +288,18 @@ private struct Detalle: View {
                 guard let data = try? await p.loadTransferable(type: Data.self) else { bad += 1; continue }
                 let segs = route.segments
                 let got = await Task.detached { () -> (UIImage, RoutePhoto)? in
-                    guard let img = UIImage(data: data) else { return nil }
+                    guard let img = PhotoMeta.image(data) else { return nil }
                     let m = PhotoMeta.read(data)
                     return (img, RoutePhotos.entry(lat: m.lat, lon: m.lon, time: m.time, in: segs))
                 }.value
                 guard let (img, entry) = got, store.savePhoto(img, id: entry.id) else { bad += 1; continue }
-                route.photos.append(entry)
+                // Se guarda de una en una, sobre lo último guardado: salir de la pantalla no pierde ninguna.
+                guard var now = store.full(route.id) else { store.dropPhotos([entry.id]); break }
+                now.photos.append(entry)
+                store.save(now)
+                route.photos = now.photos
             }
             adding = nil; failedPhotos = bad
-            save()
         }
     }
     private func remove(_ s: RouteShot) {
@@ -310,6 +318,13 @@ private struct Detalle: View {
 
 // Lugar y hora que guarda la cámara en la foto.
 enum PhotoMeta {
+    // Achicada al leerla: una foto de 48 MP entera ocupa casi 200 MB de memoria.
+    static func image(_ data: Data, side: Int = 1600) -> UIImage? {
+        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: side]
+        guard let s = CGImageSourceCreateWithData(data as CFData, nil), let g = CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary) else { return UIImage(data: data) }
+        return UIImage(cgImage: g)
+    }
     static func read(_ data: Data) -> (lat: Double?, lon: Double?, time: Double?) {
         guard let s = CGImageSourceCreateWithData(data as CFData, nil), let m = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any] else { return (nil, nil, nil) }
         var lat: Double?, lon: Double?, time: Double?
@@ -522,7 +537,7 @@ enum RutasClima {
         let saved = (Disk.read([String: Forecast].self, file) ?? [:])[key]
         if let s = saved, now - s.at < 3_600_000, !s.usable(now: now).isEmpty { return (s, false) }
         if let u = Forecast.url(p.lat, p.lon, p.ele) {
-            var r = URLRequest(url: u); r.timeoutInterval = 8
+            var r = URLRequest(url: u); r.timeoutInterval = 8; r.cachePolicy = .reloadIgnoringLocalCacheData
             if let (d, resp) = try? await MapTiles.session.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200,
                let j = try? JSONDecoder().decode(JSON.self, from: d), let f = Forecast(j, now: now) {
                 var all = Disk.read([String: Forecast].self, file) ?? [:]
@@ -580,6 +595,7 @@ private struct RutaFoto: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore).accessibilityLabel(shot.label.isEmpty ? "Foto" : "Foto: \(shot.label)").accessibilityAddTraits(.isButton)
         .task(id: shot.id) { image = await RutaFuentes.image(route, shot.id); missing = image == nil }
+        .onDisappear { image = nil }                     // con muchas fotos no se quedan todas en memoria
     }
 }
 private struct RutaFotoSheet: View {

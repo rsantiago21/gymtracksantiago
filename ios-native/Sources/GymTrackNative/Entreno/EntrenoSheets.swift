@@ -79,6 +79,7 @@ struct ZoneExercisesSheet: View {
     @State var zone: String?
     @State private var back = false
     @State private var info: Exercise?
+    @State private var added = false                                 // un segundo toque mientras se cierra no lo agrega dos veces
     init(zone: String?) { _zone = State(initialValue: zone) }
 
     private static let sibling = ["biceps_long": "biceps_short", "biceps_short": "biceps_long", "triceps_long": "triceps_lateral", "triceps_lateral": "triceps_long",
@@ -96,13 +97,20 @@ struct ZoneExercisesSheet: View {
         return found.sorted { ($0.main, $0.near) > ($1.main, $1.near) }.map(\.ex)
     }
 
+    private func pick(_ e: Exercise) {
+        guard !added else { return }
+        added = true
+        WorkoutSession.shared.add(exercise: e)
+        dismiss()
+    }
+
     var body: some View {
         SheetPage(zone.map(Zones.label) ?? "Elegí un músculo") {
             if let zone {
                 let list = exercises(zone)
                 if !Zones.detail(zone).isEmpty { Text(Zones.detail(zone)).font(.footnote).foregroundStyle(.secondary) }
                 LazyVStack(spacing: 0) {
-                    ForEach(list) { e in ExerciseRow(exercise: e, info: { info = e }) { WorkoutSession.shared.add(exercise: e); dismiss() } }
+                    ForEach(list) { e in ExerciseRow(exercise: e, info: { info = e }) { pick(e) } }
                 }
                 if list.isEmpty { EmptyNote("No hay ejercicios para esta zona todavía.") }
                 Button("Elegir otro músculo") { withAnimation { self.zone = nil } }.buttonStyle(.secondary)

@@ -96,7 +96,7 @@ struct MedidasForm: View {
     private func load() {
         before = store.db.measurements.last { $0.date == Dates.iso(date) }?.values ?? [:]
         var v = before
-        for k in typed { v[k] = values[k] }                 // lo escrito no se pierde al cambiar la fecha
+        for k in typed where values[k] != nil { v[k] = values[k] }   // lo escrito no se pierde al cambiar la fecha (ni un vacío borra lo de ese día)
         values = v
     }
     private func save() {
@@ -114,6 +114,7 @@ extension Store {
     func saveMeasures(date: String, before: [String: Double], after: [String: Double]) {
         let row = db.measurements.last { $0.date == date }
         let values = BodyMeasures.merge(row?.values ?? [:], from: before, to: after)
+        if values.isEmpty, row == nil { return }
         if values.isEmpty, let row, row.notes.isEmpty { deleteMeasurement(row) } else { saveMeasurement(date: date, values: values, notes: row?.notes ?? "") }
     }
 }

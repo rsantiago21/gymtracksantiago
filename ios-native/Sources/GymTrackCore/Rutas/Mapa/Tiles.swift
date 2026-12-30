@@ -34,6 +34,15 @@ public enum Tiles {
         func clamp(_ v: Double) -> Int { max(0, min(n - 1, Int(v.rounded(.down)))) }
         return (clamp(a.x)...max(clamp(a.x), clamp(c.x)), clamp(a.y)...max(clamp(a.y), clamp(c.y)))
     }
+    // Un pedazo sano empieza con la marca de su formato. Una página de error, no.
+    public static func looksValid(_ d: Data, ext: String) -> Bool {
+        let b = [UInt8](d.prefix(4))
+        switch ext {
+        case "png": return b == [0x89, 0x50, 0x4E, 0x47]
+        case "jpg": return b.starts(with: [0xFF, 0xD8])
+        default: return !b.isEmpty && b[0] != 0x3C && b[0] != 0x7B && b[0] != 0x1F
+        }
+    }
     public static func url(_ template: String, _ t: TileId) -> URL? {
         URL(string: template.replacingOccurrences(of: "{z}", with: "\(t.z)").replacingOccurrences(of: "{x}", with: "\(t.x)").replacingOccurrences(of: "{y}", with: "\(t.y)"))
     }

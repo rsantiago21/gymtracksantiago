@@ -152,6 +152,19 @@ final class ApneaTests: XCTestCase {
         cut.breathed(at(1)); cut.stop(at(90))
         XCTAssertNil(cut.newRecord)
     }
+    // Tocar "Saltar" o "Tuve que respirar" justo cuando la fase se acabó sola.
+    func testLateTap() {
+        var r = ApneaRun(prepSec: 30, now: t0)
+        XCTAssertTrue(r.breathed(at(30.05)))
+        XCTAssertEqual(r.phase?.kind, .open)                                  // no termina la prueba con 0 s
+        XCTAssertFalse(r.isOver)
+        XCTAssertEqual(r.elapsed(at(40)), 10, accuracy: 0.001)
+        var t = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)
+        t.advance(at(31))
+        XCTAssertTrue(t.breathed(at(50.05)))
+        XCTAssertEqual(t.results[0].full, true)
+        XCTAssertEqual(t.phase, ApneaPhase(.breathe, 15, round: 1))
+    }
     func testNoticesFit() {
         for t in ApneaType.allCases {
             var p = ApneaPrefs(); p.rounds = 12

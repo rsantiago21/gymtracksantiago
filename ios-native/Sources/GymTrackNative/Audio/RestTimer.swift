@@ -94,7 +94,8 @@ final class RestTimer: ObservableObject {
         CueAudio.shared.hold(settings.lockAlarm && s.endAt > Date())
         task = Task { [weak self] in
             let wait = s.endAt.timeIntervalSinceNow
-            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            // Reloj continuo: el normal se detiene con el teléfono dormido y avisaría tarde.
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled, let self else { return }
             // Si despertó tarde (pantalla bloqueada), ya avisó el iPhone.
             if Date().timeIntervalSince(s.endAt) < 2 { self.finished(s) }

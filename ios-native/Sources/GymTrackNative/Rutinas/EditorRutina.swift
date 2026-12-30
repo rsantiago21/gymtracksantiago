@@ -360,7 +360,7 @@ private struct PlanEditor: View {
         }
     }
     private func ref(_ k: String) -> Binding<Double?> {
-        Binding(get: { draft.refs[k].map(units.display) }, set: { v in
+        Binding(get: { draft.refs[k].map(units.fineValue) }, set: { v in
             if let v, v > 0 { draft.refs[k] = units.toKg(v) } else { draft.refs[k] = nil }
         })
     }

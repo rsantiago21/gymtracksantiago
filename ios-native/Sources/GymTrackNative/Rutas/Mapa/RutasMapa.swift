@@ -101,7 +101,10 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
             Task { @MainActor in guard let self, self.online != on else { return }; self.online = on; self.applyStyle() }
         }
         monitor.start(queue: .main)
+        // Con poca memoria se suelta si ya se salió de Rutas.
+        NotificationCenter.default.addObserver(self, selector: #selector(lowMemory), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
     }
+    @objc private func lowMemory() { if freeing != nil { free() } }
 
     // ---------- Vida del mapa ----------
     // Se puede llamar antes de abrir Rutas para que ya esté cargado.

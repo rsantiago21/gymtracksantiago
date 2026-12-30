@@ -84,6 +84,7 @@ final class RutasModel: ObservableObject {
 struct RutasScreen: View {
     @StateObject private var model = RutasModel.shared
     @ObservedObject private var route = RouteSession.shared
+    @ObservedObject private var router = Router.shared
     @Environment(\.pal) private var pal
 
     var body: some View {
@@ -101,6 +102,14 @@ struct RutasScreen: View {
             RouteSession.shared.leaveReady()             // en "Listo" no hay nada grabado
             if model.screen == .record, !route.isOn { model.screen = .home }
             RutasMapa.shared.left()
+        }
+        // Los avisos cortos de la app quedan tapados por esta pantalla: se muestran también acá.
+        .overlay(alignment: .top) {
+            if let t = router.toast {
+                Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(pal.text).multilineTextAlignment(.center)
+                    .padding(.horizontal, 18).padding(.vertical, 12).background(pal.panel2, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(.horizontal, 24).padding(.top, 60).onTapGesture { router.toast = nil }
+            }
         }
         .alert("No se pudo importar", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("Ok", role: .cancel) {}

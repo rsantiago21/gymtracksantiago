@@ -233,8 +233,16 @@ final class EntrenoTests: XCTestCase {
         XCTAssertEqual(d.record(last, workouts: ws)?.hit.kind, .weight)
         XCTAssertNil(d.record(d.blocks[0].sets[1].id, workouts: ws))
         XCTAssertNil(d.record(last, workouts: []))
+        // En el resumen solo quedan los que siguen en pie.
+        XCTAssertEqual(d.records(workouts: ws).map(\.mark), [Records.Mark(w: 65, reps: 5)])
+        XCTAssertEqual(d.records(workouts: ws).first?.hit, Records.Hit(kind: .weight, prevW: 60, prevReps: 8))
+        d.update(last) { $0.w = 50 }; XCTAssertTrue(d.records(workouts: ws).isEmpty)
+        d.update(last) { $0.w = 65; $0.done = false }; XCTAssertTrue(d.records(workouts: ws).isEmpty)
+        XCTAssertTrue(d.records(workouts: []).isEmpty)
     }
     func testTexts() {
+        XCTAssertEqual(SetText.typed("62,5,", integer: false), "62,5"); XCTAssertEqual(SetText.typed("1.2.5", integer: false), "1.25")
+        XCTAssertEqual(SetText.typed("8,5", integer: true), "85"); XCTAssertEqual(SetText.typed("62,", integer: false), "62,")
         XCTAssertEqual(DraftTarget(w: 61.25, reps: 8).text(kg), "61,25 kg × 8")
         XCTAssertEqual(DraftTarget(reps: 8, repsMax: 10).text(kg), "8-10 reps"); XCTAssertEqual(DraftTarget().text(kg), "")
         XCTAssertEqual(SetText.short(SetRecord(w: 60, reps: 8), type: "weight", lb), "132,3 lb × 8")

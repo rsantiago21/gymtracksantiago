@@ -156,6 +156,13 @@ final class ComidaTests: XCTestCase {
         XCTAssertEqual(d.saveTemplate("  Cena   fuerte ", in: &log), "Cena fuerte")
         XCTAssertEqual(log.saved.first?.items.count, 4)       // con lo que ya tenía la cena
     }
+    func testManualHugeNumber() {
+        var d = Food.Draft(Food.Log(), day: "2026-12-30")
+        let id = d.addManual("Batido")
+        d.update(id) { $0.proteinText = String(repeating: "9", count: 25); $0.kcalText = String(repeating: "9", count: 25); $0.recalc() }
+        XCTAssertEqual(d.kcal, 99_999); XCTAssertEqual(d.protein, 9_999)
+        XCTAssertEqual(Food.big(d.kcal), "99\u{00a0}999")
+    }
     func testDraftEditMoveDelete() {
         var log = Food.Log(); log.entries = entries
         var d = Food.Draft(log, day: "2026-12-30", meal: "almuerzo")

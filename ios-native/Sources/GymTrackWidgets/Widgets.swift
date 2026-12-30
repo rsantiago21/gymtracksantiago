@@ -173,8 +173,8 @@ struct WorkoutLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundStyle(accent)
             } compactTrailing: {
-                if let end = ctx.state.restEnd, !ctx.isStale, end > Date() {
-                    Text(timerInterval: Date()...end, countsDown: true)
+                if let start = ctx.state.restStart, let end = ctx.state.restEnd, !ctx.isStale, end > Date() {
+                    Text(timerInterval: start...end, countsDown: true)
                         .monospacedDigit().font(.caption2).frame(width: 40)
                 } else {
                     Text("\(ctx.state.done)/\(ctx.state.total)").font(.caption2.monospacedDigit())

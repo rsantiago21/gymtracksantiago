@@ -23,6 +23,7 @@ final class Store: ObservableObject {
     let api = SupabaseAPI.shared
     private var remote = Database()            // lo último que mandó Supabase
     private var remoteSettings = JSON.object([:])
+    private var remoteOwner: String?           // de qué cuenta es esa copia
     private var outbox = Outbox()
     private var flushing = false
     private var flushAgain = false             // cambió algo mientras se subía
@@ -47,8 +48,9 @@ final class Store: ObservableObject {
             rebuild(); return
         }
         session = api.session
-        outbox = Disk.read(Outbox.self, "outbox.json") ?? Outbox()
-        if let c = Disk.read(Cache.self, "datos.json") { remote = c.db; remoteSettings = c.settings; lastSync = c.savedAt }
+        if let o = Disk.read(Outbox.self, "outbox.json") { outbox = o } else { Disk.setAside("outbox.json") }
+        if let c = Disk.read(Cache.self, "datos.json") { remote = c.db; remoteSettings = c.settings; lastSync = c.savedAt; remoteOwner = c.owner }
+        if let id = userId { adopt(id) }
         rebuild()
         monitor.pathUpdateHandler = { [weak self] path in
             let ok = path.status == .satisfied
@@ -60,27 +62,58 @@ final class Store: ObservableObject {
             }
         }
         monitor.start(queue: .global(qos: .utility))
+        // Con señal mala la red nunca "vuelve": se reintenta cada minuto, como la web.
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard let self else { return }
+                if self.online, !self.loading, !self.outbox.isEmpty { await self.flush() }
+            }
+        }
     }
 
     // MARK: - Sesión
 
     func signIn(email: String, password: String) async throws {
-        session = try await api.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
+        while flushing || loading { try? await Task.sleep(nanoseconds: 100_000_000) }     // lo que quedaba de la sesión vencida
+        let s = try await api.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
+        adopt(s.userId)
+        session = s
+        rebuild()
         await refresh(written: true)
     }
+    // Si la sesión se venció y entra otra cuenta, lo pendiente de la anterior se
+    // guarda aparte (sube cuando esa cuenta vuelva a entrar) y su copia se quita.
+    private func adopt(_ user: String) {
+        func file(_ id: String) -> String { "outbox-\(id).json" }
+        if outbox.owner != user, outbox.owner != nil || outbox.isEmpty {
+            if let old = outbox.owner, !outbox.isEmpty { Disk.write(outbox, file(old)) }
+            outbox = Disk.read(Outbox.self, file(user)) ?? Outbox()
+            outbox.owner = user
+            Disk.write(outbox, "outbox.json")
+            Disk.remove(file(user))
+        }
+        outbox.owner = user
+        if let old = remoteOwner, old != user {
+            remote = Database(); remoteSettings = .object([:]); lastSync = nil
+            Disk.remove("datos.json")
+        }
+        remoteOwner = user
+    }
     func signOut() async {
-        await flush()
+        await uploadPending()
         while flushing || loading { try? await Task.sleep(nanoseconds: 100_000_000) }
-        await api.signOut()
+        // Desde acá nada empieza a leer ni a subir: sin sesión no hay a quién.
         session = nil
-        remote = Database(); remoteSettings = .object([:]); outbox = Outbox(); lastSync = nil
+        remote = Database(); remoteSettings = .object([:]); outbox = Outbox(); lastSync = nil; lastError = nil; remoteOwner = nil
         ["datos.json", "outbox.json"].forEach(Disk.remove)
         rebuild()
+        await api.signOut()
     }
 
     // MARK: - Traer todo
 
-    private struct Cache: Codable { var db: Database; var settings: JSON; var savedAt: Date }
+    private struct Cache: Codable { var db: Database; var settings: JSON; var savedAt: Date; var owner: String? }
 
     // written: se acaba de guardar algo directo en Supabase y tiene que verse.
     func refresh(written: Bool = false) async {
@@ -93,15 +126,17 @@ final class Store: ObservableObject {
         }
         loading = true
         defer { loading = false }
+        lastError = nil                            // antes de subir: lo que se rechace ahí tiene que verse
+        let first = remote.exercises.isEmpty
         await flush()
         do {
             let (d, s) = try await fetchFresh()
             remote = d
             remoteSettings = s
             lastSync = Date()
-            lastError = nil
-            Disk.write(Cache(db: d, settings: s, savedAt: Date()), "datos.json")
+            Disk.write(Cache(db: d, settings: s, savedAt: Date(), owner: remoteOwner), "datos.json")
             rebuild()
+            if first, !outbox.workouts.isEmpty { Task { await flush() } }      // recién ahora hay catálogo
         } catch {
             if online { lastError = error.localizedDescription }
         }
@@ -129,7 +164,9 @@ final class Store: ObservableObject {
         version += 1
     }
     private func changed() {
-        if !Demo.on { Disk.write(outbox, "outbox.json") }
+        if !Demo.on, !Disk.write(outbox, "outbox.json") {
+            Router.shared.say("No se pudo guardar en el teléfono. Revisá si tiene espacio.")
+        }
         rebuild()
         Task { await flush() }
     }
@@ -164,6 +201,7 @@ final class Store: ObservableObject {
             changed(); return
         }
         if !Demo.on { try await api.delete("workouts", query: [URLQueryItem(name: "id", value: "eq.\(w.id)")]) }
+        stale = true                               // una lectura que empezó antes lo traería de vuelta
         remote.workouts.removeAll { $0.id == w.id }
         persistRemote()
     }
@@ -211,6 +249,14 @@ final class Store: ObservableObject {
     private struct ExerciseWrite: Encodable {
         var userId: String?
         var name: String, muscleGroup: String?, radarGroup: String?, type: String, notes: String?
+        enum K: String, CodingKey { case userId, name, muscleGroup, radarGroup, type, notes }
+        func encode(to e: Encoder) throws {
+            var c = e.container(keyedBy: K.self)
+            try c.encodeIfPresent(userId, forKey: .userId)
+            try c.encode(name, forKey: .name); try c.encode(muscleGroup, forKey: .muscleGroup)
+            try c.encode(radarGroup, forKey: .radarGroup)         // null quita el grupo
+            try c.encode(type, forKey: .type); try c.encode(notes, forKey: .notes)
+        }
     }
     private struct Id: Decodable { let id: Int }
     private func eq(_ col: String, _ v: Int) -> [URLQueryItem] { [URLQueryItem(name: col, value: "eq.\(v)")] }
@@ -278,11 +324,11 @@ final class Store: ObservableObject {
         let body = rows.map { AnatomyWrite(exerciseId: id, muscleText: $0.muscleText, zoneId: $0.zoneId, role: $0.role, estimatePercent: $0.percent) }
         let _: [JSON] = try await api.insert("exercise_anatomy", rows: body)
     }
-    private struct MetaWrite: Encodable { let exerciseId: Int; let movementPattern, equipment, focus: String? }
     private func writeMeta(_ id: Int, _ m: ExerciseMeta) async throws {
-        func n(_ s: String) -> String? { s.isEmpty ? nil : s }
-        try await api.upsert("exercise_meta", row: MetaWrite(exerciseId: id, movementPattern: n(m.movementPattern), equipment: n(m.equipment), focus: n(m.focus)),
-                             onConflict: "exercise_id")
+        // Lo vacío va como null: si no se manda, queda lo que había.
+        func n(_ s: String) -> JSON { s.isEmpty ? .null : .string(s) }
+        let row: JSON = .object(["exercise_id": JSON(id), "movement_pattern": n(m.movementPattern), "equipment": n(m.equipment), "focus": n(m.focus)])
+        try await api.upsert("exercise_meta", row: row, onConflict: "exercise_id")
     }
     func deleteExercise(_ id: Int) async throws {
         if !Demo.on {
@@ -300,6 +346,7 @@ final class Store: ObservableObject {
     func archiveExercise(_ id: Int, _ on: Bool) async throws {
         if on {
             if !Demo.on { try await api.delete("routine_exercises", query: eq("exercise_id", id)) }
+            stale = true
             for i in remote.routines.indices { remote.routines[i].exerciseIds.removeAll { $0 == id } }
             persistRemote()
         }
@@ -365,17 +412,23 @@ final class Store: ObservableObject {
     }
     func deleteRoutine(_ id: Int) async throws {
         if !Demo.on { try await api.delete("routines", query: eq("id", id)) }
+        stale = true
         remote.routines.removeAll { $0.id == id }
         persistRemote()
     }
 
     private func persistRemote() {
-        if !Demo.on { Disk.write(Cache(db: remote, settings: remoteSettings, savedAt: lastSync ?? Date()), "datos.json") }
+        if !Demo.on { Disk.write(Cache(db: remote, settings: remoteSettings, savedAt: lastSync ?? Date(), owner: remoteOwner), "datos.json") }
         rebuild()
     }
 
     // MARK: - Subir lo pendiente
 
+    // Sube y espera a que termine, también si ya se estaba subiendo.
+    func uploadPending() async {
+        await flush()
+        while flushing { try? await Task.sleep(nanoseconds: 100_000_000) }
+    }
     // Sube la cola en orden. Si se cae la señal, se corta y sigue después.
     func flush() async {
         guard !Demo.on, let user = userId, !outbox.isEmpty else { return }
@@ -397,10 +450,17 @@ final class Store: ObservableObject {
         }
     }
     private func flushOnce(_ user: String) async {
+        let before = outbox
         do {
-            for p in outbox.workouts where p.userId == nil || p.userId == user {
+            // Sin catálogo todavía (recién se entró) no se sabría de qué ejercicio es cada serie.
+            for p in outbox.workouts where !remote.exercises.isEmpty && (p.userId == nil || p.userId == user) {
                 do {
                     let saved = try await Upload.workout(p, userId: user, api: api, exercises: remote.exercises)
+                    // Se borró mientras subía: que no vuelva a aparecer.
+                    guard outbox.workouts.contains(where: { $0.id == p.id }) else {
+                        try await api.delete("workouts", query: [URLQueryItem(name: "id", value: "eq.\(saved.id)")])
+                        continue
+                    }
                     outbox.workouts.removeAll { $0.id == p.id }
                     if !remote.workouts.contains(where: { $0.id == saved.id }) { remote.workouts.insert(saved, at: 0) }
                 } catch let e where !Upload.isRetryable(e) {
@@ -409,12 +469,14 @@ final class Store: ObservableObject {
             }
             for b in outbox.bodyweight {
                 guard let row = try await skipRejected({ try await Upload.bodyweight(b, userId: user, api: self.api) }) else { continue }
+                if !outbox.bodyweight.contains(where: { $0.date == b.date }) { delete("bodyweight_logs", row.id, saved: []) }
                 outbox.bodyweight.removeAll { $0 == b }
                 remote.bodyweight.removeAll { $0.date == row.date }
                 remote.bodyweight.append(row); remote.bodyweight.sort { $0.date < $1.date }
             }
             for m in outbox.measurements {
                 guard let row = try await skipRejected({ try await Upload.measurement(m, userId: user, api: self.api) }) else { continue }
+                if !outbox.measurements.contains(where: { $0.date == m.date }) { delete("body_measurements", row.id, saved: []) }
                 outbox.measurements.removeAll { $0 == m }
                 remote.measurements.removeAll { $0.date == row.date }
                 remote.measurements.append(row); remote.measurements.sort { $0.date < $1.date }
@@ -442,7 +504,11 @@ final class Store: ObservableObject {
                 let sent = outbox.settings
                 var s = try await Fetch.settings(api)
                 // Apnea se junta por id: no se pierde una tabla hecha mientras tanto en la web.
-                sent.forEach { s[$0] = $0 == "apnea" ? ApneaData.upload(base: remoteSettings[$0], account: s[$0], phone: $1) : $1 }
+                // Lo demás que sea una lista por clave (planes, alias, metas...) cambia solo lo tocado.
+                let base = Settings(raw: remoteSettings)
+                for (k, v) in sent {
+                    s[k] = k == "apnea" ? ApneaData.upload(base: remoteSettings[k], account: s[k], phone: v) : JSON.merge(base: base[k], account: s[k], phone: v)
+                }
                 try await Upload.settings(s, userId: user, api: api)
                 remoteSettings = s
                 for (k, v) in sent where outbox.settings[k] == v { outbox.settings[k] = nil }
@@ -450,6 +516,7 @@ final class Store: ObservableObject {
         } catch {
             if online && !Upload.isRetryable(error) { lastError = error.localizedDescription }
         }
+        guard outbox != before || flushAgain else { return }       // no subió nada: nada que repintar
         Disk.write(outbox, "outbox.json")
         persistRemote()
     }

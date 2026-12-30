@@ -25,7 +25,13 @@ enum MapTiles {
         return d
     }()
     static func file(_ k: Kind, _ t: TileId) -> URL { root.appendingPathComponent("\(k.rawValue)/\(t.z)/\(t.x)/\(t.y).\(k.ext)") }
-    static func local(_ k: Kind, _ t: TileId) -> Data? { try? Data(contentsOf: file(k, t)) }
+    static func local(_ k: Kind, _ t: TileId) -> Data? {
+        let f = file(k, t)
+        guard let d = try? Data(contentsOf: f) else { return nil }
+        if Tiles.looksValid(d, ext: k.ext) { return d }
+        try? FileManager.default.removeItem(at: f)               // dañado: se vuelve a bajar
+        return nil
+    }
 
     static let session: URLSession = {
         let c = URLSessionConfiguration.default
@@ -41,7 +47,12 @@ enum MapTiles {
     static func download(_ k: Kind, _ t: TileId) async -> Fetched {
         guard let template = await template(k), let url = Tiles.url(template, t) else { return .failed }
         guard let (d, r) = try? await session.data(from: url), let http = r as? HTTPURLResponse else { return .failed }
-        if http.statusCode == 200 { return d.isEmpty ? .none : .data(d) }
+        if http.statusCode == 200 {
+            if d.isEmpty { return .none }
+            if Tiles.looksValid(d, ext: k.ext) { return .data(d) }
+            session.configuration.urlCache?.removeCachedResponse(for: URLRequest(url: url))
+            return .failed
+        }
         return http.statusCode == 404 || http.statusCode == 204 ? .none : .failed
     }
     static func data(_ k: Kind, _ t: TileId) async -> Data? {

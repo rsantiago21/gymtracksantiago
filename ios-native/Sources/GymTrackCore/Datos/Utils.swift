@@ -25,13 +25,14 @@ public enum Num {
     // Con coma y sin decimales de más.
     public static func text(_ v: Double, max decimals: Int = 1) -> String {
         let r = Units.round(v, decimals)
-        if r == r.rounded() { return String(Int(r)) }
+        if r == r.rounded(), abs(r) < 9e15 { return String(Int(r)) }
         var s = String(format: "%.\(decimals)f", r)
         while s.hasSuffix("0") { s.removeLast() }
         return s.replacingOccurrences(of: ".", with: ",")
     }
     // Miles separados como en es-CR: 12 500.
     public static func grouped(_ v: Double) -> String {
+        guard v.isFinite, abs(v) < 9e15 else { return text(v, max: 0) }
         let n = Int(v.rounded()), digits = String(abs(n))
         var out = ""
         for (i, c) in digits.enumerated() {

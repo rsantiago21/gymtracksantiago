@@ -39,8 +39,8 @@ extension Food {
         public mutating func recalc() {
             touched = true
             guard byAmount else {
-                what.protein = max(0, Num.parse(proteinText) ?? 0)
-                what.kcal = max(0, Num.parse(kcalText) ?? 0).rounded()
+                what.protein = min(9_999, max(0, Num.parse(proteinText) ?? 0))      // un número enorme cerraría la app
+                what.kcal = min(99_999, max(0, Num.parse(kcalText) ?? 0)).rounded()
                 return
             }
             let n = max(0, Num.parse(amount) ?? 0)

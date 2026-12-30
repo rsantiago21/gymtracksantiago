@@ -64,14 +64,16 @@ final class SupabaseAPI {
     }
 
     func signOut() async {
-        if let token = session?.accessToken {
+        // Primero acá: si la red tarda, un inicio de sesión nuevo no se borra.
+        let token = session?.accessToken
+        setSession(nil)
+        if let token {
             var req = URLRequest(url: SupabaseConfig.url.appendingPathComponent("auth/v1/logout"))
             req.httpMethod = "POST"
             req.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             _ = try? await urlSession.data(for: req)
         }
-        setSession(nil)
     }
 
     func recover(email: String) async throws {
@@ -101,20 +103,24 @@ final class SupabaseAPI {
     private func refresh() async throws -> AuthSession {
         if let task = refreshTask { return try await task.value }
         guard let s = session else { throw APIError(message: "Sin sesión: volvé a entrar.") }
-        let task = Task { () throws -> AuthSession in
-            try await self.tokenRequest(grantType: "refresh_token", body: ["refresh_token": s.refreshToken])
-        }
+        let task = Task { () throws -> AuthSession in try await self.renew(s) }
         refreshTask = task
+        return try await task.value
+    }
+    // Todo pasa dentro de la tarea: quien la espera ya encuentra puesta la sesión nueva.
+    private func renew(_ old: AuthSession) async throws -> AuthSession {
         defer { refreshTask = nil }
         do {
-            let fresh = try await task.value
+            let fresh = try await tokenRequest(grantType: "refresh_token", body: ["refresh_token": old.refreshToken])
+            // Si mientras tanto se cerró la sesión o entró otra cuenta, no se toca.
+            guard session?.refreshToken == old.refreshToken else { throw APIError(message: "Sin sesión: volvé a entrar.") }
             setSession(fresh)
             return fresh
         } catch let e as APIError {
             // Solo cerrar sesión si Supabase rechazó el token (no por falta de señal).
-            if e.message.localizedCaseInsensitiveContains("refresh") || e.message.localizedCaseInsensitiveContains("invalid") {
-                setSession(nil)
-            }
+            let refused = e.status == 400 || e.status == 401 || e.status == 403
+            let token = e.message.localizedCaseInsensitiveContains("refresh") || e.message.localizedCaseInsensitiveContains("invalid")
+            if refused, token, session?.refreshToken == old.refreshToken { setSession(nil) }
             throw e
         }
     }
@@ -148,17 +154,28 @@ final class SupabaseAPI {
 
     // MARK: - Tablas (REST)
 
+    // Una fila rara no bota toda la tabla: se salta.
+    private struct Lossy<T: Decodable>: Decodable {
+        let value: T?
+        init(from d: Decoder) throws { value = try? T(from: d) }
+    }
+
     // Todas las filas de una tabla, por partes de 1000 (el máximo de Supabase).
     func fetchAll<T: Decodable>(_ table: String, order: String, filters: [URLQueryItem] = []) async throws -> [T] {
         var all: [T] = []
         let page = 1000
+        var from = 0
         while true {
             var items = [URLQueryItem(name: "select", value: "*"), URLQueryItem(name: "order", value: order),
-                         URLQueryItem(name: "limit", value: String(page)), URLQueryItem(name: "offset", value: String(all.count))]
+                         URLQueryItem(name: "limit", value: String(page)), URLQueryItem(name: "offset", value: String(from))]
             items.append(contentsOf: filters)
             let data = try await request("GET", table, query: items)
-            let rows = try decoder.decode([T].self, from: data)
-            all.append(contentsOf: rows)
+            let rows = try decoder.decode([Lossy<T>].self, from: data)
+            let good = rows.compactMap(\.value)
+            // Si no se entiende ninguna, es un error de verdad y no una tabla vacía.
+            if good.isEmpty, !rows.isEmpty { _ = try decoder.decode([T].self, from: data) }
+            all.append(contentsOf: good)
+            from += rows.count
             if rows.count < page { return all }
         }
     }
@@ -308,13 +325,18 @@ enum Keychain {
 
     static func saveSession(_ s: AuthSession) {
         guard let data = try? JSONEncoder().encode(s) else { return }
-        deleteSession()
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
+        ]
+        let value: [String: Any] = [
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
             kSecValueData as String: data,
         ]
+        // Se cambia en el lugar: borrarla y ponerla otra vez podía dejarla sin guardar.
+        if SecItemUpdate(query as CFDictionary, value as CFDictionary) == errSecSuccess { return }
+        deleteSession()
+        query.merge(value) { $1 }
         SecItemAdd(query as CFDictionary, nil)
     }
 

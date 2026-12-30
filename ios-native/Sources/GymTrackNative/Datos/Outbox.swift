@@ -12,7 +12,7 @@ struct PendingWorkout: Codable, Identifiable, Equatable {
     var lastError: String?
 }
 
-struct Outbox: Codable {
+struct Outbox: Codable, Equatable {
     struct Weight: Codable, Equatable { var date: String; var weight: Double; var bodyFat: Double?; var note: String }
     struct Measure: Codable, Equatable { var date: String; var values: [String: Double]; var notes: String }
     struct Delete: Codable, Equatable { var table: String; var id: String }
@@ -23,6 +23,21 @@ struct Outbox: Codable {
     var goals: UserGoals?
     var profile: UserProfile?
     var settings: [String: JSON] = [:]
+    var owner: String?                     // de qué cuenta es lo pendiente
+
+    init() {}
+    // Una clave que falte (archivo de otra versión) no bota lo demás.
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        workouts = try c.decodeIfPresent([PendingWorkout].self, forKey: .workouts) ?? []
+        bodyweight = try c.decodeIfPresent([Weight].self, forKey: .bodyweight) ?? []
+        measurements = try c.decodeIfPresent([Measure].self, forKey: .measurements) ?? []
+        deletes = try c.decodeIfPresent([Delete].self, forKey: .deletes) ?? []
+        goals = try c.decodeIfPresent(UserGoals.self, forKey: .goals)
+        profile = try c.decodeIfPresent(UserProfile.self, forKey: .profile)
+        settings = try c.decodeIfPresent([String: JSON].self, forKey: .settings) ?? [:]
+        owner = try c.decodeIfPresent(String.self, forKey: .owner)
+    }
 
     var isEmpty: Bool {
         workouts.isEmpty && bodyweight.isEmpty && measurements.isEmpty && deletes.isEmpty && goals == nil && profile == nil && settings.isEmpty
@@ -153,7 +168,7 @@ enum Fetch {
 enum Upload {
     // Errores que se arreglan solos al volver la señal o renovar la sesión.
     static func isRetryable(_ e: Error) -> Bool {
-        if e is URLError { return true }
+        if e is URLError || e is CancellationError { return true }
         guard let a = e as? APIError else { return false }
         if let s = a.status { return s == 401 || s == 408 || s == 429 || s >= 500 }
         return a.message.hasPrefix("Sin sesión")
@@ -220,9 +235,10 @@ enum Upload {
         return out
     }
 
-    private struct BNew: Encodable { let userId: String; let weightKg: Double; let bodyFatPct: Double?; let measuredAt, note: String }
     @MainActor static func bodyweight(_ b: Outbox.Weight, userId: String, api: SupabaseAPI) async throws -> BodyweightLog {
-        let r: [Fetch.BRow] = try await api.upsertReturning("bodyweight_logs", row: BNew(userId: userId, weightKg: b.weight, bodyFatPct: b.bodyFat, measuredAt: b.date, note: b.note), onConflict: "user_id,measured_at")
+        // La grasa va aunque sea null: si no se manda, queda la que había.
+        let row: JSON = .object(["user_id": .string(userId), "weight_kg": .number(b.weight), "body_fat_pct": JSON(b.bodyFat), "measured_at": .string(b.date), "note": .string(b.note)])
+        let r: [Fetch.BRow] = try await api.upsertReturning("bodyweight_logs", row: row, onConflict: "user_id,measured_at")
         guard let x = r.first else { throw APIError(message: "Supabase no devolvió el peso") }
         return Fetch.bodyweight(x)
     }

@@ -152,7 +152,7 @@ struct DraftField: View {
         .onChange(of: value) { _, v in if !focused { text = show(v) } }
         .onChange(of: text) { _, t in
             guard focused else { return }
-            let clean = String(t.filter { $0.isNumber || (!integer && ($0 == "," || $0 == ".")) }.prefix(7))
+            let clean = SetText.typed(t, integer: integer)
             if clean != t { text = clean; return }
             let v = Num.parse(clean).flatMap { $0 > 0 ? $0 : nil }
             if v != value { save(v) }

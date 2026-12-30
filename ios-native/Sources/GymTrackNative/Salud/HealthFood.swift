@@ -35,9 +35,11 @@ final class HealthFood: ObservableObject {
     ]
     private static func type(_ n: Food.Nutrient) -> HKQuantityType { HKQuantityType(types[n]!.id) }
 
-    private func file(_ user: String) -> String { "salud-comida-\(user).json" }
-    private func ledger(_ user: String) -> Food.HealthLedger { Disk.read(Food.HealthLedger.self, file(user)) ?? .init() }
-    private func write(_ l: Food.HealthLedger, _ user: String) { Disk.write(l, file(user)) }
+    private static func file(_ user: String) -> String { "salud-comida-\(user).json" }
+    private func ledger(_ user: String) -> Food.HealthLedger { Disk.read(Food.HealthLedger.self, Self.file(user)) ?? .init() }
+    private func write(_ l: Food.HealthLedger, _ user: String) { Disk.write(l, Self.file(user)) }
+    // Olvida lo mandado sin tocar Salud (la comida guardada se dañó y quedó vacía).
+    static func forget(_ user: String) { Disk.remove(file(user)) }
 
     // ask: puede pedir el permiso (al guardar comida, no al abrir la app).
     func sync(ask: Bool = false) {
@@ -62,6 +64,9 @@ final class HealthFood: ObservableObject {
                 write(l, user)
                 if !allowed().isEmpty { Router.shared.say("Tu comida se anota sola en Salud") }
             }
+            // Con otra cuenta, o la comida sin leer, la lista no es la de este registro:
+            // compararla borraría de Salud lo que sí se comió.
+            guard enabled, FoodStore.shared.user == user, FoodStore.shared.readable else { return }
             let can = allowed()
             guard !can.isEmpty else { note = HealthKitAccess.deniedText; return }
             let plan = Food.healthPlan(FoodStore.shared.log, l, allowed: can)

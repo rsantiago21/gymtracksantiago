@@ -164,7 +164,9 @@ struct NumberField: View {
             .background(pal.panel2, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(focused ? pal.accent : pal.line, lineWidth: 1))
             .onAppear { text = show(value) }
-            .onChange(of: text) { _, t in
+            .onChange(of: text) { _, typed in
+                let t = SetText.typed(typed, integer: integer)      // sin segunda coma ni números enormes
+                if t != typed { text = t; return }
                 let v = Num.parse(t)
                 let new = integer ? v.map { $0.rounded(.towardZero) } : v
                 if new != value { value = new }

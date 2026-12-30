@@ -263,6 +263,25 @@ public struct WorkoutDraft: Codable, Hashable, Sendable {
         let today = b.sets.filter { $0.id != id && $0.done && $0.kind != .warmup && ($0.reps ?? 0) > 0 }.map { Records.Mark(w: $0.w ?? 0, reps: $0.reps ?? 0) }
         return Records.classify(w: w, reps: reps, previous: saved + today).map { ($0, Records.Mark(w: w, reps: reps)) }
     }
+    // Los récords que siguen en pie al terminar: una serie corregida o desmarcada ya
+    // no cuenta. Por ejercicio, el último de peso y el último de reps.
+    public func records(workouts: [Workout]) -> [(exercise: Exercise, hit: Records.Hit, mark: Records.Mark)] {
+        var out: [(exercise: Exercise, hit: Records.Hit, mark: Records.Mark)] = []
+        for b in blocks where b.type != "cardio" && b.type != "time" {
+            var before = Records.workSets(workouts, name: b.exercise.name)
+            guard !before.isEmpty else { continue }
+            for s in b.sets where s.done && s.kind != .warmup {
+                guard let reps = s.reps, reps > 0 else { continue }
+                let m = Records.Mark(w: s.w ?? 0, reps: reps)
+                if let hit = Records.classify(w: m.w, reps: m.reps, previous: before) {
+                    out.removeAll { $0.exercise.id == b.exercise.id && $0.hit.kind == hit.kind }
+                    out.append((exercise: b.exercise, hit: hit, mark: m))
+                }
+                before.append(m)
+            }
+        }
+        return out
+    }
 }
 
 // Textos cortos de una serie.
@@ -278,6 +297,15 @@ public enum SetText {
         guard let f = WorkoutDraft.filled(s, type: type, prev: prev) else { return s.target?.text(u) ?? "" }
         if type == "weight", f.w == nil { return s.target?.text(u) ?? "" }
         return short(SetRecord(w: f.w ?? 0, reps: f.reps ?? 0, durationSec: f.sec, distanceKm: f.km), type: type, u)
+    }
+    // Lo que se escribe en un cuadro: dígitos y, si no es entero, una sola coma. Con
+    // dos ("62,5,") no sería un número y se perdería el peso.
+    public static func typed(_ t: String, integer: Bool) -> String {
+        var out = "", comma = integer
+        for c in t {
+            if c.isASCII, c.isNumber { out.append(c) } else if !comma, c == "," || c == "." { out.append(c); comma = true }
+        }
+        return String(out.prefix(7))
     }
     public static func clock(_ seconds: Double) -> String {
         let t = Int(max(0, seconds)), h = t / 3600

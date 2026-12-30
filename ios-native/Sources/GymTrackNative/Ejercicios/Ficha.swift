@@ -175,6 +175,14 @@ private struct ExerciseInfoContent: View {
         }
     }
     private func remove() {
+        // Si está en el entreno abierto, al guardarlo ya no existiría y ese entreno no podría subir.
+        if WorkoutSession.shared.draft?.blocks.contains(where: { $0.exercise.id == exercise.id }) == true {
+            Task {
+                try? await Task.sleep(nanoseconds: 400_000_000)     // que se cierre la pregunta antes del aviso
+                problem = "Está en tu entreno en curso. Terminá el entreno o quitalo de ahí primero."
+            }
+            return
+        }
         busy = true
         Task {
             do { try await store.deleteExercise(exercise.id); dismiss() }

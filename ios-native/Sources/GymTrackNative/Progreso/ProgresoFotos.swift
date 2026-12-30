@@ -157,7 +157,7 @@ struct FotosForm: View {
         saved = fotos.poses(iso)
         before = store.db.measurements.last { $0.date == iso }?.values ?? [:]
         var v = before
-        for k in typed { v[k] = values[k] }
+        for k in typed where values[k] != nil { v[k] = values[k] }     // un cuadro vaciado no borra lo de otra fecha
         values = v
     }
     private func openCamera() {
@@ -175,7 +175,7 @@ struct FotosForm: View {
         }
     }
     private func save() {
-        if let bad = values.first(where: { !($0.value > 0 && $0.value < 400) }) { error = "Revisá \(BodyMeasures.label(bad.key).lowercased())."; return }
+        if let bad = values.first(where: { $0.value != before[$0.key] && !($0.value > 0 && $0.value < 400) }) { error = "Revisá \(BodyMeasures.label(bad.key).lowercased())."; return }
         let changed = values != before
         if new.isEmpty && !changed {
             if saved.isEmpty && !PhotoLog.fields.contains(where: { values[$0.key] != nil }) { error = "Agregá al menos una foto o una medida." } else { dismiss() }

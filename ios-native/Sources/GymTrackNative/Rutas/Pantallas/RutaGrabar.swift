@@ -73,7 +73,7 @@ struct RutaLista: View {
         }
         .onChange(of: sport) { _, s in RutasPrefs.shared.sport = s }
         .onAppear {
-            map.clear()
+            map.warm(); map.clear()
             if let g = route.guide {
                 map.guide(g.segments)
                 map.fit(Geo.bounds(g.segments), UIEdgeInsets(top: 120, left: 40, bottom: 330, right: 70))
@@ -149,6 +149,7 @@ struct RutaGrabando: View {
         .onAppear { paint(); map.setFollowing(true) }
         .onChange(of: route.last?.time) { _, _ in line() }
         .onChange(of: route.waypoints) { _, w in map.points(w) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in line() }
         .alert("¿Volver a GymTrack?", isPresented: $leave) {
             Button("Cancelar", role: .cancel) {}
             Button("Volver") { dismiss() }
@@ -175,14 +176,15 @@ struct RutaGrabando: View {
         .buttonStyle(.plain)
     }
     private func paint() {
-        map.clear()
+        map.warm(); map.clear()
         if let g = route.guide { map.guide(g.segments) }
         map.points(route.waypoints)
         drawn = -1; line(); map.showMe(true)
         if Demo.fakeRoute, let l = route.last { map.setDemoMe(l.lat, l.lon) }
     }
     private func line() {
-        guard route.revision != drawn else { return }
+        // Con la pantalla apagada no hay nada que dibujar: gasta batería.
+        guard route.revision != drawn, UIApplication.shared.applicationState != .background else { return }
         drawn = route.revision; map.setLive(route.segments)
     }
 }
@@ -234,7 +236,7 @@ private struct PuntoSheet: View {
             .buttonStyle(.primary).disabled(route.last == nil)
         }
         .onChange(of: picked) { _, p in
-            Task { if let d = try? await p?.loadTransferable(type: Data.self) { photo = await Task.detached { UIImage(data: d) }.value } }
+            Task { if let d = try? await p?.loadTransferable(type: Data.self) { photo = await Task.detached { PhotoMeta.image(d) }.value } }
         }
         .fullScreenCover(isPresented: $camera) { Camara { i in camera = false; if let i { photo = i } }.ignoresSafeArea() }
         .alert("Sin GPS", isPresented: $failed) { Button("Ok", role: .cancel) {} } message: { Text("No se pudo marcar el punto todavía.") }
@@ -250,6 +252,7 @@ private struct TerminarSheet: View {
     @State private var saving = false
     @State private var over = false
     @State private var ask = false
+    @State private var full = false                 // no hay espacio en el teléfono
     private var suggested: String { "\(route.sport.label) \(Dates.weekDayMonth(Date(timeIntervalSince1970: (route.startedAt ?? Date().timeIntervalSince1970 * 1000) / 1000)).split(separator: " ").dropFirst().joined(separator: " "))" }
 
     var body: some View {
@@ -260,9 +263,15 @@ private struct TerminarSheet: View {
                 guard !saving else { return }
                 saving = true; over = true
                 let n = name.trimmingCharacters(in: .whitespacesAndNewlines), s = suggested
-                Task { let r = await route.finish(name: n.isEmpty ? s : String(n.prefix(120))); dismiss(); done(r); if r == nil { Router.shared.say("No había nada grabado para guardar") } }
+                Task {
+                    let r = await route.finish(name: n.isEmpty ? s : String(n.prefix(120)))
+                    if r == nil, route.isOn { saving = false; over = false; full = true; return }
+                    dismiss(); done(r)
+                    if r == nil { Router.shared.say("No había nada grabado para guardar") }
+                }
             } label: { if saving { ProgressView() } else { Text("Guardar") } }
             .buttonStyle(.primary)
+            if full { Text("No se pudo guardar: el teléfono no tiene espacio. Liberá un poco y tocá Guardar otra vez. La grabación sigue acá, en pausa.").font(.footnote.weight(.medium)).foregroundStyle(pal.danger) }
             Button("Seguir grabando") { dismiss() }.buttonStyle(.secondary).disabled(saving)
             Button("Descartar ruta") { ask = true }.buttonStyle(.plain).font(.subheadline.weight(.semibold)).foregroundStyle(pal.danger).frame(maxWidth: .infinity, minHeight: 44).disabled(saving)
         }

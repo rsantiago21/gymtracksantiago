@@ -21,7 +21,8 @@ public enum JSON: Codable, Hashable, Sendable {
         case .null: try c.encodeNil()
         case .bool(let v): try c.encode(v)
         case .number(let v):
-            if v == v.rounded(), abs(v) < 9e15 { try c.encode(Int64(v)) } else { try c.encode(v) }
+            // NaN o infinito no existen en JSON: fallaría TODO lo que se guarda junto.
+            if !v.isFinite { try c.encodeNil() } else if v == v.rounded(), abs(v) < 9e15 { try c.encode(Int64(v)) } else { try c.encode(v) }
         case .string(let v): try c.encode(v)
         case .array(let v): try c.encode(v)
         case .object(let v): try c.encode(v)
@@ -54,6 +55,15 @@ public enum JSON: Codable, Hashable, Sendable {
         }
     }
     public subscript(index: Int) -> JSON { array.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? .null }
+
+    // Un objeto que cambió en el teléfono, sobre lo que haya ahora en la cuenta:
+    // pasa solo las entradas distintas de base (lo último leído de la cuenta).
+    public static func merge(base: JSON, account: JSON, phone: JSON) -> JSON {
+        guard let p = phone.object, var out = account.object else { return phone }
+        let b = base.object ?? [:]
+        for k in Set(b.keys).union(p.keys) where b[k] != p[k] { out[k] = p[k] }
+        return .object(out)
+    }
 
     // Pasar entre JSON y un tipo propio.
     public func decode<T: Decodable>(_ type: T.Type) -> T? {

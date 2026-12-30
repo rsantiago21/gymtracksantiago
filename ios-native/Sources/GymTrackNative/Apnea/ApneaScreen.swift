@@ -249,6 +249,7 @@ struct ApneaManual: View {
     @Binding var path: [ApneaPage]
     @State private var minutes = 1
     @State private var seconds = 30
+    @State private var saved = false                       // dos toques seguidos no guardan dos
     private var total: Int { minutes * 60 + seconds }
     private var valid: Bool { (10...900).contains(total) }
     var body: some View {
@@ -264,6 +265,8 @@ struct ApneaManual: View {
             if !valid { Text("Tiene que estar entre 0:10 y 15:00.").font(.footnote).foregroundStyle(pal.orange) }
         } foot: {
             ApneaStartBar(title: "Guardar \(Apnea.time(total))") {
+                guard !saved else { return }
+                saved = true
                 ApneaStore.shared.update { $0.add(ApneaRecord(sec: Double(total), manual: true)) }
                 Haptics.success()
                 path.removeAll { $0 == .manual }

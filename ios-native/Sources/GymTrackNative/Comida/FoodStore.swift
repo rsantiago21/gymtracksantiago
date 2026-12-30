@@ -18,7 +18,7 @@ final class FoodStore: ObservableObject {
     @Published var pendingAdd: FoodAdd?
 
     private(set) var user: String?
-    private var readable = false                 // el archivo se pudo leer: recién ahí se puede escribir
+    private(set) var readable = false                 // el archivo se pudo leer: recién ahí se puede escribir
     private var bag = Set<AnyCancellable>()
     private var cachedTargets: (key: String, value: Food.Targets)?
 
@@ -40,6 +40,8 @@ final class FoodStore: ObservableObject {
         nc.publisher(for: UIApplication.significantTimeChangeNotification).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.bump() }
         }.store(in: &bag)
+        // Lo que faltó pasar a Salud si la app se cerró antes. Después de este init.
+        Task { @MainActor in HealthFood.shared.sync() }
     }
 
     // ---------- Guardar ----------
@@ -55,6 +57,7 @@ final class FoodStore: ObservableObject {
         if let l = try? JSONDecoder().decode(Food.Log.self, from: data) { log = l; return }
         // Archivo dañado: se aparta, no se pisa.
         try? FileManager.default.moveItem(at: u, to: u.deletingPathExtension().appendingPathExtension("\(Int(Date().timeIntervalSince1970)).roto"))
+        if let user { HealthFood.forget(user) }          // la lista vacía no puede borrar lo que ya está en Salud
         error = "No se pudo leer la comida guardada. Quedó una copia aparte en el teléfono."
     }
     private func bump() { version += 1; StageState.shared.refresh() }

@@ -33,6 +33,10 @@ public enum RouteCloud {
     public static func gpxPath(_ uid: String, _ id: String) -> String { "\(uid)/\(id).gpx" }
     public static func photoPath(_ uid: String, _ route: String, _ photo: String) -> String { "\(uid)/\(route)/\(photo).jpg" }
     private static func r1(_ v: Double) -> Double { (v * 10).rounded() / 10 }
+    // La tabla no acepta negativos ni números que no caben (archivos con horas en desorden).
+    private static func cap(_ v: Double, _ top: Double) -> Double { v.isFinite ? min(top, max(0, v)) : 0 }
+    // El límite de la tabla cuenta códigos, no letras: un emoji puede ser varios.
+    private static func short(_ s: String, _ n: Int) -> String { var u = String.UnicodeScalarView(); u.append(contentsOf: s.unicodeScalars.prefix(n)); return String(u) }
     private static func r6(_ v: Double) -> Double { (v * 1e6).rounded() / 1e6 }
 
     public static func row(_ r: Route, uid: String, now: Double) -> JSON {
@@ -40,12 +44,12 @@ public enum RouteCloud {
         let line = Geo.simplify(r.segments.flatMap { $0 }, tol: 8)
         return [
             "id": .string(r.id), "user_id": .string(uid),
-            "name": .string(String((r.name.isEmpty ? "Ruta" : r.name).prefix(120))),
+            "name": .string(short(r.name.isEmpty ? "Ruta" : r.name, 120)),
             "sport": .string(r.sport.rawValue),
             "source": .string(r.source == .imported ? "imported" : "recorded"),
             "started_at": r.startedAt.map { .string(Dates.isoString(Date(timeIntervalSince1970: $0 / 1000))) } ?? .null,
-            "distance_m": .number(r1(s.distance)), "moving_s": .number(s.movingTime.rounded()), "total_s": .number(s.totalTime.rounded()),
-            "gain_m": .number(r1(s.gain)), "loss_m": .number(r1(s.loss)),
+            "distance_m": .number(r1(cap(s.distance, 9e8))), "moving_s": .number(cap(s.movingTime, 2e9).rounded()), "total_s": .number(cap(s.totalTime, 2e9).rounded()),
+            "gain_m": .number(r1(cap(s.gain, 999_999))), "loss_m": .number(r1(cap(s.loss, 999_999))),
             "bbox": box.map { .array([.array([.number($0.west), .number($0.south)]), .array([.number($0.east), .number($0.north)])]) } ?? .null,
             "preview": .array(line.map { .array([.number(r6($0.lon)), .number(r6($0.lat))]) }),
             "waypoints": .array(r.waypoints.map { w in
@@ -70,7 +74,7 @@ public enum RouteCloud {
         var r = Route(id: id, name: j["name"].string ?? "Ruta", sport: Sport.of(j["sport"].string),
                       source: j["source"].string == "imported" ? .imported : .recorded,
                       startedAt: ms(j["started_at"]), createdAt: ms(j["created_at"]) ?? ms(j["updated_at"]) ?? 0,
-                      segments: pts.isEmpty ? [] : [pts], waypoints: j["waypoints"].decode([Waypoint].self) ?? [],
+                      segments: pts.isEmpty ? [] : [pts], waypoints: (j["waypoints"].array ?? []).compactMap { $0.decode(Waypoint.self) },
                       stats: RouteStats(distance: j["distance_m"].number ?? 0, movingTime: j["moving_s"].number ?? 0, totalTime: j["total_s"].number ?? 0,
                                         gain: j["gain_m"].number ?? 0, loss: j["loss_m"].number ?? 0))
         r.light = true; r.synced = true
@@ -82,12 +86,15 @@ public enum RouteCloud {
     }
 
     // La liviana con lo que trae su archivo. Los números de la cuenta (medidos
-    // al grabar) ganan; del archivo salen los que la cuenta no guarda.
+    // al grabar) ganan; del archivo salen los que la cuenta no guarda. Lo que se
+    // cambió en este teléfono antes de bajar el archivo también gana.
     public static func full(_ light: Route, file: RouteFile) -> Route {
         var r = light
         r.segments = file.segments; r.light = false
-        r.notes = file.notes; r.difficulty = file.difficulty
-        r.photos = file.photos.map { var p = $0; p.photoSynced = true; return p }
+        r.notes = light.notes.isEmpty ? file.notes : light.notes
+        r.difficulty = light.difficulty ?? file.difficulty
+        let known = Set(file.photos.map(\.id))
+        r.photos = file.photos.map { var p = $0; p.photoSynced = true; return p } + light.photos.filter { !known.contains($0.id) }
         r.waypoints = light.waypoints.map { var w = $0; w.photoSynced = w.photo; return w }
         let s = Geo.stats(file.segments)
         r.stats.maxEle = s.maxEle; r.stats.minEle = s.minEle
