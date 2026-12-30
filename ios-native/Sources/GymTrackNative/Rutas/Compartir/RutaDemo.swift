@@ -25,6 +25,9 @@ enum RutaFuentes {
     // Ritmo (min/km) o velocidad, según lo que él eligió para ese deporte.
     static var usesPace: (Sport) -> Bool = { $0.pace }
 
+    // Crédito del satélite escrito en la imagen y el video plano.
+    static var showsCredit: () -> Bool = { true }
+
     static func image(_ route: Route, _ id: String) async -> UIImage? {
         if let n = route.waypoints.first(where: { $0.id == id })?.sample {
             return await Task.detached { SamplePhoto.image(n) }.value

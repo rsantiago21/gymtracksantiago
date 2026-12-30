@@ -107,6 +107,7 @@ final class CompartirModel: ObservableObject {
             if Store.shared.online { bg = await SatImage.apple(v) }
             if bg == nil, !Task.isCancelled { bg = await SatImage.eox(v, scale: 1) }
             guard !Task.isCancelled else { return }
+            bg?.showsCredit = RutaFuentes.showsCredit()
             let back = bg
             let g = await Task.detached(priority: .userInitiated) { art.card(back) }.value
             imageJob = nil
@@ -124,8 +125,10 @@ final class CompartirModel: ObservableObject {
         guard flat == nil, flatJob == nil, let art else { return }
         flatJob = Task {
             await photosJob?.value
-            let bg = await SatImage.eox(FlatFlight(art.scene, mapTop: art.mapTop).base)
+            var sat = await SatImage.eox(FlatFlight(art.scene, mapTop: art.mapTop).base)
             guard !Task.isCancelled else { return }
+            sat?.showsCredit = RutaFuentes.showsCredit()
+            let bg = sat
             if bg == nil { noSatellite.insert(.video) }
             let pics = photos, r = route, lengths = Self.lengths
             flat = await Task.detached(priority: .userInitiated) {

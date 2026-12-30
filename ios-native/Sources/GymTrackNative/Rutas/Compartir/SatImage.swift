@@ -7,8 +7,9 @@ struct SatImage: @unchecked Sendable {
     enum Source { case apple, eox }
     let image: CGImage
     let source: Source
+    var showsCredit = true
     // El mapa de Apple ya trae su marca en la imagen.
-    var credit: String? { source == .eox ? "Sentinel-2 cloudless 2025 by EOX" : nil }
+    var credit: String? { source == .eox && showsCredit ? "Sentinel-2 cloudless 2025 by EOX" : nil }
 
     // Foto del satélite de Apple con el mismo encuadre que el dibujo.
     @MainActor

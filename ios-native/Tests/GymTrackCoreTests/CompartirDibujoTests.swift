@@ -96,6 +96,8 @@ final class CompartirDibujoTests: XCTestCase {
                     XCTAssert((30...70).contains(b.pitch) && b.distance >= 400, "\(tag) \(b)")
                     worst = max(worst, abs(DroneFlight.turn(from: a.heading, to: b.heading)) * 30)
                     far = max(far, Geo.dist(a.lat, a.lon, b.lat, b.lon) / b.distance * 30)
+                    XCTAssertLessThanOrEqual(b.pitch, b.distance > DroneFlight.near ? 33.01 : 60.01, "\(tag): el mapa no deja inclinar tanto")
+                    XCTAssertLessThan(abs(b.pitch - a.pitch) * 30, 50, "\(tag): se inclina de golpe")
                     XCTAssertGreaterThanOrEqual(b.progress, a.progress, tag)
                 }
                 XCTAssertLessThan(worst, 90, "\(tag): gira muy rápido")
@@ -117,6 +119,32 @@ final class CompartirDibujoTests: XCTestCase {
                 if sec == 15 { print(tag, "distancia", Int(f.distance), "vista", Int(f.shots[0].distance), "giro", Int(worst), "avance", (far * 100).rounded() / 100) }
             }
         }
+    }
+
+    // La línea armada con pocas marcas pasa por donde pasa la ruta, sin huecos.
+    func testTraceFollowsTheRoute() throws {
+        for (k, r) in try shapes() {
+            let s = scene(r), f = DroneFlight(s, seconds: 15), t = RouteTrace(s, step: f.distance * 0.05)
+            XCTAssertLessThan(t.marks.count, 620, k); XCTAssertGreaterThan(t.marks.count, 3, k)
+            XCTAssert(zip(t.marks, t.marks.dropFirst()).allSatisfy { $0.d <= $1.d }, k)
+            // Metros planos: la línea mide lo mismo y termina en el punto.
+            func flat(_ la: Double, _ lo: Double) -> CGPoint { CGPoint(x: ShareScene.mercX(lo) * s.worldM, y: ShareScene.mercY(la) * s.worldM) }
+            func length(_ p: [CGPoint]) -> Double { zip(p, p.dropFirst()).reduce(0) { $0 + hypot($1.0.x - $1.1.x, $1.0.y - $1.1.y) } }
+            let at: [CGPoint?] = t.marks.map { flat($0.lat, $0.lon) }
+            let half = t.strokes(at, done: s.total * 0.4), all = t.strokes(at, done: s.total)
+            XCTAssertEqual(all.done.reduce(0) { $0 + length($1.points) } / s.total, 1, accuracy: 0.05, k)
+            XCTAssert(all.rest.isEmpty, k)
+            XCTAssertEqual(half.done.reduce(0) { $0 + length($1.points) } / s.total, 0.4, accuracy: 0.03, k)
+            XCTAssertEqual(half.rest.reduce(0) { $0 + length($1) } / s.total, 0.6, accuracy: 0.03, k)
+            let h = s.at(s.total * 0.4), e = half.done.last!.points.last!
+            XCTAssertLessThan(hypot(e.x - h.x * s.worldM, e.y - h.y * s.worldM), f.distance * 0.02 + 3, k)
+            XCTAssertLessThanOrEqual(all.done.count, s.strokes(s.view(in: CGRect(x: 0, y: 0, width: 1, height: 1))).count + 1, k)
+            // Marcas detrás de la cámara: esa parte no se dibuja.
+            var cut = at; cut[t.marks.count / 2] = nil
+            XCTAssertLessThan(t.strokes(cut, done: s.total).done.reduce(0) { $0 + length($1.points) }, s.total)
+        }
+        let f = DroneFlight(scene(DemoRoutes.colors), seconds: 15).shot(7)
+        XCTAssertEqual(DroneFlight.depth(f, lat: f.lat, lon: f.lon), 1, accuracy: 1e-9)
     }
 
     func testMoments() throws {

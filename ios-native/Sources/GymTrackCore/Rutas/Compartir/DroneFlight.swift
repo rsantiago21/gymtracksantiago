@@ -15,7 +15,10 @@ public struct DroneFlight: Sendable {
     public static let intro = 2.0, outro = 2.8
     static let fps = 30.0
     // Ángulo de visión vertical del mapa de Apple.
-    static let fov = 30.0
+    static let fov = 30.2
+    // El mapa de Apple solo deja inclinar la cámara cuando está cerca (medido
+    // en el simulador, con el mapa a 540×960 puntos): más lejos se queda en 34°.
+    static let near = 3450.0, widePitch = 33.0, closePitch = 60.0
     // La parte libre del cuadro (entre el nombre y los números) queda más arriba
     // del centro: el punto se pone ahí, a esta fracción de media pantalla.
     static let lift = 0.16
@@ -74,10 +77,12 @@ public struct DroneFlight: Sendable {
         func ele(_ d: Double) -> Double { eles[max(0, min(M, Int((d / ds).rounded())))] }
 
         // ---------- Qué tan lejos ----------
-        // Según lo rápido que pasa el terreno: que cada lugar se vea un par de segundos.
+        // Según lo rápido que pasa el terreno: que cada lugar se vea un par de
+        // segundos. En rutas muy largas para el tiempo que hay, vuela alto.
         let wide = Self.overview(line, heading: 0).distance
         let speed = length / (end - Self.intro)
-        let D = max(420, min(speed * 1.9, max(420, wide * 0.6), 30000))
+        let close = Self.near - 50
+        let D = max(420, min(speed * 1.9 <= close ? speed * 1.9 : speed <= close * 1.3 ? close : speed * 1.3, max(420, wide * 0.6), 60000))
         distance = D
 
         // ---------- Rumbo ----------
@@ -106,9 +111,9 @@ public struct DroneFlight: Sendable {
         var pitches: [Double] = ps.map { p in
             let d = p * length, back = D * 0.88
             let a = sample(soft, d - back), b = sample(soft, d), away = hypot(a.x - b.x, a.y - b.y)
-            guard away > back * 0.3 else { return 62 }
+            guard away > back * 0.3 else { return Self.closePitch }
             let slope = atan((ele(max(0, d - back)) - ele(d)) / away) * 180 / .pi
-            return 62 - max(0, min(18, slope * 0.9))
+            return Self.closePitch - max(0, min(18, slope * 0.9))
         }
         pitches = Self.gauss(pitches, sigma: 0.6 * Self.fps)
 
@@ -122,16 +127,25 @@ public struct DroneFlight: Sendable {
         }
         let first = whole(heads[0]), final = whole(heads[count - 1])
 
+        // ---------- Acercarse y alejarse ----------
+        let nears = ts.map { t in t < seconds / 2 ? shareEase((t - 0.35) / (Self.intro + 0.9)) : 1 - shareEase((t - end + 0.2) / 1.9) }
+        // De lejos a cerca en proporción: se siente parejo.
+        let dists = (0..<count).map { i -> Double in
+            let far = (ts[i] < seconds / 2 ? first : final).distance
+            return exp(log(far) + (log(D) - log(far)) * nears[i])
+        }
+        // Cuadros que faltan para (o que pasaron desde) estar lejos: ahí se va inclinando.
+        var gap = dists.map { $0 > Self.near ? 0 : count }
+        for i in gap.indices.dropFirst() { gap[i] = min(gap[i], gap[i - 1] + 1) }
+        for i in gap.indices.dropLast().reversed() { gap[i] = min(gap[i], gap[i + 1] + 1) }
+
         var out: [DroneShot] = []
         for i in 0..<count {
-            let t = ts[i], half = t < seconds / 2
-            let near = half ? shareEase((t - 0.35) / (Self.intro + 0.9)) : 1 - shareEase((t - end + 0.2) / 1.9)
-            let o = half ? first : final
-            // De lejos a cerca en proporción (se siente parejo), y el lugar al
-            // que mira se corre con la distancia: baja derecho hacia el punto.
-            let dist = exp(log(o.distance) + (log(D) - log(o.distance)) * near)
+            let t = ts[i], half = t < seconds / 2, near = nears[i], dist = dists[i], o = half ? first : final
+            // El lugar al que mira se corre con la distancia: baja derecho hacia el punto.
             let w = o.distance - D > 1 ? (o.distance - dist) / (o.distance - D) : near
-            let pitch = Self.widePitch + (pitches[i] - Self.widePitch) * near
+            let tilt = min(near, shareEase(Double(gap[i]) / Self.fps / 1.1))
+            let pitch = Self.widePitch + (pitches[i] - Self.widePitch) * tilt
             let spin = half ? 0 : max(0, t - end) * 3                 // sigue girando apenas mientras se leen los totales
             let heading = o.heading + Self.turn(from: o.heading, to: heads[i]) * near + spin
             let c = sample(track, ps[i] * length)
@@ -160,13 +174,19 @@ public struct DroneFlight: Sendable {
                          headLat: mix(a.headLat, b.headLat), headLon: mix(a.headLon, b.headLon))
     }
 
+    // Qué tan adelante de la cámara queda un lugar, en proporción a la distancia
+    // (1 = donde mira; 0 o menos = detrás).
+    public static func depth(_ s: DroneShot, lat: Double, lon: Double) -> Double {
+        let n = (lat - s.lat) * 110574, e = (lon - s.lon) * 111320 * cos(s.lat * .pi / 180), h = s.heading * .pi / 180
+        return 1 + (e * sin(h) + n * cos(h)) / s.distance * sin(s.pitch * .pi / 180)
+    }
+
     // Segundo del video en que el punto lleva esa parte de la ruta.
     public func time(of progress: Double) -> Double {
         Double(shots.firstIndex { $0.progress >= progress } ?? shots.count - 1) / Self.fps
     }
 
     // ---------- Ayudas ----------
-    static let widePitch = 42.0
     static func turn(from a: Double, to b: Double) -> Double {
         var d = (b - a).truncatingRemainder(dividingBy: 360)
         if d > 180 { d -= 360 } else if d < -180 { d += 360 }
