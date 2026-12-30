@@ -304,24 +304,37 @@ final class DroneMap: NSObject, MKMapViewDelegate {
     func probe() async throws -> CGImage? {
         stop(); recording = true
         defer { recording = false }
-        let ts = [0.0, 2.6, 3.4, 4.2, 5.0, 6.0, 7.0, 10.0], w = 270.0, h = 480.0
-        guard let c = Lienzo.make(w * 8, h * 3, opaque: true) else { return nil }
-        for mode in 0..<3 {
-            for (k, t) in ts.enumerated() {
-                let s = flight.shot(t)
-                show(t)
-                if mode == 1 {
-                    let back = s.distance * sin(s.pitch * .pi / 180), r = s.heading * .pi / 180
-                    let la = s.lat - cos(r) * back / 110540, lo = s.lon - sin(r) * back / (111320 * cos(s.lat * .pi / 180))
-                    map.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon), fromEyeCoordinate: CLLocationCoordinate2D(latitude: la, longitude: lo), eyeAltitude: s.distance * cos(s.pitch * .pi / 180))
-                }
-                if mode == 2 { try await wait(0.5); show(t) }
-                try await wait(0.1); try await settle(4); try await wait(0.8)
-                let q = map.camera, v = map.view(for: head)?.center ?? .zero, z = map.convert(head.coordinate, toPointTo: map)
-                let off = Geo.dist(s.lat, s.lon, q.centerCoordinate.latitude, q.centerCoordinate.longitude)
-                let mid = map.convert(CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon), toPointTo: map)
-                fputs("prueba \(mode) t=\(t) alt=\(Int(scene.elevation(at: s.progress * scene.total) ?? 0)) pide d=\(Int(s.distance)) p=\(Int(s.pitch)) h=\(Int(s.heading)) | da d=\(Int(q.centerCoordinateDistance)) p=\(Int(q.pitch)) h=\(Int(q.heading)) alt=\(Int(q.altitude)) corrido=\(Int(off)) | vista \(Int(v.x)),\(Int(v.y)) convert \(Int(z.x)),\(Int(z.y)) centro \(Int(mid.x)),\(Int(mid.y))\n", stderr)
-                Lienzo.image(c, try grab(check: false), CGRect(x: Double(k) * w, y: Double(mode) * h, width: w, height: h))
+        let w = 270.0, h = 480.0
+        guard let c = Lienzo.make(w * 7, h * 4, opaque: true) else { return nil }
+        let s = flight.shot(4.2)
+        let here = CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon), sf = CLLocationCoordinate2D(latitude: 37.7955, longitude: -122.3937)
+        let alps = CLLocationCoordinate2D(latitude: 45.9763, longitude: 7.6586)
+        let configs: [(String, MKMapConfiguration)] = [
+            ("img-real", MKImageryMapConfiguration(elevationStyle: .realistic)), ("img-flat", MKImageryMapConfiguration(elevationStyle: .flat)),
+            ("hyb-real", MKHybridMapConfiguration(elevationStyle: .realistic)), ("std-real", MKStandardMapConfiguration(elevationStyle: .realistic)),
+            ("flyover", MKImageryMapConfiguration(elevationStyle: .realistic)), ("alpes", MKImageryMapConfiguration(elevationStyle: .realistic)), ("sf", MKImageryMapConfiguration(elevationStyle: .realistic)),
+        ]
+        for (k, (name, conf)) in configs.enumerated() {
+            if name == "flyover" { map.mapType = .satelliteFlyover } else { map.preferredConfiguration = conf }
+            let at = name == "sf" ? sf : name == "alpes" ? alps : here
+            for (row, d) in [4246.0, 1200, 400].enumerated() {
+                let cam = MKMapCamera(lookingAtCenter: at, fromDistance: d, pitch: 62, heading: 30)
+                map.camera = cam
+                try await wait(0.1); try await settle(5); try await wait(1.2)
+                map.camera = cam
+                try await wait(0.5); try await settle(3)
+                fputs("prueba \(name) d=\(Int(d)) da d=\(Int(map.camera.centerCoordinateDistance)) p=\(Int(map.camera.pitch)) alt=\(Int(map.camera.altitude))\n", stderr)
+                Lienzo.image(c, try grab(check: false), CGRect(x: Double(k) * w, y: Double(row) * h, width: w, height: h))
+            }
+            let o = MKMapSnapshotter.Options()
+            o.preferredConfiguration = conf
+            if name == "flyover" { o.mapType = .satelliteFlyover }
+            o.camera = MKMapCamera(lookingAtCenter: at, fromDistance: 4246, pitch: 62, heading: 30)
+            o.size = Self.size
+            if let snap = try? await MKMapSnapshotter(options: o).start(), let g = snap.image.cgImage {
+                let a = snap.point(for: at)
+                fputs("foto \(name) centro \(Int(a.x)),\(Int(a.y))\n", stderr)
+                Lienzo.image(c, g, CGRect(x: Double(k) * w, y: 3 * h, width: w, height: h))
             }
         }
         return c.makeImage()
