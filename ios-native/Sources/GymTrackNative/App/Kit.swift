@@ -196,6 +196,34 @@ enum Keyboard {
     @MainActor static func close() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 }
 
+// ---------- Cuánto se bajó una lista ----------
+// Negativo al jalar más allá del tope. Desde iOS 18 lo dice la propia lista.
+struct ScrollY: ViewModifier {
+    let changed: (CGFloat) -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self, of: { g in g.contentOffset.y + g.contentInsets.top }, action: { _, y in changed(y) })
+        } else {
+            content
+        }
+    }
+}
+// Lo mismo en iOS 17: va de fondo en el contenido de la lista.
+struct ScrollYOld: View {
+    let changed: (CGFloat) -> Void
+    @State private var start: CGFloat?
+    var body: some View {
+        if #available(iOS 18.0, *) { Color.clear } else {
+            GeometryReader { g in
+                Color.clear.onChange(of: g.frame(in: .global).minY, initial: true) { _, y in
+                    if start == nil { start = y }
+                    changed((start ?? y) - y)
+                }
+            }
+        }
+    }
+}
+
 // ---------- Hojas ----------
 // Contenido de una ventana que sube desde abajo, con título y Cerrar.
 //   .sheet(isPresented: $x) { SheetPage("Metas") { ... } }
@@ -232,6 +260,7 @@ private struct SheetBody<C: View>: View {
                 .buttonStyle(.plain).accessibilityLabel("Cerrar")
             }
             .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 10)
+            .contentShape(Rectangle()).onTapGesture { Keyboard.close() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) { content }
                     .padding(.horizontal, 18).padding(.bottom, 28)

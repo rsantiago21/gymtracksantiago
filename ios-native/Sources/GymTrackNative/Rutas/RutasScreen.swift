@@ -139,6 +139,16 @@ struct RutasScreen: View {
 
 // ---------- Botones sobre el mapa ----------
 // Vidrio oscuro con letra blanca: se leen igual sobre el satélite y el mapa.
+// Sobre el mapa de senderos, que es claro, llevan más fondo.
+private struct MapGlass<S: Shape>: ViewModifier {
+    @ObservedObject private var map = RutasMapa.shared
+    let shape: S
+    func body(content: Content) -> some View {
+        content.glass(shape, tint: .black.opacity(0.5), interactive: true)
+            .background(Color.black.opacity(map.satellite ? 0 : 0.42), in: shape)
+    }
+}
+private extension View { func mapGlass<S: Shape>(_ s: S) -> some View { modifier(MapGlass(shape: s)) } }
 struct MapPill: View {
     let title: String
     var symbol: String?
@@ -149,7 +159,7 @@ struct MapPill: View {
         }
         .foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 1, y: 1)
         .padding(.horizontal, 14).frame(minHeight: 44)
-        .glass(Capsule(), tint: .black.opacity(0.5), interactive: true)
+        .mapGlass(Capsule())
         .contentShape(Capsule())
         .environment(\.colorScheme, .dark)
     }
@@ -162,7 +172,7 @@ struct MapIcon: View {
         Image(systemName: symbol).font(.system(size: 17, weight: .bold))
             .foregroundStyle(on ? Color(hex: "#7cc4ff") : .white).shadow(color: .black.opacity(0.4), radius: 1, y: 1)
             .frame(width: size, height: size)
-            .glass(Circle(), tint: .black.opacity(0.5), interactive: true)
+            .mapGlass(Circle())
             .contentShape(Circle())
             .environment(\.colorScheme, .dark)
     }
@@ -249,7 +259,7 @@ struct RutasHome: View {
             HStack(spacing: 9) { Image(systemName: s).font(.headline); Text(t).font(.headline).lineLimit(1).minimumScaleFactor(0.7) }
                 .foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 1, y: 1)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .glass(Capsule(), tint: .black.opacity(0.5), interactive: true).contentShape(Capsule())
+                .mapGlass(Capsule()).contentShape(Capsule())
                 .environment(\.colorScheme, .dark)
         }
         .buttonStyle(.plain)

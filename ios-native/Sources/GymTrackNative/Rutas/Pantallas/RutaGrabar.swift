@@ -235,10 +235,14 @@ private struct PuntoSheet: View {
                     PhotosPicker(selection: $picked, matching: .images) { Label("De la galería", systemImage: "photo") }.buttonStyle(.secondary)
                 }
             }
+        }
+        // Siempre a la vista, también con el teclado abierto.
+        .safeAreaInset(edge: .bottom) {
             Button("Guardar punto") {
                 if route.addPoint(type, name: name.trimmingCharacters(in: .whitespacesAndNewlines), note: note.trimmingCharacters(in: .whitespacesAndNewlines), photo: photo) { Haptics.success(); dismiss() } else { failed = true }
             }
             .buttonStyle(.primary).disabled(route.last == nil)
+            .padding(.horizontal, 18).padding(.vertical, 10).background(pal.bg)
         }
         .onChange(of: picked) { _, p in
             Task { if let d = try? await p?.loadTransferable(type: Data.self) { photo = await Task.detached { PhotoMeta.image(d) }.value } }

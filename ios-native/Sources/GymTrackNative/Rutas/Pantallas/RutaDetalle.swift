@@ -70,11 +70,10 @@ private struct Detalle: View {
                         mapBox(top: g.safeAreaInsets.top, bottom: full ? g.safeAreaInsets.bottom : 0).frame(height: mapHeight)
                         if !full { content(scroll).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 40 + g.safeAreaInsets.bottom) }
                     }
-                    .background(GeometryReader { p in Color.clear.preference(key: YKey.self, value: p.frame(in: .named("ruta")).minY) })
+                    .background(ScrollYOld { scrolled = $0 })
                 }
                 .scrollDisabled(full)
-                .coordinateSpace(name: "ruta")
-                .onPreferenceChange(YKey.self) { y in Task { @MainActor in scrolled = -y } }
+                .modifier(ScrollY { scrolled = $0 })
                 .overlay(alignment: .top) { bar(top: g.safeAreaInsets.top, solid: !full && scrolled > mapHeight - profile - 190, named: scrolled > mapHeight - g.safeAreaInsets.top - 40) }
                 .ignoresSafeArea()
                 .onAppear { if Demo.screen.hasSuffix("abajo") { Task { try? await Task.sleep(nanoseconds: 3_000_000_000); scroll.scrollTo("fin", anchor: .bottom) } }
@@ -115,7 +114,6 @@ private struct Detalle: View {
         }
         .onChange(of: picked) { _, p in if !p.isEmpty { add(p) } }
     }
-    private struct YKey: PreferenceKey { static var defaultValue: CGFloat { 0 }; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() } }
 
     private func save() { store.save(route) }
     private func paint(_ top: CGFloat) {

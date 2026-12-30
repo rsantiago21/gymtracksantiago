@@ -90,7 +90,7 @@ final class Recorrido: XCTestCase {
         tap("Press"); shot("elegido")
         tap("Agregar", optional: true); shot("con-ejercicio")
         tap("Crear rutina"); sleep(2); shot("guardada")
-        tap("Deslizá hacia arriba"); sleep(2); app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
+        tap("Subir el panel"); sleep(2); app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
     }
     func testComida() {
         open("comida")
@@ -124,7 +124,12 @@ final class Recorrido: XCTestCase {
         }
         tap("Progreso", exact: true)
         app.swipeUp(); shot("progreso")
+        tap("Subir el panel", optional: true); sleep(1)
         tap("Ejercicios", exact: true, optional: true); shot("progreso-ejercicios")
+        // Jalar la lista hacia abajo cierra el panel.
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.1); sleep(1)
+        see("Subir el panel"); shot("panel-abajo")
     }
     // La grabación de verdad, con el GPS simulado que se mueve (ver recorrido.sh).
     func testRuta() {
@@ -166,7 +171,7 @@ final class Recorrido: XCTestCase {
         app.swipeUp(); sleep(1); shot("medio")
         tap("Difícil", optional: true); shot("dificultad")
         app.swipeUp(); sleep(1); shot("abajo")
-        tap("Escribir una nota", optional: true); type("Buen sendero", "Cómo estuvo"); closeKeyboard("Notas"); tap("Guardar", exact: true); see("Buen sendero"); shot("nota")
+        tap("Escribir una nota", optional: true); type("Buen sendero", "Cómo estuvo"); tap("Guardar", exact: true); see("Buen sendero"); shot("nota")
         tap("Mapa sin señal"); shot("sin-senal"); tap("Cerrar")
         tap("Seguir", exact: true); shot("seguir"); tap("Elegir deporte"); sleep(4); shot("lista-guia")
     }

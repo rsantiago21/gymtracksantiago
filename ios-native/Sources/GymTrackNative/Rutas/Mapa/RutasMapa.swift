@@ -376,8 +376,15 @@ struct MapaView: View {
     var insets = EdgeInsets()
     @ObservedObject private var map = RutasMapa.shared
     @State private var late = false
+    @Environment(\.colorScheme) private var scheme
+    // Que la hora y la señal se lean sobre cualquier mapa.
+    private var shade: some View {
+        LinearGradient(colors: [(scheme == .light ? Color.white : .black).opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+            .frame(height: 96).allowsHitTesting(false)
+    }
     var body: some View {
         MapaBox(insets: insets)
+            .overlay(alignment: .top) { shade }
             // Hasta que el mapa cargue, oscuro: MapKit empieza en gris claro.
             .overlay { if !map.drawn, !late { Color(hex: "#0e1116").allowsHitTesting(false).transition(.opacity) } }
             .animation(.easeOut(duration: 0.35), value: map.drawn)

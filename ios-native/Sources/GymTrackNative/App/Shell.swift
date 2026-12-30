@@ -205,21 +205,13 @@ private struct PanelScroll<C: View>: View {
     @State private var fired = false
     var body: some View {
         ScrollView {
-            content.background(GeometryReader { g in
-                Color.clear.preference(key: PullKey.self, value: g.frame(in: .named("panel")).minY)
-            })
+            content.background(ScrollYOld(changed: moved))
         }
-        .coordinateSpace(name: "panel")
+        .modifier(ScrollY(changed: moved))
         .scrollDisabled(!enabled)
         .closesKeyboard()
-        .onPreferenceChange(PullKey.self) { y in
-            Task { @MainActor in
-                if y > 74, !fired, enabled { fired = true; pulled() } else if y < 4 { fired = false }
-            }
-        }
     }
-    private struct PullKey: PreferenceKey {
-        static var defaultValue: CGFloat { 0 }
-        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    private func moved(_ y: CGFloat) {
+        if y < -74, !fired, enabled { fired = true; pulled() } else if y > -4 { fired = false }
     }
 }
