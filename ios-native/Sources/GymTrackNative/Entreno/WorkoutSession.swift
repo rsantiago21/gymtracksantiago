@@ -122,7 +122,8 @@ final class WorkoutSession: ObservableObject {
     func open(_ s: EntrenoSheet) {
         let router = Router.shared
         router.sheet = nil; router.full = nil
-        if case .info = s {} else if router.section != .entrenar { router.go(.entrenar, panel: false) }
+        // La ficha de un ejercicio y el tiempo de descanso se ven sin cambiar de sección.
+        if case .info = s {} else if s != .rest, router.section != .entrenar { router.go(.entrenar, panel: false) }
         Task {
             sheet = nil
             for _ in 0..<40 where Self.presenting { try? await Task.sleep(nanoseconds: 60_000_000) }

@@ -43,7 +43,7 @@ struct Shell: View {
                     Spacer()
                     docks
                         .background(GeometryReader { d in Color.clear.preference(key: HeightKey.self, value: d.size.height) })
-                        .onPreferenceChange(HeightKey.self) { h in Task { @MainActor in dockHeight = h } }
+                        .onPreferenceChange(HeightKey.self) { h in Task { @MainActor in if h != dockHeight { withAnimation(.easeOut(duration: 0.25)) { dockHeight = h } } } }
                     tabs.frame(height: bar - 8).padding(.horizontal, 14).padding(.bottom, bottom - 2)
                 }
                 .zIndex(2)
