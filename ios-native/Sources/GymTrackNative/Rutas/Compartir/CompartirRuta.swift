@@ -157,6 +157,7 @@ private struct CompartirFoot: View {
     @ObservedObject var model: CompartirModel
     @Environment(\.pal) private var pal
     let share: (URL) -> Void
+    @State private var copied = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -189,6 +190,11 @@ private struct CompartirFoot: View {
                 Button { Task { await model.save() } } label: { Label("Guardar en Fotos", systemImage: "square.and.arrow.down") }.buttonStyle(.secondary)
             }
             .disabled(model.file == nil)
+            if model.kind == .video && model.video == .flat && !RutasPrefs.shared.videoCredit {
+                Button("Copiar el crédito para la descripción") { UIPasteboard.general.string = SatImage.caption; Haptics.success(); copied = true }
+                    .buttonStyle(.secondary)
+                if copied { Text("Copiado").font(.footnote).foregroundStyle(pal.muted) }
+            }
         }
     }
 }

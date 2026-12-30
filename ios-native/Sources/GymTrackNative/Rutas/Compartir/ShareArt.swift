@@ -364,7 +364,7 @@ final class FlatArt: @unchecked Sendable {
     private let over: CGImage?, prof: CGImage?
     private var plans: [Double: [ShareCard]] = [:]        // qué foto o nombre pasa y cuándo, por duración
 
-    init(_ art: ShareArt, _ route: Route, bg: SatImage?, photos: [String: UIImage], lengths: [Int]) {
+    init(_ art: ShareArt, _ route: Route, bg: SatImage?, photos: [String: UIImage], lengths: [Int], credit: Bool) {
         self.art = art; self.bg = bg?.image
         var made: [String: ShareCard] = [:]
         for n in lengths {
@@ -375,7 +375,7 @@ final class FlatArt: @unchecked Sendable {
             }
         }
         flight = FlatFlight(art.scene, mapTop: art.mapTop)
-        over = art.frameOverlay(credit: bg?.credit, light: false)
+        over = art.frameOverlay(credit: credit ? bg?.credit : nil, light: false)
         prof = art.profileImage()
     }
     func draw(_ c: CGContext, _ t: Double, seconds: Double) {

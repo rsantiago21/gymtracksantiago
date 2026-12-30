@@ -8,6 +8,8 @@ struct SatImage: @unchecked Sendable {
     let image: CGImage
     let source: Source
     // El mapa de Apple ya trae su marca en la imagen.
+    // Completo, para la descripción de quien no lo quiere dentro del video.
+    static let caption = "Satélite: Sentinel-2 cloudless 2025 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2025), CC BY-NC-SA 4.0, https://cloudless.eox.at"
     var credit: String? { source == .eox ? "Sentinel-2 cloudless 2025 by EOX" : nil }
 
     // Foto del satélite de Apple con el mismo encuadre que el dibujo.

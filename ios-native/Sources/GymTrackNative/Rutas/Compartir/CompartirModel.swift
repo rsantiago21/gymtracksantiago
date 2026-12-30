@@ -127,9 +127,9 @@ final class CompartirModel: ObservableObject {
             let bg = await SatImage.eox(FlatFlight(art.scene, mapTop: art.mapTop).base)
             guard !Task.isCancelled else { return }
             if bg == nil { noSatellite.insert(.video) }
-            let pics = photos, r = route, lengths = Self.lengths
+            let pics = photos, r = route, lengths = Self.lengths, credit = RutasPrefs.shared.videoCredit
             flat = await Task.detached(priority: .userInitiated) {
-                FlatArt(art, r, bg: bg, photos: pics, lengths: lengths)
+                FlatArt(art, r, bg: bg, photos: pics, lengths: lengths, credit: credit)
             }.value
             flatJob = nil
         }

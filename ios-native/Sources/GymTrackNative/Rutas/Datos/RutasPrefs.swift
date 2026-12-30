@@ -18,6 +18,8 @@ final class RutasPrefs: ObservableObject {
     var offSeconds: Int { get { get("fueraSegundos", 10) } set { put("fueraSegundos", newValue) } }
     // Guardar cada ruta grabada como entrenamiento en Salud.
     var health: Bool { get { get("salud", true) } set { put("salud", newValue) } }
+    // El crédito del satélite dentro del video plano. Apagado, va en la descripción al publicarlo.
+    var videoCredit: Bool { get { get("creditoVideo", true) } set { put("creditoVideo", newValue) } }
     // Aviso con botón de Pausar, además del cuadro de la pantalla bloqueada.
     var buttonNotice: Bool { get { get("avisoBoton", false) } set { put("avisoBoton", newValue) } }
 }
