@@ -25,6 +25,11 @@ final class ApneaRunner: ObservableObject {
 
     private var voice: Bool { ApneaStore.shared.data.prefs.voice }
     private var visible: Bool { UIApplication.shared.applicationState != .background }
+    // "Sonido continuo con pantalla bloqueada" de Ajustes: con eso la app sigue
+    // despierta (keepAlive = CueAudio.shared.hold) y suena ella misma, sin pausar la música.
+    var keepAlive: ((Bool) -> Void)?
+    private var lockSound: Bool { keepAlive != nil && Store.shared.settings["lockAlarmOn"].bool == true }
+    private var audible: Bool { visible || lockSound }
 
     // MARK: - Empezar y seguir
 
@@ -87,7 +92,9 @@ final class ApneaRunner: ObservableObject {
         let now = Date()
         while let c = cues.first, c.at <= now {
             cues.removeFirst()
-            if now.timeIntervalSince(c.at) < 0.8 { play(c.kind, r) }   // lo viejo ya lo avisó el iPhone
+            guard now.timeIntervalSince(c.at) < 0.8 else { continue }   // lo viejo ya lo avisó el iPhone
+            play(c.kind, r)
+            if lockSound && !visible && Self.notice(c.kind) != nil { schedule(now) }   // ya sonó: quitar su aviso
         }
         guard r.advance(now) else { return }
         run = r
@@ -139,6 +146,7 @@ final class ApneaRunner: ObservableObject {
         cues = []
         Notices.shared.cancel(group: Self.group)
         UIApplication.shared.isIdleTimerDisabled = awakeBefore
+        if lockSound { keepAlive?(false) }
         let store = ApneaStore.shared, fresh = now.timeIntervalSince(r.endedAt ?? now) < 1.5
         if let rec = r.newRecord {
             let before = store.best
@@ -163,9 +171,15 @@ final class ApneaRunner: ObservableObject {
     private func arm(_ now: Date) {
         guard let r = run else { return }
         cues = r.cues(now)
+        if lockSound { keepAlive?(!r.isPaused) }
+        schedule(now)
+    }
+    private func schedule(_ now: Date) {
+        // Si la app misma suena, el aviso va un poquito después: solo se oye si iOS la cerró.
+        let late = lockSound ? 1.5 : 0
         let items = cues.compactMap { c -> Notices.Item? in
             guard c.at.timeIntervalSince(now) > 1, let t = Self.notice(c.kind) else { return nil }
-            return Notices.Item(at: c.at, title: t.0, body: t.1)
+            return Notices.Item(at: c.at.addingTimeInterval(late), title: t.0, body: t.1)
         }
         if items.isEmpty { Notices.shared.cancel(group: Self.group) } else { Notices.shared.schedule(group: Self.group, items) }
     }
@@ -180,16 +194,16 @@ final class ApneaRunner: ObservableObject {
     }
 
     private func announce() {
-        guard visible, let r = run, let ph = r.phase else { return }
+        guard audible, let r = run, let ph = r.phase else { return }
         if ph.isHold { Haptics.thump() } else { Haptics.tap() }
         if voice { speak(r.phrase) }
     }
     private func speak(_ text: String) {
-        guard visible else { return }
+        guard audible else { return }
         CueAudio.shared.speak(text, language: "es-ES", rate: 1.05)
     }
     private func play(_ kind: ApneaCue.Kind, _ r: ApneaRun) {
-        guard visible else { return }
+        guard audible else { return }
         CueAudio.shared.playTones(Self.tones(kind), volume: 0.35)
         if kind == .ten && voice { speak(r.phase?.kind == .prep ? "Diez segundos. Preparate" : "Diez segundos") }
     }
