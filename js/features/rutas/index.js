@@ -13,7 +13,7 @@ import { buildGpx, WPT_TYPES, wptType } from './gpx.js';
 import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
 import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
 import { pushRoute, pullRoutes, deleteRemote, loadFull, loadPhoto, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, showGuide, setMe, fit, addLayerToggle, hasElevation, slopeSummary, SLOPE_CLASSES } from './map.js';
+import { createMap, showRoutes, showRoute, showGuide, setMe, fit, addLayerToggle, hasElevation, slopeSummary, SLOPE_CLASSES, clearScreen } from './map.js';
 import { DEMO_ID, demoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 
@@ -79,7 +79,8 @@ export function closeRutas() {
   if (!root) return;
   root.classList.add('hidden');
   document.documentElement.classList.remove('rt-open');
-  destroyMap();
+  clearTimeout(freeTimer);
+  freeTimer = setTimeout(destroyMap, FREE_AFTER_MS);
   // En la pantalla de "listo" no hay nada grabado: al salir se suelta el GPS.
   if (rec && rec.state === 'idle') { rec.discard(); stopGuide(); rec = null; }
   paintAway();
@@ -151,15 +152,59 @@ function ensureCss() {
   document.head.appendChild(l);
 }
 
-function destroyMap() { try { map?.remove(); } catch {} map = null; }
+// Un solo mapa para todas las pantallas de Rutas: su caja (mapHost) se pasa
+// de una pantalla a otra en lugar de rehacer el mapa. Al salir de Rutas se
+// suelta después de un rato (memoria del iPhone), salvo que vuelvas antes.
+let mapHost = null;
+let freeTimer = null;
+const FREE_AFTER_MS = 3 * 60 * 1000;
+let screenListeners = [];
+function screenOn(m, type, fn) { m.on(type, fn); screenListeners.push([type, fn]); }
+function clearScreenListeners() {
+  if (map) screenListeners.forEach(([t, f]) => { try { map.off(t, f); } catch {} });
+  screenListeners = [];
+}
+function destroyMap() {
+  clearTimeout(freeTimer); freeTimer = null;
+  clearScreenListeners();
+  try { map?.remove(); } catch {}
+  map = null;
+  mapHost?.remove(); mapHost = null;
+}
 
-async function mountMap(el, opts, { toggleTop = false } = {}) {
-  destroyMap();
-  try {
-    map = await createMap(el, opts);
+let mapCreating = null;
+async function mountMap(el, opts = {}, { toggleTop = false } = {}) {
+  if (!el) return null;
+  clearTimeout(freeTimer); freeTimer = null;
+  clearScreenListeners();
+  // Si el mapa todavía se está creando (cambio rápido de pantalla), esperar y reusarlo.
+  if (!map && mapCreating) { await mapCreating; clearScreenListeners(); }
+  if (map && mapHost) {
+    // Reusar: pasar la caja a esta pantalla y limpiar lo de la anterior.
+    el.appendChild(mapHost);
+    clearScreen(map);
     addLayerToggle(map, { top: toggleTop });
+    if (opts.center || opts.zoom != null) {
+      try { map.jumpTo({ ...(opts.center ? { center: opts.center } : {}), ...(opts.zoom != null ? { zoom: opts.zoom } : {}) }); } catch {}
+    }
+    map.resize();
+    requestAnimationFrame(() => { try { map?.resize(); } catch {} });
+    return map;
+  }
+  mapHost = document.createElement('div');
+  mapHost.className = 'rt-map-host';
+  el.appendChild(mapHost);
+  try {
+    mapCreating = createMap(mapHost, opts);
+    map = await mapCreating;
+    mapCreating = null;
+    addLayerToggle(map, { top: toggleTop });
+    // Si mientras cargaba se cambió de pantalla, la caja ya está en la nueva.
+    if (mapHost.isConnected) map.resize();
     return map;
   } catch {
+    mapCreating = null;
+    destroyMap();
     el.innerHTML = '<div class="rt-nomap">El mapa no cargó (¿sin señal?). La ruta y los números siguen funcionando.</div>';
     return null;
   }
@@ -596,7 +641,7 @@ async function showReady() {
   renderLive._nW = -1;
   const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) }, { toggleTop: true });
   if (m && screen === 'record' && rec) {
-    m.on('dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
+    screenOn(m, 'dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
     if (guide) {
       showGuide(m, guide.route.segments);
       if (!rec.last) fit(m, bounds(guide.route.segments, guide.route.waypoints));
@@ -640,7 +685,7 @@ async function showRecord() {
   renderLive._nW = -1;
   const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) }, { toggleTop: true });
   if (m && screen === 'record') {
-    m.on('dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
+    screenOn(m, 'dragstart', () => { follow = false; root.querySelector('#rtFollow')?.classList.remove('on'); });
     if (guide) {
       showGuide(m, guide.route.segments);
       if (!rec.last) fit(m, bounds(guide.route.segments, guide.route.waypoints));
