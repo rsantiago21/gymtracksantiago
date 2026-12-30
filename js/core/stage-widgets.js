@@ -13,7 +13,7 @@ import { state, todayDayKey } from './state.js';
 import { workSets } from './set-kind.js';
 import { foodDaySummary, foodLastDays, openFoodLog } from '../features/food/index.js';
 
-const SLOTS = ['tl', 'tr', 'bl', 'br'];
+const SLOTS = ['tl', 'tr', 'ml', 'mr', 'bl', 'br'];
 let lastPage = 'dashboard';
 let summary = { totalSets: 0, totalVol: 0 };
 
@@ -238,18 +238,19 @@ function widgetsFor(page) {
         br: button(icon('check'), 'Terminar', click('#finalizeWorkout'), true)
       };
     }
+    // Lo pidió Santiago (Dec 30): a la izquierda Empezar rutina, Rutas y Apnea;
+    // a la derecha Cargar rutina, En blanco e Historial.
     const today = todayRoutines();
     const last = workouts()[0];
     const doneToday = last && daysBetween(last.date, new Date()) <= 0 && new Date(last.date).toDateString() === new Date().toDateString();
+    const hasToday = today.length && !doneToday;
     return {
-      tl: (today.length && !doneToday)
-        ? button(icon('play'), 'Empezar rutina', click('#todayStart'), true)
-        : button(icon('plus'), 'Entreno en blanco', click('#homeRegister'), true),
+      // Sin rutina para hoy, abre la lista para elegir una
+      tl: button(icon('play'), 'Empezar rutina', click(hasToday ? '#todayStart' : '#homeLoad'), true),
+      ml: button(icon('route'), 'Rutas', () => import('../features/rutas/index.js').then(m => m.openRutas())),
+      bl: button(icon('lungs'), 'Apnea', click('#apneaHomeOpen')),
       tr: button(icon('list'), 'Cargar rutina', click('#homeLoad')),
-      // Con rutina para hoy, el entreno en blanco sigue a mano
-      bl: (today.length && !doneToday)
-        ? button(icon('plus'), 'En blanco', click('#homeRegister'))
-        : last ? stat('Último', last.name || 'Entreno', ago(last.date)) : stat('Último', '—', 'sin registros'),
+      mr: button(icon('plus'), 'En blanco', click('#homeRegister')),
       br: button(icon('history'), 'Historial', click('#homeHistory'))
     };
   }
