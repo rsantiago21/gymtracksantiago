@@ -206,7 +206,7 @@ struct FotosVer: View {
     @State private var error = ""
 
     var body: some View {
-        let e = fotos.entry(date) ?? PhotoLog.Entry(date: date, poses: [], values: [:])
+        let e = fotos.entry(date) ?? PhotoLog.Entry(date: date)
         let poses = PhotoLog.poses.filter { e.poses.contains($0.id) }
         SheetPage(BodySummary.longDate(date)) {
             if poses.isEmpty { EmptyNote("Sin fotos en esta fecha.") } else {

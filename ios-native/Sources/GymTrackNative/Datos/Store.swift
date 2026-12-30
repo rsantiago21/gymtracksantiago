@@ -162,7 +162,7 @@ final class Store: ObservableObject {
         outbox.measurements.append(.init(date: date, values: values, notes: notes))
         changed()
     }
-    func deleteMeasurement(_ m: Measurement) {
+    func deleteMeasurement(_ m: GymTrackCore.Measurement) {
         outbox.measurements.removeAll { $0.date == m.date }
         delete("body_measurements", m.id, saved: remote.measurements.filter { $0.date == m.date }.map(\.id))
         changed()

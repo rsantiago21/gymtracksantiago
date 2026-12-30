@@ -14,6 +14,7 @@ public enum PhotoLog {
         public let date: String
         public var poses: Set<String>
         public var values: [String: Double]
+        public init(date: String, poses: Set<String> = [], values: [String: Double] = [:]) { self.date = date; self.poses = poses; self.values = values }
         public var id: String { date }
         public var cover: String? { PhotoLog.poses.first { poses.contains($0.id) }?.id }
         public var hasMeasures: Bool { PhotoLog.fields.contains { values[$0.key] != nil } }
@@ -31,10 +32,10 @@ public enum PhotoLog {
     // Una entrada por fecha con fotos o con alguna de estas medidas, la más nueva primero.
     public static func entries(files: [String], measurements: [Measurement]) -> [Entry] {
         var map: [String: Entry] = [:]
-        for f in files { if let (d, p) = parse(f) { map[d, default: Entry(date: d, poses: [], values: [:])].poses.insert(p) } }
+        for f in files { if let (d, p) = parse(f) { map[d, default: Entry(date: d)].poses.insert(p) } }
         for m in measurements {
             let d = String(m.date.prefix(10))
-            if map[d] != nil || fields.contains(where: { m.values[$0.key] != nil }) { map[d, default: Entry(date: d, poses: [], values: [:])].values = m.values }
+            if map[d] != nil || fields.contains(where: { m.values[$0.key] != nil }) { map[d, default: Entry(date: d)].values = m.values }
         }
         return map.values.sorted { $0.date > $1.date }
     }
