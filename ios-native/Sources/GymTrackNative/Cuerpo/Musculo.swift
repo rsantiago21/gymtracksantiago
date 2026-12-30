@@ -285,7 +285,7 @@ private struct MuscleMeasuresView: View {
     ]
     private func label(_ k: String) -> String { Self.labels[k] ?? k }
     private func last(_ k: String) -> Double? { store.db.measurements.last { $0.values[k] != nil }?.values[k] }
-    private var saved: Measurement? { store.db.measurements.first { $0.date == Dates.iso(date) } }
+    private var saved: GymTrackCore.Measurement? { store.db.measurements.first { $0.date == Dates.iso(date) } }
 
     var body: some View {
         let known = keys.compactMap { k in last(k).map { MuscleStatRow.Item(label: label(k), value: "\(Num.text($0)) cm") } }
