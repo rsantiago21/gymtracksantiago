@@ -75,12 +75,13 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             var local: URL?
             var mime = "application/octet-stream"
             switch kind {
-            case "vector", "dem":
+            case "vector", "dem", "sat":
                 if path.count == 4, let z = Int(path[1]), let x = Int(path[2]),
                    let y = Int(path[3].split(separator: ".").first ?? "") {
-                    local = maps.tileFile(kind: kind == "vector" ? .vector : .dem, z: z, x: x, y: y)
+                    let k: OfflineMaps.Kind = kind == "vector" ? .vector : kind == "dem" ? .dem : .sat
+                    local = maps.tileFile(kind: k, z: z, x: x, y: y)
                 }
-                mime = kind == "vector" ? "application/x-protobuf" : "image/png"
+                mime = kind == "vector" ? "application/x-protobuf" : kind == "dem" ? "image/png" : "image/jpeg"
             case "sprite":
                 if path.count == 2 { local = maps.spriteFile(name: path[1]) }
                 mime = path.last?.hasSuffix(".png") == true ? "image/png" : "application/json; charset=utf-8"
