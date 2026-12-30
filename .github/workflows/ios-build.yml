@@ -23,6 +23,12 @@ on:
         description: Abrir las pantallas en el iPhone simulado
         type: boolean
         default: true
+      pruebas:
+        description: Pruebas que usan la app (testRuta testEntreno...; vacío = ninguna, todas = todas)
+        default: ''
+      mac:
+        description: Mac para el iPhone simulado (macos-26, macos-15, macos-26-intel)
+        default: macos-26
       web:
         description: Compilar también la app con la web adentro
         type: boolean
@@ -91,8 +97,8 @@ jobs:
   # pantalla y aviso si se cierra. Solo cuando se pide a mano, o al entrar a main.
   iphone-simulado:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.simular)
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 100
     permissions:
       contents: write      # solo para dejar las fotos en la rama capturas-nativa/...
     defaults:
@@ -102,6 +108,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compilar para el iPhone simulado
         run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"; xcodebuild -version
           set -o pipefail
           ./scripts/copy-icon.sh
           gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
@@ -112,6 +119,10 @@ jobs:
       - name: Abrir cada pantalla en el iPhone simulado
         timeout-minutes: 40
         run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas ${{ inputs.pantallas || 'inicio' }}
+      - name: Usar la app como una persona
+        if: always() && inputs.pruebas
+        timeout-minutes: 45
+        run: ./ci/recorrido.sh capturas ${{ inputs.pruebas != 'todas' && inputs.pruebas || '' }}
       # Las fotos también quedan en una rama aparte, para verlas sin bajar nada.
       - name: Guardar las fotos en su rama
         if: always() && github.event_name == 'workflow_dispatch'

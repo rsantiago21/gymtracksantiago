@@ -15,7 +15,7 @@ enum RouteLive {
     private static var tail: Task<Void, Never>?
 
     static func sync(_ s: RouteSession) {
-        guard !Demo.on, s.isOn, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard !Demo.fakeRoute, s.isOn, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         if activity == nil {
             // La que quedó si iOS cerró la app en medio de la ruta.
             activity = Live.activities.first { $0.activityState == .active || $0.activityState == .stale }
@@ -54,7 +54,7 @@ enum RouteLive {
     // Respaldo: un aviso con el botón Pausar o Seguir. Sale solo si el cuadro
     // de la pantalla bloqueada no está, o si se prende en Ajustes.
     static func buttonNotice(_ s: RouteSession) {
-        guard !Demo.on, s.isOn, activity == nil || RutasPrefs.shared.buttonNotice else { return }
+        guard !Demo.fakeRoute, s.isOn, activity == nil || RutasPrefs.shared.buttonNotice else { return }
         Notices.shared.schedule(group: "ruta", [.init(at: Date(), title: "\(s.sport.label) · \(s.paused ? "En pausa" : "Grabando")",
             body: "\(RouteFormat.km(s.stats.distance)) · \(RouteFormat.duration(s.elapsed())). Dejá apretado para \(s.paused ? "seguir" : "pausar").",
             category: s.paused ? Notices.Category.routePaused : Notices.Category.routeOn, sound: false)])

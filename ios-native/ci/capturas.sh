@@ -16,9 +16,13 @@ xcrun simctl install "$udid" "$app" || exit 1
 xcrun simctl privacy "$udid" grant location "$id"
 xcrun simctl location "$udid" set 9.8645,-83.9204
 fail=0
+# "inicio@light" abre con ese tema; "inicio@light+" además con letra grande.
 for s in "$@"; do
+  base="${s%%@*}"; tema=""; [[ "$s" == *@* ]] && tema="${s#*@}"
+  letra=large; [[ "$tema" == *+ ]] && letra=accessibility-large; tema="${tema%+}"
+  xcrun simctl ui "$udid" content_size "$letra"
   xcrun simctl terminate "$udid" "$id" 2>/dev/null
-  SIMCTL_CHILD_GYMTRACK_DEMO=1 SIMCTL_CHILD_GYMTRACK_PANTALLA="$s" \
+  env SIMCTL_CHILD_GYMTRACK_DEMO=1 SIMCTL_CHILD_GYMTRACK_PANTALLA="$base" ${tema:+SIMCTL_CHILD_GYMTRACK_TEMA=$tema} \
     xcrun simctl launch --stdout="$PWD/$out/$s.log" --stderr="$PWD/$out/$s.err" "$udid" "$id" || { fail=1; continue; }
   # Las que hacen un video necesitan más tiempo.
   case "$s" in *-video) sleep 200;; rutas*) sleep 14;; *) sleep "${ESPERA:-6}";; esac
@@ -27,6 +31,7 @@ for s in "$@"; do
   xcrun simctl io "$udid" screenshot --type=jpeg "$out/$s.jpg" >/dev/null 2>&1
   sips -Z 1100 "$out/$s.jpg" >/dev/null
 done
+xcrun simctl ui "$udid" content_size large
 cp "$(xcrun simctl get_app_container "$udid" "$id" data)"/Documents/*.jpg "$out/" 2>/dev/null
 find ~/Library/Logs/DiagnosticReports -name '*GymTrack*' -newer "$app" -exec cp {} "$out/" \; 2>/dev/null
 exit $fail

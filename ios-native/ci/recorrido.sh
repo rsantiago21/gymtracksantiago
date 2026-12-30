@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Corre las pruebas que usan la app (Recorrido.swift). Uso: recorrido.sh <carpeta> [prueba...]
+set -uo pipefail
+out="$1"; shift
+mkdir -p "$out"; rm -rf /tmp/gymtrack-recorrido
+udid=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print([x["udid"] for v in json.load(sys.stdin)["devices"].values() for x in v][0])')
+id=com.rsantiago21.gymtrack.nativo
+xcrun simctl privacy "$udid" grant location "$id"
+xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+# Alguien caminando a 2 m/s por San José, ida y vuelta.
+p="9.9340,-84.0780 9.9352,-84.0772 9.9366,-84.0775 9.9378,-84.0760 9.9390,-84.0748 9.9402,-84.0752"
+xcrun simctl location "$udid" start --speed=2 --interval=1 $p $(echo $p | tr ' ' '\n' | tail -r | tr '\n' ' ')
+only=(); for t in "$@"; do only+=("-only-testing:GymTrackUI/Recorrido/$t"); done
+xcodebuild test -project sim/Sim.xcodeproj -scheme GymTrackSim -destination "id=$udid" -derivedDataPath build-sim ARCHS="$(uname -m)" \
+  CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO "${only[@]}" > recorrido.log 2>&1
+st=$?
+grep -E "Recorrido.swift:[0-9]+: error|Test Case .*(passed|failed)|error:" recorrido.log | sort -u | head -80
+cp /tmp/gymtrack-recorrido/* "$out/" 2>/dev/null
+for f in "$out"/test*.jpg; do sips -Z 1100 "$f" >/dev/null; done
+find ~/Library/Logs/DiagnosticReports -name '*GymTrack*' -mmin -60 -exec cp {} "$out/" \; 2>/dev/null
+[ $st = 0 ] || tail -5 recorrido.log
+exit $st

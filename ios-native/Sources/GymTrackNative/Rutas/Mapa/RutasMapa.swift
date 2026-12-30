@@ -236,22 +236,22 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
     }
 
     // ---------- Mi posición ----------
-    func showMe(_ on: Bool) { map?.showsUserLocation = on && !Demo.on }
+    func showMe(_ on: Bool) { map?.showsUserLocation = on && !Demo.fakeRoute }
     func setFollowing(_ on: Bool) {
         guard let m = map else { return }
         if on {
             showMe(true)
             // Seguir desde muy lejos no sirve: primero se acerca.
-            let c = Demo.on ? me?.coordinate : RouteSession.shared.last.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } ?? m.userLocation.location?.coordinate
+            let c = Demo.fakeRoute ? me?.coordinate : RouteSession.shared.last.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } ?? m.userLocation.location?.coordinate
             if let c, m.region.span.latitudeDelta > 0.03 { m.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 700, longitudinalMeters: 700), animated: false) }
-            else if Demo.on, let c { m.setCenter(c, animated: false) }
+            else if Demo.fakeRoute, let c { m.setCenter(c, animated: false) }
         }
-        if !Demo.on { m.setUserTrackingMode(on ? .follow : .none, animated: true) }
+        if !Demo.fakeRoute { m.setUserTrackingMode(on ? .follow : .none, animated: true) }
         following = on
     }
 
     // ---------- MapKit ----------
-    func mapView(_ m: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { if !Demo.on { following = mode != .none } }
+    func mapView(_ m: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { if !Demo.fakeRoute { following = mode != .none } }
     func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
         if let t = o as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: t) }
         if let l = live, o === l.overlay { return l.renderer }

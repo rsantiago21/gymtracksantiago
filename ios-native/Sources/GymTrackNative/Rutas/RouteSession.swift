@@ -62,7 +62,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     // Al abrir la app: si se estaba grabando, vuelve en pausa con todo.
     func restore() {
-        if Demo.on { return }
+        if Demo.fakeRoute { return }
         guard let d = Disk.read(RouteDraft.self, Self.draftFile) else { RouteLive.clean(); return }
         track.restore(d)
         guide = d.guide; follow = d.guide.map(RouteFollow.init)
@@ -77,7 +77,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         guard !isOn else { return }
         guide = g; follow = g.map(RouteFollow.init); ready = true
         denied = false; offRoute = false; lineDistance = nil; remaining = follow?.total
-        if Demo.on { return }
+        if Demo.fakeRoute { return }
         if gps.authorizationStatus == .notDetermined { gps.requestWhenInUseAuthorization() }
         checkPermission()
         gps.desiredAccuracy = kCLLocationAccuracyBest
@@ -98,7 +98,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         ready = false; follow = guide.map(RouteFollow.init); offRoute = false
         track.start(sport: s, autoPause: s.autoPause, now: now)
         isOn = true; paused = false
-        if !Demo.on { updates(precise: true) }
+        if !Demo.fakeRoute { updates(precise: true) }
         KeepAwake.set("ruta", true)
         refresh(); saveNow()
         Haptics.success()
@@ -106,13 +106,13 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     func pause() {
         guard isOn, !paused, !saving else { return }
         track.pause(now: now); paused = true; autoPaused = false
-        if !Demo.on { updates(precise: false) }          // el GPS sigue, con poca batería, para poder seguir desde la pantalla bloqueada
+        if !Demo.fakeRoute { updates(precise: false) }          // el GPS sigue, con poca batería, para poder seguir desde la pantalla bloqueada
         KeepAwake.set("ruta", false)
         refresh(); saveNow()
     }
     func resume() {
         guard isOn, paused, !saving else { return }
-        if !Demo.on { checkPermission(); updates(precise: true) }
+        if !Demo.fakeRoute { checkPermission(); updates(precise: true) }
         track.resume(now: now); paused = false
         KeepAwake.set("ruta", true)
         refresh(); saveNow()
@@ -136,7 +136,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         guard var r = done else { clearDraft(); return nil }
         RouteStore.shared.save(r)                         // ya segura, aunque falle lo que sigue
         clearDraft()
-        if !Demo.on {
+        if !Demo.fakeRoute {
             let fixed = await MapTiles.fixHeights(r.segments)
             if fixed != r.segments {
                 r.segments = fixed
@@ -192,7 +192,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         MainActor.assumeIsolated {
             checkPermission()
-            if !denied, ready || isOn, !Demo.on { gps.startUpdatingLocation() }
+            if !denied, ready || isOn, !Demo.fakeRoute { gps.startUpdatingLocation() }
         }
     }
     nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations list: [CLLocation]) {
@@ -244,7 +244,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     // ---------- Copia por si iOS cierra la app ----------
     @objc private func saveNow() {
-        guard !Demo.on, let d = track.draft(now: now, guide: guide) else { return }
+        guard !Demo.fakeRoute, let d = track.draft(now: now, guide: guide) else { return }
         writer.async { Disk.write(d, Self.draftFile) }
     }
     private func clearDraft() { writer.async { Disk.remove(Self.draftFile) } }
@@ -255,7 +255,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
     @objc private func cameFront() {
         checkPermission()
-        if ready, !Demo.on { gps.startUpdatingLocation() }
+        if ready, !Demo.fakeRoute { gps.startUpdatingLocation() }
         Notices.shared.cancel(group: "ruta"); Notices.shared.cancel(group: "ruta-fuera")
         if isOn { refresh() }
     }
@@ -263,7 +263,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     // ---------- Iphone simulado ----------
     // Media ruta de prueba ya caminada.
     func demo(recording: Bool, guide g: RouteGuide? = nil) {
-        guard Demo.on else { return }
+        guard Demo.fakeRoute else { return }
         let pts = DemoRoutes.colors.segments[0], n = pts.count / 2
         guide = g; follow = g.map(RouteFollow.init)
         if recording {

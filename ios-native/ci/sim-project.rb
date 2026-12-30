@@ -44,7 +44,15 @@ app.add_dependency(ext)
 embed = app.new_copy_files_build_phase('Embed App Extensions')
 embed.symbol_dst_subfolder_spec = :plug_ins
 embed.add_file_reference(ext.product_reference)
+# Las pruebas que tocan la app (Recorrido.swift).
+ui = proj.new_target(:ui_test_bundle, 'GymTrackUI', :ios, '17.0')
+ui.source_build_phase.add_file_reference(proj.new_file('../ci/Recorrido.swift'))
+ui.add_dependency(app)
+ui.build_configurations.each do |c|
+  c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => 'com.rsantiago21.gymtrack.pruebas', 'GENERATE_INFOPLIST_FILE' => 'YES',
+    'PRODUCT_NAME' => 'GymTrackUI', 'TEST_TARGET_NAME' => 'GymTrackSim', 'SWIFT_VERSION' => '5.0', 'CODE_SIGNING_ALLOWED' => 'NO', 'TARGETED_DEVICE_FAMILY' => '1')
+end
 proj.save
 scheme = Xcodeproj::XCScheme.new
-scheme.configure_with_targets(app, nil, launch_target: true)
+scheme.configure_with_targets(app, ui, launch_target: true)
 scheme.save_as(proj.path, 'GymTrackSim')

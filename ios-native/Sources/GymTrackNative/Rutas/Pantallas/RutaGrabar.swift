@@ -79,7 +79,7 @@ struct RutaLista: View {
                 map.fit(Geo.bounds(g.segments), UIEdgeInsets(top: 120, left: 40, bottom: 330, right: 70))
                 map.showMe(true)
             } else { map.setFollowing(true) }
-            if Demo.on, let l = route.last { map.setDemoMe(l.lat, l.lon); if route.guide == nil { map.setFollowing(true) } }
+            if Demo.fakeRoute, let l = route.last { map.setDemoMe(l.lat, l.lon); if route.guide == nil { map.setFollowing(true) } }
         }
         // Con la primera posición se acerca a donde estás.
         .onChange(of: route.last != nil) { _, has in if has, !centered, route.guide == nil { centered = true; map.setFollowing(true) } }
@@ -179,7 +179,7 @@ struct RutaGrabando: View {
         if let g = route.guide { map.guide(g.segments) }
         map.points(route.waypoints)
         drawn = -1; line(); map.showMe(true)
-        if Demo.on, let l = route.last { map.setDemoMe(l.lat, l.lon) }
+        if Demo.fakeRoute, let l = route.last { map.setDemoMe(l.lat, l.lon) }
     }
     private func line() {
         guard route.revision != drawn else { return }

@@ -1,0 +1,171 @@
+// Usa la app en el iPhone simulado como una persona: toca, escribe, graba una
+// ruta con el GPS simulado. Cada paso deja una foto; si algo no está, la prueba
+// falla y deja anotado qué había en la pantalla.
+import XCTest
+
+final class Recorrido: XCTestCase {
+    let app = XCUIApplication(), out = "/tmp/gymtrack-recorrido"
+    var step = 0, test = ""
+
+    override func setUp() {
+        continueAfterFailure = true
+        test = String(name.split(separator: " ").last?.dropLast() ?? "x")
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+    }
+    func open(_ screen: String = "", env: [String: String] = [:]) {
+        app.launchEnvironment = ["GYMTRACK_DEMO": "1", "GYMTRACK_PANTALLA": screen].merging(env) { $1 }
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); sleep(2)
+    }
+    func shot(_ what: String) {
+        step += 1
+        try? XCUIScreen.main.screenshot().image.jpegData(compressionQuality: 0.6)?.write(to: URL(fileURLWithPath: "\(out)/\(test)-\(String(format: "%02d", step))-\(what).jpg"))
+    }
+    func find(_ label: String, exact: Bool = false, in q: XCUIElementQuery? = nil, wait: Double = 6) -> XCUIElement? {
+        let p = exact ? NSPredicate(format: "label == %@", label) : NSPredicate(format: "label CONTAINS[c] %@", label)
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            for query in [q ?? app.buttons, app.otherElements.buttons, app.staticTexts, app.switches] {
+                for e in query.matching(p).allElementsBoundByIndex.reversed() where e.exists && e.isHittable { return e }
+            }
+            usleep(300_000)
+        } while Date() < end
+        return nil
+    }
+    @discardableResult
+    func tap(_ label: String, exact: Bool = false, optional: Bool = false, wait: Double = 6, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard let e = find(label, exact: exact, wait: wait) else {
+            if !optional {
+                shot("FALTA"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-FALTA-\(label.prefix(12)).txt", atomically: true, encoding: .utf8)
+                XCTFail("No encontré \"\(label)\"", file: file, line: line)
+            }
+            return false
+        }
+        e.tap(); usleep(900_000); return true
+    }
+    func type(_ text: String, _ field: String, clear: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "label CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@", field, field)
+        for q in [app.textFields, app.searchFields, app.textViews] {
+            guard let e = q.matching(p).allElementsBoundByIndex.first(where: { $0.isHittable }) else { continue }
+            e.tap(); usleep(500_000)
+            if clear, let v = e.value as? String { e.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count + 2)) }
+            e.typeText(text); usleep(500_000); return
+        }
+        shot("FALTA"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-FALTA-\(field.prefix(12)).txt", atomically: true, encoding: .utf8)
+        XCTFail("No encontré el campo \"\(field)\"", file: file, line: line)
+    }
+    func see(_ text: String, wait: Double = 6, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", text, text)
+        let ok = app.descendants(matching: .any).matching(p).firstMatch.waitForExistence(timeout: wait)
+        if !ok { shot("NO-SE-VE"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-NOSEVE.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(ok, "No se ve \"\(text)\"", file: file, line: line)
+    }
+
+    func testEntreno() {
+        open("entrenar")
+        tap("Empezar rutina"); shot("ver-rutina")
+        tap("Empezar", exact: true); shot("entrenando")
+        tap("Marcar serie 1 como hecha"); shot("serie-hecha")
+        tap("Saltar", optional: true)
+        tap("Marcar serie 2 como hecha"); shot("descanso")
+        tap("+15", optional: true)
+        tap("Ejercicio", exact: true, optional: true); shot("agregar")
+        if app.sheets.count > 0 || find("Cerrar", wait: 1) != nil { tap("Cerrar", optional: true) }
+        tap("Inicio", exact: true); shot("barra-en-inicio")
+        // Cerrar y abrir: el entreno sigue ahí.
+        tap("Entrenar", exact: true)
+        tap("Terminar"); shot("terminar")
+        tap("Guardar entreno"); shot("resumen"); see("Entreno terminado")
+        tap("Listo", exact: true)
+        tap("Más", exact: true); tap("Historial"); shot("historial")
+    }
+    func testRutina() {
+        open("rutinas")
+        tap("Nueva rutina"); shot("editor")
+        type("Prueba torso", "Upper A")
+        tap("Agregar ejercicios"); shot("elegir")
+        type("press", "Buscar"); shot("buscar")
+        tap("Press"); shot("elegido")
+        tap("Agregar", optional: true); shot("con-ejercicio")
+        tap("Guardar"); shot("guardada")
+        see("Prueba torso")
+    }
+    func testComida() {
+        open("comida")
+        shot("comida")
+        tap("Añadir comida"); shot("ventana")
+        type("arroz", "Buscar"); shot("buscar")
+        tap("Arroz"); shot("elegido")
+        app.typeText("150"); shot("peso")
+        tap("Guardar"); shot("guardada")
+    }
+    func testApnea() {
+        open("apnea")
+        shot("apnea")
+        tap("Tablas"); shot("tablas")
+        tap("Hacer la tabla", optional: true); shot("previa")
+        tap("Empezar", optional: true); sleep(4); shot("sesion")
+        tap("Pausa", optional: true); shot("pausa")
+    }
+    func testAjustes() {
+        open("ajustes")
+        for t in ["Claro", "Oscuro", "Full black"] { tap(t, exact: true); shot(t.replacingOccurrences(of: " ", with: "-")) }
+        tap("Fucsia"); shot("fucsia")
+        app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow); shot("abajo")
+    }
+    func testMenus() {
+        open("inicio")
+        app.swipeUp(); shot("panel-inicio")
+        for s in ["Perfil", "Ejercicios", "Coach", "Calculadora", "Acerca de"] {
+            tap("Más", exact: true); tap(s); shot(s.replacingOccurrences(of: " ", with: "-")); tap("Cerrar"); sleep(1)
+            tap("Cerrar", optional: true, wait: 1)
+        }
+        tap("Progreso", exact: true)
+        app.swipeUp(); shot("progreso")
+        tap("Ejercicios", exact: true, optional: true); shot("progreso-ejercicios")
+    }
+    // La grabación de verdad, con el GPS simulado que se mueve (ver recorrido.sh).
+    func testRuta() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(3); shot("inicio")
+        tap("Mapa"); sleep(9); shot("mapa-senderos")
+        tap("Satélite"); sleep(2)
+        tap("Abrir ruta"); shot("abrir"); tap("Cerrar")
+        tap("Nueva ruta"); sleep(4)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+        for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir"] where allow[b].exists { allow[b].tap(); sleep(1) }
+        shot("listo")
+        tap("Caminata"); tap("Empezar", exact: true)
+        sleep(45); shot("grabando")
+        tap("Punto"); tap("Agua"); type("Río", "Nombre"); shot("punto"); tap("Guardar punto")
+        tap("GymTrack"); shot("salir"); tap("Volver", exact: true); shot("barra")
+        see("Grabando")
+        tap("Ruta en curso"); sleep(2)
+        XCUIDevice.shared.press(.home); sleep(12); shot("isla")
+        app.activate(); sleep(3); shot("vuelta")
+        tap("Pausar"); see("En pausa"); shot("pausa")
+        tap("Seguir", exact: true); sleep(10)
+        tap("Terminar", exact: true); shot("terminar")
+        tap("Guardar", exact: true); sleep(12); shot("guardada")
+        see("Distancia")
+        app.swipeUp(); sleep(1); shot("ruta-abajo")
+    }
+    // iOS cierra la app grabando: al abrirla sigue ahí, en pausa.
+    func testRutaCortada() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); tap("Empezar", exact: true); sleep(25); shot("antes")
+        app.terminate(); sleep(2); app.launch(); sleep(4); shot("despues")
+        see("Pausado")
+        tap("Ruta en curso"); sleep(3); shot("en-pausa"); tap("Terminar", exact: true); tap("Descartar ruta"); shot("descartar"); tap("Descartar", exact: true); sleep(2); shot("inicio")
+    }
+    func testRutaGuardada() {
+        open("rutas-propia")
+        sleep(4); shot("ruta")
+        app.swipeUp(); sleep(1); shot("medio")
+        tap("Difícil", optional: true); shot("dificultad")
+        app.swipeUp(); sleep(1); shot("abajo")
+        tap("Escribir una nota", optional: true); app.typeText("Buen sendero"); tap("Guardar", exact: true); see("Buen sendero"); shot("nota")
+        tap("Mapa sin señal"); shot("sin-senal"); tap("Cerrar")
+        tap("Seguir", exact: true); shot("seguir"); tap("Elegir deporte"); sleep(4); shot("lista-guia")
+    }
+}
