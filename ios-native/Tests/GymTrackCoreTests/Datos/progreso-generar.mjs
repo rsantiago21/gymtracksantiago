@@ -25,7 +25,7 @@ const box = { innerHTML: '', querySelector: () => ({}), querySelectorAll: () => 
 const BW = load('js/features/progress/bodyweight.js', ['weeklyTrend', 'renderSummary'], { ...U, ...G, ...BM, state, $: () => box, $$: () => [], document, CustomEvent: class {} });
 const Z = load('js/features/body/general-zones.js', ['GENERAL_ZONES', 'generalZoneForMuscle', 'generalZoneMuscles', 'generalZoneLabel']);
 const legacy = { Pecho: 'chest', Espalda: 'lats', Hombros: 'front_delts', 'Bíceps': 'biceps_long', 'Tríceps': 'triceps_long', Piernas: 'quads', 'Glúteos': 'glutes', Core: 'abs', Cuello: 'neck' };
-const ZM = load('js/features/body/zone-modal.js', ['exercisesForMuscles', 'aggregateZoneStats', 'zoneVolumeSeries'],
+const ZM = load('js/features/body/zone-modal.js', ['exercisesForMuscles'],
   { ...U, ...Z, state, workSets: SK.workSets, LEGACY_GROUP_TO_ZONE: legacy, document });
 const PH = load('js/features/progress/photos.js', ['weightNear', 'daysAgo'], { ...U, state, document, window, parseNum: x => x });
 
@@ -76,8 +76,7 @@ const setsWeek = Array.from({ length: 6 }, (_, k) => { const d = new Date(weekSt
 const month = U.lastNDays(30);
 out.training = { in: { workouts, exercises, anatomy }, setsWeek, month: workouts.filter(w => U.inRange(w.date, month.desde, month.hasta)).length,
   records: REC.exerciseRecords(workouts).map(x => ({ name: x.name, key: x.key, sets: x.sets, last: x.lastRecordDate, heaviest: mk(x.heaviest), mostReps: mk(x.mostReps), best: mk(x.best1rm) })),
-  zones: ['chest', 'quads', 'lats', 'biceps_long', 'abs', 'neck'].map(z => { const ex = ZM.exercisesForMuscles([z]);
-    return { zone: z, rows: ex.map(e => [e.id, e.sessionCount, e.volume]), stats: ZM.aggregateZoneStats(ex, 30), series: ZM.zoneVolumeSeries(ex) }; }) };
+  exercises: ZM.exercisesForMuscles(['chest', 'quads', 'lats', 'biceps_long', 'abs']).map(e => ({ id: e.id, sessions: e.sessionCount, volume: e.volume })) };
 const PF = load('js/features/progress/profile.js', ['GOAL_OPTIONS', 'DEFAULT_GOALS_BY_OBJ', 'MUSCLE_LABELS', 'GOAL_MAX_SETS'], { state, document });
 out.profile = PF;
 fs.writeFileSync(`${root}/ios-native/Tests/GymTrackCoreTests/Datos/progreso.json`, JSON.stringify(out));

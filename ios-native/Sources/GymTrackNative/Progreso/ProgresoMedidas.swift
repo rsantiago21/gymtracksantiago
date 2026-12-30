@@ -1,5 +1,6 @@
-// Medidas del cuerpo: por zona (tocando la silueta), todas juntas y su historial
-// (js/features/progress/measurements.js y el modo Cuerpo de zone-modal.js).
+// Medidas del cuerpo: la tarjeta, el formulario con todas y el historial
+// (js/features/progress/measurements.js). Una sola zona se ve y se anota en su
+// ficha: router.sheet = .musculo("brazo") (MusculoSheet).
 import GymTrackCore
 import SwiftUI
 
@@ -33,7 +34,7 @@ struct MedidasCard: View {
             sub = "\(d > 0 ? "+" : "")\(Num.text(d)) cm desde \(BodySummary.shortDate(a.date))"
         }
         return Button {
-            if let z = GeneralZone.all.first(where: { BodyMeasures.fields($0).contains(key) }) { ProgresoNav.shared.sheet = .zona(z.id) }
+            if let z = GeneralZone.all.first(where: { BodyMeasures.fields($0).contains(key) }) { Router.shared.sheet = .musculo(z.id) }
         } label: {
             StatCell(label: BodyMeasures.label(key), value: BodyMeasures.text(s.last?.value), sub: sub).contentShape(Rectangle())
         }
@@ -41,44 +42,8 @@ struct MedidasCard: View {
     }
 }
 
-// Una zona de la silueta: última medida, evolución y registrar.
-struct ZonaMedidasSheet: View {
-    let zone: GeneralZone
-    @ObservedObject private var store = Store.shared
-    @Environment(\.pal) private var pal
-    @State private var adding = false
-
-    var body: some View {
-        let keys = BodyMeasures.fields(zone), list = store.db.measurements
-        SheetPage(zone.label) {
-            if keys.isEmpty {
-                EmptyNote("Esta zona no tiene medidas asociadas.")
-            } else {
-                Card {
-                    HStack(alignment: .top) {
-                        ForEach(keys, id: \.self) { k in StatCell(label: BodyMeasures.label(k), value: BodyMeasures.text(BodyMeasures.last(k, in: list))) }
-                    }
-                }
-                Card {
-                    TrendChart(lines: lines(keys, list), height: 230, empty: "Registrá la medida 2 o más veces para ver la evolución.",
-                               format: { "\(Num.text($0)) cm" })
-                }
-                Button { adding = true } label: { Label("Registrar medida", systemImage: "plus") }.buttonStyle(.primary)
-            }
-        }
-        .sheet(isPresented: $adding) { MedidasForm(zone: zone) }
-    }
-    private func lines(_ keys: [String], _ list: [GymTrackCore.Measurement]) -> [TrendLine] {
-        keys.enumerated().compactMap { i, k in
-            let p = BodyMeasures.series(k, in: list)
-            return p.count < 2 ? nil : TrendLine(id: BodyMeasures.label(k), points: p, color: i == 0 ? pal.accent : pal.blue)
-        }
-    }
-}
-
-// Formulario de medidas: el de una zona (con la última ya escrita) o el completo.
+// Formulario con todas las medidas de un día.
 struct MedidasForm: View {
-    let zone: GeneralZone?
     var day: String?
     @ObservedObject private var store = Store.shared
     @Environment(\.pal) private var pal
@@ -96,13 +61,11 @@ struct MedidasForm: View {
         ("Piernas", ["thigh_r", "thigh_l", "calf_r", "calf_l"]),
     ]
     var body: some View {
-        SheetPage(zone?.label ?? "Medidas") {
+        SheetPage("Medidas") {
             Card { DatePicker("Fecha", selection: $date, in: ...Date(), displayedComponents: .date).frame(minHeight: 44) }
             if ready {
-                if let zone { group(nil, BodyMeasures.fields(zone)) } else {
-                    ForEach(Self.groups, id: \.0) { g in group(g.0, g.1) }
-                    Text("En gris, la última que anotaste. Llená solo las que mediste.").font(.footnote).foregroundStyle(pal.muted)
-                }
+                Text("En gris, la última que anotaste. Llená solo las que mediste.").font(.footnote).foregroundStyle(pal.muted)
+                ForEach(Self.groups, id: \.0) { g in group(g.0, g.1) }
             }
             if !error.isEmpty { Text(error).font(.footnote.weight(.semibold)).foregroundStyle(pal.danger) }
             Button("Guardar", action: save).buttonStyle(.primary)
@@ -114,9 +77,9 @@ struct MedidasForm: View {
         }
         .onChange(of: date) { _, _ in load() }
     }
-    private func group(_ title: String?, _ keys: [String]) -> some View {
+    private func group(_ title: String, _ keys: [String]) -> some View {
         Card {
-            if let title { Text(title).font(.headline) }
+            Text(title).font(.headline)
             ForEach(keys, id: \.self) { k in
                 HStack {
                     Text(BodyMeasures.label(k))
@@ -133,7 +96,6 @@ struct MedidasForm: View {
     private func load() {
         before = store.db.measurements.last { $0.date == Dates.iso(date) }?.values ?? [:]
         var v = before
-        if let zone { for k in BodyMeasures.fields(zone) where v[k] == nil { v[k] = BodyMeasures.last(k, in: store.db.measurements) } }
         for k in typed { v[k] = values[k] }                 // lo escrito no se pierde al cambiar la fecha
         values = v
     }
@@ -168,7 +130,7 @@ struct MedidasHistorialSheet: View {
             if store.db.measurements.isEmpty { EmptyNote("Sin medidas todavía.") }
             LazyVStack(spacing: 12) { ForEach(Array(store.db.measurements.reversed())) { card($0) } }
         }
-        .sheet(item: $editing) { MedidasForm(zone: nil, day: $0.id) }
+        .sheet(item: $editing) { MedidasForm(day: $0.id) }
         .confirmationDialog(asking.map { "¿Borrar las medidas del \(BodySummary.longDate($0.date))?" } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
                             titleVisibility: .visible, presenting: asking) { m in
             Button("Borrar", role: .destructive) { store.deleteMeasurement(m) }

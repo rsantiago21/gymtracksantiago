@@ -13,8 +13,7 @@ enum ProgresoMode: String, CaseIterable {
 final class ProgresoNav: ObservableObject {
     static let shared = ProgresoNav()
     enum Sheet: Hashable, Identifiable {
-        case zona(String), musculo(String), ejercicio(Int)
-        case medidas, historialMedidas
+        case ejercicio(Int), medidas, historialMedidas
         case registro(String?), fotos(String), comparar
         var id: Self { self }
     }
@@ -80,14 +79,14 @@ enum ProgresoStage: SectionStage {
     }
 
     static func lens() -> StageLens {
-        let heat = ProgresoData.shared.weekHeat, nav = ProgresoNav.shared
+        let heat = ProgresoData.shared.weekHeat, router = Router.shared
         switch ProgresoMode.current {
         case .cuerpo:
             return StageLens(text: "Tocá una zona para ver tus medidas", paint: .heat(ProgressStats.generalHeat(heat))) { z in
-                if let g = GeneralZone.of(muscle: z) { nav.sheet = .zona(g.id) }
+                if let g = GeneralZone.of(muscle: z) { router.sheet = .musculo(g.id) }
             }
         case .ejercicios:
-            return StageLens(text: "Tocá un músculo para ver sus ejercicios", paint: .heat(heat)) { nav.sheet = .musculo($0) }
+            return StageLens(text: "Tocá un músculo para ver sus ejercicios", paint: .heat(heat)) { router.sheet = .musculo($0) }
         case .comida, .apnea:
             return StageLens(text: "Series · 7 días", paint: .heat(heat)) { StageState.shared.say(Heat.zoneText(BodyData.shared.weekSets, $0)) }
         }
@@ -129,6 +128,9 @@ struct ProgresoPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Segments(options: ProgresoMode.allCases.map { ($0, $0.title) }, selection: mode)
+            if let week = ProgresoEnlaces.semana {
+                Button(action: week) { Label("Resumen de la semana", systemImage: "calendar") }.buttonStyle(.secondary)
+            }
             switch mode.wrappedValue {
             case .cuerpo: ProgresoCuerpo()
             case .ejercicios: ProgresoEjercicios()
@@ -145,10 +147,8 @@ private struct ProgresoVentana: View {
     let sheet: ProgresoNav.Sheet
     var body: some View {
         switch sheet {
-        case .zona(let id): ZonaMedidasSheet(zone: GeneralZone.all.first { $0.id == id } ?? GeneralZone.all[0])
-        case .musculo(let z): MusculoProgresoSheet(zone: z)
         case .ejercicio(let id): EjercicioProgresoSheet(exerciseId: id)
-        case .medidas: MedidasForm(zone: nil)
+        case .medidas: MedidasForm()
         case .historialMedidas: MedidasHistorialSheet()
         case .registro(let d): FotosForm(date: d)
         case .fotos(let d): FotosVer(date: d)
@@ -157,7 +157,7 @@ private struct ProgresoVentana: View {
     }
 }
 
-// Pantallas de prueba: progreso-ejercicios, progreso-fotos-panel, progreso-zona...
+// Pantallas de prueba: progreso-ejercicios, progreso-comparar, progreso-registro...
 @MainActor
 private enum ProgresoDemo {
     static var done = false
@@ -169,7 +169,7 @@ private enum ProgresoDemo {
             Store.shared.setSettings { $0["progressMode"] = .string(m.rawValue) }
             Router.shared.panelUp = true
         }
-        let sheets: [String: ProgresoNav.Sheet] = ["zona": .zona("brazo"), "musculo": .musculo("chest"), "ejercicio": .ejercicio(1), "medidas": .medidas,
+        let sheets: [String: ProgresoNav.Sheet] = ["ejercicio": .ejercicio(1), "medidas": .medidas,
             "historialmedidas": .historialMedidas, "registro": .registro(nil), "comparar": .comparar]
         guard let s = parts.compactMap({ sheets[$0] }).first else { return }
         Task {

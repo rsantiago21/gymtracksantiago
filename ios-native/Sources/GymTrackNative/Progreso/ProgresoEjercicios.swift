@@ -1,5 +1,5 @@
 // Progreso → Ejercicios: músculos de la semana, récords y el progreso de cada
-// músculo y ejercicio (js/features/progress/records.js y body/zone-modal.js).
+// ejercicio (js/features/progress/records.js). Un músculo se abre en su ficha (MusculoSheet).
 import GymTrackCore
 import SwiftUI
 
@@ -22,7 +22,7 @@ private struct MusculosSemana: View {
             SectionTitle("Músculos", note: "series · 7 días")
             if top.isEmpty { EmptyNote("Todavía no entrenaste estos 7 días. Tocá un músculo en la silueta para ver sus ejercicios.") }
             ForEach(top) { t in
-                Button { ProgresoNav.shared.sheet = .musculo(t.zone) } label: {
+                Button { Router.shared.sheet = .musculo(t.zone) } label: {
                     HStack(spacing: 10) {
                         Text(t.label).font(.subheadline.weight(.semibold)).frame(width: 118, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
                         Bar(value: t.heat, color: pal.heatColor(t.heat))
@@ -101,61 +101,6 @@ private struct RecordsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func text(_ m: RecordBook.Mark) -> String { m.w > 0 ? "\(store.units.full(m.w)) × \(m.reps)" : "\(m.reps) reps" }
-}
-
-// Un músculo: lo de 30 días, el volumen por entreno y sus ejercicios.
-struct MusculoProgresoSheet: View {
-    let zone: String
-    @ObservedObject private var store = Store.shared
-    @Environment(\.pal) private var pal
-    @State private var data: ZoneProgress?
-    @State private var picked: Exercise?
-
-    var body: some View {
-        SheetPage(title) {
-            if let d = data {
-                if d.rows.isEmpty { EmptyNote("No hay ejercicios registrados para esta zona todavía.") } else { content(d) }
-            }
-        }
-        .task(id: store.version) { data = ZoneProgress(zones: ZoneProgress.family(zone), db: store.db) }
-        .sheet(item: $picked) { EjercicioProgresoSheet(exerciseId: $0.id) }
-    }
-    private var title: String { zone.hasPrefix("chest") ? "Pecho" : Zones.label(zone) }
-
-    @ViewBuilder private func content(_ d: ZoneProgress) -> some View {
-        let u = store.units
-        Card {
-            HStack(alignment: .top) {
-                StatCell(label: "Series (30 días)", value: "\(d.sets30)")
-                StatCell(label: "Volumen (30 días)", value: "\(Num.grouped(u.display(d.volume30))) \(u.label)")
-                StatCell(label: "1RM estimado", value: d.best1RM30 > 0 ? u.full(d.best1RM30) : "—")
-            }
-        }
-        Card {
-            SectionTitle("Volumen por entreno", note: u.label)
-            TrendChart(lines: [TrendLine(id: "Volumen", points: d.volumeByDay.map { TrendPoint(date: $0.date, value: u.display($0.value)) }, color: pal.accent)],
-                       empty: "Registrá más sesiones para ver la evolución.", format: { Num.grouped($0) })
-        }
-        SectionTitle("Ejercicios")
-        Card(padding: 4) {
-            ForEach(d.rows) { r in
-                Button { picked = r.exercise } label: { row(r) }.buttonStyle(.plain)
-                if r.id != d.rows.last?.id { Divider().overlay(pal.line) }
-            }
-        }
-    }
-    private func row(_ r: ZoneProgress.Row) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(store.name(r.exercise)).font(.subheadline.bold()).multilineTextAlignment(.leading)
-                Text("\(r.sessions) \(r.sessions == 1 ? "sesión" : "sesiones")\(r.volume > 0 ? " · \(Num.grouped(store.units.display(r.volume))) \(store.units.label)" : "")")
-                    .font(.caption).foregroundStyle(pal.muted)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(pal.muted)
-        }
-        .padding(.horizontal, 10).frame(minHeight: 52).contentShape(Rectangle())
-    }
 }
 
 // Un ejercicio: marcas, gráfica y últimas sesiones.

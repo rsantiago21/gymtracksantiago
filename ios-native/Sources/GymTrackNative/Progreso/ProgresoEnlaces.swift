@@ -18,10 +18,13 @@ enum ProgresoEnlaces {
             Button("Abrir Apnea") { Router.shared.full = .apnea }.buttonStyle(.primary)
         }
     }
-    // TODO (lead): proteína y kcal de hoy (tl), lo que queda de kcal (tr) y
+    // TODO (lead): { Router.shared.sheet = .semana }. Con nil no sale el botón.
+    static let semana: (@MainActor () -> Void)? = nil
+    // TODO (lead): cambiar por FoodStageData().widgets(): proteína y kcal de
+    // hoy (tl), lo que queda de kcal (tr) y
     // "Proteína" de 7 días en barras (br), como widgetsFor('progress') en
     // js/core/stage-widgets.js. Van con los datos de la parte de Comida.
     @MainActor static func comidaWidgets() -> [StageSlot: StageWidget] {
-        [.bl: .button("plus", "Anotar comida", primary: true) { Router.shared.sheet = .comida }]
+        [.bl: .button("plus", "Añadir comida", primary: true) { Router.shared.sheet = .comida }]
     }
 }

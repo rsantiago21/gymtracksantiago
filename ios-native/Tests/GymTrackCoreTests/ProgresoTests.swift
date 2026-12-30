@@ -89,19 +89,14 @@ final class ProgresoTests: XCTestCase {
         XCTAssertEqual(RecordBook(db.workouts).search("SENTAD").map(\.key), ["sentadilla"])
     }
 
-    func testStageAndZones() {
+    func testStageAndExercises() {
         let (db, t, now) = training()
         XCTAssertEqual(ProgressStats.setsPerWeek(db.workouts, now: now), t["setsWeek"].array!.compactMap(\.int))
         XCTAssertEqual(ProgressStats.workouts(db.workouts, days: 30, now: now), t["month"].int)
         XCTAssertEqual(ProgressStats.weekNames(2, now: now), ["Semana del 21/12", "Esta semana"])
-        for z in t["zones"].array! {
-            let p = ZoneProgress(zones: [z["zone"].string!], db: db, now: now)
-            XCTAssertEqual(p.rows.map(\.id), z["rows"].array!.map { $0[0].int! })
-            for (a, b) in zip(p.rows, z["rows"].array!) { XCTAssertEqual(a.sessions, b[1].int); same(a.volume, b[2], "volumen") }
-            XCTAssertEqual(p.sets30, z["stats"]["sets"].int)
-            same(p.volume30, z["stats"]["volume"], "volumen 30"); same(p.best1RM30, z["stats"]["best1RM"], "1RM 30")
-            XCTAssertEqual(p.volumeByDay.count, z["series"].array!.count)
-            for (a, b) in zip(p.volumeByDay, z["series"].array!) { same(a.value, b["y"], "serie", tol: 0.051) }
+        for x in t["exercises"].array! {
+            let p = ExerciseProgress(db.exercise(x["id"].int)!, db.workouts)
+            XCTAssertEqual(p.sessions.count, x["sessions"].int); same(p.volume, x["volume"], "volumen")
         }
         let plank = ExerciseProgress(db.exercises[4], db.workouts)
         XCTAssertEqual(plank.metric, .time)

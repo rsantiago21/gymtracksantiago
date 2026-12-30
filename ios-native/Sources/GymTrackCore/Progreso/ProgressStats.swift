@@ -1,5 +1,5 @@
 // Cuentas de Progreso: datos alrededor de la silueta, series de las gráficas,
-// medidas y progreso de cada músculo y ejercicio (js/features/body/zone-modal.js).
+// medidas y progreso de cada ejercicio (js/features/body/zone-modal.js).
 import Foundation
 
 public struct TrendPoint: Hashable, Sendable, Identifiable {
@@ -140,46 +140,5 @@ public struct ExerciseProgress: Sendable {
         case .reps: return "\(s.reps)"
         case .weight: return "\(units.text(s.w))×\(s.reps)"
         }
-    }
-}
-
-// Lo que se hizo de un músculo: ejercicios, series y volumen.
-public struct ZoneProgress: Sendable {
-    public struct Row: Sendable, Identifiable {
-        public let exercise: Exercise, sessions: Int, volume: Double
-        public var id: Int { exercise.id }
-    }
-    public let rows: [Row]
-    public let sets30: Int, volume30: Double, best1RM30: Double
-    public let volumeByDay: [TrendPoint]   // en kg
-
-    // Zonas que se tocan juntas en la silueta: el hombro de lado comparte dibujo
-    // con el de adelante, y el pecho tiene tres partes.
-    public static func family(_ zone: String) -> Set<String> {
-        if zone.hasPrefix("chest") { return ["chest", "chest_upper", "chest_mid", "chest_lower"] }
-        if zone == "front_delts" { return ["front_delts", "side_delts"] }
-        return [zone]
-    }
-
-    public init(zones: Set<String>, db: Database, now: Date = Date()) {
-        let anatomy = Dictionary(grouping: db.anatomy, by: \.exerciseId)
-        let from = Dates.calendar.date(byAdding: .day, value: -30, to: now) ?? now
-        var rows: [Row] = [], sets = 0, volume = 0.0, best = 0.0, byDay: [Date: Double] = [:]
-        for ex in db.exercises {
-            let mine: Bool
-            if let a = anatomy[ex.id] { mine = a.contains { zones.contains($0.zoneId) } }
-            else { mine = Zones.mainZone(forGroup: ex.muscleGroup).map(zones.contains) ?? false }
-            guard mine else { continue }
-            let p = ExerciseProgress(ex, db.workouts)
-            guard !p.sessions.isEmpty else { continue }
-            rows.append(Row(exercise: ex, sessions: p.sessions.count, volume: p.volume))
-            for s in p.sessions {
-                byDay[s.date, default: 0] += s.volume
-                guard s.date >= from else { continue }
-                sets += s.block.workSets.count; volume += s.volume; best = max(best, s.best1RM)
-            }
-        }
-        self.rows = rows; sets30 = sets; volume30 = volume; best1RM30 = best
-        volumeByDay = byDay.map { TrendPoint(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date }
     }
 }
