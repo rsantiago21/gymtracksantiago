@@ -140,7 +140,7 @@ function drawProgressRing(current, goal) {
   const c = 2 * Math.PI * r;
   const pct = Math.min(1, current / Math.max(1, goal));
   const dash = pct * c;
-  const color = state.settings.accent;
+  const color = 'var(--accent)';
   return `
     <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="ring-svg">
       <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
@@ -178,7 +178,7 @@ function renderRadar() {
     labels: RADAR_ORDER.map(g => RADAR_LABELS[g]),
     current,
     previous,
-    color: state.settings.accent,
+    color: 'var(--accent)',
     previousColor: 'var(--muted)',
     size: 400
   });

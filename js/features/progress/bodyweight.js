@@ -97,7 +97,7 @@ export function renderBodyweightCard(onDataChanged) {
   if (chartEl) {
     chartEl.innerHTML = logs.length >= 2
       ? drawLineChart(displayLogs, {
-          color: state.settings.accent,
+          color: 'var(--accent)',
           target: displayGoal,
           height: 280,
           valueFormat: v => `${fmt1(v)}`,

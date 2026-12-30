@@ -36,10 +36,10 @@ export function drawLineChart(input, opts = {}) {
   const series = isMulti
     ? input.map(s => ({
         points: s.points || [],
-        color: s.color || state.settings.accent,
+        color: s.color || 'var(--accent)',
         label: s.label || ''
       }))
-    : [{ points: input || [], color: opts.color || state.settings.accent, label: '' }];
+    : [{ points: input || [], color: opts.color || 'var(--accent)', label: '' }];
 
   // Filtrar series vacías y ordenar por fecha
   const validSeries = series

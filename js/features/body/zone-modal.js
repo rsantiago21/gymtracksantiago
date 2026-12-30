@@ -123,7 +123,7 @@ function buildMeasuresSeries(measureKeys) {
       .sort((a,b) => a.date.localeCompare(b.date))
       .map(m => ({ x: m.date, y: m[key] }));
     if (points.length < 2) return [];
-    return [{ points, color: state.settings.accent, label: measureLabel(key) }];
+    return [{ points, color: 'var(--accent)', label: measureLabel(key) }];
   }
 
   // Dos series (bilateral)
@@ -135,7 +135,7 @@ function buildMeasuresSeries(measureKeys) {
       .map(m => ({ x: m.date, y: m[key] }));
     return {
       points,
-      color: colors[idx] || state.settings.accent,
+      color: colors[idx] || 'var(--accent)',
       label: measureLabel(key)
     };
   }).filter(s => s.points.length >= 2);
@@ -165,7 +165,7 @@ function renderMuscleZoneLevel(modal, zoneId) {
   const points = zoneVolumeSeries(exercises);
   const chartHtml = points.length >= 2
     ? drawLineChart(points, {
-        color: state.settings.accent,
+        color: 'var(--accent)',
         height: 220,
         valueFormat: v => Math.round(v).toLocaleString('es-CR'),
         xFormat: d => {
@@ -249,7 +249,7 @@ function renderExerciseLevel(modal, zoneId, ex) {
 
   const chartHtml = points.length >= 2
     ? drawLineChart(points, {
-        color: state.settings.accent,
+        color: 'var(--accent)',
         height: 240,
         valueFormat: v => Math.round(v).toLocaleString('es-CR'),
         xFormat: d => {
