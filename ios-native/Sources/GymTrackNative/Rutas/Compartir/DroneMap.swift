@@ -305,37 +305,33 @@ final class DroneMap: NSObject, MKMapViewDelegate {
         stop(); recording = true
         defer { recording = false }
         let w = 270.0, h = 480.0
-        guard let c = Lienzo.make(w * 7, h * 4, opaque: true) else { return nil }
+        guard let c = Lienzo.make(w * 6, h * 4, opaque: true) else { return nil }
         let s = flight.shot(4.2)
-        let here = CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon), sf = CLLocationCoordinate2D(latitude: 37.7955, longitude: -122.3937)
-        let alps = CLLocationCoordinate2D(latitude: 45.9763, longitude: 7.6586)
-        let configs: [(String, MKMapConfiguration)] = [
-            ("img-real", MKImageryMapConfiguration(elevationStyle: .realistic)), ("img-flat", MKImageryMapConfiguration(elevationStyle: .flat)),
-            ("hyb-real", MKHybridMapConfiguration(elevationStyle: .realistic)), ("std-real", MKStandardMapConfiguration(elevationStyle: .realistic)),
-            ("flyover", MKImageryMapConfiguration(elevationStyle: .realistic)), ("alpes", MKImageryMapConfiguration(elevationStyle: .realistic)), ("sf", MKImageryMapConfiguration(elevationStyle: .realistic)),
-        ]
-        for (k, (name, conf)) in configs.enumerated() {
-            if name == "flyover" { map.mapType = .satelliteFlyover } else { map.preferredConfiguration = conf }
-            let at = name == "sf" ? sf : name == "alpes" ? alps : here
-            for (row, d) in [4246.0, 1200, 400].enumerated() {
-                let cam = MKMapCamera(lookingAtCenter: at, fromDistance: d, pitch: 62, heading: 30)
-                map.camera = cam
-                try await wait(0.1); try await settle(5); try await wait(1.2)
-                map.camera = cam
-                try await wait(0.5); try await settle(3)
-                fputs("prueba \(name) d=\(Int(d)) da d=\(Int(map.camera.centerCoordinateDistance)) p=\(Int(map.camera.pitch)) alt=\(Int(map.camera.altitude))\n", stderr)
-                Lienzo.image(c, try grab(check: false), CGRect(x: Double(k) * w, y: Double(row) * h, width: w, height: h))
+        let here = CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon)
+        let ds = [900.0, 1200, 1400, 1600, 1800, 2000, 2300, 2600, 3000, 3500, 4200, 5500, 8000, 15000]
+        for (row, k) in [1.0, 1.5, 2, 3].enumerated() {
+            map.transform = .identity
+            map.frame = CGRect(x: 0, y: 0, width: 360 * k, height: 640 * k)
+            map.transform = CGAffineTransform(scaleX: 1 / k, y: 1 / k)
+            map.center = CGPoint(x: 180, y: 320)
+            try await wait(0.5)
+            var said = "", n = 0
+            for d in ds {
+                map.camera = MKMapCamera(lookingAtCenter: here, fromDistance: d, pitch: 62, heading: 0)
+                try await wait(0.1); try await settle(3); try await wait(0.3)
+                map.camera = MKMapCamera(lookingAtCenter: here, fromDistance: d, pitch: 62, heading: 0)
+                try await wait(0.3)
+                let q = map.camera
+                let e = map.convert(CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon + d * 0.1 / (111320 * cos(s.lat * .pi / 180))), toPointTo: map)
+                said += " \(Int(d)):\(Int(q.pitch))/\(Int((e.x / k - 180) * 10))"
+                if [900, 1400, 2000, 2600, 3500, 5500].contains(d) {
+                    let t0 = CACurrentMediaTime()
+                    let g = try grab(check: false)
+                    said += "(\(Int((CACurrentMediaTime() - t0) * 1000)) ms)"
+                    Lienzo.image(c, g, CGRect(x: Double(n) * w, y: Double(row) * h, width: w, height: h)); n += 1
+                }
             }
-            let o = MKMapSnapshotter.Options()
-            o.preferredConfiguration = conf
-            if name == "flyover" { o.mapType = .satelliteFlyover }
-            o.camera = MKMapCamera(lookingAtCenter: at, fromDistance: 4246, pitch: 62, heading: 30)
-            o.size = Self.size
-            if let snap = try? await MKMapSnapshotter(options: o).start(), let g = snap.image.cgImage {
-                let a = snap.point(for: at)
-                fputs("foto \(name) centro \(Int(a.x)),\(Int(a.y))\n", stderr)
-                Lienzo.image(c, g, CGRect(x: Double(k) * w, y: 3 * h, width: w, height: h))
-            }
+            fputs("prueba tamaño x\(k):\(said)\n", stderr)
         }
         return c.makeImage()
     }
@@ -350,7 +346,7 @@ final class DroneMap: NSObject, MKMapViewDelegate {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 3; f.opaque = true; f.preferredRange = .standard
         var ok = false
-        let img = UIGraphicsImageRenderer(size: Self.size, format: f).image { _ in ok = map.drawHierarchy(in: map.bounds, afterScreenUpdates: false) }
+        let img = UIGraphicsImageRenderer(size: Self.size, format: f).image { _ in ok = map.drawHierarchy(in: CGRect(origin: .zero, size: Self.size), afterScreenUpdates: false) }
         guard ok, let g = img.cgImage else { throw ShareError("No se pudo grabar el vuelo. Probá otra vez o hacé el video del mapa plano.") }
         if check && Self.blank(g) { throw ShareError("No se pudo grabar el vuelo en este teléfono. Hacé el video del mapa plano.") }
         return g
