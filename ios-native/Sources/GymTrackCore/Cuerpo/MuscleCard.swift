@@ -115,7 +115,11 @@ public struct MuscleProgress: Sendable {
         public let exercise: Exercise, sessions: Int, volume: Double, last: Date
         public var id: Int { exercise.id }
     }
-    public struct Point: Sendable, Hashable, Identifiable { public let date: Date, value: Double; public var id: Date { date } }
+    public struct Point: Sendable, Hashable, Identifiable {
+        public let date: Date, value: Double
+        public var id: Date { date }
+        public init(date: Date, value: Double) { self.date = date; self.value = value }
+    }
     public let exercises: [Ex]             // los que ya hiciste, del más usado al menos
     public let sets: Int, volume: Double, best1RM: Double     // últimos 30 días
     public let points: [Point]             // volumen (kg) por entreno
