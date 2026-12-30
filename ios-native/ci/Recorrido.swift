@@ -109,6 +109,16 @@ final class Recorrido: XCTestCase {
         tap("Empezar", optional: true); sleep(4); shot("sesion")
         tap("Pausa", optional: true); shot("pausa")
     }
+    // Los cuatro botones de Apnea, entrando como una persona: desde Entrenar.
+    func testApneaBotones() {
+        open("entrenar", env: ["GYMTRACK_APNEA": "vacia"])
+        for (b, page) in [("Prueba de récord", "Sentate o acostate"), ("Tablas", "récord"), ("Historial", "Todavía no hay sesiones"), ("Anotar récord", "Si ya sabés tu apnea")] {
+            tap("Apnea", exact: true); sleep(1); shot("menu")
+            tap(b); sleep(1); see(page); shot(b.replacingOccurrences(of: " ", with: "-"))
+            app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+            tap("Volver", exact: true); sleep(1)
+        }
+    }
     func testAjustes() {
         open("ajustes")
         for t in ["Claro", "Oscuro", "Full black"] { tap(t, exact: true); shot(t.replacingOccurrences(of: " ", with: "-")) }
@@ -160,6 +170,15 @@ final class Recorrido: XCTestCase {
         tapLocked("Pausar")
         app.activate(); sleep(3); see("En pausa"); shot("en-la-app")
         tap("Terminar", exact: true); tap("Descartar ruta"); tap("Descartar", exact: true)
+    }
+    // Al abrir por primera vez, pide la ubicación (recorrido.sh borra el permiso antes).
+    func testPermiso() {
+        app.resetAuthorizationStatus(for: .location)
+        open("inicio", env: ["GYMTRACK_GPS": "1", "GYMTRACK_PERMISOS": "1"])
+        let a = phone.alerts.firstMatch
+        XCTAssertTrue(a.waitForExistence(timeout: 12), "No pidió la ubicación al abrir"); shot("pregunta")
+        XCTAssertTrue(a.label.localizedCaseInsensitiveContains("loca") || a.label.localizedCaseInsensitiveContains("ubica"), "La primera pregunta no es la ubicación: \(a.label)")
+        allowAsked(); sleep(2); shot("despues"); allowAsked()
     }
     func testBloqueoEntreno() {
         open("entrenar", env: ["GYMTRACK_VIVO": "1"])
