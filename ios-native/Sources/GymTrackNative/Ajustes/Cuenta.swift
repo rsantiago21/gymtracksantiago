@@ -8,7 +8,8 @@ struct AccountSettings: View {
     private enum Ask: Identifiable { case password, leave, leavePending(Int); var id: String { String(describing: self) } }
     @State private var ask: Ask?
     @State private var busy = false
-    @State private var note = "", bad = false
+    @State private var note = ""
+    @State private var bad = false
 
     var body: some View {
         AjustesGroup("Cuenta") {
