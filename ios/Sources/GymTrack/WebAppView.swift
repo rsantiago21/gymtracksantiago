@@ -37,6 +37,7 @@ struct WebAppView: UIViewRepresentable {
             webView.isInspectable = true
         }
         context.coordinator.bridge.webView = webView
+        OpenedFiles.shared.webView = webView
         webView.load(URLRequest(url: AppSchemeHandler.startURL))
         return webView
     }

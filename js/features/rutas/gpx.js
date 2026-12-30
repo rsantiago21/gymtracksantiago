@@ -87,8 +87,8 @@ export function parseGpx(text) {
 const xmlEsc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 const iso = ms => new Date(ms).toISOString();
 
-export function buildGpx(route, { trimEndsM = 0 } = {}) {
-  const segs = trimEndsM > 0 ? trimEnds(route.segments, trimEndsM) : route.segments;
+export function buildGpx(route) {
+  const segs = route.segments;
   const pt = (tag, p, inner = '') =>
     `<${tag} lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">` +
     (p[2] != null ? `<ele>${p[2].toFixed(1)}</ele>` : '') +
@@ -111,15 +111,4 @@ export function buildGpx(route, { trimEndsM = 0 } = {}) {
   </trk>
 </gpx>
 `;
-}
-
-// Quita los primeros y últimos metros (para no mostrar dónde vivís).
-import { distM } from './geo.js';
-export function trimEnds(segments, meters) {
-  const flat = segments.flat();
-  if (flat.length < 3) return segments;
-  const start = flat[0], end = flat[flat.length - 1];
-  return segments
-    .map(s => s.filter(p => distM(p, start) > meters && distM(p, end) > meters))
-    .filter(s => s.length);
 }

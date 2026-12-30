@@ -6,10 +6,15 @@
 // =========================================================
 import { distM, routeStats, sportOf } from './geo.js';
 import { saveDraft, clearDraft } from './store.js';
+import { IS_NATIVE, nativeCall } from '../../core/native.js';
 
 export const MAX_ACC = 25;   // peor que ±25 m no se usa para la línea
 
-export function createRecorder({ sport = 'senderismo', onUpdate } = {}) {
+export function createRecorder(opts = {}) {
+  return IS_NATIVE ? createNativeRecorder(opts) : createWebRecorder(opts);
+}
+
+function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
   const rec = {
     id: crypto.randomUUID(),
     sport,
@@ -103,6 +108,16 @@ export function createRecorder({ sport = 'senderismo', onUpdate } = {}) {
     rec.stats = routeStats(rec.segments);
     rec.state = 'idle';
   };
+  // Termina y devuelve la ruta (igual que la versión de iPhone).
+  rec.finish = async (name) => {
+    rec.stop();
+    return {
+      id: rec.id, name, sport: rec.sport, source: 'recorded',
+      startedAt: rec.startedAt, createdAt: Date.now(), segments: rec.segments, waypoints: rec.waypoints,
+      stats: rec.stats, synced: false,
+    };
+  };
+  rec.discard = () => rec.stop();
   rec.snapshot = () => ({
     id: rec.id, sport: rec.sport, startedAt: rec.startedAt, segments: rec.segments,
     waypoints: rec.waypoints, state: rec.state, savedAt: Date.now(),
@@ -114,4 +129,94 @@ export function createRecorder({ sport = 'senderismo', onUpdate } = {}) {
     rec.state = 'paused';
   };
   return rec;
+}
+
+// ---------------------------------------------------------
+// En la app de iPhone: graba Swift (RouteRecorder.swift), también con la
+// pantalla apagada y con el barómetro. Acá solo se piden los números cada
+// segundo mientras la pantalla está a la vista.
+// ---------------------------------------------------------
+function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false } = {}) {
+  const rec = {
+    id: crypto.randomUUID(), sport, startedAt: null,
+    segments: [], waypoints: [], state: 'idle',
+    autoPause: sportOf(sport).autoPause, autoPaused: false,
+    last: null, stats: routeStats([]), native: true, follow: null,
+  };
+  let timer = null, points = 0;
+  const emit = () => onUpdate && onUpdate(rec);
+
+  async function poll() {
+    try {
+      const st = await nativeCall('routeStatus', { since: points });
+      if (st.state !== 'idle') {
+        rec.id = st.id; rec.sport = st.sport; rec.startedAt = st.startedAt;
+      }
+      rec.state = st.state;
+      rec.autoPause = st.autoPause;
+      rec.autoPaused = st.autoPaused;
+      rec.last = st.last || rec.last;
+      rec.waypoints = st.waypoints || [];
+      rec.follow = st.follow || null;
+      rec.stats = { ...rec.stats, distance: st.distance, movingTime: st.movingTime, totalTime: st.totalTime, gain: st.gain, loss: st.loss };
+      rec.error = st.permission === 'denied' || st.permission === 'restricted'
+        ? 'Sin permiso de ubicación. Activalo en Ajustes > GymTrack > Ubicación.' : '';
+      if (st.points < points) { rec.segments = []; points = 0; }
+      for (const [segIdx, lat, lon] of st.tail || []) {
+        while (rec.segments.length <= segIdx) rec.segments.push([]);
+        rec.segments[segIdx].push([lat, lon, null, null]);
+      }
+      points = st.points;
+    } catch (e) { rec.error = String(e?.message || e); }
+    emit();
+  }
+  const loop = () => { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) poll(); }, 1000); poll(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timer) poll(); });
+
+  rec.watch = async () => {
+    const p = await nativeCall('routePermission', { ask: true }).catch(() => null);
+    if (p && (p.status === 'denied' || p.status === 'restricted')) {
+      rec.error = 'Sin permiso de ubicación. Activalo en Ajustes > GymTrack > Ubicación.';
+    }
+    if (!resume) await nativeCall('routeWarmUp').catch(() => {});
+    loop();
+  };
+  rec.start = async () => {
+    const r = await nativeCall('routeStart', { sport: rec.sport, id: rec.id });
+    if (!r.ok) { rec.error = r.error; emit(); return; }
+    rec.state = 'recording';
+    loop();
+  };
+  rec.pause = () => { rec.state = 'paused'; nativeCall('routePause').then(poll); emit(); };
+  rec.resume = () => { rec.state = 'recording'; nativeCall('routeResume').then(poll); emit(); };
+  rec.setAutoPause = (on) => nativeCall('routeAutoPause', { on }).then(poll);
+  rec.addWaypoint = async (w) => {
+    const r = await nativeCall('routeWaypoint', { type: w.type, name: w.name || '', desc: w.desc || '' });
+    if (!r.ok) return null;
+    const wp = { ...r.waypoint };
+    rec.waypoints.push(wp);
+    return wp;
+  };
+  rec.finish = async (name) => {
+    clearInterval(timer); timer = null;
+    const r = await nativeCall('routeStop', { name });
+    if (!r.ok || !r.route) return null;
+    const route = { ...r.route, name: name || r.route.name, synced: false };
+    route.stats = { ...routeStats(route.segments), ...route.stats };
+    return route;
+  };
+  rec.discard = () => { clearInterval(timer); timer = null; nativeCall('routeDiscard').catch(() => {}); };
+  rec.stop = rec.discard;
+  rec.snapshot = () => ({});
+  rec.restore = () => {};
+  return rec;
+}
+
+// ¿Hay una grabación en curso en el iPhone? (por ejemplo, al volver a abrir)
+export async function nativeRecordingState() {
+  if (!IS_NATIVE) return null;
+  try {
+    const st = await nativeCall('routeStatus', { since: 0 });
+    return st.state === 'idle' ? null : st;
+  } catch { return null; }
 }

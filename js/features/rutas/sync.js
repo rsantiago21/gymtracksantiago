@@ -7,7 +7,7 @@ import { USE_SUPABASE } from '../../../config.js';
 import { state } from '../../core/state.js';
 import { buildGpx, parseGpx } from './gpx.js';
 import { routeStats, bounds, simplify } from './geo.js';
-import { saveRoute, getRoute } from './store.js';
+import { saveRoute, getRoute, getPhoto, savePhoto } from './store.js';
 
 let _sb = null;
 async function sb() {
@@ -54,7 +54,7 @@ export function toRow(route) {
     preview: simplify(flat, 8).map(p => [+p[1].toFixed(6), +p[0].toFixed(6)]),
     waypoints: (route.waypoints || []).map(w => ({
       id: w.id, lat: w.lat, lon: w.lon, ele: w.ele ?? null, time: w.time ?? null,
-      name: w.name || '', desc: w.desc || '', type: w.type || 'otro'
+      name: w.name || '', desc: w.desc || '', type: w.type || 'otro', photo: !!w.photo
     })),
     gpx_path: `${uid()}/${route.id}.gpx`,
     updated_at: new Date().toISOString(),
@@ -70,6 +70,15 @@ export async function pushRoute(route) {
     const file = new Blob([buildGpx(route)], { type: 'application/gpx+xml' });
     const up = await client.storage.from('rutas').upload(row.gpx_path, file, { upsert: true, contentType: 'application/gpx+xml' });
     if (up.error) throw up.error;
+    // Fotos de los puntos: rutas/<tu id>/<ruta>/<punto>.jpg
+    for (const w of route.waypoints || []) {
+      if (!w.photo || w.photoSynced) continue;
+      const blob = await getPhoto(w.id).catch(() => null);
+      if (!blob) continue;
+      const ph = await client.storage.from('rutas').upload(`${uid()}/${route.id}/${w.id}.jpg`, blob, { upsert: true, contentType: 'image/jpeg' });
+      if (ph.error) throw ph.error;
+      w.photoSynced = true;
+    }
     const { error } = await client.from('routes').upsert(row);
     if (error) throw error;
     route.synced = true;
@@ -87,7 +96,8 @@ export async function deleteRemote(route) {
   const client = await sb();
   if (!client || !uid()) return;
   try {
-    await client.storage.from('rutas').remove([`${uid()}/${route.id}.gpx`]);
+    const photos = (route.waypoints || []).filter(w => w.photo).map(w => `${uid()}/${route.id}/${w.id}.jpg`);
+    await client.storage.from('rutas').remove([`${uid()}/${route.id}.gpx`, ...photos]);
     await client.from('routes').delete().eq('id', route.id);
   } catch (e) { explain(e); }
 }
@@ -142,4 +152,18 @@ export async function loadFull(route) {
     explain(e);
     return (await getRoute(route.id)) || route;
   }
+}
+
+// Foto de un punto que no está en este teléfono (ruta bajada de la cuenta).
+export async function loadPhoto(route, w) {
+  const local = await getPhoto(w.id).catch(() => null);
+  if (local) return local;
+  const client = await sb();
+  if (!client || !uid() || !w.photo) return null;
+  try {
+    const { data, error } = await client.storage.from('rutas').download(`${uid()}/${route.id}/${w.id}.jpg`);
+    if (error) throw error;
+    await savePhoto(w.id, data).catch(() => {});
+    return data;
+  } catch { return null; }
 }

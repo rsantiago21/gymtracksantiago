@@ -107,9 +107,146 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
                 reply(result, nil)
             }
 
+        // ---- Rutas: grabar con el GPS (también con la pantalla apagada) ----
+        case "routePermission":
+            if payload["ask"] as? Bool == true {
+                RouteRecorder.shared.requestPermission { status in reply(["status": status], nil) }
+            } else {
+                reply(["status": RouteRecorder.shared.permissionStatus()], nil)
+            }
+
+        case "routeWarmUp":
+            RouteRecorder.shared.warmUp()
+            reply(["ok": true], nil)
+
+        case "routeStart":
+            let error = RouteRecorder.shared.start(
+                sport: payload["sport"] as? String ?? "senderismo",
+                id: payload["id"] as? String
+            )
+            if let error { reply(["ok": false, "error": error], nil) }
+            else { reply(["ok": true, "status": RouteRecorder.shared.status(since: 0)], nil) }
+
+        case "routePause":
+            RouteRecorder.shared.pause()
+            reply(["ok": true], nil)
+
+        case "routeResume":
+            RouteRecorder.shared.resume()
+            reply(["ok": true], nil)
+
+        case "routeAutoPause":
+            RouteRecorder.shared.setAutoPause(payload["on"] as? Bool ?? false)
+            reply(["ok": true], nil)
+
+        case "routeStatus":
+            let since = Int(Self.number(payload["since"]))
+            reply(RouteRecorder.shared.status(since: since), nil)
+
+        case "routeWaypoint":
+            if let wp = RouteRecorder.shared.addWaypoint(
+                type: payload["type"] as? String ?? "otro",
+                name: payload["name"] as? String ?? "",
+                desc: payload["desc"] as? String ?? ""
+            ) { reply(["ok": true, "waypoint": wp], nil) }
+            else { reply(["ok": false, "error": "Todavía no hay posición del GPS."], nil) }
+
+        case "routeStop":
+            RouteRecorder.shared.stop(name: payload["name"] as? String) { route in
+                reply(["ok": route != nil, "route": route.map { $0 as Any } ?? NSNull()], nil)
+            }
+
+        case "routeDiscard":
+            RouteRecorder.shared.discard()
+            reply(["ok": true], nil)
+
+        // Seguir una ruta: aviso al salirse (distancia y segundos ajustables).
+        case "followStart":
+            let line = (payload["line"] as? [Any] ?? []).map { Self.numbers($0) }
+            RouteRecorder.shared.startFollowing(
+                line: line,
+                thresholdM: Self.number(payload["thresholdM"], default: 25),
+                seconds: Self.number(payload["seconds"], default: 10)
+            )
+            reply(RouteFollower.shared.status(), nil)
+
+        case "followLimits":
+            RouteFollower.shared.setLimits(
+                thresholdM: payload["thresholdM"] == nil ? nil : Self.number(payload["thresholdM"]),
+                seconds: payload["seconds"] == nil ? nil : Self.number(payload["seconds"])
+            )
+            reply(RouteFollower.shared.status(), nil)
+
+        case "followStop":
+            RouteRecorder.shared.stopFollowing()
+            reply(["ok": true], nil)
+
+        // Guardar una ruta grabada como entrenamiento en Salud, con su línea.
+        case "healthRoute":
+            Health.shared.saveRouteWorkout(route: payload["route"] as? [String: Any] ?? [:]) { ok, error in
+                var result: [String: Any] = ["ok": ok]
+                if let error { result["error"] = error }
+                reply(result, nil)
+            }
+
+        // Rutas terminadas que la web todavía no guardó (las guarda y avisa).
+        case "routePending":
+            reply(["routes": RouteStore.pending()], nil)
+
+        case "routeAck":
+            if let id = payload["id"] as? String { RouteStore.ackPending(id: id) }
+            reply(["ok": true], nil)
+
+        // Altura del terreno en un punto (para rutas importadas sin altura).
+        case "elevationAt":
+            let lat = Self.number(payload["lat"]), lon = Self.number(payload["lon"])
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ele = Elevation.elevationAt(lat: lat, lon: lon)
+                reply(["ele": ele.map { $0 as Any } ?? NSNull()], nil)
+            }
+
+        // ---- Rutas: mapas para usar sin señal ----
+        case "mapsList":
+            reply(["areas": OfflineMaps.shared.list()], nil)
+
+        case "mapsEstimate":
+            reply(OfflineMaps.shared.estimate(
+                bbox: Self.numbers(payload["bbox"]),
+                minZoom: Int(Self.number(payload["minZoom"], default: 0)),
+                maxZoom: Int(Self.number(payload["maxZoom"], default: 14)),
+                demZoom: Int(Self.number(payload["demZoom"], default: 12))
+            ), nil)
+
+        case "mapsDownload":
+            let error = OfflineMaps.shared.start(
+                id: payload["id"] as? String ?? UUID().uuidString.lowercased(),
+                name: payload["name"] as? String ?? "Zona",
+                bbox: Self.numbers(payload["bbox"]),
+                minZoom: Int(Self.number(payload["minZoom"], default: 0)),
+                maxZoom: Int(Self.number(payload["maxZoom"], default: 14)),
+                demZoom: Int(Self.number(payload["demZoom"], default: 12))
+            )
+            if let error { reply(["ok": false, "error": error], nil) } else { reply(["ok": true], nil) }
+
+        case "mapsCancel":
+            if let id = payload["id"] as? String { OfflineMaps.shared.cancel(id: id) }
+            reply(["ok": true], nil)
+
+        case "mapsDelete":
+            if let id = payload["id"] as? String { OfflineMaps.shared.delete(id: id) }
+            reply(["ok": true], nil)
+
+        // Archivo abierto con "Abrir con GymTrack" que la web todavía no leyó.
+        case "openedFiles":
+            reply(["files": OpenedFiles.shared.take()], nil)
+
         default:
             reply(nil, "Acción desconocida: \(action)")
         }
+    }
+
+    static func numbers(_ value: Any?) -> [Double] {
+        (value as? [Any] ?? []).map { number($0) }
     }
 
     static func number(_ value: Any?, default fallback: Double = 0) -> Double {

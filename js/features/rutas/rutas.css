@@ -151,3 +151,19 @@ html.rt-open .bottom-nav { display: none !important; }
 @media (min-width: 900px) {
   .rt-body { max-width: 760px; margin: 0 auto; width: 100%; }
 }
+
+/* Fase 2: seguir ruta, fotos, mapas sin señal */
+.rt-stats > button { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; color: var(--text); text-align: left; }
+.rt-stats > button small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.rt-stats > button b { font-size: 16px; font-variant-numeric: tabular-nums; }
+#rtPaceBox { cursor: pointer; }
+.rt-follow-info { font-size: 13px; font-weight: 700; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #a855f7 18%, var(--panel2)); color: var(--text); }
+.rt-follow-info.off { background: color-mix(in srgb, var(--danger) 25%, var(--panel2)); color: var(--danger); }
+.rt-wphoto { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; margin-left: auto; cursor: pointer; }
+.rt-photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+.rt-photo-big { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #000; }
+.rt-field { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.rt-field .input { width: 84px; text-align: center; }
+.rt-zone { justify-content: space-between; }
+.rt-zone-btns { display: flex; gap: 12px; flex: none; }
+.rt-zone-new { display: flex; flex-direction: column; gap: 8px; }

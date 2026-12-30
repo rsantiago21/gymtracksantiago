@@ -4,6 +4,7 @@
 // y el mapa gratis de OpenFreeMap (datos de OpenStreetMap).
 // =========================================================
 import { wptType } from './gpx.js';
+import { IS_NATIVE } from '../../core/native.js';
 
 const BASE = new URL('../../../assets/vendor/maplibre/', import.meta.url).href;
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
@@ -32,11 +33,25 @@ export function loadMapLib() {
 const ROUTE_COLORS = ['#ff9f4a', '#0ee8e1', '#c084fc', '#4ade80', '#ffd166', '#7cc4ff', '#ff6464'];
 
 // Crea un mapa en el elemento. Resuelve cuando el estilo cargó (o falla).
+// En la app de iPhone el mapa sale de gymtrack://app/offline/... : lo bajado
+// para usar sin señal sale del teléfono y lo demás de internet
+// (OfflineMaps.swift). Si eso falla, se usa el mapa de internet directo.
+let _nativeStyle;
+async function styleFor() {
+  if (!IS_NATIVE) return STYLE_URL;
+  if (_nativeStyle) return _nativeStyle;
+  try {
+    const r = await fetch('gymtrack://app/offline/style.json');
+    if (r.ok) { _nativeStyle = await r.json(); return _nativeStyle; }
+  } catch {}
+  return STYLE_URL;
+}
+
 export async function createMap(el, { center = [-84.1, 9.9], zoom = 7 } = {}) {
   const ml = await loadMapLib();
   const map = new ml.Map({
     container: el,
-    style: STYLE_URL,
+    style: await styleFor(),
     center, zoom,
     attributionControl: { compact: true },
     pitchWithRotate: false,
@@ -149,4 +164,16 @@ export function setMe(map, pos) {
 export function fit(map, bbox, { padding = 40, maxZoom = 16 } = {}) {
   if (!bbox) return;
   try { map.fitBounds(bbox, { padding, maxZoom, duration: 0 }); } catch {}
+}
+
+// Ruta que se está siguiendo (gris, debajo de lo que vas grabando).
+export function showGuide(map, segments) {
+  const data = { type: 'Feature', properties: {},
+    geometry: { type: 'MultiLineString', coordinates: segments.map(s => s.map(p => [p[1], p[0]])) } };
+  if (addOrSet(map, 'guide', data)) {
+    const before = map.getLayer('route-case') ? 'route-case' : undefined;
+    map.addLayer({ id: 'guide', type: 'line', source: 'guide',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#a855f7', 'line-width': 6, 'line-opacity': 0.55 } }, before);
+  }
 }
