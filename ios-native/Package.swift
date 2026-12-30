@@ -10,16 +10,15 @@ let package = Package(
         .iOS(.v17),
     ],
     products: [
-        .library(
-            name: "GymTrackNative",
-            targets: ["GymTrackNative"]
-        ),
+        // La app.
+        .library(name: "GymTrackNative", targets: ["GymTrackNative"]),
+        // Lo que se ve en la pantalla bloqueada y en la Dynamic Island.
+        .library(name: "GymTrackWidgets", targets: ["GymTrackWidgets"]),
     ],
     targets: [
-        .target(
-            name: "GymTrackNative",
-            path: "Sources/GymTrackNative"
-        ),
+        .target(name: "GymTrackShared", path: "Sources/GymTrackShared"),
+        .target(name: "GymTrackNative", dependencies: ["GymTrackShared"], path: "Sources/GymTrackNative"),
+        .target(name: "GymTrackWidgets", dependencies: ["GymTrackShared"], path: "Sources/GymTrackWidgets"),
     ],
     swiftLanguageModes: [.v5]
 )

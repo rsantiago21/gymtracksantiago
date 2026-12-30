@@ -5,3 +5,8 @@
 /.swiftpm/
 /buildServer.json
 *.ipa
+/sim/
+/build-sim/
+/capturas/
+/intents-xcode/
+/*.log

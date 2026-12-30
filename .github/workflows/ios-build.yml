@@ -15,12 +15,21 @@ on:
       - 'ios-native/**'
       - '.github/workflows/ios-build.yml'
   workflow_dispatch:
+    inputs:
+      pantallas:
+        description: Pantallas para fotografiar en el iPhone simulado
+        default: inicio
+      web:
+        description: Compilar también la app con la web adentro
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.web
     # Mac Intel: las Mac arm64 de GitHub a veces no tienen lugar y el trabajo se cancela.
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -45,17 +54,45 @@ jobs:
 
   build-native:
     # Mac Intel: las Mac arm64 de GitHub a veces no tienen lugar y el trabajo se cancela.
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+    # macOS 26 trae Xcode 26, que hace falta para el vidrio líquido de iOS 26.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-native
     steps:
       - uses: actions/checkout@v4
       - name: Revisar Info.plist
-        run: plutil -lint ios-native/Info.plist
-      - name: Compilar la app nativa para iPhone (sin firmar)
-        working-directory: ios-native
         run: |
-          xcodebuild build \
-            -scheme GymTrackNative \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO
+          xcodebuild -version
+          plutil -lint Info.plist Widgets-Info.plist
+          ./scripts/copy-icon.sh
+      - name: Compilar la app nativa para iPhone (sin firmar)
+        run: |
+          set -o pipefail
+          xcodebuild build -scheme GymTrackNative-Package -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build-iphone.log 2>&1 \
+            || { grep -E "error:|warning: unre" build-iphone.log | sort -u | head -150; exit 1; }
+      - name: Botones de la pantalla bloqueada (App Intents)
+        run: ./ci/intents.sh
+      # Lo pesado (iPhone simulado) solo cuando se pide a mano, o al entrar a main.
+      - name: Compilar para el iPhone simulado
+        if: github.event_name != 'pull_request'
+        run: |
+          set -o pipefail
+          ruby ci/sim-project.rb
+          xcodebuild build -project sim/Sim.xcodeproj -scheme GymTrackSim -destination 'generic/platform=iOS Simulator' \
+            ARCHS=x86_64 -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO > build-sim.log 2>&1 \
+            || { grep -E "error:|rror " build-sim.log | sort -u | head -60; tail -30 build-sim.log; exit 1; }
+      - name: Abrir cada pantalla en el iPhone simulado
+        if: github.event_name != 'pull_request'
+        run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas ${{ inputs.pantallas || 'inicio' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nativa
+          path: |
+            ios-native/capturas
+            ios-native/intents-xcode
+          if-no-files-found: ignore
+          retention-days: 7
