@@ -205,8 +205,8 @@ async function showHome() {
         ${IS_NATIVE ? `<button type="button" class="rt-orb" id="rtZones"><span class="rt-glass rt-orb-ico">${ico('download', 22)}</span><span class="rt-orb-lbl">Sin señal</span></button>` : ''}
       </div>
       <div class="rt-bottom-row">
-        <button type="button" class="rt-orb" id="rtSaved"><span class="rt-glass rt-orb-ico">${ico('list', 22)}<i class="rt-orb-badge" id="rtSavedN" hidden></i></span><span class="rt-orb-lbl">Abrir ruta</span></button>
-        <button type="button" class="rt-start" id="rtNew">${ico('play', 22)}<span>Nueva ruta</span></button>
+        <button type="button" class="rt-glass rt-pill" id="rtSaved">${ico('list', 22)}<span>Abrir ruta</span><i class="rt-orb-badge" id="rtSavedN" hidden></i></button>
+        <button type="button" class="rt-glass rt-pill" id="rtNew">${ico('play', 22)}<span>Nueva ruta</span></button>
       </div>
       <input type="file" id="rtFile" accept="${ACCEPT}" multiple hidden>
     </div>`;
