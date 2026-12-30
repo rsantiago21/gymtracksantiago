@@ -67,6 +67,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
   build-native:
+    # Con el iPhone simulado no hace falta: ese trabajo también la compila (caben pocas Mac a la vez).
+    if: github.event_name != 'workflow_dispatch' || !inputs.simular
     # Mac Intel: las Mac arm64 de GitHub a veces no tienen lugar y el trabajo se cancela.
     # macOS 26 trae Xcode 26, que hace falta para el vidrio líquido de iOS 26.
     runs-on: macos-26-intel
