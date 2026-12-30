@@ -25,7 +25,7 @@ final class BodyData {
         if let c = cache, c.version == store.version, c.day == day { return }
         cache = Cache(version: store.version, day: day, heat: Heat(store.db, settings: store.settings))
     }
-    private func get<T>(_ key: WritableKeyPath<Cache, T?>, _ make: (Heat) -> T) -> T {
+    private func cached<T>(_ key: WritableKeyPath<Cache, T?>, _ make: (Heat) -> T) -> T {
         check()
         if let v = cache![keyPath: key] { return v }
         let v = make(cache!.heat)
@@ -34,11 +34,11 @@ final class BodyData {
     }
 
     var heat: Heat { check(); return cache!.heat }
-    var weekSets: [String: Double] { get(\.weekSets) { $0.sets(store.db.workouts, days: 7) } }
+    var weekSets: [String: Double] { cached(\.weekSets) { $0.sets(store.db.workouts, days: 7) } }
     // Lo mismo en 0...1, para pintar la silueta.
-    var weekHeat: [String: Double] { get(\.weekHeat) { _ in Heat.normalize(weekSets) } }
-    var strength: StrengthScore { get(\.strength) { StrengthScore.compute(store.db, settings: store.settings, heat: $0) } }
-    var strengthHeat: [String: Double] { get(\.strengthHeat) { _ in strength.heat } }
+    var weekHeat: [String: Double] { cached(\.weekHeat) { _ in Heat.normalize(weekSets) } }
+    var strength: StrengthScore { cached(\.strength) { StrengthScore.compute(store.db, settings: store.settings, heat: $0) } }
+    var strengthHeat: [String: Double] { cached(\.strengthHeat) { _ in strength.heat } }
     // Cambia con las horas: se rehace cada 10 minutos.
     var recovery: [String: Recovery] {
         check()
@@ -47,12 +47,12 @@ final class BodyData {
         cache!.recovery = (Date(), v)
         return v
     }
-    var zones: ZoneIndex { get(\.zones) { ZoneIndex(store.db.workouts, heat: $0) } }
-    var week: WeekSummary { get(\.week) { _ in WeekSummary(store.db.workouts) } }
-    var recap: WeekRecap { get(\.recap) { WeekRecap(store.db.workouts, heat: $0) } }
-    var streak: Int { get(\.streak) { _ in WeekSummary.streak(store.db.workouts) } }
-    var sessionsThisWeek: Int { get(\.sessions) { _ in WeekSummary.sessions(store.db.workouts) } }
-    var goals: BodyGoals { get(\.goals) { _ in BodyGoals(store.db, units: store.units) } }
+    var zones: ZoneIndex { cached(\.zones) { ZoneIndex(store.db.workouts, heat: $0) } }
+    var week: WeekSummary { cached(\.week) { _ in WeekSummary(store.db.workouts) } }
+    var recap: WeekRecap { cached(\.recap) { WeekRecap(store.db.workouts, heat: $0) } }
+    var streak: Int { cached(\.streak) { _ in WeekSummary.streak(store.db.workouts) } }
+    var sessionsThisWeek: Int { cached(\.sessions) { _ in WeekSummary.sessions(store.db.workouts) } }
+    var goals: BodyGoals { cached(\.goals) { _ in BodyGoals(store.db, units: store.units) } }
     func range(_ days: Int) -> RangeStats {
         check()
         if let r = cache!.ranges[days] { return r }
