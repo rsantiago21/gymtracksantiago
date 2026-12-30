@@ -102,6 +102,13 @@ export function paintBump(card) {
   };
 }
 
+function reachedGoal(card, sets) {
+  let t = null;
+  try { t = card.dataset.targets ? JSON.parse(card.dataset.targets)[0] : null; } catch {}
+  const top = t?.repsMax || t?.reps || 0;
+  return !top || sets.filter(s => !['warmup', 'drop'].includes(normKind(s.kind))).every(s => (+s.reps || 0) >= top);
+}
+
 // Recalcula "Anterior" de cada fila (por tipo), la fecha y la sugerencia.
 export function refreshHistoryHints(card, { workouts = state.db.workouts } = {}) {
   if (!card) return;
@@ -128,11 +135,14 @@ export function refreshHistoryHints(card, { workouts = state.db.workouts } = {})
         cell.textContent = text || '—';
       }
     }
-    if (type !== 'cardio' && type !== 'time' && !r.dataset.target) {
+    if (type !== 'cardio' && type !== 'time') {
+      // La meta de reps (o el peso del plan) se queda en gris; lo demás, de la vez anterior.
+      let tg = null;
+      try { tg = r.dataset.target ? JSON.parse(r.dataset.target) : null; } catch {}
       const w = r.querySelector('.weight');
       const reps = r.querySelector('.reps');
-      if (w) w.placeholder = p?.w ? comma(kgToDisplay(p.w)) : unit;
-      if (reps) reps.placeholder = p?.reps ? String(p.reps) : 'reps';
+      if (w && !tg?.w) w.placeholder = p?.w ? comma(kgToDisplay(p.w)) : unit;
+      if (reps && !tg?.reps) reps.placeholder = p?.reps ? String(p.reps) : 'reps';
     }
   });
 
@@ -148,7 +158,8 @@ export function refreshHistoryHints(card, { workouts = state.db.workouts } = {})
   }
 
   // Sugerencia de subir (no con plan por ciclos: el plan ya dice el peso).
-  const b = !card.dataset.targets && prev
+  // Con una meta de reps en la rutina, solo si la vez anterior llegaste arriba del rango.
+  const b = !card.dataset.planInfo && prev && reachedGoal(card, prev.sets)
     ? bumpSuggestion(prev.sets, { exerciseName: name, workouts, unit, type })
     : null;
   if (b) card.dataset.bump = JSON.stringify(b);

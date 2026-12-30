@@ -110,6 +110,7 @@ const SHELL = [
   'js/features/progress/photos.js',
   'js/features/progress/profile.js',
   'js/features/routine-plan.js',
+  'js/features/routine-sets.js',
   'js/features/test-data.js',
   'js/features/routines.js',
   'js/features/workout/active-notice.js',
