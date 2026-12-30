@@ -55,8 +55,22 @@
 
 .rts-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 16px; width: 100%; max-width: 460px; align-self: center; box-sizing: border-box; }
 .rts-opts { min-height: 38px; display: flex; align-items: center; justify-content: center; }
-.rts-opts p, .rts-msg { margin: 0; font-size: 14px; line-height: 1.35; color: var(--muted); text-align: center; }
-.rts-msg { color: #fff; font-weight: 600; }
+.rts-opts p { margin: 0; font-size: 14px; line-height: 1.35; color: var(--muted); text-align: center; }
+.rts-opts p .textbtn, .rts-msg .textbtn { min-height: 30px; padding: 0 6px; font-size: inherit; font-weight: 800; color: #fff; text-decoration: underline; }
+/* 3D o Plano, y los avisos del video: encima de la vista previa, donde no hay nada que leer */
+.rts-view { position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%); display: flex; padding: 3px; border-radius: 999px; }
+.rts-view button {
+  min-width: 64px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: rgba(255,255,255,.78);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-shadow: inherit;
+}
+.rts-view button[aria-pressed="true"] { background: rgba(255,255,255,.92); color: #0b0d10; text-shadow: none; }
+.rts-view button:disabled { opacity: .5; }
+@media (max-height: 740px) { .rts-view { top: 6px; padding: 2px; } .rts-view button { min-width: 54px; min-height: 28px; font-size: 13px; } .rt-share .rts-msg { font-size: 13px; padding: 6px 12px; bottom: 4%; } }
+.rts-msg {
+  position: absolute; z-index: 2; left: 50%; bottom: 7%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box;
+  margin: 0; padding: 8px 14px; border-radius: 18px; background: rgba(20,24,30,.92); border: 1px solid rgba(255,255,255,.18);
+  font-size: 14px; line-height: 1.3; font-weight: 600; color: #fff; text-align: center; text-wrap: balance;
+}
 .rts-secs { display: flex; gap: 8px; }
 .rts-secs button {
   min-width: 62px; min-height: 38px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700;

@@ -354,8 +354,8 @@ export function showGuide(map, segments) {
 export const SAT_ATTRIBUTION = 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)';
 export const SAT_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg';
 export const SAT_URL_APP = 'gymtrack://app/offline/sat/{z}/{x}/{y}.jpg';
-const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-const DEM_URL_APP = 'gymtrack://app/offline/dem/{z}/{x}/{y}.png';
+export const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+export const DEM_URL_APP = 'gymtrack://app/offline/dem/{z}/{x}/{y}.png';
 const VIEW_KEY = 'gymtrack_rutas_vista';     // 'satelite' (por defecto) o 'mapa'
 const CONTOUR_JS = new URL('../../../assets/vendor/maplibre-contour/index.min.js', import.meta.url).href;
 
