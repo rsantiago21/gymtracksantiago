@@ -135,7 +135,7 @@ jobs:
           cp ../vercel.json capturas/ 2>/dev/null || true      # sin vista previa de Vercel
           cd capturas && git init -q -b fotos . && git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Fotos de ${GITHUB_REF_NAME} ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}${{ inputs.pruebas && '-pruebas' || '' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
