@@ -223,7 +223,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         pedometer.startUpdates(from: Date()) { @Sendable [weak self] d, _ in
             guard let d else { return }
             let meters = d.distance?.doubleValue ?? d.numberOfSteps.doubleValue * 0.7
-            DispatchQueue.main.async {
+            DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self, self.stepRun == run, self.isOn, !self.paused, !self.saving else { return }
                     self.track.step(total: meters, baro: self.baro, now: self.now)

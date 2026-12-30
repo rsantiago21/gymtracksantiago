@@ -170,8 +170,9 @@ private struct LightCanvas: View, Animatable {
                 let piece = IntroMotion.piece(build, far: s.far)
                 guard piece > 0 else { continue }
                 if piece < 1 {
-                    let away = (1 - piece) * 0.22, size = 0.55 + 0.45 * piece
-                    c.translateBy(x: s.center.x + (s.center.x - 200) * away, y: s.center.y + (s.center.y - 330) * away)
+                    let away = CGFloat((1 - piece) * 0.22), size = CGFloat(0.55 + 0.45 * piece)
+                    let dx: CGFloat = (s.center.x - 200) * away, dy: CGFloat = (s.center.y - 330) * away
+                    c.translateBy(x: s.center.x + dx, y: s.center.y + dy)
                     c.scaleBy(x: size, y: size)
                     c.translateBy(x: -s.center.x, y: -s.center.y)
                 }

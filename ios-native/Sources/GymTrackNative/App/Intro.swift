@@ -2,6 +2,7 @@
 // después aparece lo demás alrededor. Igual que la web (js/core/splash.js).
 // También al volver después de un buen rato, si no hay nada en curso: iOS deja
 // la app abierta por horas y si no casi nunca se vería.
+import Foundation
 import GymTrackCore
 import SwiftUI
 import UIKit
@@ -28,10 +29,10 @@ final class Intro: ObservableObject {
         let on = Self.wanted
         build = on ? 0 : 1; ui = on ? 0 : 1; playing = on
         let c = NotificationCenter.default
-        c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+        _ = c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.leftAt = Date() }
         }
-        c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+        _ = c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let at = self.leftAt, Date().timeIntervalSince(at) > 600, Self.free, !Router.shared.panelUp, Store.shared.session != nil else { return }
                 Task { await self.play() }

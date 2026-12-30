@@ -25,7 +25,7 @@ struct ApneaScreen: View {
                 Group { if let p = path.last { page(p) } else { ApneaMenu(path: $path) } }
                     .id(path.last)
                     .transition(.opacity)
-                    .environment(\.apneaBack) { if path.isEmpty { Router.shared.full = nil } else { path.removeLast() } }
+                    .environment(\.apneaBack, goBack)
                     .overlay(alignment: .leading) { edge }
             }
         }
@@ -38,11 +38,14 @@ struct ApneaScreen: View {
         }
     }
 
+    private func goBack() {
+        if path.isEmpty { Router.shared.full = nil } else { path.removeLast() }
+    }
     // Deslizar desde el borde izquierdo también vuelve.
     @ViewBuilder private var edge: some View {
         if !path.isEmpty {
             Color.black.opacity(0.0001).frame(width: 14).ignoresSafeArea()
-                .gesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.width > 60, !path.isEmpty { path.removeLast() } })
+                .gesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.width > 60 { goBack() } })
                 .accessibilityHidden(true)
         }
     }
