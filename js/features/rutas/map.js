@@ -94,8 +94,8 @@ function watchProblems(map, el) {
 // Un solo mapa para todas las pantallas de Rutas (Santiago, 30 dic: se veía
 // en blanco un par de segundos en cada pantalla porque se rehacía). Al
 // cambiar de pantalla se quita lo de la anterior y queda el mapa base.
-const SCREEN_LAYERS = ['all-routes-case', 'all-routes', 'guide', 'route-case', 'route', 'route-ends', 'me-acc', 'me'];
-const SCREEN_SOURCES = ['all-routes', 'guide', 'route', 'route-ends', 'me'];
+const SCREEN_LAYERS = ['all-routes-case', 'all-routes', 'guide', 'route-case', 'route', 'route-ends', 'probe', 'me-acc', 'me'];
+const SCREEN_SOURCES = ['all-routes', 'guide', 'route', 'route-ends', 'probe', 'me'];
 export function clearScreen(map) {
   if (!map) return;
   try { map.stop(); } catch {}
@@ -169,7 +169,8 @@ const SLOPE_MIN_RUN = 40;  // tramos más cortos se juntan con el anterior (para
 const hasEle = p => p[2] != null && Number.isFinite(p[2]);
 export function hasElevation(segments) {
   const flat = segments.flat();
-  return flat.length > 1 && flat.filter(hasEle).length >= flat.length * 0.6;
+  // Todo en 0 quiere decir que el archivo no trae alturas (pasa con KML).
+  return flat.length > 1 && flat.filter(hasEle).length >= flat.length * 0.6 && flat.some(p => p[2]);
 }
 
 // Tramos del mismo color: [{ c: índice de SLOPE_CLASSES, len: metros, pts }]
@@ -290,6 +291,27 @@ export function setMe(map, pos) {
     map.addLayer({ id: 'me', type: 'circle', source: 'me',
       paint: { 'circle-radius': 7, 'circle-color': '#3b82f6', 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
   }
+}
+
+// Los créditos del mapa arrancan abiertos y tapan la ruta: en la pantalla de
+// una ruta quedan detrás de su "i" (el del satélite sigue a la vista).
+export function collapseCredits(map) {
+  const el = map?.getContainer().querySelector('.maplibregl-ctrl-attrib');
+  el?.classList.remove('maplibregl-compact-show');
+  el?.removeAttribute('open');
+}
+
+// El lugar de la ruta que se está tocando en el perfil de altura.
+export function setProbe(map, p) {
+  if (!map || !p) return;
+  const at = [p.lon, p.lat];
+  try {
+    if (addOrSet(map, 'probe', { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } })) {
+      map.addLayer({ id: 'probe', type: 'circle', source: 'probe',
+        paint: { 'circle-radius': 8, 'circle-color': '#fff', 'circle-stroke-width': 3, 'circle-stroke-color': '#0b0d10' } });
+    }
+    if (!map.getBounds().contains(at)) map.easeTo({ center: at, duration: 250 });
+  } catch {}
 }
 
 export function fit(map, bbox, { padding = 40, maxZoom = 16 } = {}) {

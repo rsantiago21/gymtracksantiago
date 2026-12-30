@@ -2,6 +2,7 @@
 // js/features/rutas/gpx.js
 // Leer y escribir archivos GPX (el formato que usan Wikiloc, Strava y Garmin).
 // =========================================================
+import { isDifficulty } from './route-stats.js';
 
 // Tipos de punto (checkpoint), como en Wikiloc.
 export const WPT_TYPES = {
@@ -45,7 +46,16 @@ const ptOf = el => {
   return [lat, lon, eleEl ? num(eleEl.textContent) : null, timeOf(el)];
 };
 
-// Devuelve { name, segments, waypoints } o lanza un error claro.
+// Texto de una descripción: sin etiquetas HTML y con un tope de largo.
+export const NOTES_MAX = 4000;
+const CREATOR = 'GymTrack Rutas';
+export function cleanDesc(t, name = '') {
+  const s = String(t || '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[a-z\/!][^>]*>/gi, '')
+    .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*\n\s*/g, '\n\n').trim().slice(0, NOTES_MAX);
+  return s === String(name || '').trim() ? '' : s;
+}
+
+// Devuelve { name, notes, difficulty, segments, waypoints } o lanza un error claro.
 export function parseGpx(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('El archivo no es un GPX válido.');
@@ -81,7 +91,13 @@ export function parseGpx(text) {
   const meta = root.getElementsByTagName('metadata')[0];
   const name = (trk && childText(trk, 'name')) || (meta && childText(meta, 'name')) || '';
   const typeTxt = (trk && childText(trk, 'type')) || '';
-  return { name, segments, waypoints, typeHint: typeTxt };
+  const desc = (trk && childText(trk, 'desc')) || (meta && childText(meta, 'desc')) || '';
+  // Lo que escribió él mismo se respeta tal cual; lo de otras apps se limpia.
+  const notes = root.getAttribute('creator') === CREATOR ? desc.slice(0, NOTES_MAX) : cleanDesc(desc, name);
+  // La dificultad elegida en GymTrack viaja en el archivo (así queda en la cuenta).
+  const ext = trk && [...trk.children].find(c => c.localName === 'extensions');
+  const diff = (ext && childText(ext, 'dificultad')) || '';
+  return { name, notes, difficulty: isDifficulty(diff) ? diff : null, segments, waypoints, typeHint: typeTxt };
 }
 
 const xmlEsc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
@@ -101,12 +117,13 @@ export function buildGpx(route) {
   ).join('\n  ');
   const trksegs = segs.map(s => `<trkseg>\n      ${s.map(p => pt('trkpt', p)).join('\n      ')}\n    </trkseg>`).join('\n    ');
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="GymTrack Rutas" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="${CREATOR}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gt="urn:gymtrack:gpx:1">
   <metadata><name>${xmlEsc(route.name)}</name>${route.startedAt ? `<time>${iso(route.startedAt)}</time>` : ''}</metadata>
   ${wpts}
   <trk>
     <name>${xmlEsc(route.name)}</name>
-    <type>${xmlEsc(route.sport || '')}</type>
+    ${route.notes ? `<desc>${xmlEsc(route.notes)}</desc>\n    ` : ''}<type>${xmlEsc(route.sport || '')}</type>
+    ${isDifficulty(route.difficulty) ? `<extensions><gt:dificultad>${route.difficulty}</gt:dificultad></extensions>` : ''}
     ${trksegs}
   </trk>
 </gpx>

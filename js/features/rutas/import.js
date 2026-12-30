@@ -4,7 +4,7 @@
 // Earth, Wikiloc) y FIT (relojes Garmin, Strava). Todo termina en
 // { name, segments, waypoints, typeHint }.
 // =========================================================
-import { parseGpx, WPT_TYPES } from './gpx.js';
+import { parseGpx, cleanDesc, WPT_TYPES } from './gpx.js';
 
 export const ACCEPT = '.gpx,.kml,.fit,application/gpx+xml,application/vnd.google-earth.kml+xml,application/xml,text/xml,application/octet-stream';
 
@@ -72,7 +72,11 @@ export function parseKml(text) {
   if (!segments.length && !waypoints.length) throw new Error('El KML no tiene ruta ni puntos.');
   const docName = byLocal(doc, 'Document')[0];
   const name = docName ? ([...docName.children].find(e => e.localName === 'name')?.textContent?.trim() || '') : '';
-  return { name, segments, waypoints, typeHint: '' };
+  // La descripción del documento o, si no, la de la línea.
+  const childDesc = el => el ? [...el.children].find(e => e.localName === 'description')?.textContent || '' : '';
+  const linePm = byLocal(doc, 'Placemark').find(pm => byLocal(pm, 'LineString').length || byLocal(pm, 'Track').length);
+  const notes = cleanDesc(childDesc(docName) || childDesc(linePm), name);
+  return { name, notes, segments, waypoints, typeHint: '' };
 }
 
 function parseCoords(s) {

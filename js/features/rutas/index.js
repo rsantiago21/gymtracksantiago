@@ -8,12 +8,15 @@
 // =========================================================
 import { esc } from '../../core/utils.js';
 import { IS_NATIVE, nativeCall } from '../../core/native.js';
-import { SPORTS, sportOf, routeStats, bounds, simplify, fmtKm, fmtDuration, fmtPaceOrSpeed, fmtM, distM, usesPace, togglePace } from './geo.js';
-import { buildGpx, WPT_TYPES, wptType } from './gpx.js';
+import { SPORTS, sportOf, routeStats, bounds, simplify, fmtKm, fmtDuration, fmtPaceOrSpeed, fmtM, usesPace, togglePace } from './geo.js';
+import { buildGpx, WPT_TYPES, wptType, NOTES_MAX } from './gpx.js';
 import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
 import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
 import { pushRoute, pullRoutes, deleteRemote, loadFull, loadPhoto, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, showGuide, setMe, fit, addLayerToggle, hasElevation, slopeSummary, SLOPE_CLASSES, clearScreen } from './map.js';
+import { createMap, showRoutes, showRoute, showGuide, setMe, setProbe, collapseCredits, fit, addLayerToggle, SLOPE_CLASSES, clearScreen } from './map.js';
+import { describe, detailHtml, statsHtml, badgeHtml, notesHtml, weatherHtml, bindProfile } from './detail.js';
+import { timing, timesOk, fmtDate } from './route-stats.js';
+import { forecastFor } from './weather.js';
 import { DEMO_ID, demoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 
@@ -41,6 +44,8 @@ const ICON = {
   download: '<path d="M12 4v12M12 16l-5-5M12 16l5-5"/><path d="M4 20h16"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   nav: '<path d="M12 2l7 19-7-4-7 4z"/>',
+  full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
+  unfull: '<path d="M19 10h-6V4M13 10l7-7M5 14h6v6M11 14l-7 7"/>',
 };
 const ico = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -139,7 +144,8 @@ function paintAway() {
 
 window.addEventListener('popstate', () => {
   if (root && !root.classList.contains('hidden')) {
-    if (screen === 'detail') showHome(); else closeRutas();
+    if (screen === 'detail' && detailFull) setDetailFull(false);   // primero se achica el mapa
+    else if (screen === 'detail') showHome(); else closeRutas();
   }
 });
 
@@ -210,14 +216,6 @@ async function mountMap(el, opts = {}, { toggleTop = false } = {}) {
   }
 }
 
-function header(title, { back = 'gym' } = {}) {
-  const label = back === 'gym' ? 'GymTrack' : 'Rutas';
-  return `<header class="rt-head">
-    <button type="button" class="rt-back" data-back="${back}">${ico('back')}<span>${label}</span></button>
-    <h1>${esc(title)}</h1>
-    <span class="rt-head-sp"></span>
-  </header>`;
-}
 // Cuándo pide confirmar el botón GymTrack: 'recording' (solo grabando o en pausa,
 // lo que eligió Santiago) o 'always'.
 const CONFIRM_LEAVE = 'recording';
@@ -241,6 +239,8 @@ function bindBack() {
 let homeFilter = '';
 async function showHome() {
   screen = 'home';
+  detailFull = false;
+  root.classList.remove('rt-mapfull');
   routes = await listRoutes().catch(() => []);
   root.innerHTML = `
     <div class="rt-home">
@@ -363,17 +363,19 @@ function paintList(filter) {
   }
   list.innerHTML = demo + shown.map(r => {
     const st = r.stats || routeStats(r.segments);
-    const date = r.startedAt || r.createdAt;
+    const t = timing(r, st);
+    // Sin fecha en el archivo se dice cuándo se importó, no como si fuera el día de la caminata.
+    const when = t?.start || (r.source === 'imported' ? null : r.startedAt || r.createdAt);
     return `<button type="button" class="rt-card" data-id="${esc(r.id)}">
       <div class="rt-card-top">
         <b>${esc(r.name || 'Ruta')}</b>
         <span class="rt-chip">${esc(sportOf(r.sport).label)}</span>
       </div>
-      <div class="rt-card-sub">${date ? new Date(date).toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}${r.source === 'imported' ? ' · importada' : ''}${r.synced ? '' : ' · solo en este teléfono'}</div>
+      <div class="rt-card-sub">${when ? fmtDate(when) + (r.source === 'imported' ? ' · importada' : '') : `Importada el ${fmtDate(r.createdAt)}`}${r.synced ? '' : ' · solo en este teléfono'}</div>
       <div class="rt-card-stats">
         <span><b>${fmtKm(st.distance)}</b></span>
-        <span>${st.movingTime ? fmtDuration(st.movingTime) : '–'}</span>
-        <span>↑ ${fmtM(st.gain)}</span>
+        ${t?.moving ? `<span>${fmtDuration(t.moving)}</span>` : ''}
+        ${st.gain || st.loss ? `<span>↑ ${fmtM(st.gain)}</span>` : ''}
         ${(r.waypoints || []).length ? `<span>${r.waypoints.length} puntos</span>` : ''}
       </div>
     </button>`;
@@ -425,10 +427,12 @@ async function saveImported(g, fileName = '') {
     id: crypto.randomUUID(),
     name: g.name || fileName.replace(/\.(gpx|kml|fit)$/i, '') || 'Ruta importada',
     sport, source: 'imported',
-    startedAt: flat.find(p => p[3] != null)?.[3] || null,
+    startedAt: timesOk(g.segments, sport) ? flat.find(p => p[3] != null)?.[3] || null : null,
     createdAt: Date.now(),
     segments: g.segments,
     waypoints: g.waypoints,
+    notes: g.notes || '',
+    difficulty: g.difficulty || null,
     synced: false,
   };
   route.stats = routeStats(route.segments);
@@ -486,104 +490,154 @@ async function openDetail(id, { offerMaps = false } = {}) {
   if (screen !== 'detail') history.pushState({ rutas: 'detail' }, '');
   screen = 'detail';
   if (route.light) route = await loadFull(route);
-  const st = route.stats || routeStats(route.segments);
-  root.innerHTML = `
-    ${header(route.name || 'Ruta', { back: 'home' })}
-    <div class="rt-map rt-map-detail" id="rtMap"></div>
-    <div class="rt-body">
-      <div class="rt-title-row">
-        ${route.demo ? `<b class="rt-name">${esc(route.name)}</b>` : `<button type="button" class="rt-name" id="rtRename">${esc(route.name || 'Ruta')} <small>editar</small></button>`}
-        <span class="rt-chip">${esc(sportOf(route.sport).label)}</span>
-      </div>
-      ${route.demo ? '<p class="rt-demo-note">Ruta de prueba hecha para ver los colores: una línea en las faldas del Irazú con la altura real del terreno. No es un sendero grabado y no se guarda ni cuenta en tus estadísticas.</p>' : ''}
-      ${slopeLegend(route)}
-      <div class="rt-stats">
-        <div><small>Distancia</small><b>${fmtKm(st.distance)}</b></div>
-        <div><small>En movimiento</small><b>${st.movingTime ? fmtDuration(st.movingTime) : '–'}</b></div>
-        <button type="button" id="rtUnits" title="Cambiar ritmo o velocidad"><small>${usesPace(route.sport) ? 'Ritmo' : 'Velocidad'} ⇄</small><b>${st.movingTime ? fmtPaceOrSpeed(st.distance, st.movingTime, route.sport) : '–'}</b></button>
-        <div><small>Subida</small><b>${fmtM(st.gain)}</b></div>
-        <div><small>Bajada</small><b>${fmtM(st.loss)}</b></div>
-        <div><small>Altura máx.</small><b>${fmtM(st.maxEle)}</b></div>
-      </div>
-      ${profileSvg(route)}
-      ${(route.waypoints || []).length ? `<h3 class="rt-h3">Puntos</h3><div class="rt-wlist">${route.waypoints.map(w => {
-        const t = wptType(w.type);
-        return `<div class="rt-witem"><span class="rt-wdot" style="--c:${t.color}">${t.letter}</span><div><b>${esc(w.name || t.label)}</b>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}</div>${w.photo ? `<img class="rt-wphoto" data-photo="${esc(w.id)}" alt="">` : ''}</div>`;
-      }).join('')}</div>` : ''}
-      ${route.demo ? `<button type="button" class="secondary rt-wide rt-danger" id="rtHideDemo">${ico('trash')} Quitar ruta de prueba</button>` : `${IS_NATIVE ? `<div class="rt-actions">
-        <button type="button" class="primary" id="rtFollowRoute">${ico('nav')} Seguir</button>
-        <button type="button" class="secondary" id="rtRouteMap">${ico('download')} Mapa sin señal</button>
-      </div>` : ''}
-      <div class="rt-actions">
-        <button type="button" class="secondary" id="rtExport">${ico('share')} Exportar GPX</button>
-        <button type="button" class="secondary rt-danger" id="rtDelete">${ico('trash')} Borrar</button>
-      </div>
-      <p class="rt-note">${route.synced ? 'Guardada en tu cuenta.' : 'Solo en este teléfono por ahora.'}${route.light ? ' Línea simplificada: no se pudo bajar el archivo completo.' : ''}</p>`}
-    </div>`;
+  if (screen !== 'detail') return;
+  detailFull = false;
+  const info = describe(route);
+  root.innerHTML = detailHtml(route, info, { ico, native: IS_NATIVE });
+  root.scrollTop = 0;
   bindBack();
-  const hideBtn = root.querySelector('#rtHideDemo');
-  if (hideBtn) hideBtn.onclick = () => confirmSheet('¿Quitar la ruta de prueba?', 'Deja de aparecer en Mis rutas. Solo era para ver los colores.', 'Quitar', () => {
+  bindDetailBar();
+  const $ = s => root.querySelector(s);
+  const on = (s, fn) => { const el = $(s); if (el) el.onclick = fn; };
+  on('#rtHideDemo', () => confirmSheet('¿Quitar la ruta de prueba?', 'Deja de aparecer en Abrir ruta.', 'Quitar', () => {
     setDemoVisible(false);
     history.back();
-  });
-  const renBtn = root.querySelector('#rtRename');
-  if (renBtn) renBtn.onclick = () => renameSheet(route);
-  const expBtn = root.querySelector('#rtExport');
-  if (expBtn) expBtn.onclick = () => exportGpx(route);
-  root.querySelector('#rtUnits').onclick = () => { togglePace(route.sport); screen = 'detail'; openDetail(route.id); };
-  const fBtn = root.querySelector('#rtFollowRoute');
-  if (fBtn) fBtn.onclick = () => followSheet(route);
-  const mBtn = root.querySelector('#rtRouteMap');
-  if (mBtn) mBtn.onclick = () => routeMapSheet(route);
-  root.querySelectorAll('img[data-photo]').forEach(async img => {
-    const w = (route.waypoints || []).find(x => x.id === img.dataset.photo);
-    const blob = w ? await loadPhoto(route, w) : null;
-    if (blob) { img.src = URL.createObjectURL(blob); img.onclick = () => photoSheet(img.src, w); }
-    else img.remove();
-  });
-  const delBtn = root.querySelector('#rtDelete');
-  if (delBtn) delBtn.onclick = () => confirmSheet('¿Borrar esta ruta?', 'Se borra de este teléfono y de tu cuenta.', 'Borrar', async () => {
+  }));
+  on('#rtRename', () => renameSheet(route));
+  on('#rtShare', () => exportGpx(route));
+  on('#rtExport', () => exportGpx(route));
+  on('#rtFollowRoute', () => followSheet(route));
+  on('#rtRouteMap', () => routeMapSheet(route));
+  on('#rtDelete', () => confirmSheet('¿Borrar esta ruta?', 'Se borra de este teléfono y de tu cuenta.', 'Borrar', async () => {
+    cancelPush(route.id);
     await deleteRoute(route.id);
     await deleteRemote(route);
     for (const w of route.waypoints || []) if (w.photo) deletePhoto(w.id).catch(() => {});
     history.back();
+  }));
+
+  // Dificultad: un toque la cambia; se guarda con la ruta y en la cuenta.
+  const bindStats = () => root.querySelectorAll('#rtStatsBox [data-diff]').forEach(b => b.onclick = async () => {
+    route.difficulty = b.dataset.diff || null;
+    $('#rtStatsBox').innerHTML = statsHtml(route, info);
+    $('#rtDiffTop .rt-diff').outerHTML = badgeHtml(route, info);
+    bindStats();
+    await saveEdit(route);
   });
-  const m = await mountMap(root.querySelector('#rtMap'));
-  if (m && screen === 'detail') {
+  bindStats();
+  on('#rtDiffTop', () => $('#rtDiffBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+
+  const bindNotes = () => on('#rtNotesEdit', () => notesSheet(route, () => { const box = $('#rtNotesBox'); if (box) { box.innerHTML = notesHtml(route); bindNotes(); } }));
+  bindNotes();
+  loadPhotos(route);
+
+  const m = await mountMap($('#rtMap'), {}, { toggleTop: false });
+  if (m && screen === 'detail' && $('#rtFull')) {
+    collapseCredits(m);
     showRoute(m, route);
-    fit(m, bounds(route.segments, route.waypoints));
+    const bb = bounds(route.segments, route.waypoints);
+    const refit = () => fit(m, bb, { padding: detailPadding() });
+    refit();
+    bindProfile($('#rtProf'), info.prof, p => setProbe(m, p));
+    on('#rtFull', () => { if (detailFull) history.back(); else { history.pushState({ rutas: 'mapa' }, ''); setDetailFull(true); } });
+    onDetailFull = refit;
   }
   if (offerMaps && screen === 'detail') routeMapSheet(route);
+  showWeather(route);
 }
 
-// Leyenda de colores por pendiente, con los km de cada uno
-function slopeLegend(route) {
-  if (!hasElevation(route.segments)) return '';
-  const m = slopeSummary(route.segments);
-  return `<div class="rt-slope">${SLOPE_CLASSES.map((k, i) => `<div><i style="--c:${k.color}"></i><span><b>${k.label}</b><small>${k.range} · ${fmtKm(m[i])}</small></span></div>`).join('')}</div>`;
+// ---------- Partes de la pantalla de una ruta ----------
+let detailFull = false;
+let onDetailFull = null;
+function detailPadding() {
+  const el = root.querySelector('#rtMap');
+  const bar = root.querySelector('.rt-dbar-in')?.offsetHeight || 60;
+  const prof = root.querySelector('#rtProf')?.offsetHeight || 0;
+  const room = (el?.clientHeight || 400) - bar - prof;
+  const edge = Math.max(4, Math.min(22, room / 6));
+  return { top: bar + edge, bottom: prof + edge + 24, left: 34, right: 64 };   // 24: el crédito del satélite
+}
+function setDetailFull(on) {
+  detailFull = on;
+  root.querySelector('#rtMap')?.classList.toggle('full', on);
+  root.classList.toggle('rt-mapfull', on);
+  const b = root.querySelector('#rtFull');
+  if (b) { b.innerHTML = ico(on ? 'unfull' : 'full'); b.setAttribute('aria-label', on ? 'Achicar el mapa' : 'Mapa en pantalla completa'); }
+  requestAnimationFrame(() => { try { map?.resize(); onDetailFull?.(); } catch {} });
 }
 
-// Perfil de altura (SVG simple)
-function profileSvg(route) {
-  const pts = route.segments.flat().filter(p => p[2] != null);
-  if (pts.length < 2) return '';
-  let d = 0;
-  const xy = [[0, pts[0][2]]];
-  for (let i = 1; i < pts.length; i++) { d += distM(pts[i - 1], pts[i]); xy.push([d, pts[i][2]]); }
-  const W = 320, H = 90;
-  const minE = Math.min(...xy.map(p => p[1])), maxE = Math.max(...xy.map(p => p[1]));
-  const span = Math.max(10, maxE - minE);
-  const step = Math.max(1, Math.floor(xy.length / 300));
-  const pathPts = xy.filter((_, i) => i % step === 0 || i === xy.length - 1)
-    .map(([x, e]) => `${(x / (d || 1) * W).toFixed(1)},${(H - 6 - (e - minE) / span * (H - 16)).toFixed(1)}`);
-  return `<div class="rt-profile">
-    <div class="rt-profile-lbl"><span>${Math.round(maxE)} m</span><span>${fmtKm(d)}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Perfil de altura">
-      <path d="M0,${H} L${pathPts.join(' L')} L${W},${H} Z" class="rt-profile-fill"/>
-      <path d="M${pathPts.join(' L')}" class="rt-profile-line"/>
-    </svg>
-    <div class="rt-profile-lbl"><span>${Math.round(minE)} m</span><span></span></div>
-  </div>`;
+// Al bajar, el nombre queda en una barra delgada arriba.
+function bindDetailBar() {
+  const bar = root.querySelector('#rtDbar'), name = root.querySelector('.rt-dhead');
+  root.onscroll = () => {
+    if (!bar?.isConnected) { root.onscroll = null; return; }
+    const h = bar.firstElementChild.offsetHeight;
+    bar.classList.toggle('on', name.getBoundingClientRect().bottom < h + 8);
+    // Se vuelve sólida antes de que los botones del mapa pasen por debajo.
+    const prof = root.querySelector('#rtProf')?.offsetHeight || 0;
+    bar.classList.toggle('over', root.scrollTop > 0 && root.querySelector('#rtMap').getBoundingClientRect().bottom < h + prof + 140);
+  };
+}
+
+// Guarda un cambio en el teléfono y, un momento después, en la cuenta
+// (varios toques seguidos suben una sola vez).
+const pushTimers = new Map();
+function cancelPush(id) { clearTimeout(pushTimers.get(id)); pushTimers.delete(id); }
+async function saveEdit(route) {
+  if (route.demo) return;
+  route.synced = false;
+  await saveRoute(route).catch(() => {});
+  cancelPush(route.id);
+  pushTimers.set(route.id, setTimeout(() => { pushTimers.delete(route.id); pushRoute(route); }, 900));
+}
+
+function notesSheet(route, done) {
+  sheet(`<h3>Notas</h3>
+    <textarea class="input rt-notes-in" id="rtNotesIn" maxlength="${NOTES_MAX}" rows="8" placeholder="Cómo estuvo, dónde parquear, qué llevar…">${esc(route.notes || '')}</textarea>
+    <div class="rt-actions"><button type="button" class="secondary" data-close>Cancelar</button><button type="button" class="primary" id="rtNotesOk">Guardar</button></div>`, el => {
+    el.querySelector('#rtNotesOk').onclick = async () => {
+      route.notes = el.querySelector('#rtNotesIn').value.trim();
+      closeSheet();
+      done();
+      await saveEdit(route);
+    };
+  });
+}
+
+// Fotos de los puntos, para pasar con el dedo.
+async function loadPhotos(route) {
+  const row = root.querySelector('#rtPhotosRow');
+  if (!row) return;
+  const n = root.querySelector('#rtPhotosN');
+  const paint = () => {
+    const total = row.children.length;
+    if (!total) { root.querySelector('#rtPhotos')?.remove(); return; }
+    n.textContent = `${Math.min(total, Math.round(row.scrollLeft / (row.clientWidth || 1)) + 1)} de ${total}`;
+  };
+  row.onscroll = paint;
+  paint();
+  await Promise.all([...row.children].map(async fig => {
+    const w = route.waypoints.find(x => x.id === fig.dataset.photo);
+    const blob = w ? await loadPhoto(route, w).catch(() => null) : null;
+    if (!blob) { fig.remove(); return; }
+    const img = fig.querySelector('img');
+    img.src = URL.createObjectURL(blob);
+    fig.onclick = () => photoSheet(img.src, w);
+  }));
+  if (row.isConnected) paint();
+}
+
+// El clima va al final y por su cuenta: si tarda o falla, no se nota.
+async function showWeather(route) {
+  const p = route.segments.flat()[0];
+  if (!p) return;
+  await new Promise(r => setTimeout(r, 400));
+  const box = root.querySelector('#rtWeather');
+  if (!box || screen !== 'detail') return;
+  const w = await forecastFor(p[0], p[1], p[2] || null).catch(() => null);
+  if (!w || !box.isConnected) return;
+  box.querySelector('#rtWxBox').innerHTML = weatherHtml(w);
+  box.hidden = false;
 }
 
 // ---------- Grabar ----------
