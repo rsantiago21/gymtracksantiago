@@ -141,6 +141,7 @@ struct StageView: View {
                 HStack(spacing: 2) { side("Frente", false); side("Espalda", true) }
                     .padding(2).overlay(Capsule().stroke(pal.line, lineWidth: 1))
             }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .frame(height: 38).padding(.horizontal, 12)
         }
         .onChange(of: state.back) { _, b in flip(b) }

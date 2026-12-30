@@ -121,6 +121,7 @@ struct Shell: View {
                     }
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)      // alto fijo: con letra gigante se cortaba
             .padding(.top, 8).frame(maxWidth: .infinity).frame(height: peek - 6, alignment: .top)
             .contentShape(Rectangle())
             .onTapGesture { move(!router.panelUp) }
