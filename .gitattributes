@@ -1,0 +1,4 @@
+# Instalador de Windows del iPhone (ios/windows)
+ios/windows/*.sh  text eol=lf
+ios/windows/*.bat text eol=crlf
+ios/windows/*.ps1 text eol=crlf

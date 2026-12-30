@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# GymTrack para iPhone: la parte que corre dentro de Ubuntu (WSL).
+# La usa GymTrackInstalador.ps1 (la ventana de Windows). También se puede
+# correr a mano:  bash gymtrack.sh <acción>
+#
+# Acciones:
+#   check            revisa qué falta (Swift, xtool, archivos de iOS, código, puente USB)
+#   setup [xip]      instala lo que falta (ventana visible: vos escribís la contraseña
+#                    de Ubuntu y el Apple ID; este script no guarda ni escribe ninguno)
+#   appleid          vuelve a correr "xtool setup" para iniciar sesión con el Apple ID
+#   devices          lista los iPhones conectados
+#   install [udid]   baja lo último de GitHub, compila e instala en el iPhone
+#   ipa [carpeta]    crea GymTrack.ipa (SideStore) y la copia a esa carpeta de Windows
+set -uo pipefail
+
+REPO_URL="https://github.com/rsantiago21/gymtracksantiago"
+REPO_DIR="$HOME/gymtracksantiago"
+MIN_SWIFT="6.4"
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+
+say()  { printf '%s\n' "$*"; }
+fail() { say "ERROR: $*"; exit 1; }
+
+load_swift() {
+  local env="${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+  # shellcheck disable=SC1090
+  [ -f "$env" ] && . "$env"
+  hash -r
+}
+swift_ver() { swift --version 2>/dev/null | grep -oE 'Swift version [0-9][0-9.]*' | head -1 | awk '{print $3}'; }
+swift_ok() {
+  local v; v="$(swift_ver)"
+  [ -n "$v" ] && [ "$(printf '%s\n%s\n' "$MIN_SWIFT" "$v" | sort -V | head -1)" = "$MIN_SWIFT" ]
+}
+sdk_ok() { swift sdk list 2>/dev/null | grep -qi darwin; }
+
+# El servicio de Apple de Windows (Apple Devices / iTunes) escucha en el puerto 27015.
+# Con la red "mirrored" de WSL se llega por 127.0.0.1; si no, por la IP de Windows
+# (el puente que arma la ventana con netsh portproxy). Ver xtool issue #19.
+port_open() { timeout 2 bash -c "exec 3<>/dev/tcp/$1/27015" 2>/dev/null; }
+win_host()  { ip route show default 2>/dev/null | awk '{print $3; exit}'; }
+usbmux_env() {
+  if port_open 127.0.0.1; then export USBMUXD_SOCKET_ADDRESS=127.0.0.1:27015; return 0; fi
+  local h; h="$(win_host)"
+  if [ -n "$h" ] && port_open "$h"; then export USBMUXD_SOCKET_ADDRESS="$h:27015"; return 0; fi
+  return 1
+}
+
+get_repo() {
+  cd "$HOME" || return 1
+  if [ -d "$REPO_DIR/.git" ]; then
+    say "Bajando lo último de GitHub en $REPO_DIR ..."
+    if ! git -C "$REPO_DIR" pull --ff-only; then
+      say "No pude actualizar $REPO_DIR (¿cambios hechos a mano ahí?)."
+      say "Revisalo con: cd $REPO_DIR && git status"
+      return 1
+    fi
+  else
+    say "Bajando GymTrack de GitHub a $REPO_DIR ..."
+    git clone "$REPO_URL" "$REPO_DIR" || return 1
+  fi
+}
+
+apt_one() {   # instala el primero de la lista que exista en este Ubuntu
+  local p
+  for p in "$@"; do
+    if apt-cache show "$p" >/dev/null 2>&1; then
+      sudo apt-get install -y "$p" && return 0
+    fi
+  done
+  say "Aviso: no encontré ninguno de estos paquetes: $*"
+  return 0
+}
+
+do_check() {
+  load_swift
+  if swift_ok; then say "CHECK|swift|ok|$(swift_ver)"; else say "CHECK|swift|falta|$(swift_ver)"; fi
+  if command -v xtool >/dev/null 2>&1; then say "CHECK|xtool|ok|"; else say "CHECK|xtool|falta|"; fi
+  if command -v swift >/dev/null 2>&1 && sdk_ok; then say "CHECK|sdk|ok|"; else say "CHECK|sdk|falta|"; fi
+  if command -v idevice_id >/dev/null 2>&1; then say "CHECK|usb|ok|"; else say "CHECK|usb|falta|"; fi
+  if [ -d "$REPO_DIR/.git" ]; then say "CHECK|repo|ok|$REPO_DIR"; else say "CHECK|repo|falta|"; fi
+  if usbmux_env; then say "CHECK|relay|ok|$USBMUXD_SOCKET_ADDRESS"; else say "CHECK|relay|falta|$(win_host)"; fi
+  say "CHECK|user|ok|$(whoami)"
+}
+
+do_setup() {
+  local xip_win="${1:-}"
+  cd "$HOME" || fail "no puedo entrar a $HOME"
+
+  say ""
+  say "== 1/5 Paquetes de Ubuntu =="
+  say "Si te pide contraseña, es la de TU usuario de Ubuntu. Se escribe acá y no se guarda."
+  sudo -v || fail "Sin sudo no puedo instalar los paquetes."
+  sudo apt-get update || fail "apt-get update falló. ¿Hay internet?"
+  sudo apt-get install -y curl git ca-certificates unzip binutils gnupg2 libc6-dev \
+    libcurl4-openssl-dev libedit2 libpython3-dev libsqlite3-0 libxml2-dev libz3-dev \
+    pkg-config tzdata zlib1g-dev coreutils usbmuxd libimobiledevice-utils \
+    || fail "No se pudieron instalar los paquetes de Ubuntu."
+  apt_one libfuse2t64 libfuse2
+  apt_one libncurses-dev libncurses6
+  apt_one libgcc-13-dev libgcc-12-dev libgcc-11-dev
+  apt_one libstdc++-13-dev libstdc++-12-dev libstdc++-11-dev
+
+  say ""
+  say "== 2/5 Swift ($MIN_SWIFT o más) =="
+  load_swift
+  if swift_ok; then
+    say "Swift ya está: $(swift_ver)"
+  else
+    if ! command -v swiftly >/dev/null 2>&1; then
+      local tmp; tmp="$(mktemp -d)"
+      ( cd "$tmp" \
+        && curl -fsSLO "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" \
+        && tar zxf "swiftly-$(uname -m).tar.gz" \
+        && ./swiftly init --quiet-shell-followup ) || fail "No se pudo instalar swiftly."
+      load_swift
+    fi
+    swift_ok || swiftly install latest --use || fail "swiftly no pudo instalar Swift."
+    load_swift
+    swift_ok || fail "Swift quedó en '$(swift_ver)'. Se necesita $MIN_SWIFT o más."
+    say "Swift listo: $(swift_ver)"
+  fi
+
+  say ""
+  say "== 3/5 xtool =="
+  if command -v xtool >/dev/null 2>&1; then
+    say "xtool ya está."
+  else
+    curl -fL "https://github.com/xtool-org/xtool/releases/latest/download/xtool-$(uname -m).AppImage" -o /tmp/xtool \
+      && chmod +x /tmp/xtool && sudo mv /tmp/xtool /usr/local/bin/xtool \
+      || fail "No se pudo bajar xtool."
+  fi
+  xtool --help >/dev/null 2>&1 || fail "xtool no arranca (¿falta libfuse2?)."
+
+  say ""
+  say "== 4/5 Código de GymTrack =="
+  get_repo || fail "No pude bajar el código."
+  if ! grep -q '>>> gymtrack usbmux >>>' "$HOME/.bashrc" 2>/dev/null; then
+    cat >> "$HOME/.bashrc" <<'RC'
+# >>> gymtrack usbmux >>>
+# Usa el servicio de Apple de Windows (Apple Devices/iTunes) para ver el iPhone.
+if timeout 1 bash -c 'exec 3<>/dev/tcp/127.0.0.1/27015' 2>/dev/null; then
+  export USBMUXD_SOCKET_ADDRESS=127.0.0.1:27015
+else
+  export USBMUXD_SOCKET_ADDRESS="$(ip route show default 2>/dev/null | awk '{print $3; exit}'):27015"
+fi
+# <<< gymtrack usbmux <<<
+RC
+    say "Agregué USBMUXD_SOCKET_ADDRESS a ~/.bashrc (para correr ./run.sh a mano)."
+  fi
+
+  say ""
+  say "== 5/5 Apple ID y archivos de iOS (Xcode) =="
+  if sdk_ok; then
+    say "Los archivos de iOS ya están (swift sdk: darwin)."
+  else
+    [ -n "$xip_win" ] || fail "Falta el archivo Xcode .xip. Elegilo en la ventana y tocá Preparar otra vez."
+    local xip dest
+    xip="$(wslpath -u "$xip_win" 2>/dev/null || printf '%s' "$xip_win")"
+    [ -f "$xip" ] || fail "No encuentro el .xip en: $xip_win"
+    dest="$HOME/$(basename "$xip")"
+    if [ ! -f "$dest" ] || [ "$(stat -c %s "$dest")" != "$(stat -c %s "$xip")" ]; then
+      say "Copiando $(basename "$xip") a Ubuntu (son varios GB, tarda unos minutos)..."
+      cp "$xip" "$dest" || fail "No se pudo copiar el .xip (¿hay espacio?)."
+    fi
+    say ""
+    say "Ahora xtool te va a preguntar cosas. Respondé así:"
+    say "  - Login mode: 1 (Password)"
+    say "  - Email y contraseña de tu SEGUNDO Apple ID, y el código de 2 pasos."
+    say "    Los escribís vos acá; este instalador no los ve ni los guarda."
+    say "  - Path to Xcode.xip: $dest"
+    say ""
+    xtool setup || fail "xtool setup no terminó."
+    load_swift
+    sdk_ok || fail "xtool setup terminó, pero no veo el SDK darwin (swift sdk list)."
+  fi
+
+  say ""
+  say "LISTO. Ya podés cerrar esta ventana y tocar Instalar."
+}
+
+prep_build() {
+  load_swift
+  swift_ok || fail "Falta Swift. Tocá Preparar."
+  command -v xtool >/dev/null 2>&1 || fail "Falta xtool. Tocá Preparar."
+  sdk_ok || fail "Faltan los archivos de iOS (xtool setup). Tocá Preparar."
+  get_repo || fail "No pude actualizar el código."
+}
+
+do_devices() {
+  usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí Apple Devices o iTunes y conectá el iPhone."
+  local ids u name type ver
+  ids="$(idevice_id -l 2>/dev/null | sort -u)"
+  [ -n "$ids" ] || { say "NINGUNO"; return 0; }
+  for u in $ids; do
+    name="$(ideviceinfo -u "$u" -k DeviceName 2>/dev/null)"
+    type="$(ideviceinfo -u "$u" -k ProductType 2>/dev/null)"
+    ver="$(ideviceinfo -u "$u" -k ProductVersion 2>/dev/null)"
+    [ -n "$name" ] || name="(desbloqueá el iPhone y tocá Confiar)"
+    say "DEVICE|$u|$name|$type|$ver"
+  done
+}
+
+do_install() {
+  export GYMTRACK_UDID="${1:-}"
+  usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí Apple Devices o iTunes, conectá el iPhone y tocá Preparar."
+  say "Servicio de Apple: $USBMUXD_SOCKET_ADDRESS"
+  prep_build
+  cd "$REPO_DIR/ios" || fail "No encuentro $REPO_DIR/ios"
+  say "Compilando e instalando GymTrack (la primera vez tarda varios minutos)..."
+  stdbuf -oL -eL ./run.sh || fail "La instalación falló (mirá el detalle arriba)."
+  say "LISTO: GymTrack quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
+}
+
+do_ipa() {
+  local win_dir="${1:-}"
+  prep_build
+  cd "$REPO_DIR/ios" || fail "No encuentro $REPO_DIR/ios"
+  stdbuf -oL -eL ./run.sh ipa || fail "No se pudo crear el .ipa."
+  if [ -n "$win_dir" ]; then
+    local d; d="$(wslpath -u "$win_dir" 2>/dev/null)"
+    if [ -n "$d" ] && cp xtool/GymTrack.ipa "$d/GymTrack.ipa"; then
+      say "LISTO: copié GymTrack.ipa a $win_dir"
+    fi
+  fi
+}
+
+export NO_COLOR=1
+action="${1:-check}"; shift || true
+case "$action" in
+  check)   do_check ;;
+  setup)   ( do_setup "$@" ); status=$?; say ""; read -r -p "Presioná Enter para cerrar esta ventana." _ || true; exit $status ;;
+  appleid) load_swift; xtool setup; status=$?; read -r -p "Presioná Enter para cerrar esta ventana." _ || true; exit $status ;;
+  devices) do_devices ;;
+  install) do_install "$@" ;;
+  ipa)     do_ipa "$@" ;;
+  *)       fail "Acción desconocida: $action" ;;
+esac
