@@ -110,7 +110,6 @@ const MORE_ICONS = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
-  route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 000-6H9a3 3 0 010-6h7"/>'
 };
 function moreIcon(name) {
   return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MORE_ICONS[name]}</svg>`;
@@ -127,11 +126,6 @@ function renderMoreMenu() {
     : '';
   $('#moreBody').innerHTML = `
     <div class="sheet-nav">
-      <button class="sheet-item" data-more-action="rutas">
-        <span class="si-ico">${moreIcon('route')}</span>
-        <span class="si-label">Rutas</span>
-        <span class="si-chev">›</span>
-      </button>
       <button class="sheet-item" data-more-action="history">
         <span class="si-ico">${moreIcon('clock')}</span>
         <span class="si-label">Historial</span>
@@ -163,10 +157,7 @@ function renderMoreMenu() {
   $$('#moreBody [data-more-action]').forEach(b => {
     b.onclick = () => {
       const action = b.dataset.moreAction;
-      if (action === 'rutas') {
-        closeMoreSheet();
-        import('../features/rutas/index.js').then(m => m.openRutas());
-      } else if (action === 'history') {
+      if (action === 'history') {
         closeMoreSheet();
         import('../features/history.js').then(m => m.openHistoryDrawer('dashboard'));
       } else if (action === 'exercises') {
@@ -415,17 +406,6 @@ function renderAdminPanel() {
   $('#moreTitle').textContent = 'Admin';
   $('#moreBody').innerHTML = `
     <div class="settings-section">
-      <h3>Resetear contraseña</h3>
-      <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:10px">
-        <label class="muted" style="font-size:12px">Email del usuario</label>
-        <input id="adminEmail" class="input" type="email" placeholder="correo@ejemplo.com">
-        <label class="muted" style="font-size:12px">Nueva contraseña</label>
-        <input id="adminNewPass" class="input" type="password" placeholder="Mínimo 6 caracteres">
-        <button class="danger" id="adminReset" style="min-height:44px;background:var(--danger);color:#fff;border-radius:8px;font-weight:700;border:0">Resetear contraseña</button>
-        <p id="adminMsg" class="muted" style="min-height:16px;margin:0;font-size:12px"></p>
-      </div>
-    </div>
-    <div class="settings-section">
       <h3>Datos de prueba</h3>
       <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:10px">
         <p class="muted" style="margin:0;font-size:12px">
@@ -441,37 +421,6 @@ function renderAdminPanel() {
     </div>
   `;
   initTestDataButtons();
-
-  $('#adminReset').onclick = async () => {
-    const msg = $('#adminMsg');
-    const email = $('#adminEmail').value.trim();
-    const pwd = $('#adminNewPass').value;
-    msg.textContent = '';
-    msg.style.color = '';
-
-    if (!email) {
-      msg.textContent = 'Escribe el email del usuario';
-      msg.style.color = 'var(--danger)';
-      return;
-    }
-    if (pwd.length < 6) {
-      msg.textContent = 'La contraseña debe tener al menos 6 caracteres';
-      msg.style.color = 'var(--danger)';
-      return;
-    }
-
-    try {
-      const SB = await import('../../supabase-client.js');
-      await SB.adminResetPassword(email, pwd);
-      msg.textContent = 'Contraseña actualizada';
-      msg.style.color = 'var(--green)';
-      $('#adminEmail').value = '';
-      $('#adminNewPass').value = '';
-    } catch (e) {
-      msg.textContent = 'Error: ' + e.message;
-      msg.style.color = 'var(--danger)';
-    }
-  };
 }
 
 // Botones de Datos de prueba (Admin)
