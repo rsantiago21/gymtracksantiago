@@ -263,7 +263,7 @@ async function ensureTerrain(map) {
   const before = firstLabel || firstOwn;
   map.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 256, maxzoom: 12 });
   map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem',
-    paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#5b4a3a' } }, before);
+    paint: { 'hillshade-exaggeration': 0.55, 'hillshade-shadow-color': '#4a3b2e', 'hillshade-highlight-color': 'rgba(255,255,255,0.35)' } }, before);
   map.addSource('contours', {
     type: 'vector', maxzoom: 15,
     tiles: [dem.contourProtocolUrl({
