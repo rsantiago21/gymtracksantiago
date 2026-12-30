@@ -13,7 +13,7 @@ struct GymTrackNativeApp: App {
         WindowGroup {
             Root()
                 .environmentObject(Router.shared)
-                .themed()
+                .themed(root: true)
                 .onOpenURL { RutasEntrada.open($0) }      // un archivo GPX, KML o FIT
                 .task { if Demo.on { DemoScreens.open(Demo.screen) } }
         }

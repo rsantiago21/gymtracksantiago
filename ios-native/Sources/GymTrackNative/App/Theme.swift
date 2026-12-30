@@ -3,7 +3,6 @@
 //   Text("Hola").foregroundStyle(pal.muted)
 import GymTrackCore
 import SwiftUI
-import UIKit
 
 extension Color {
     init(_ c: RGB) { self.init(.sRGB, red: c.r / 255, green: c.g / 255, blue: c.b / 255) }
@@ -55,41 +54,35 @@ extension EnvironmentValues {
     var pal: Palette { get { self[PaletteKey.self] } set { self[PaletteKey.self] = newValue } }
 }
 
-// Claro u oscuro del iPhone, sin importar el tema que use la app. Con
-// preferredColorScheme(nil) una ventana abierta se quedaba con el tema anterior.
+// Claro u oscuro del iPhone, para el tema Auto. Lo anota la pantalla principal:
+// una hoja abierta no se entera sola al pasar a Auto.
 @MainActor
 final class SystemLook: ObservableObject {
     static let shared = SystemLook()
-    @Published private(set) var dark = UIScreen.main.traitCollection.userInterfaceStyle != .light
-    private var watching = false
-    func watch() {
-        guard !watching, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        watching = true
-        read(scene)
-        scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (s: UIWindowScene, _: UITraitCollection) in self?.read(s) }
-    }
-    private func read(_ scene: UIWindowScene) {
-        let now = scene.traitCollection.userInterfaceStyle != .light
-        if now != dark { dark = now }
-    }
+    @Published var dark = true
 }
 
 // Pone el tema en todo lo de adentro. Usarlo también en cada hoja o pantalla
-// completa: las ventanas nuevas no heredan todo.
+// completa: las ventanas nuevas no heredan todo. root: solo en la principal.
 struct Themed: ViewModifier {
+    var root = false
     @ObservedObject private var store = Store.shared
     @ObservedObject private var look = SystemLook.shared
+    @Environment(\.colorScheme) private var system
     func body(content: Content) -> some View {
-        let t = store.settings.theme
-        let theme = t == "auto" ? (look.dark ? "dark" : "light") : ["light", "dark", "black"].contains(t) ? t : "black"
+        let t = store.settings.theme, auto = t == "auto"
+        let dark = root ? system == .dark : look.dark
+        let theme = auto ? (dark ? "dark" : "light") : ["light", "dark", "black"].contains(t) ? t : "black"
         let pal = Palette(theme: theme, accentHex: store.settings.accent)
         content
             .environment(\.pal, pal)
             .environment(\.locale, Dates.locale)
             .tint(pal.accent)
             .foregroundStyle(pal.text)
-            .preferredColorScheme(theme == "light" ? .light : .dark)
-            .onAppear { look.watch() }
+            .preferredColorScheme(root && auto ? nil : theme == "light" ? .light : .dark)
+            .onChange(of: system, initial: true) { _, s in if root, auto { note(s) } }
+            .onChange(of: auto) { _, on in if root, on { note(system) } }
     }
+    private func note(_ s: ColorScheme) { if look.dark != (s == .dark) { look.dark = s == .dark } }
 }
-extension View { func themed() -> some View { modifier(Themed()) } }
+extension View { func themed(root: Bool = false) -> some View { modifier(Themed(root: root)) } }
