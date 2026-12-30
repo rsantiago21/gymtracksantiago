@@ -63,9 +63,9 @@ private struct Detalle: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         mapBox(top: g.safeAreaInsets.top, bottom: full ? g.safeAreaInsets.bottom : 0).frame(height: mapHeight)
-                            .background(GeometryReader { p in Color.clear.preference(key: YKey.self, value: p.frame(in: .named("ruta")).minY) })
                         if !full { content(scroll).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 40 + g.safeAreaInsets.bottom) }
                     }
+                    .background(GeometryReader { p in Color.clear.preference(key: YKey.self, value: p.frame(in: .named("ruta")).minY) })
                 }
                 .scrollDisabled(full)
                 .coordinateSpace(name: "ruta")
@@ -508,8 +508,8 @@ private struct Clima: View {
                         .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
                     }
                 }
-                Text((old ? "Sin señal: es el del \(Dates.long(Date(timeIntervalSince1970: forecast.at / 1000))), \(Dates.hour(Date(timeIntervalSince1970: forecast.at / 1000))). " : "")
-                     + "Máxima, mínima y probabilidad de lluvia. Datos de [Open-Meteo](https://open-meteo.com/).").font(.caption).foregroundStyle(pal.muted).tint(pal.accent)
+                Text(LocalizedStringKey((old ? "Sin señal: es el del \(Dates.long(Date(timeIntervalSince1970: forecast.at / 1000))), \(Dates.hour(Date(timeIntervalSince1970: forecast.at / 1000))). " : "")
+                     + "Máxima, mínima y probabilidad de lluvia. Datos de [Open-Meteo](https://open-meteo.com/).")).font(.caption).foregroundStyle(pal.muted).tint(pal.accent)
             }
         }
     }

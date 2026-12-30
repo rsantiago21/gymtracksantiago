@@ -79,6 +79,7 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
     @Published var forceOffline = Local.bool(RutasMapa.offlineKey, false) { didSet { Local.d.set(forceOffline, forKey: Self.offlineKey); applyStyle() } }
     @Published private(set) var following = false
     @Published private(set) var online = true
+    @Published private(set) var drawn = false        // ya se vio completo una vez
     var credit: String { satellite ? (usingOffline ? MapTiles.satCredit : "Satélite: Apple Maps") : MapTiles.mapCredit }
     private var usingOffline: Bool { ZonasMapa.shared.hasSatellite && (forceOffline || !online) }
 
@@ -113,11 +114,13 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
         m.isPitchEnabled = false; m.isRotateEnabled = false
         m.showsCompass = false; m.showsScale = false
         m.backgroundColor = UIColor(hexRGB: "#0e1116")
+        m.tintColor = UIColor(hexRGB: "#3b82f6")                    // el punto de "acá estás", siempre azul
+        m.insetsLayoutMarginsFromSafeArea = false
         m.setRegion(MKCoordinateRegion(center: .init(latitude: 9.75, longitude: -84), latitudinalMeters: 330_000, longitudinalMeters: 330_000), animated: false)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self; tap.cancelsTouchesInView = false
         m.addGestureRecognizer(tap)
-        map = m
+        map = m; drawn = false
         applyStyle()
         return m
     }
@@ -227,7 +230,9 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
         let least = 250 * MKMapPointsPerMeterAtLatitude((b.north + b.south) / 2)
         if r.width < least && r.height < least { r = r.insetBy(dx: (r.width - least) / 2, dy: (r.height - least) / 2) }
         if following { setFollowing(false) }
-        m.setVisibleMapRect(r, edgePadding: pad, animated: animated)
+        // MapKit ya deja libre lo de los márgenes: solo se le suma lo que falta.
+        let k = m.layoutMargins
+        m.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: max(0, pad.top - k.top), left: max(0, pad.left - k.left), bottom: max(0, pad.bottom - k.bottom), right: max(0, pad.right - k.right)), animated: animated)
     }
     var visibleBox: GeoBox? {
         guard let r = map?.visibleMapRect else { return nil }
@@ -243,7 +248,7 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
             showMe(true)
             // Seguir desde muy lejos no sirve: primero se acerca.
             let c = Demo.fakeRoute ? me?.coordinate : RouteSession.shared.last.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } ?? m.userLocation.location?.coordinate
-            if let c, m.region.span.latitudeDelta > 0.03 { m.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 700, longitudinalMeters: 700), animated: false) }
+            if let c, m.region.span.latitudeDelta > 0.012 { m.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 450, longitudinalMeters: 450), animated: false) }
             else if Demo.fakeRoute, let c { m.setCenter(c, animated: false) }
         }
         if !Demo.fakeRoute { m.setUserTrackingMode(on ? .follow : .none, animated: true) }
@@ -251,6 +256,7 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
     }
 
     // ---------- MapKit ----------
+    func mapViewDidFinishRenderingMap(_ m: MKMapView, fullyRendered: Bool) { if !drawn, m.window != nil { drawn = true } }
     func mapView(_ m: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { if !Demo.fakeRoute { following = mode != .none } }
     func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
         if let t = o as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: t) }
@@ -363,7 +369,19 @@ private extension UIFont {
 }
 
 // La caja donde cada pantalla muestra el mapa compartido.
-struct MapaView: UIViewRepresentable {
+struct MapaView: View {
+    var insets = EdgeInsets()
+    @ObservedObject private var map = RutasMapa.shared
+    @State private var late = false
+    var body: some View {
+        MapaBox(insets: insets)
+            // Hasta que el mapa cargue, oscuro: MapKit empieza en gris claro.
+            .overlay { if !map.drawn, !late { Color(hex: "#0e1116").allowsHitTesting(false).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.35), value: map.drawn)
+            .task { try? await Task.sleep(nanoseconds: 5_000_000_000); late = true }
+    }
+}
+private struct MapaBox: UIViewRepresentable {
     // Lo que tapan los botones: MapKit corre el centro y su marca legal.
     var insets = EdgeInsets()
     final class Box: UIView {

@@ -128,8 +128,8 @@ final class Recorrido: XCTestCase {
     func testRuta() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
         tap("Rutas", exact: true); sleep(3); shot("inicio")
-        tap("Mapa"); sleep(9); shot("mapa-senderos")
-        tap("Satélite"); sleep(2)
+        tap("Ver el mapa de senderos"); sleep(9); shot("mapa-senderos")
+        tap("Ver el satélite"); sleep(2)
         tap("Abrir ruta"); shot("abrir"); tap("Cerrar")
         tap("Nueva ruta"); sleep(4)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
