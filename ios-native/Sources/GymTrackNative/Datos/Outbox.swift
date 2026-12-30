@@ -50,7 +50,7 @@ struct Outbox: Codable {
         d.bodyweight.sort { $0.date < $1.date }
         for m in measurements {
             d.measurements.removeAll { $0.date == m.date }
-            d.measurements.append(Measurement(id: "pending-\(m.date)", date: m.date, values: m.values, notes: m.notes))
+            d.measurements.append(GymTrackCore.Measurement(id: "pending-\(m.date)", date: m.date, values: m.values, notes: m.notes))
         }
         d.measurements.sort { $0.date < $1.date }
         for x in deletes {
@@ -87,10 +87,10 @@ enum Fetch {
     static func bodyweight(_ r: BRow) -> BodyweightLog {
         BodyweightLog(id: idText(r.id), weight: r.weightKg, bodyFat: r.bodyFatPct, date: String(r.measuredAt.prefix(10)), note: r.note ?? "")
     }
-    static func measurement(_ j: JSON) -> Measurement {
+    static func measurement(_ j: JSON) -> GymTrackCore.Measurement {
         var v: [String: Double] = [:]
-        for f in Measurement.fields { if let n = j[f].number { v[f] = n } }
-        return Measurement(id: idText(j["id"]), date: String((j["measured_at"].string ?? "").prefix(10)), values: v, notes: j["notes"].string ?? "")
+        for f in GymTrackCore.Measurement.fields { if let n = j[f].number { v[f] = n } }
+        return GymTrackCore.Measurement(id: idText(j["id"]), date: String((j["measured_at"].string ?? "").prefix(10)), values: v, notes: j["notes"].string ?? "")
     }
 
     static func workout(_ w: WRow, sets: [SRow], byId: [Int: Exercise]) -> Workout? {
@@ -226,13 +226,13 @@ enum Upload {
         guard let x = r.first else { throw APIError(message: "Supabase no devolvió el peso") }
         return Fetch.bodyweight(x)
     }
-    @MainActor static func measurement(_ m: Outbox.Measure, userId: String, api: SupabaseAPI) async throws -> Measurement {
+    @MainActor static func measurement(_ m: Outbox.Measure, userId: String, api: SupabaseAPI) async throws -> GymTrackCore.Measurement {
         var o: [String: JSON] = ["user_id": .string(userId), "measured_at": .string(m.date), "notes": m.notes.isEmpty ? .null : .string(m.notes)]
-        for f in Measurement.fields { o[f] = JSON(m.values[f]) }
+        for f in GymTrackCore.Measurement.fields { o[f] = JSON(m.values[f]) }
         let r: [JSON] = try await api.upsertReturning("body_measurements", row: JSON.object(o), onConflict: "user_id,measured_at")
         // El decodificador del API cambia "measured_at" por "measuredAt" solo en tipos propios; en JSON quedan las dos formas posibles.
         guard let x = r.first else { throw APIError(message: "Supabase no devolvió las medidas") }
-        return Measurement(id: Fetch.idText(x["id"]), date: m.date, values: m.values, notes: m.notes)
+        return GymTrackCore.Measurement(id: Fetch.idText(x["id"]), date: m.date, values: m.values, notes: m.notes)
     }
     @MainActor static func goals(_ g: UserGoals, userId: String, api: SupabaseAPI) async throws {
         try await api.upsertJSON("user_goals", row: ["user_id": .string(userId), "target_weight_kg": JSON(g.targetWeightKg), "target_body_fat_pct": JSON(g.targetBodyFatPct), "updated_at": .string(Dates.isoString(Date()))])

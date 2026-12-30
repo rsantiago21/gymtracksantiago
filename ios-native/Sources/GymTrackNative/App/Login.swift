@@ -5,7 +5,9 @@ import SwiftUI
 struct LoginView: View {
     @Environment(\.pal) private var pal
     @State private var creating = false
-    @State private var email = "", password = "", message = ""
+    @State private var email = ""
+    @State private var password = ""
+    @State private var message = ""
     @State private var busy = false
     @FocusState private var field: Int?
 

@@ -160,7 +160,7 @@ final class Store: ObservableObject {
         outbox.measurements.append(.init(date: date, values: values, notes: notes))
         changed()
     }
-    func deleteMeasurement(_ m: Measurement) {
+    func deleteMeasurement(_ m: GymTrackCore.Measurement) {
         outbox.measurements.removeAll { $0.date == m.date }
         if !m.id.hasPrefix("pending") { outbox.deletes.append(.init(table: "body_measurements", id: m.id)) }
         changed()
