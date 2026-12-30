@@ -91,6 +91,8 @@ jobs:
             || { grep -E "error:|warning: unre" build-iphone.log | sort -u | head -150; exit 1; }
       - name: Botones de la pantalla bloqueada (App Intents)
         run: ./ci/intents.sh
+      - name: Pantalla de arranque
+        run: ./ci/arranque.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

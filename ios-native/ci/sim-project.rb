@@ -26,7 +26,7 @@ make = lambda do |type, name, product, bundle, info|
     c.build_settings.merge!(
       'PRODUCT_BUNDLE_IDENTIFIER' => bundle, 'INFOPLIST_FILE' => File.join('..', info),
       'GENERATE_INFOPLIST_FILE' => 'YES', 'PRODUCT_NAME' => name, 'CODE_SIGNING_ALLOWED' => 'NO',
-      'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES', 'TARGETED_DEVICE_FAMILY' => '1',
+      'TARGETED_DEVICE_FAMILY' => '1',
       'MARKETING_VERSION' => '1.0', 'CURRENT_PROJECT_VERSION' => '1', 'SWIFT_VERSION' => '5.0',
       'ASSETCATALOG_COMPILER_APPICON_NAME' => '')
   end
@@ -35,9 +35,10 @@ end
 app = make.call(:application, 'GymTrackSim', 'GymTrackNative', 'com.rsantiago21.gymtrack.nativo', 'Info.plist')
 ext = make.call(:app_extension, 'GymTrackWidgetsSim', 'GymTrackWidgets', 'com.rsantiago21.gymtrack.nativo.GymTrackWidgets', 'Widgets-Info.plist')
 # Los mismos recursos que copia xtool a la raíz de la app.
-%w[ejercicios].each do |f|
+%w[ejercicios Arranque/Assets.car].each do |f|
+  next unless File.exist?(File.join(root, f))
   ref = proj.main_group.new_reference("../#{f}")
-  ref.last_known_file_type = 'folder'
+  ref.last_known_file_type = f == 'ejercicios' ? 'folder' : 'file'
   app.resources_build_phase.add_file_reference(ref)
 end
 app.add_dependency(ext)

@@ -12,6 +12,8 @@ iconPath: AppIcon.png
 resources:
   - AppIntents/Metadata.appintents
   - ejercicios
+  # Fondo negro y logo mientras abre (ver Arranque/LEEME.md).
+  - Arranque/Assets.car
 extensions:
   - product: GymTrackWidgets
     infoPath: Widgets-Info.plist
