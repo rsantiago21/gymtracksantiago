@@ -11,9 +11,8 @@ Rama: `nativa-completa`. Se entrega **una sola versión**, cuando está todo.
 - Pantalla bloqueada: ruta y descanso.
 
 ## Falta
-- Terminar de compilar y ver Rutas en el iPhone simulado.
-- Repasar todas las pantallas en los tres temas y con letra grande.
-- README, PR y pasar a main.
+- Repasar todas las pantallas en los tres temas y con letra grande (fotos en las ramas `capturas-nativa/...`).
+- PR y pasar a main (Vercel: no justo antes de las 12:35 AM; el video 3D de la web sale el jueves 31 a las 10 AM).
 
 ## Para después (no está en la web tampoco)
 - Compartir la ubicación en vivo (decisión 28 del plan): necesita una tabla y una página en la web.
@@ -22,5 +21,13 @@ Rama: `nativa-completa`. Se entrega **una sola versión**, cuando está todo.
 ## Solo se puede confirmar en un iPhone real
 - GPS con la pantalla apagada, botones de la pantalla bloqueada, música y voces, cámara, Salud, avisos.
 
-## Errores conocidos
-- (ninguno anotado)
+## Revisión a fondo (30 dic)
+Se leyó todo el código por partes y se arreglaron unos 50 errores: cola sin señal con dueño por cuenta, borrar lo que se
+estaba subiendo, descanso con el teléfono bloqueado, doble toque, Salud, disco lleno grabando, límite de 8 h del cuadro
+de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
+
+## Se sabe y queda así
+- Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
+- Cerrar sesión la cierra en todos los aparatos, igual que la web.
+- «Repetir» un entreno abre las series sin marcar (la web las marca).
+- La comida y las fotos de progreso viven en cada aparato, igual que en la web.
