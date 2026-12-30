@@ -5114,20 +5114,36 @@ body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
 .apnea-main-btn .ln-ico{ color: var(--accent); }
 .apnea-main-btn b{ font-size: 17px; font-weight: 800; line-height: 1.2; }
 .apnea-main-btn small{ font-size: 13px; }
-.apnea-main-btn:active, .apnea-tile:active:not(:disabled), button.apnea-today:active{ transform: scale(.98); }
+.apnea-main-btn:active, .apnea-tile:active, .apnea-do:active{ transform: scale(.98); }
 .apnea-hist-btn{
   min-height: 58px; border-radius: 18px; color: var(--text); font: inherit; font-size: 16px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 10px;
 }
 .apnea-hist-btn .ln-ico{ color: var(--accent); }
 
-#apneaToday[hidden]{ display: none; }
+.apnea-do{
+  width: 100%; min-height: 76px; border-radius: 20px; padding: 12px 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+}
+.apnea-do b{ display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; }
+.apnea-do .ln-ico{ fill: currentColor; }
+.apnea-do small{ font-size: 13px; font-weight: 600; opacity: .8; }
+.apnea-next-day{ display: block; text-align: center; font-size: 13px; margin-top: 8px; }
+.apnea-tile-go{
+  margin-top: 4px; min-height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 15px; font-weight: 800;
+}
+/* Empezar siempre a la vista: la lista de rondas pasa por detrás */
+.apnea-body > *{ flex-shrink: 0; }
+.apnea-foot{
+  position: sticky; bottom: -16px; z-index: 2; margin: auto -16px -16px; padding: 22px 16px 16px;
+  background: linear-gradient(to bottom, transparent, var(--panel) 18px);
+}
+.apnea-foot .apnea-start{ min-height: 60px; font-size: 19px; font-weight: 800; border-radius: 18px; }
 .apnea-today{
   width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
   border-radius: 18px; padding: 14px 16px; color: var(--text); font: inherit;
 }
-button.apnea-today{ cursor: pointer; }
-.apnea-today.is-today{ background: var(--glass-accent); }
 .apnea-home-title .ln-ico{ display: inline-block; vertical-align: -3px; color: var(--accent); }
 
 .apnea-body .apnea-tables{ grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -5136,6 +5152,7 @@ button.apnea-today{ cursor: pointer; }
   padding: 14px; min-height: 0; font: inherit;
 }
 .apnea-body .apnea-tile-name{ font-size: 17px; font-weight: 800; }
+.apnea-tile-diff{ font-size: 14px; font-weight: 700; line-height: 1.35; }
 .apnea-body .apnea-tile-meta{ font-size: 13px; font-weight: 700; }
 
 .apnea-plan{ border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -5170,4 +5187,8 @@ button.apnea-today{ cursor: pointer; }
 .apnea-home-go{
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
   padding: 16px 18px 16px 14px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+/* En pantallas táctiles el "hover" se queda pegado tras un toque: las dos tablas se ven iguales */
+@media (hover: none){
+  .apnea-body .apnea-tile:hover:not(:disabled){ border-color: var(--glass-edge); }
 }
