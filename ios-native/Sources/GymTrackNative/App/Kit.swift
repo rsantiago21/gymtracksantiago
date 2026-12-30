@@ -152,6 +152,7 @@ struct NumberField: View {
     @Binding var value: Double?
     var integer = false
     var width: CGFloat? = nil
+    var limit: Double? = nil                 // si se escribe más, queda en esto
     @State private var text = ""
     @FocusState private var focused: Bool
     var body: some View {
@@ -170,6 +171,7 @@ struct NumberField: View {
                 let v = Num.parse(t)
                 let new = integer ? v.map { $0.rounded(.towardZero) } : v
                 if new != value { value = new }
+                if let limit, let new, new > limit { text = show(limit) }      // quien lo recibe ya lo bajó
             }
             .onChange(of: value) { _, v in if !focused || Num.parse(text) != v { text = show(v) } }
     }

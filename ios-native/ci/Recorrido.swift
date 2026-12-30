@@ -144,6 +144,21 @@ final class Recorrido: XCTestCase {
         for s in ["Entrenar", "Progreso", "Rutinas"] { tap(s, exact: true); sleep(1); check(s) }
         open("entrenar"); tap("Empezar rutina"); tap("Empezar", exact: true); sleep(1); check("entrenando")
     }
+    // Un peso enorme queda en 500 kg, y nada se sale de la pantalla.
+    func testCalculadora() {
+        open("calculadora-discos")
+        func inside(_ w: String) {
+            shot(w)
+            for b in app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'disco' OR label IN {'Menos', 'Más', 'Máquina'}")).allElementsBoundByIndex where b.exists && b.isHittable {
+                XCTAssertGreaterThanOrEqual(b.frame.minX, -1, b.label); XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1, b.label)
+            }
+        }
+        type("3060", "Peso total", clear: true); see("El máximo es 500 kg"); see("Por lado: 12 × 20"); inside("tope")
+        tap("Borrar", exact: true)
+        for _ in 0..<17 { find("Sumar disco de 1,25", exact: true)?.tap() }
+        see("Ya no caben más discos"); inside("lleno")
+        tap("Máquina", exact: true); inside("maquina")
+    }
     // La silueta que se arma al abrir, y que después quede todo.
     func testApertura() {
         app.launchEnvironment = ["GYMTRACK_DEMO": "1", "GYMTRACK_PANTALLA": "inicio", "GYMTRACK_INTRO": "1"]

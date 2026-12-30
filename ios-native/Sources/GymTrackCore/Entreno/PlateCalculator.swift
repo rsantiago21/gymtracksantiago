@@ -6,21 +6,27 @@ public struct PlateCalculator: Hashable, Sendable {
     public static func plates(_ unit: String) -> [Double] { unit == "lb" ? [45, 35, 25, 10, 5, 2.5] : [20, 15, 10, 5, 2.5, 1.25] }
     public static func bars(_ unit: String) -> [Double] { unit == "lb" ? [45, 35, 25] : [20, 15, 10] }
 
+    // Lo más que se puede poner, y cuántos discos entran: unos 15 finos en cada
+    // manga de una barra olímpica; en una máquina, el doble. Igual que en la web.
+    public static func limit(_ unit: String) -> Double { unit == "lb" ? 1100 : 500 }
+    public static func room(bar: Bool) -> Int { bar ? 15 : 30 }
+
     public private(set) var unit: String
     public private(set) var bar: Double
     public private(set) var isBar: Bool            // barra (discos por lado) o máquina
     public private(set) var target: Double?        // peso escrito
     public private(set) var loaded: [Double] = []  // por lado (barra) o en total (máquina), de mayor a menor
     public private(set) var fromTarget = true      // los discos salen del peso escrito
+    public private(set) var limitText: String?     // por qué no subió lo último que tocó
 
     public init(unit: String = "kg", isBar: Bool = true, target: Double? = nil) {
         self.unit = unit == "lb" ? "lb" : "kg"; self.isBar = isBar
         bar = PlateCalculator.bars(self.unit)[0]
-        if let target, target > 0 { self.target = target }
-        solve()
+        if let target, target > 0 { setTarget(target) }
     }
     public var plates: [Double] { PlateCalculator.plates(unit) }
     public var bars: [Double] { PlateCalculator.bars(unit) }
+    public var maxWeight: Double { PlateCalculator.limit(unit) }
     public var total: Double { let s = loaded.reduce(0, +); return isBar ? bar + s * 2 : s }
     public var stepSize: Double { plates.last! * (isBar ? 2 : 1) }
 
@@ -31,9 +37,20 @@ public struct PlateCalculator: Hashable, Sendable {
         var left = isBar ? (t - bar) / 2 : t
         for p in plates { while left >= p - 0.001 { loaded.append(p); left -= p } }
     }
-    private mutating func keepOrSolve() { if fromTarget { solve() } else { target = loaded.isEmpty ? nil : total } }
+    // Los discos puestos a mano se quedan; si así se pasan del máximo o no entran, se vuelven a armar.
+    private mutating func keepOrSolve() {
+        limitText = nil
+        if fromTarget { solve() }
+        else if total > maxWeight + 0.001 || loaded.count > PlateCalculator.room(bar: isBar) { setTarget(total) }
+        else { target = loaded.isEmpty ? nil : total }
+    }
+    private var overText: String { "El máximo es \(PlateCalculator.text(maxWeight)) \(unit)" }
 
-    public mutating func setTarget(_ v: Double?) { target = v; fromTarget = true; solve() }
+    public mutating func setTarget(_ v: Double?) {
+        let over = (v ?? 0) > maxWeight + 0.001
+        limitText = over ? overText : nil
+        target = over ? maxWeight : v; fromTarget = true; solve()
+    }
     public mutating func setMode(bar on: Bool) { isBar = on; keepOrSolve() }
     public mutating func setBar(_ b: Double) { bar = b; keepOrSolve() }
     // Va al múltiplo del paso que sigue.
@@ -52,19 +69,22 @@ public struct PlateCalculator: Hashable, Sendable {
         unit = new
         bar = bars[safe: i] ?? bars[0]
         if let t { target = Units.round(((new == "lb" ? t * Units.lbPerKg : t / Units.lbPerKg) / stepSize).rounded() * stepSize, 2) }
-        fromTarget = true
-        solve()
+        setTarget(target.map { min($0, maxWeight) })
     }
     public mutating func add(_ p: Double) {
+        limitText = nil
+        if total + p * (isBar ? 2 : 1) > maxWeight + 0.001 { limitText = overText; return }
+        if loaded.count >= PlateCalculator.room(bar: isBar) { limitText = "Ya no caben más discos" + (isBar ? " en la barra" : ""); return }
         loaded.append(p); loaded.sort(by: >)
         fromTarget = false; target = Units.round(total, 2)
     }
     public mutating func remove(at i: Int) {
         guard loaded.indices.contains(i) else { return }
+        limitText = nil
         loaded.remove(at: i)
         fromTarget = false; target = loaded.isEmpty && !isBar ? nil : Units.round(total, 2)
     }
-    public mutating func clear() { target = nil; loaded = []; fromTarget = true }
+    public mutating func clear() { target = nil; loaded = []; fromTarget = true; limitText = nil }
 
     // [(20, 2), (5, 1)]: cuántos de cada uno.
     public var groups: [(plate: Double, count: Int)] {

@@ -116,6 +116,25 @@ final class AjustesTests: XCTestCase {
         XCTAssertEqual(CoachText.context(db, now: now), j["lleno"].string)
     }
 
+    // Las mismas frases que da coachToday de la web.
+    func testFechaDelCoach() throws {
+        func at(_ d: Int, _ h: Int, _ m: Int, month: Int = 12, year: Int = 2026) -> Date { Dates.calendar.date(from: DateComponents(year: year, month: month, day: d, hour: h, minute: m))! }
+        func text(_ day: String, _ hour: String) -> String { "Hoy es \(day). La conversación de hoy empezó a las \(hour) (hora del usuario). Guiate por esta fecha, aunque antes en el chat aparezca otra." }
+        XCTAssertEqual(CoachText.today([], now: at(30, 17, 48)), text("miércoles 30 de diciembre de 2026", "17:48"))
+        // Uno de ayer no cuenta; el primero de hoy deja fija la hora.
+        var chat = [CoachMessage(role: "user", text: "a", at: at(29, 22, 0)), CoachMessage(role: "assistant", text: "Hoy es sábado", at: at(30, 8, 0)),
+                    CoachMessage(role: "user", text: "b", at: at(30, 8, 5)), CoachMessage(role: "user", text: "c", at: at(30, 12, 0))]
+        XCTAssertEqual(CoachText.today(chat, now: at(30, 23, 59)), text("miércoles 30 de diciembre de 2026", "08:05"))
+        // Cambia el día: fecha nueva. También con muchos mensajes de por medio.
+        XCTAssertEqual(CoachText.today(chat, now: at(31, 0, 1)), text("jueves 31 de diciembre de 2026", "00:01"))
+        chat += (0..<40).map { CoachMessage(role: $0 % 2 == 0 ? "user" : "assistant", text: "\($0)", at: at(30, 13, $0)) }
+        XCTAssertTrue(CoachText.today(chat, now: at(30, 14, 0)).contains("08:05"))
+        XCTAssertEqual(CoachText.today(chat, now: at(3, 9, 7, month: 1, year: 2027)), text("domingo 3 de enero de 2027", "09:07"))
+        // Una conversación guardada antes de este cambio se sigue abriendo.
+        let old = try JSONDecoder().decode([CoachMessage].self, from: Data(#"[{"id":"1","role":"user","text":"hola"}]"#.utf8))
+        XCTAssertNil(old[0].at); XCTAssertEqual(CoachText.today(old, now: at(30, 17, 48)), text("miércoles 30 de diciembre de 2026", "17:48"))
+    }
+
     func testRespuestaLegible() {
         XCTAssertEqual(CoachText.tidy("## Plan **A**\n* uno\n  - dos\n*énfasis* #1\n**x**"), "**Plan A**\n• uno\n  • dos\n*énfasis* #1\n**x**")
     }
