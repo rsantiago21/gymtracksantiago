@@ -4,6 +4,7 @@
 // y el mapa gratis de OpenFreeMap (datos de OpenStreetMap).
 // =========================================================
 import { wptType } from './gpx.js';
+import { distM } from './geo.js';
 import { IS_NATIVE } from '../../core/native.js';
 
 const BASE = new URL('../../../assets/vendor/maplibre/', import.meta.url).href;
@@ -123,15 +124,93 @@ export function showRoutes(map, routes, onPick) {
   }
 }
 
+// ---------- Colores por pendiente ----------
+// Mi elección de límites (el rojo, más de 15 %, lo pidió Santiago).
+// Cuenta igual subir que bajar: una bajada fuerte también cansa y cuesta.
+export const SLOPE_CLASSES = [
+  { max: 5, color: '#4ade80', label: 'Suave', range: 'menos de 5 %' },
+  { max: 10, color: '#ffd166', label: 'Media', range: '5 a 10 %' },
+  { max: 15, color: '#ff9f4a', label: 'Fuerte', range: '10 a 15 %' },
+  { max: Infinity, color: '#ff5a5f', label: 'Muy empinada', range: 'más de 15 %' },
+];
+const SLOPE_WINDOW = 60;   // metros a cada lado: la pendiente se mide en ~120 m
+const SLOPE_MIN_RUN = 40;  // tramos más cortos se juntan con el anterior (para que no parpadee)
+
+const hasEle = p => p[2] != null && Number.isFinite(p[2]);
+export function hasElevation(segments) {
+  const flat = segments.flat();
+  return flat.length > 1 && flat.filter(hasEle).length >= flat.length * 0.6;
+}
+
+// Tramos del mismo color: [{ c: índice de SLOPE_CLASSES, len: metros, pts }]
+export function slopeRuns(segments) {
+  const out = [];
+  for (const seg of segments) {
+    const pts = seg.filter(hasEle);
+    if (pts.length < 2) continue;
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distM(pts[i - 1], pts[i]));
+    let runs = [];
+    let lo = 0, hi = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const mid = (cum[i - 1] + cum[i]) / 2;
+      while (lo < i - 1 && cum[lo + 1] <= mid - SLOPE_WINDOW) lo++;
+      if (hi < i) hi = i;
+      while (hi < pts.length - 1 && cum[hi] < mid + SLOPE_WINDOW) hi++;
+      const d = cum[hi] - cum[lo];
+      const g = d > 0 ? Math.abs(pts[hi][2] - pts[lo][2]) / d * 100 : 0;
+      const c = SLOPE_CLASSES.findIndex(k => g < k.max);
+      const len = cum[i] - cum[i - 1];
+      const last = runs.at(-1);
+      if (last && last.c === c) { last.e = i; last.len += len; }
+      else runs.push({ c, s: i, e: i, len });
+    }
+    // Juntar tramos cortos con el vecino
+    const merged = [];
+    for (const r of runs) {
+      const last = merged.at(-1);
+      if (last && (r.len < SLOPE_MIN_RUN || last.c === r.c)) { last.e = r.e; last.len += r.len; }
+      else merged.push({ ...r });
+    }
+    if (merged.length > 1 && merged[0].len < SLOPE_MIN_RUN) {
+      merged[1].s = merged[0].s; merged[1].len += merged[0].len; merged.shift();
+    }
+    for (let k = merged.length - 2; k >= 0; k--) {
+      if (merged[k].c === merged[k + 1].c) { merged[k].e = merged[k + 1].e; merged[k].len += merged[k + 1].len; merged.splice(k + 1, 1); }
+    }
+    for (const r of merged) out.push({ c: r.c, len: r.len, pts: pts.slice(r.s - 1, r.e + 1) });
+  }
+  return out;
+}
+
+// Metros de cada color, para la leyenda.
+export function slopeSummary(segments) {
+  const m = SLOPE_CLASSES.map(() => 0);
+  slopeRuns(segments).forEach(r => { m[r.c] += r.len; });
+  return m;
+}
+
+function slopeData(segments) {
+  return {
+    type: 'FeatureCollection',
+    features: slopeRuns(segments).map(r => ({
+      type: 'Feature', properties: { c: SLOPE_CLASSES[r.c].color },
+      geometry: { type: 'LineString', coordinates: r.pts.map(p => [p[1], p[0]]) },
+    })),
+  };
+}
+
 // Una ruta con su línea y sus puntos.
-export function showRoute(map, route, { color = '#ff9f4a', waypoints = true } = {}) {
-  if (addOrSet(map, 'route', lineFeature(route.segments))) {
+// slope: pintar por pendiente si la ruta trae alturas (si no, un solo color).
+export function showRoute(map, route, { color = '#ff9f4a', waypoints = true, slope = true } = {}) {
+  const data = slope && hasElevation(route.segments) ? slopeData(route.segments) : lineFeature(route.segments, { c: color });
+  if (addOrSet(map, 'route', data)) {
     map.addLayer({ id: 'route-case', type: 'line', source: 'route',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#000', 'line-width': 7, 'line-opacity': 0.4 } });
+      paint: { 'line-color': '#0b0d10', 'line-width': 8, 'line-opacity': 0.6 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': color, 'line-width': 4 } });
+      paint: { 'line-color': ['coalesce', ['get', 'c'], color], 'line-width': 4.5 } });
   }
   const flat = route.segments.flat();
   const ends = { type: 'FeatureCollection', features: flat.length ? [

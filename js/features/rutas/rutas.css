@@ -193,3 +193,15 @@ html.rt-open .bottom-nav { display: none !important; }
   padding: 2px 6px; border-radius: 6px; pointer-events: none;
 }
 .rt-map-full .rt-sat-credit { bottom: auto; top: calc(var(--safe-top) + 110px); }
+
+/* Colores por pendiente */
+.rt-slope { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.rt-slope > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rt-slope i { flex: none; width: 22px; height: 6px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 2px rgba(11,13,16,.6); }
+.rt-slope span { display: flex; flex-direction: column; min-width: 0; }
+.rt-slope b { font-size: 13px; }
+.rt-slope small { color: var(--muted); font-size: 11px; }
+.rt-slope-mini { display: inline-flex; gap: 2px; align-items: center; }
+.rt-slope-mini i { width: 10px; height: 5px; border-radius: 3px; background: var(--c); }
+.rt-card-demo { border-style: dashed; }
+.rt-demo-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); background: var(--panel2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; }

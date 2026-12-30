@@ -13,7 +13,8 @@ import { buildGpx, WPT_TYPES, wptType } from './gpx.js';
 import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
 import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
 import { pushRoute, pullRoutes, deleteRemote, loadFull, loadPhoto, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, showGuide, setMe, fit, addLayerToggle } from './map.js';
+import { createMap, showRoutes, showRoute, showGuide, setMe, fit, addLayerToggle, hasElevation, slopeSummary, SLOPE_CLASSES } from './map.js';
+import { DEMO_ID, demoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 
 let root = null;
@@ -202,11 +203,12 @@ function paintList(filter) {
   const list = root.querySelector('#rtList');
   if (!list) return;
   const shown = routes.filter(r => !filter || r.sport === filter);
+  const demo = demoVisible() && (!filter || filter === 'senderismo') ? demoCard() : '';
   if (!shown.length) {
-    list.innerHTML = `<div class="rt-empty">${routes.length ? 'No hay rutas de este deporte.' : 'Todavía no hay rutas. Importá un GPX de Wikiloc, Strava o Garmin, o grabá una nueva.'}</div>`;
+    list.innerHTML = demo + `<div class="rt-empty">${routes.length ? 'No hay rutas de este deporte.' : 'Todavía no hay rutas. Importá un GPX de Wikiloc, Strava o Garmin, o grabá una nueva.'}</div>`;
     return;
   }
-  list.innerHTML = shown.map(r => {
+  list.innerHTML = demo + shown.map(r => {
     const st = r.stats || routeStats(r.segments);
     const date = r.startedAt || r.createdAt;
     return `<button type="button" class="rt-card" data-id="${esc(r.id)}">
@@ -224,6 +226,23 @@ function paintList(filter) {
     </button>`;
   }).join('');
   list.querySelectorAll('.rt-card').forEach(c => c.onclick = () => openDetail(c.dataset.id));
+}
+
+// Tarjeta de la ruta de prueba (no se guarda ni cuenta en estadísticas)
+function demoCard() {
+  const st = routeStats(demoRoute().segments);
+  return `<button type="button" class="rt-card rt-card-demo" data-id="${DEMO_ID}">
+    <div class="rt-card-top">
+      <b>Ruta de prueba (colores)</b>
+      <span class="rt-chip">Prueba</span>
+    </div>
+    <div class="rt-card-sub">Hecha para ver los colores por pendiente. No es un sendero grabado.</div>
+    <div class="rt-card-stats">
+      <span class="rt-slope-mini">${SLOPE_CLASSES.map(k => `<i style="--c:${k.color}"></i>`).join('')}</span>
+      <span><b>${fmtKm(st.distance)}</b></span>
+      <span>↑ ${fmtM(st.gain)}</span>
+    </div>
+  </button>`;
 }
 
 // ---------- Importar GPX ----------
@@ -306,7 +325,7 @@ function defaultName(r) {
 
 // ---------- Ver una ruta ----------
 async function openDetail(id, { offerMaps = false } = {}) {
-  let route = await getRoute(id);
+  let route = id === DEMO_ID ? demoRoute() : await getRoute(id);
   if (!route) return showHome();
   if (screen !== 'detail') history.pushState({ rutas: 'detail' }, '');
   screen = 'detail';
@@ -317,9 +336,11 @@ async function openDetail(id, { offerMaps = false } = {}) {
     <div class="rt-map rt-map-detail" id="rtMap"></div>
     <div class="rt-body">
       <div class="rt-title-row">
-        <button type="button" class="rt-name" id="rtRename">${esc(route.name || 'Ruta')} <small>editar</small></button>
+        ${route.demo ? `<b class="rt-name">${esc(route.name)}</b>` : `<button type="button" class="rt-name" id="rtRename">${esc(route.name || 'Ruta')} <small>editar</small></button>`}
         <span class="rt-chip">${esc(sportOf(route.sport).label)}</span>
       </div>
+      ${route.demo ? '<p class="rt-demo-note">Ruta de prueba hecha para ver los colores: una línea en las faldas del Irazú con la altura real del terreno. No es un sendero grabado y no se guarda ni cuenta en tus estadísticas.</p>' : ''}
+      ${slopeLegend(route)}
       <div class="rt-stats">
         <div><small>Distancia</small><b>${fmtKm(st.distance)}</b></div>
         <div><small>En movimiento</small><b>${st.movingTime ? fmtDuration(st.movingTime) : '–'}</b></div>
@@ -333,7 +354,7 @@ async function openDetail(id, { offerMaps = false } = {}) {
         const t = wptType(w.type);
         return `<div class="rt-witem"><span class="rt-wdot" style="--c:${t.color}">${t.letter}</span><div><b>${esc(w.name || t.label)}</b>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}</div>${w.photo ? `<img class="rt-wphoto" data-photo="${esc(w.id)}" alt="">` : ''}</div>`;
       }).join('')}</div>` : ''}
-      ${IS_NATIVE ? `<div class="rt-actions">
+      ${route.demo ? `<button type="button" class="secondary rt-wide rt-danger" id="rtHideDemo">${ico('trash')} Quitar ruta de prueba</button>` : `${IS_NATIVE ? `<div class="rt-actions">
         <button type="button" class="primary" id="rtFollowRoute">${ico('nav')} Seguir</button>
         <button type="button" class="secondary" id="rtRouteMap">${ico('download')} Mapa sin señal</button>
       </div>` : ''}
@@ -341,11 +362,18 @@ async function openDetail(id, { offerMaps = false } = {}) {
         <button type="button" class="secondary" id="rtExport">${ico('share')} Exportar GPX</button>
         <button type="button" class="secondary rt-danger" id="rtDelete">${ico('trash')} Borrar</button>
       </div>
-      <p class="rt-note">${route.synced ? 'Guardada en tu cuenta.' : 'Solo en este teléfono por ahora.'}${route.light ? ' Línea simplificada: no se pudo bajar el archivo completo.' : ''}</p>
+      <p class="rt-note">${route.synced ? 'Guardada en tu cuenta.' : 'Solo en este teléfono por ahora.'}${route.light ? ' Línea simplificada: no se pudo bajar el archivo completo.' : ''}</p>`}
     </div>`;
   bindBack();
-  root.querySelector('#rtRename').onclick = () => renameSheet(route);
-  root.querySelector('#rtExport').onclick = () => exportGpx(route);
+  const hideBtn = root.querySelector('#rtHideDemo');
+  if (hideBtn) hideBtn.onclick = () => confirmSheet('¿Quitar la ruta de prueba?', 'Deja de aparecer en Mis rutas. Solo era para ver los colores.', 'Quitar', () => {
+    setDemoVisible(false);
+    history.back();
+  });
+  const renBtn = root.querySelector('#rtRename');
+  if (renBtn) renBtn.onclick = () => renameSheet(route);
+  const expBtn = root.querySelector('#rtExport');
+  if (expBtn) expBtn.onclick = () => exportGpx(route);
   root.querySelector('#rtUnits').onclick = () => { togglePace(route.sport); screen = 'detail'; openDetail(route.id); };
   const fBtn = root.querySelector('#rtFollowRoute');
   if (fBtn) fBtn.onclick = () => followSheet(route);
@@ -357,7 +385,8 @@ async function openDetail(id, { offerMaps = false } = {}) {
     if (blob) { img.src = URL.createObjectURL(blob); img.onclick = () => photoSheet(img.src, w); }
     else img.remove();
   });
-  root.querySelector('#rtDelete').onclick = () => confirmSheet('¿Borrar esta ruta?', 'Se borra de este teléfono y de tu cuenta.', 'Borrar', async () => {
+  const delBtn = root.querySelector('#rtDelete');
+  if (delBtn) delBtn.onclick = () => confirmSheet('¿Borrar esta ruta?', 'Se borra de este teléfono y de tu cuenta.', 'Borrar', async () => {
     await deleteRoute(route.id);
     await deleteRemote(route);
     for (const w of route.waypoints || []) if (w.photo) deletePhoto(w.id).catch(() => {});
@@ -369,6 +398,13 @@ async function openDetail(id, { offerMaps = false } = {}) {
     fit(m, bounds(route.segments, route.waypoints));
   }
   if (offerMaps && screen === 'detail') routeMapSheet(route);
+}
+
+// Leyenda de colores por pendiente, con los km de cada uno
+function slopeLegend(route) {
+  if (!hasElevation(route.segments)) return '';
+  const m = slopeSummary(route.segments);
+  return `<div class="rt-slope">${SLOPE_CLASSES.map((k, i) => `<div><i style="--c:${k.color}"></i><span><b>${k.label}</b><small>${k.range} · ${fmtKm(m[i])}</small></span></div>`).join('')}</div>`;
 }
 
 // Perfil de altura (SVG simple)
@@ -540,7 +576,7 @@ function renderLive(r) {
   }
   if (map) {
     const nW = r.waypoints.length;
-    showRoute(map, { segments: r.segments.filter(s => s.length), waypoints: r.waypoints }, { color: '#ff9f4a', waypoints: nW !== renderLive._nW });
+    showRoute(map, { segments: r.segments.filter(s => s.length), waypoints: r.waypoints }, { color: '#ff9f4a', waypoints: nW !== renderLive._nW, slope: false });
     renderLive._nW = nW;
     if (r.last) {
       setMe(map, r.last);
