@@ -36,12 +36,7 @@ enum InicioStage: SectionStage {
         return .custom(say, action: { Router.shared.sheet = .metas }) { InicioGoalsSpot(goals: g, trailing: true) }
     }
 
-    // usar Food cuando esté: cambiar esto por FoodStageData().spot() (Comida/FoodStore.swift) y borrar TodayFood.
-    private static func food() -> StageWidget {
-        let f = TodayFood.now
-        return .custom("Comida hoy: \(Num.grouped(f.protein)) gramos de proteína y \(Num.grouped(f.kcal)) kcal. Tocá para ver el día y anotar",
-                       action: { Router.shared.sheet = .comida }) { TodayFoodSpot(food: f) }
-    }
+    private static func food() -> StageWidget { FoodStageData().spot() }
 }
 
 // Número grande con su unidad chica.
@@ -90,47 +85,6 @@ struct InicioGoalsSpot: View {
         } else {
             Text(missing).font(.system(size: 13, weight: .semibold)).foregroundStyle(pal.accent)
         }
-    }
-}
-
-// ---------- Comida de hoy (provisional: usar Food cuando esté) ----------
-private struct TodayFood {
-    var protein = 0.0, kcal = 0.0, proteinGoal: Double?, kcalGoal: Double?
-    @MainActor private static var last: (at: Date, value: TodayFood)?
-    // Lee el archivo de Comida (misma forma que en la web). Se relee cada pocos segundos.
-    @MainActor static var now: TodayFood {
-        if let l = last, Date().timeIntervalSince(l.at) < 5 { return l.value }
-        var f = TodayFood()
-        if let log = Disk.read(JSON.self, "comida-\(Store.shared.userId ?? "local").json") {
-            let day = Dates.iso()
-            for e in log["entries"].array ?? [] where e["date"].string == day {
-                f.protein += e["protein_g"].number ?? 0; f.kcal += e["kcal"].number ?? 0
-            }
-            f.proteinGoal = log["goals"]["protein_g"].number; f.kcalGoal = log["goals"]["kcal"].number
-        }
-        last = (Date(), f)
-        return f
-    }
-}
-private struct TodayFoodSpot: View {
-    @Environment(\.pal) private var pal
-    let food: TodayFood
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("Comida hoy").font(.system(size: 14, weight: .semibold)).foregroundStyle(pal.muted).lineLimit(1).minimumScaleFactor(0.7)
-            NumberUnit(number: Num.grouped(food.protein), unit: "g", size: 30)
-            bar(food.protein, food.proteinGoal)
-            Text(kcal).font(.system(size: 13)).foregroundStyle(pal.muted).lineLimit(2)
-            bar(food.kcal, food.kcalGoal)
-        }
-    }
-    private var kcal: String {
-        let k = Num.grouped(food.kcal)
-        guard let g = food.kcalGoal else { return k + " kcal" }
-        return "\(k) de \(Num.grouped(g)) kcal"
-    }
-    @ViewBuilder private func bar(_ v: Double, _ goal: Double?) -> some View {
-        if let goal, goal > 0 { Bar(value: v / goal, height: 4).frame(width: 72) }
     }
 }
 

@@ -291,6 +291,8 @@ final class SupabaseAPI {
         if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             let text = (obj["msg"] ?? obj["message"] ?? obj["error_description"] ?? obj["error"]) as? String
             if let text { message = text }
+            // Las funciones (coach) mandan aparte el motivo real.
+            if let more = obj["detail"] as? String, !more.isEmpty { message += ": " + more }
         }
         if message.localizedCaseInsensitiveContains("invalid login credentials") {
             message = "Correo o contraseña incorrectos."

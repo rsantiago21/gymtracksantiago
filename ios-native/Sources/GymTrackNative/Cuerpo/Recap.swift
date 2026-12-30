@@ -1,46 +1,8 @@
-// Resumen con la silueta de frente y de espalda (recap.js):
-// - al terminar un entreno: RecapView.show(name: "Empuje", blocks: bloques, minutes: 62)
-// - de la semana: router.sheet = .semana (los domingos se abre solo una vez)
+// Resumen de la semana con la silueta de frente y de espalda (recap.js):
+// router.sheet = .semana (los domingos se abre solo una vez).
+// El de un entreno terminado es RecapSheet (Entreno/EntrenoSheets.swift).
 import GymTrackCore
 import SwiftUI
-
-struct RecapView: View {
-    let title: String, name: String
-    let blocks: [WorkoutBlock]
-    let durationMinutes: Int?
-    let extra: AnyView?
-    private let totals: [String: Double]
-    private let heat: [String: Double]
-
-    init(title: String = "Entreno terminado", name: String, blocks: [WorkoutBlock], durationMinutes: Int?, extra: AnyView? = nil) {
-        self.title = title; self.name = name; self.blocks = blocks; self.durationMinutes = durationMinutes; self.extra = extra
-        totals = BodyData.shared.heat.sets(blocks: blocks)
-        heat = Heat.normalize(totals)
-    }
-
-    // El que abre router.sheet = .recap.
-    @MainActor static var current: RecapView?
-    @MainActor static func show(title: String = "Entreno terminado", name: String, blocks: [WorkoutBlock], minutes: Int?, extra: AnyView? = nil) {
-        current = RecapView(title: title, name: name, blocks: blocks, durationMinutes: minutes, extra: extra)
-        Router.shared.sheet = .recap
-    }
-
-    private var meta: String {
-        let sets = blocks.reduce(0) { $0 + $1.workSets.count }
-        let text = "\(MuscleText.exercises(blocks.count)) · \(MuscleText.series(sets))"
-        if let m = durationMinutes, m > 0 { return "\(text) · \(m) min" }
-        return text
-    }
-    var body: some View {
-        RecapPage(title: title, name: name, meta: meta) {
-            if !heat.isEmpty {
-                BodyPair(paint: .heat(heat), duration: 1.8).frame(maxHeight: 330)
-                HeatList(totals: totals)
-            }
-            if let extra { extra }
-        }
-    }
-}
 
 struct WeekRecapSheet: View {
     @Environment(\.pal) private var pal

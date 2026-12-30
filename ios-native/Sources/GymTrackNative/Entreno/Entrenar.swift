@@ -123,6 +123,7 @@ private struct HomePanel: View {
         let i = EntrenoHome.info
         VStack(alignment: .leading, spacing: 14) {
             TodayCard(info: i)
+            ApneaTodayCard()
             Card {
                 SectionTitle(i.title)
                 Text(i.subtitle).font(.footnote).foregroundStyle(pal.muted)

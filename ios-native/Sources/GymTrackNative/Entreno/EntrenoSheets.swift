@@ -3,9 +3,7 @@
 import GymTrackCore
 import SwiftUI
 
-// TODO(líder): al traer nativa-rutinas, en EntrenoSheetView (EntrenoHost.swift) usar para .add
-//   ExercisePickerSheet(already: session.draft?.blocks.map(\.exercise.id) ?? []) { session.add($0) }
-// y dejar esta lista solo para "Cambiar ejercicio" (single: true).
+// Cambiar un ejercicio por otro (single). Para agregar se usa ExercisePickerSheet.
 struct AddExerciseSheet: View {
     @Environment(\.pal) private var pal
     @Environment(\.dismiss) private var dismiss

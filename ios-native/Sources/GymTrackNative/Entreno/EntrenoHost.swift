@@ -87,7 +87,7 @@ struct EntrenoSheetView: View {
         switch sheet {
         case .ready(let plan): StartSheet(plan: plan)
         case .load: StartSheet(plan: nil)
-        case .add: AddExerciseSheet { session.add($0) }
+        case .add: ExercisePickerSheet(already: session.draft?.blocks.map(\.exercise.id) ?? []) { session.add($0) }
         case .replace(let id): AddExerciseSheet(single: true) { list in if let e = list.first { session.change { $0.replace(id, with: e) } } }
         case .zone(let z): ZoneExercisesSheet(zone: z)
         case .byMuscle: ZoneExercisesSheet(zone: nil)

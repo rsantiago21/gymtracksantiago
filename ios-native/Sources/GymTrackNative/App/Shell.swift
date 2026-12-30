@@ -61,6 +61,7 @@ struct Shell: View {
         .sheet(item: $router.sheet) { SheetSwitch(sheet: $0) }
         .fullScreenCover(item: $router.full) { FullSwitch(full: $0) }
         .task { if !Demo.on { await store.refresh() } }
+        .overlay { TourHost() }
     }
 
     private struct HeightKey: PreferenceKey {
