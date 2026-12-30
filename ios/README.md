@@ -21,6 +21,60 @@ The web app on Vercel does not change. Vercel ignores this folder (see
 
 ---
 
+## Easiest way on Windows: the installer window (`ios/windows`)
+
+`ios/windows/GymTrack-Instalar.bat` opens a small window that does the
+steps below for you: it checks what is missing, installs it, sets up the USB
+link, lists the connected iPhones and installs GymTrack on the one you pick.
+
+> Not tested on a real PC yet. If a step fails, the window shows the error
+> and the manual steps below still work.
+
+**Get the files on Windows:** on GitHub, Code › Download ZIP, unzip, and open
+`ios\windows`. (If you already have the repo in Ubuntu, you can also open
+`\\wsl$\Ubuntu\home\<your user>\gymtracksantiago\ios\windows` in File Explorer.)
+If Windows blocks the file: right‑click › Properties › Unblock.
+
+1. Install **Apple Devices** (Microsoft Store) or iTunes, open it, plug in
+   the iPhone and tap **Trust** on the phone.
+2. Double‑click **GymTrack-Instalar.bat** and say Yes to the admin prompt.
+3. **Preparar todo** (once): pick your `Xcode_27.1.xip` with *Buscar...*.
+   A black Ubuntu window opens. There **you type** your Ubuntu (sudo)
+   password and, in `xtool setup`, your second Apple ID, password and code
+   (option 1: Password). The window never sees or saves them. It only
+   remembers the .xip path, the Apple ID email (to copy and paste) and the
+   Ubuntu user name, in `%LOCALAPPDATA%\GymTrackInstalador\ajustes.json`.
+   If Ubuntu (WSL) is missing, it installs it first: restart, open Ubuntu
+   once to make your user, then open the installer again.
+4. **Buscar iPhones**, pick the phone, then **Instalar**. It pulls the latest
+   code from GitHub into `~/gymtracksantiago`, builds and installs. The log
+   shows each step.
+5. Every 7 days: plug in the phone, open the window and tap **Instalar**
+   again. If Apple asks you to sign in again, tap **Iniciar sesión Apple de
+   nuevo**. **Crear .ipa para SideStore** puts `GymTrack.ipa` on your Desktop.
+
+What it changes on Windows: a `netsh interface portproxy` rule that sends
+port 27015 on the Windows address that Ubuntu sees to Apple's service on
+`127.0.0.1:27015` (the fix from xtool issue #19), and a firewall rule named
+"GymTrack iPhone (WSL, puerto 27015)" for that address only. In Ubuntu it adds
+`USBMUXD_SOCKET_ADDRESS` to `~/.bashrc`, so `./run.sh` by hand also works.
+With WSL "mirrored" networking no port rule is needed. To undo, in admin
+PowerShell:
+
+```powershell
+netsh interface portproxy reset
+Remove-NetFirewallRule -DisplayName "GymTrack iPhone (WSL, puerto 27015)"
+```
+
+(`portproxy reset` removes **all** port rules; if you have others, delete
+only the 27015 one with `netsh interface portproxy delete v4tov4 listenport=27015 listenaddress=<ip>`.)
+
+Files: `GymTrack-Instalar.bat` (opens the window), `GymTrackInstalador.ps1`
+(the window), `gymtrack.sh` (the Ubuntu part; also runs by hand:
+`bash gymtrack.sh check|setup|devices|install|ipa`).
+
+---
+
 ## Setup on Windows (WSL)
 
 You need: Windows with WSL (Ubuntu), a USB cable for the iPhone, and an
@@ -188,3 +242,5 @@ Notes:
   - `Health.swift`: Apple Health.
 - `scripts/copy-web.sh`: copies the web app into `ios/Web` (not saved in git).
 - `run.sh`: copy + build + install (`./run.sh`) or make the `.ipa` (`./run.sh ipa`).
+  `GYMTRACK_UDID=<id> ./run.sh` installs on that iPhone, if your xtool has `--udid`.
+- `windows/`: the Windows installer window (see the top of this file).
