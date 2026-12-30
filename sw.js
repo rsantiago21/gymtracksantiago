@@ -9,7 +9,7 @@
 //    sola qué hacer sin señal (ver js/core/offline.js).
 // Al cambiar archivos de la app, subir VERSION para renovar lo guardado.
 // =========================================================
-const VERSION = 'gt-2026-12-30-rutas-satelite';
+const VERSION = 'gt-2026-12-30-rutas-curvas';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -119,6 +119,7 @@ const SHELL = [
   'js/features/rutas/rutas.css',
   'assets/vendor/maplibre/maplibre-gl.js',
   'assets/vendor/maplibre/maplibre-gl.css',
+  'assets/vendor/maplibre-contour/index.min.js',
 ];
 
 const SUPABASE_LIB = 'https://esm.sh/@supabase/supabase-js@2';
