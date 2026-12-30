@@ -42,6 +42,17 @@ html.rt-open .bottom-nav { display: none !important; }
 .rt-map-home { height: 38vh; min-height: 220px; }
 .rt-map-detail { height: 44vh; min-height: 240px; }
 .rt-map-full { position: absolute; inset: 0; }
+/* La hoja de MapLibre carga después y pone .maplibregl-map en
+   position: relative, lo que dejaba el mapa de Grabar con 0 de alto
+   (pantalla negra). Esta regla gana por ser más específica. */
+.rt .rt-map.rt-map-full, .rt .rt-map.rt-map-full.maplibregl-map { position: absolute; inset: 0; height: auto; }
+.rt-map-msg {
+  position: absolute; z-index: 4; left: 12px; right: 12px; top: calc(var(--safe-top) + 64px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; font-size: 13px; color: var(--text); text-align: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35);
+}
+.rt-map-home .rt-map-msg, .rt-map-detail .rt-map-msg { top: 12px; }
 .rt-nomap { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); font-size: 14px; }
 
 .rt-body { padding: 14px 14px 28px; display: flex; flex-direction: column; gap: 12px; }

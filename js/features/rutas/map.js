@@ -65,7 +65,29 @@ export async function createMap(el, { center = [-84.1, 9.9], zoom = 7 } = {}) {
     map.once('error', finish);   // sin señal: el mapa queda vacío pero se puede usar
     setTimeout(finish, 8000);
   });
+  map.resize();
+  watchProblems(map, el);
   return map;
+}
+
+// Si el estilo o los pedazos del mapa no cargan, se avisa en el mapa mismo.
+// La grabación y los números siguen funcionando aunque no haya mapa.
+function watchProblems(map, el) {
+  let tilesOk = false, errors = 0;
+  const show = (text) => {
+    let box = el.querySelector('.rt-map-msg');
+    if (!box) { box = document.createElement('div'); box.className = 'rt-map-msg'; el.appendChild(box); }
+    box.textContent = text;
+  };
+  const hide = () => el.querySelector('.rt-map-msg')?.remove();
+  map.on('sourcedata', e => { if (e.isSourceLoaded && e.sourceId === 'openmaptiles') { tilesOk = true; hide(); } });
+  map.on('error', () => {
+    errors++;
+    if (!tilesOk && errors >= 2) show('El mapa no cargó (¿sin señal?). La grabación sigue funcionando.');
+  });
+  if (!map.isStyleLoaded()) show('El mapa todavía no carga (¿sin señal?). La grabación sigue funcionando.');
+  map.once('load', hide);
+  if (el.clientHeight < 10) show('El mapa no tiene espacio para dibujarse. La grabación sigue funcionando.');
 }
 
 function addOrSet(map, id, data) {

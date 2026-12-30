@@ -478,7 +478,8 @@ function paintButtons() {
 function renderClock() {
   if (!rec || !root) return;
   const t = root.querySelector('#rtTime');
-  if (t) t.textContent = fmtDuration(rec.stats.movingTime);
+  // Tiempo grabando (corre aunque estés quieto); el ritmo usa el tiempo en movimiento.
+  if (t) t.textContent = fmtDuration(rec.elapsed ? rec.elapsed() : rec.stats.movingTime);
 }
 
 function renderLive(r) {
