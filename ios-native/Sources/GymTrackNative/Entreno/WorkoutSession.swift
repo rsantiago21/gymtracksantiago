@@ -307,7 +307,7 @@ final class WorkoutSession: ObservableObject {
 
     // ---------- Fotos de prueba ----------
     private func loadDemo() {
-        guard Demo.screen.hasPrefix("entrenar-curso"), let r = store.db.routines.last else { return }
+        guard Demo.screen.contains("curso"), let r = store.db.routines.last else { return }
         var d = WorkoutDraft(name: StartPlan.routines([r]).draftName, startedAt: Date().addingTimeInterval(-23 * 60))
         d.blocks = blocks(.routines([r]), prefill: true)
         for (i, b) in d.blocks.prefix(2).enumerated() { for s in b.sets.prefix(i == 0 ? 9 : 1) { d.toggle(s.id, prev: nil) } }
