@@ -54,6 +54,8 @@ final class Recorrido: XCTestCase {
         shot("FALTA"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-FALTA-\(field.prefix(12)).txt", atomically: true, encoding: .utf8)
         XCTFail("No encontré el campo \"\(field)\"", file: file, line: line)
     }
+    // Tocar el título cierra el teclado, como tocar cualquier lugar vacío.
+    func closeKeyboard(_ title: String) { if app.keyboards.count > 0 { app.staticTexts[title].firstMatch.tap(); usleep(700_000) } }
     func see(_ text: String, wait: Double = 6, file: StaticString = #filePath, line: UInt = #line) {
         let p = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", text, text)
         let ok = app.descendants(matching: .any).matching(p).firstMatch.waitForExistence(timeout: wait)
@@ -70,7 +72,7 @@ final class Recorrido: XCTestCase {
         tap("Marcar serie 2 como hecha"); shot("descanso")
         tap("+15", optional: true)
         tap("Ejercicio", exact: true, optional: true); shot("agregar")
-        if app.sheets.count > 0 || find("Cerrar", wait: 1) != nil { tap("Cerrar", optional: true) }
+        tap("Cancelar", optional: true)
         tap("Inicio", exact: true); shot("barra-en-inicio")
         // Cerrar y abrir: el entreno sigue ahí.
         tap("Entrenar", exact: true)
@@ -87,17 +89,17 @@ final class Recorrido: XCTestCase {
         type("press", "Buscar"); shot("buscar")
         tap("Press"); shot("elegido")
         tap("Agregar", optional: true); shot("con-ejercicio")
-        tap("Guardar"); shot("guardada")
-        see("Prueba torso")
+        tap("Crear rutina"); sleep(2); shot("guardada")
+        app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
     }
     func testComida() {
         open("comida")
         shot("comida")
         tap("Añadir comida"); shot("ventana")
         type("arroz", "Buscar"); shot("buscar")
-        tap("Arroz"); shot("elegido")
+        tap("Arroz blanco, cocido"); shot("elegido")
         app.typeText("150"); shot("peso")
-        tap("Guardar"); shot("guardada")
+        tap("Guardar", optional: true); tap("Guardar desayuno", optional: true); sleep(1); shot("guardada"); see("150 g")
     }
     func testApnea() {
         open("apnea")
@@ -137,7 +139,7 @@ final class Recorrido: XCTestCase {
         shot("listo")
         tap("Caminata"); tap("Empezar", exact: true)
         sleep(45); shot("grabando")
-        tap("Punto"); tap("Agua"); type("Río", "Nombre"); shot("punto"); tap("Guardar punto")
+        tap("Punto"); tap("Agua"); type("Río", "Nombre"); closeKeyboard("Nuevo punto"); shot("punto"); tap("Guardar punto")
         tap("GymTrack"); shot("salir"); tap("Volver", exact: true); shot("barra")
         see("Grabando")
         tap("Ruta en curso"); sleep(2)
@@ -164,7 +166,7 @@ final class Recorrido: XCTestCase {
         app.swipeUp(); sleep(1); shot("medio")
         tap("Difícil", optional: true); shot("dificultad")
         app.swipeUp(); sleep(1); shot("abajo")
-        tap("Escribir una nota", optional: true); app.typeText("Buen sendero"); tap("Guardar", exact: true); see("Buen sendero"); shot("nota")
+        tap("Escribir una nota", optional: true); type("Buen sendero", "Cómo estuvo"); closeKeyboard("Notas"); tap("Guardar", exact: true); see("Buen sendero"); shot("nota")
         tap("Mapa sin señal"); shot("sin-senal"); tap("Cerrar")
         tap("Seguir", exact: true); shot("seguir"); tap("Elegir deporte"); sleep(4); shot("lista-guia")
     }

@@ -140,7 +140,7 @@ struct MapPill: View {
         }
         .foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 1, y: 1)
         .padding(.horizontal, 14).frame(minHeight: 44)
-        .glass(Capsule(), tint: .black.opacity(0.28), interactive: true)
+        .glass(Capsule(), tint: .black.opacity(0.5), interactive: true)
         .contentShape(Capsule())
         .environment(\.colorScheme, .dark)
     }
@@ -153,7 +153,7 @@ struct MapIcon: View {
         Image(systemName: symbol).font(.system(size: 17, weight: .bold))
             .foregroundStyle(on ? Color(hex: "#7cc4ff") : .white).shadow(color: .black.opacity(0.4), radius: 1, y: 1)
             .frame(width: size, height: size)
-            .glass(Circle(), tint: .black.opacity(0.28), interactive: true)
+            .glass(Circle(), tint: .black.opacity(0.5), interactive: true)
             .contentShape(Circle())
             .environment(\.colorScheme, .dark)
     }
@@ -240,7 +240,7 @@ struct RutasHome: View {
             HStack(spacing: 9) { Image(systemName: s).font(.headline); Text(t).font(.headline).lineLimit(1).minimumScaleFactor(0.7) }
                 .foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 1, y: 1)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .glass(Capsule(), tint: .black.opacity(0.28), interactive: true).contentShape(Capsule())
+                .glass(Capsule(), tint: .black.opacity(0.5), interactive: true).contentShape(Capsule())
                 .environment(\.colorScheme, .dark)
         }
         .buttonStyle(.plain)
