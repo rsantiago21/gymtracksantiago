@@ -4927,3 +4927,50 @@ img{ -webkit-user-drag: none; user-drag: none; }
 .start-preview-list li small{ margin-left: 6px; }
 .start-preview-go{ min-height: 58px; font-size: 18px; font-weight: 800; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
 .start-preview-back{ min-height: 46px; }
+
+/* =========================================
+   Panel del entreno más compacto (Santiago, 30 dic)
+   Sin la fila de − peso + / − reps + ni "Serie hecha": se edita en la fila
+   de cada serie y se marca con su ✓. El número de la serie abre el tipo.
+   ========================================= */
+.gym-dock .dock-body{ display: none !important; }
+.dock-set{ gap: 4px; padding: 2px 4px 2px 0; min-height: 44px; }
+.dock-set-n{
+  flex: none; width: 34px; height: 36px; border: 0; border-radius: 10px; padding: 0;
+  background: transparent; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800; color: var(--muted);
+}
+.dock-set-n:active{ background: color-mix(in srgb, var(--text) 8%, transparent); }
+.dock-set-v{ display: flex; align-items: center; gap: 2px; overflow: visible; }
+.dock-set-f{
+  min-height: 38px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text);
+  font: inherit; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+}
+.dock-set-f.is-edit{ border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dock-set.is-plan .dock-set-f{ color: var(--muted); font-weight: 600; }
+.dock-set-x{ color: var(--muted); font-weight: 700; padding: 0 2px; }
+.dock-set-ok{ width: 40px; height: 40px; margin-left: auto; }
+.dock-set-edit{
+  list-style: none; display: flex; gap: 8px; padding: 6px 4px 8px 38px;
+}
+.dock-edit-f{ flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.dock-edit-step{
+  flex: none; width: 40px; height: 40px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1px solid var(--dock-edge, var(--line)); background: var(--dock-btn, transparent);
+  color: var(--text); font-size: 20px; font-weight: 700; line-height: 1;
+}
+.dock-edit-val{
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center;
+  border: 1px solid var(--accent); border-radius: 12px; padding: 2px 4px; background: var(--bg);
+}
+.dock-edit-val input{
+  width: 100%; border: 0; background: transparent; color: var(--text); text-align: center;
+  font: inherit; font-size: 18px; font-weight: 800; padding: 2px 0; outline: none;
+}
+.dock-edit-val small{ font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+body.stage-on.dock-full .gym-dock .dock-set-f{ min-height: 40px; font-size: 17px; }
+body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
+/* La X que descarta el entreno, en rojo para que se vea */
+.gym-dock .dock-discard{ color: var(--danger, #e5484d); border-color: color-mix(in srgb, var(--danger, #e5484d) 45%, transparent); }
+/* Reloj del entreno un poco más grande */
+.stage-timer{ font-size: 26px; white-space: nowrap; }

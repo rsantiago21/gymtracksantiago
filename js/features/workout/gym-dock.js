@@ -282,12 +282,24 @@ function buildDock() {
   };
 }
 
-// Series del ejercicio actual, siempre a la vista en el cuadro (peso × reps y ✓)
+// Series del ejercicio actual, siempre a la vista en el cuadro.
+// Santiago (30 dic): sin la fila aparte de − peso + / − reps + ni el botón
+// grande "Serie hecha". El peso y las reps se cambian en la fila de cada
+// serie (tocar el número abre − valor + debajo de esa serie), el ✓ de cada
+// fila marca la serie (guarda, arranca el descanso y pasa a la siguiente) y
+// tocar el número de la serie abre el tipo (normal, calentamiento, drop, fallo).
+let editRow = null;      // serie con el editor abierto
+let editField = null;    // campo enfocado al abrirlo
 function renderDockSets(card, row) {
   const list = dock.querySelector('.dock-sets');
   if (!list) return;
   dock.classList.toggle('has-sets', !!card);
-  if (!card) { list.innerHTML = ''; list.classList.add('hidden'); return; }
+  if (!card) { list.innerHTML = ''; list.classList.add('hidden'); editRow = null; return; }
+  // Mientras se escribe en el editor no se redibuja (si no, se pierde el foco).
+  const ae = document.activeElement;
+  if (ae && ae.tagName === 'INPUT' && list.contains(ae)) return;
+  const type = card.dataset.type || 'weight';
+  const fields = fieldsFor(type);
   const val = (r, sel) => {
     const inp = r.querySelector(sel);
     if (!inp) return { v: '', plan: false };
@@ -295,48 +307,110 @@ function renderDockSets(card, row) {
     const ph = inp.getAttribute('placeholder') || '';
     return /\d/.test(ph) ? { v: ph, plan: true } : { v: '', plan: false };
   };
+  const suffix = f => f.cls === 'weight' ? ' ' + unitLabel() : f.cls === 'reps' ? '' : f.cls === 'duration' ? ' seg' : ' ' + f.label;
   const rows = [...card.querySelectorAll('.set-row')];
+  if (editRow && (!editRow.isConnected || !rows.includes(editRow))) editRow = null;
   list.innerHTML = rows.map((r, i) => {
     const num = (r.querySelector('.set-num')?.textContent || '').trim() || String(i + 1);
-    let main, plan;
-    if (r.classList.contains('cardio-row')) {
-      const m = val(r, '.duration-min'), k = val(r, '.distance');
-      main = [m.v && `${m.v} min`, k.v && `${k.v} km`].filter(Boolean).join(' · ') || '—';
-      plan = m.plan || k.plan;
-    } else if (r.querySelector('.duration')) {
-      const d = val(r, '.duration'); main = d.v ? `${d.v} seg` : '—'; plan = d.plan;
-    } else {
-      const w = val(r, '.weight'), rp = val(r, '.reps');
-      main = (w.v || rp.v) ? `${w.v ? w.v + ' ' + unitLabel() : '—'} × ${rp.v || '—'}` : '—';
-      plan = w.plan || rp.plan;
-    }
+    let plan = false;
+    const parts = fields.map(f => {
+      const v = val(r, '.' + f.cls);
+      plan = plan || v.plan;
+      return `<button type="button" class="dock-set-f${editRow === r && editField === f.cls ? ' is-edit' : ''}" data-i="${i}" data-f="${f.cls}" aria-label="Cambiar ${esc(f.label)} de la serie ${esc(num)}">${esc(v.v ? v.v + suffix(f) : '—')}</button>`;
+    });
+    const main = parts.join(type === 'weight' || type === 'reps' ? '<span class="dock-set-x">×</span>' : '<span class="dock-set-x">·</span>');
     const done = r.classList.contains('done');
     const kind = r.dataset.kind && r.dataset.kind !== 'normal' ? ` kind-${esc(r.dataset.kind)}` : '';
-    return `<li class="dock-set${done ? ' is-done' : ''}${r === row ? ' is-now' : ''}${plan && !done ? ' is-plan' : ''}${kind}" data-i="${i}">
-      <button type="button" class="dock-set-pick" data-i="${i}" aria-label="Ir a la serie ${esc(num)}">
-        <span class="dock-set-n">${esc(num)}</span><span class="dock-set-v">${esc(main)}</span>
-      </button>
-      <button type="button" class="dock-set-ok" data-i="${i}" aria-label="${done ? 'Desmarcar' : 'Marcar'} serie ${esc(num)}">${icon('check', 16)}</button>
-    </li>`;
+    const editor = editRow === r ? `<li class="dock-set-edit" data-i="${i}">${fields.map(f => `
+        <div class="dock-edit-f" data-f="${f.cls}">
+          <button type="button" class="dock-edit-step" data-dir="-1" aria-label="Menos ${esc(f.label)}">−</button>
+          <label class="dock-edit-val"><input type="text" inputmode="${f.dec ? 'decimal' : 'numeric'}" data-numeric="${f.dec ? 'decimal' : 'integer'}" autocomplete="off"><small>${esc(f.label)}</small></label>
+          <button type="button" class="dock-edit-step" data-dir="1" aria-label="Más ${esc(f.label)}">+</button>
+        </div>`).join('')}
+      </li>` : '';
+    return `<li class="dock-set${done ? ' is-done' : ''}${r === row ? ' is-now' : ''}${plan && !done ? ' is-plan' : ''}${editRow === r ? ' is-editing' : ''}${kind}" data-i="${i}">
+      <button type="button" class="dock-set-n" data-i="${i}" aria-label="Tipo de la serie ${esc(num)}">${esc(num)}</button>
+      <span class="dock-set-v">${main}</span>
+      <button type="button" class="dock-set-ok" data-i="${i}" aria-label="${done ? 'Desmarcar' : 'Marcar'} serie ${esc(num)}">${icon('check', 18)}</button>
+    </li>${editor}`;
   }).join('');
   list.classList.remove('hidden');
-  // La serie actual siempre a la vista dentro de la lista
-  const now = list.querySelector('.dock-set.is-now');
+  // La serie actual (o la que se edita) siempre a la vista dentro de la lista
+  const now = list.querySelector('.dock-set.is-editing') || list.querySelector('.dock-set.is-now');
   if (now && list.scrollHeight > list.clientHeight) {
-    list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - list.clientHeight / 2 + now.offsetHeight / 2);
+    const edit = list.querySelector('.dock-set-edit');
+    const h = now.offsetHeight + (edit ? edit.offsetHeight : 0);
+    list.scrollTop = Math.max(0, now.offsetTop - list.offsetTop - list.clientHeight / 2 + h / 2);
   }
   const fade = () => list.classList.toggle('has-more', list.scrollHeight - list.scrollTop - list.clientHeight > 4);
   list.onscroll = fade;
   requestAnimationFrame(fade);
-  list.querySelectorAll('.dock-set-pick').forEach(b => {
+  // Tocar el peso o las reps: abre (o cierra) el editor de esa serie
+  list.querySelectorAll('.dock-set-f').forEach(b => {
     b.onclick = () => {
-      const r = rows[+b.dataset.i];
-      if (r && !r.classList.contains('done')) { currentRow = r; queueRefresh(); }
+      const r = rows[+b.dataset.i]; if (!r) return;
+      if (editRow === r && editField === b.dataset.f) { editRow = null; editField = null; }
+      else { editRow = r; editField = b.dataset.f; if (!r.classList.contains('done')) currentRow = r; }
+      renderDockSets(card, targetRow());
+      const inp = list.querySelector(`.dock-edit-f[data-f="${editField}"] input`);
+      if (inp && !matchMedia('(pointer: coarse)').matches) inp.focus();
+    };
+  });
+  // Número de la serie: tipo de serie
+  list.querySelectorAll('.dock-set-n').forEach(b => {
+    b.onclick = (e) => {
+      const r = rows[+b.dataset.i]; if (!r) return;
+      openSetKindMenu(r, e.currentTarget, { onPick: queueRefresh });
     };
   });
   list.querySelectorAll('.dock-set-ok').forEach(b => {
-    b.onclick = () => { rows[+b.dataset.i]?.querySelector('.check-btn')?.click(); queueRefresh(); };
+    b.onclick = () => completeRow(rows[+b.dataset.i]);
   });
+  // Editor de la serie abierta
+  const ed = list.querySelector('.dock-set-edit');
+  if (ed && editRow) {
+    const r = editRow;
+    fields.forEach(f => {
+      const box = ed.querySelector(`.dock-edit-f[data-f="${f.cls}"]`);
+      const inp = box.querySelector('input');
+      const rowInp = r.querySelector('.' + f.cls);
+      const pv = baseValue(r, f.prevKey);
+      inp.placeholder = rowInp?.getAttribute('placeholder') || (pv != null ? String(pv) : '0');
+      inp.value = rowInp ? rowInp.value : '';
+      inp.addEventListener('focus', () => { try { inp.select(); } catch {} });
+      inp.addEventListener('input', () => setRowValue(r, f.cls, inp.value));
+      inp.addEventListener('blur', () => setTimeout(queueRefresh, 0));
+      box.querySelectorAll('.dock-edit-step').forEach(btn => {
+        btn.onclick = () => {
+          const cur = parseNum(rowInp?.value) ?? parseNum(rowInp?.getAttribute('placeholder')) ?? baseValue(r, f.prevKey) ?? 0;
+          const next = Math.max(0, cur + (+btn.dataset.dir) * f.step);
+          setRowValue(r, f.cls, fmtNum(next, f.dec));
+          inp.value = rowInp ? rowInp.value : '';
+          if (navigator.vibrate) navigator.vibrate(8);
+        };
+      });
+    });
+  }
+}
+
+// ✓ de una fila: lo mismo que hacía "Serie hecha" para esa serie
+function completeRow(row) {
+  if (!row) return;
+  const btn = row.querySelector('.check-btn');
+  if (!btn || btn.disabled) return;
+  const wasDone = row.classList.contains('done');
+  const card = row.closest('.exercise-card');
+  btn.click();                         // misma lógica que el ✓ de la tabla (guarda y arranca el descanso)
+  if (editRow === row) { editRow = null; editField = null; }
+  if (!wasDone && row.classList.contains('done')) {
+    if (navigator.vibrate) navigator.vibrate(20);
+    if (currentRow === row) currentRow = null;
+    const next = targetRow();
+    if (next && next.closest('.exercise-card') !== card) {
+      next.closest('.exercise-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+  queueRefresh();
 }
 
 let lastTouchedCard = null;
