@@ -668,6 +668,7 @@ function Invoke-AutoCycle([bool]$Force) {
             if (-not $rl.ok) {
                 if ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".' }
                 else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".' }
+                if ($openedSync) { Stop-AppleSyncApp }
                 return
             }
         }
@@ -680,8 +681,8 @@ function Invoke-AutoCycle([bool]$Force) {
         if (-not (Test-Installed $r.Code $r.Text) -and (Test-AuthProblem $r.Text)) {
             $rl = Invoke-Relogin
             if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)); Save-LastInstallLog $r.Text }
-            elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
-            else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
+            elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; if ($openedSync) { Stop-AppleSyncApp }; return }
+            else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; if ($openedSync) { Stop-AppleSyncApp }; return }
         }
         if ($openedSync) { Stop-AppleSyncApp }
         if (Test-Installed $r.Code $r.Text) {
