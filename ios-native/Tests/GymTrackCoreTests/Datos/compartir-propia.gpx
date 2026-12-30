@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="GymTrack Rutas" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gt="urn:gymtrack:gpx:1">
+  <metadata><name>Copia &lt;1&gt; &amp; &quot;2&quot;</name><time>2026-12-05T13:00:01.007Z</time></metadata>
+  <wpt lat="9.1234568" lon="-83.9000000"><ele>100.3</ele><name>Agua</name><desc>D&apos;agua</desc><sym>agua</sym><type>agua</type></wpt>
+  <trk>
+    <name>Copia &lt;1&gt; &amp; &quot;2&quot;</name>
+    <desc>Línea 1
+Línea 2 &lt;b&gt;</desc>
+    <type>bici</type>
+    <extensions><gt:dificultad>dificil</gt:dificultad><gt:foto id="abc-1" lat="9.5" lon="-83.25" time="2026-12-05T14:00:00.000Z"/><gt:foto id="x_2"/></extensions>
+    <trkseg>
+      <trkpt lat="9.1000000" lon="-83.9000000"><ele>100.3</ele><time>2026-12-05T13:00:00.000Z</time></trkpt>
+      <trkpt lat="9.1001000" lon="-83.9002000"><ele>-0.8</ele><time>2026-12-05T13:00:09.040Z</time></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="9.2000000" lon="-83.8000000"></trkpt>
+      <trkpt lat="9.2002000" lon="-83.8001000"><ele>1500.0</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
