@@ -1,0 +1,7 @@
+/AppIcon.png
+/.build/
+/build/
+/xtool/
+/.swiftpm/
+/buildServer.json
+*.ipa

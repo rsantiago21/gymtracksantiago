@@ -9,8 +9,11 @@
 #                    de Ubuntu y el Apple ID; este script no guarda ni escribe ninguno)
 #   appleid          vuelve a correr "xtool setup" para iniciar sesión con el Apple ID
 #   devices          lista los iPhones conectados
-#   install [udid]   baja lo último de GitHub, compila e instala en el iPhone
-#   ipa [carpeta]    crea GymTrack.ipa (SideStore) y la copia a esa carpeta de Windows
+#   install [udid] [app]   baja lo último de GitHub, compila e instala en el iPhone
+#   ipa [carpeta] [app]    crea el .ipa (SideStore) y lo copia a esa carpeta de Windows
+#
+# [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto) o
+#        "nativo" (GymTrack N, todo nativo, carpeta ios-native/).
 set -uo pipefail
 
 REPO_URL="https://github.com/rsantiago21/gymtracksantiago"
@@ -179,6 +182,11 @@ RC
   say "LISTO. Ya podés cerrar esta ventana y tocar Instalar."
 }
 
+# Carpeta, nombre y .ipa de cada app.
+app_dir()  { [ "${1:-web}" = "nativo" ] && echo "$REPO_DIR/ios-native" || echo "$REPO_DIR/ios"; }
+app_name() { [ "${1:-web}" = "nativo" ] && echo "GymTrack N" || echo "GymTrack"; }
+app_ipa()  { [ "${1:-web}" = "nativo" ] && echo "GymTrackNative.ipa" || echo "GymTrack.ipa"; }
+
 prep_build() {
   load_swift
   swift_ok || fail "Falta Swift. Tocá Preparar."
@@ -203,24 +211,27 @@ do_devices() {
 
 do_install() {
   export GYMTRACK_UDID="${1:-}"
+  local app="${2:-web}" dir name
+  dir="$(app_dir "$app")"; name="$(app_name "$app")"
   usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí Apple Devices o iTunes, conectá el iPhone y tocá Preparar."
   say "Servicio de Apple: $USBMUXD_SOCKET_ADDRESS"
   prep_build
-  cd "$REPO_DIR/ios" || fail "No encuentro $REPO_DIR/ios"
-  say "Compilando e instalando GymTrack (la primera vez tarda varios minutos)..."
+  cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
+  say "Compilando e instalando $name (la primera vez tarda varios minutos)..."
   stdbuf -oL -eL ./run.sh || fail "La instalación falló (mirá el detalle arriba)."
-  say "LISTO: GymTrack quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
+  say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
 
 do_ipa() {
-  local win_dir="${1:-}"
+  local win_dir="${1:-}" app="${2:-web}" dir ipa
+  dir="$(app_dir "$app")"; ipa="$(app_ipa "$app")"
   prep_build
-  cd "$REPO_DIR/ios" || fail "No encuentro $REPO_DIR/ios"
+  cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   stdbuf -oL -eL ./run.sh ipa || fail "No se pudo crear el .ipa."
   if [ -n "$win_dir" ]; then
     local d; d="$(wslpath -u "$win_dir" 2>/dev/null)"
-    if [ -n "$d" ] && cp xtool/GymTrack.ipa "$d/GymTrack.ipa"; then
-      say "LISTO: copié GymTrack.ipa a $win_dir"
+    if [ -n "$d" ] && cp "xtool/$ipa" "$d/$ipa"; then
+      say "LISTO: copié $ipa a $win_dir"
     fi
   fi
 }
