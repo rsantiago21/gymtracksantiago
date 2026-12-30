@@ -658,7 +658,8 @@ select{
 .bw-goal b{font-size:18px}
 .bw-goal em{display:block;margin-top:3px;font-style:normal;font-size:13px;font-weight:700;color:var(--accent)}
 .bw-goal small{font-size:11px}
-.bw-goal.good em{color:var(--green)}
+.bw-goal .bw-left{color:var(--text)}
+.bw-goal.good .bw-left{color:var(--green)}
 .bw-pace{grid-column:1/-1}
 .goal-field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;cursor:text}
 .goal-field > span:first-child{display:grid;gap:2px}

@@ -39,8 +39,10 @@ export function bodyFatInfo() {
 const round1 = v => Math.round(v * 10) / 10;
 export const fmtGoal = v => round1(v).toLocaleString('es-CR', { maximumFractionDigits: 1 });
 
-// Peso y grasa con la misma forma: { goal, now, left, done, unit, text }.
-// text es lo que falta en pocas palabras. null si no hay meta puesta.
+// Peso y grasa con la misma forma: { goal, now, left, done, unit, text, say }.
+// text es lo que falta, con una flecha hacia dónde ir ("↓ 5,9 kg"; Santiago,
+// 30 dic: "faltan" no decía si subir o bajar). say es lo mismo en palabras,
+// para lectores de pantalla. goal es null si no hay meta puesta.
 export function bodyGoals() {
   const g = state.db.userGoals || {};
   const num = v => v == null || v === '' || !(+v > 0) ? null : +v;
@@ -51,10 +53,13 @@ export function bodyGoals() {
 
   const build = (goal, now, unit, done, none) => {
     if (goal == null) return { goal: null, now, unit };
-    if (now == null) return { goal, now: null, left: null, done: false, unit, text: none };
+    if (now == null) return { goal, now: null, left: null, done: false, unit, text: none, say: none };
     const left = round1(Math.abs(goal - now));
     const ok = done || left === 0;
-    return { goal, now, left, done: ok, unit, text: ok ? '¡meta cumplida!' : `faltan ${fmtGoal(left)}` };
+    if (ok) return { goal, now, left, done: true, unit, text: '¡meta cumplida!', say: 'meta cumplida' };
+    const down = goal < now;
+    const amount = `${fmtGoal(left)}\u00a0${unit}`;
+    return { goal, now, left, done: false, unit, text: `${down ? '↓' : '↑'}\u00a0${amount}`, say: `${down ? 'bajar' : 'subir'} ${amount}` };
   };
 
   return {
