@@ -110,7 +110,7 @@ final class DroneMap: NSObject, MKMapViewDelegate {
         let edge = MKPolyline(coordinates: c, count: c.count), pale = MKPolyline(coordinates: c, count: c.count), line = MKPolyline(coordinates: c, count: c.count)
         under[ObjectIdentifier(edge)] = true
         under[ObjectIdentifier(pale)] = false
-        let at = line.locations(atPointIndexes: IndexSet(integersIn: 0..<c.count)).map(Double.init)
+        let at = line.locations(at: IndexSet(integersIn: 0..<c.count)).map(Double.init)
         parts.append(Part(line: line, from: seg[0].d, to: seg[seg.count - 1].d, d: seg.map(\.d), at: at, renderer: gradient(line, seg, at)))
         map.addOverlay(edge, level: .aboveRoads)
         map.addOverlay(pale, level: .aboveRoads)
