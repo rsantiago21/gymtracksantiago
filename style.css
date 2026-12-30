@@ -3315,6 +3315,9 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   .stage-widget.tr{ right: 6px; top: 1%; align-items: flex-end; text-align: right; }
   .stage-widget.bl{ left: 6px;  top: 60%; }
   .stage-widget.br{ right: 6px; top: 60%; align-items: flex-end; text-align: right; }
+  /* Fila del medio (Entrenar: Rutas y En blanco) */
+  .stage-widget.ml{ left: 6px;  top: 30.5%; min-height: 88px; }
+  .stage-widget.mr{ right: 6px; top: 30.5%; min-height: 88px; align-items: flex-end; text-align: right; }
   .sw-label{ font-size: 14px; color: var(--muted); font-weight: 600; line-height: 1.2; }
   .sw-val{
     max-width: 100%; font-size: 30px; font-weight: 800; line-height: 1.08;
@@ -3402,7 +3405,9 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
   body.stage-on .stage-widget.bl,
   body.stage-on .stage-widget.br{ transition: opacity .2s; }
   body.stage-on.sheet-up .stage-widget.bl,
-  body.stage-on.sheet-up .stage-widget.br{ opacity: 0; pointer-events: none; }
+  body.stage-on.sheet-up .stage-widget.br,
+  body.stage-on.sheet-up .stage-widget.ml,
+  body.stage-on.sheet-up .stage-widget.mr{ opacity: 0; pointer-events: none; }
   body.stage-on .dock-routine{
     display: flex; align-items: center; justify-content: center;
     width: 100%; min-height: 42px; margin-top: 10px;

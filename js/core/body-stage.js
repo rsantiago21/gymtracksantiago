@@ -46,6 +46,8 @@ function build() {
       <div class="stage-widgets" id="stageWidgets">
         <div class="stage-widget tl" data-slot="tl" hidden></div>
         <div class="stage-widget tr" data-slot="tr" hidden></div>
+        <div class="stage-widget ml" data-slot="ml" hidden></div>
+        <div class="stage-widget mr" data-slot="mr" hidden></div>
         <div class="stage-widget bl" data-slot="bl" hidden></div>
         <div class="stage-widget br" data-slot="br" hidden></div>
       </div>
