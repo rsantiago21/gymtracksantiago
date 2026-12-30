@@ -60,7 +60,12 @@ struct Shell: View {
         .animation(.easeOut(duration: 0.2), value: router.toast)
         .sheet(item: $router.sheet) { SheetSwitch(sheet: $0) }
         .fullScreenCover(item: $router.full) { FullSwitch(full: $0) }
-        .task { if !Demo.on { await store.refresh() } }
+        .task { Firma.check(); if !Demo.on { await store.refresh() } }
+        // El mapa de Rutas se prepara desde Entrenar, para que abra sin esperar.
+        .onChange(of: router.section) { _, s in
+            guard s == .entrenar, !Demo.on else { return }
+            Task { try? await Task.sleep(nanoseconds: 700_000_000); if router.section == .entrenar, router.full == nil { RutasMapa.shared.warm(); RutasMapa.shared.left() } }
+        }
         .overlay { TourHost() }
     }
 

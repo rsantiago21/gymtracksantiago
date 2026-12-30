@@ -66,10 +66,12 @@ private struct AcercaBody: View {
     }
     var body: some View {
         VStack(spacing: 6) {
+            LogoView().frame(width: 130).padding(.bottom, 4)
             HStack(spacing: 0) { Text("GYM"); Text("TRACK").foregroundStyle(pal.accent) }
                 .font(.system(size: 34, weight: .black)).accessibilityElement(children: .combine)
             Text("Control de entrenamiento personal").font(.subheadline).foregroundStyle(pal.muted)
             Text("Versión \(version)").font(.footnote.monospacedDigit()).foregroundStyle(pal.muted)
+            if let t = Firma.text { Text(t).font(.footnote).foregroundStyle(pal.muted).multilineTextAlignment(.center).padding(.top, 4) }
         }
         .frame(maxWidth: .infinity).padding(.vertical, 14)
 

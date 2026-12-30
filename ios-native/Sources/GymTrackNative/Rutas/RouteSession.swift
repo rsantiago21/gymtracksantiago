@@ -26,6 +26,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var remaining: Double?
     @Published var ready = false                               // pantalla "Listo para empezar"
 
+    private var saving = false
     private let track = RouteTrack()
     private var follow: RouteFollow?
     private let gps = CLLocationManager(), altimeter = CMAltimeter()
@@ -94,7 +95,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     func start(_ s: Sport) {
         guard !isOn, !denied else { return }
         RutasPrefs.shared.sport = s
-        ready = false
+        ready = false; follow = guide.map(RouteFollow.init); offRoute = false
         track.start(sport: s, autoPause: s.autoPause, now: now)
         isOn = true; paused = false
         if !Demo.on { updates(precise: true) }
@@ -103,14 +104,14 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         Haptics.success()
     }
     func pause() {
-        guard isOn, !paused else { return }
+        guard isOn, !paused, !saving else { return }
         track.pause(now: now); paused = true; autoPaused = false
         if !Demo.on { updates(precise: false) }          // el GPS sigue, con poca batería, para poder seguir desde la pantalla bloqueada
         KeepAwake.set("ruta", false)
         refresh(); saveNow()
     }
     func resume() {
-        guard isOn, paused else { return }
+        guard isOn, paused, !saving else { return }
         if !Demo.on { checkPermission(); updates(precise: true) }
         track.resume(now: now); paused = false
         KeepAwake.set("ruta", true)
@@ -126,9 +127,12 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
     // Guarda la ruta. El borrador se borra solo cuando ya quedó guardada.
     func finish(name: String) async -> Route? {
-        guard isOn else { return nil }
+        guard isOn, !saving else { return nil }
+        // La pantalla se queda en "Guardando" hasta el final.
+        saving = true
+        defer { saving = false; ended() }
         let done = track.finish(name: name, now: now)
-        ended()
+        stopUpdates()
         guard var r = done else { clearDraft(); return nil }
         RouteStore.shared.save(r)                         // ya segura, aunque falle lo que sigue
         clearDraft()
@@ -214,6 +218,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         if isOn { refresh() }
     }
     private func refresh() {
+        guard !saving else { return }
         let t = now
         stats = track.stats(now: t); autoPaused = track.isAutoPaused(now: t)
         RouteLive.sync(self)

@@ -220,7 +220,10 @@ struct RutasHome: View {
         .onChange(of: model.filter) { _, _ in paint(fit: true) }
         .sheet(item: $sheet) { s in
             switch s {
-            case .open: AbrirRuta(model: model) { sheet = nil; picking = true }
+            case .open: AbrirRuta(model: model) {
+                sheet = nil
+                Task { try? await Task.sleep(nanoseconds: 450_000_000); picking = true }      // cuando termina de bajar la ventana
+            }
             case .info: RutasInfo { sheet = .open }
             case .zones: ZonasSheet(view: map.visibleBox)
             }

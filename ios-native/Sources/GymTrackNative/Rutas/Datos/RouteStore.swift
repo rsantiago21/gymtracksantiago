@@ -133,20 +133,27 @@ final class RouteStore: ObservableObject {
         defer { syncing = false; UIApplication.shared.endBackgroundTask(token) }
         repeat {
             again = false
-            do {
-                for g in gone {
+            // Si una falla por algo suyo, las demás siguen; sin conexión, se corta.
+            var problem: Error?
+            func attempt(_ work: () async throws -> Void) async -> Bool {
+                do { try await work() } catch { problem = problem ?? error; if error is URLError { return false } }
+                return user == uid
+            }
+            for g in gone {
+                guard await attempt({
                     try await api.remove(bucket: "rutas", paths: g.paths)
                     if g.row { try await api.delete("routes", query: [URLQueryItem(name: "id", value: "eq.\(g.id)")]) }
-                    guard user == uid else { return }
-                    gone.removeAll { $0.id == g.id }; saveIndex()
-                }
-                for i in items where !i.route.synced && !i.route.light {
-                    try await push(i.id, uid)
-                    guard user == uid else { return }
-                }
-                try await pull(uid)
-                note = nil; missingTable = false
-            } catch { if user == uid { explain(error) }; return }
+                    if user == uid { gone.removeAll { $0.id == g.id }; saveIndex() }
+                }) else { break }
+            }
+            for i in items where !i.route.synced && !i.route.light && !(problem is URLError) {
+                guard await attempt({ try await push(i.id, uid) }) else { break }
+            }
+            guard user == uid else { return }
+            if !(problem is URLError) { _ = await attempt { try await pull(uid) } }
+            guard user == uid else { return }
+            if let problem { explain(problem); return }
+            note = nil; missingTable = false
         } while again
     }
     private func push(_ id: String, _ uid: String) async throws {
