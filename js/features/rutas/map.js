@@ -200,35 +200,107 @@ export function showGuide(map, segments) {
   }
 }
 
-// ---------- Vista satélite (EOxCloudless, Sentinel-2) ----------
-// Gratis para uso personal sin fines de lucro (CC BY-NC-SA 4.0), con el
-// crédito a la vista. Unos 10 m de detalle: se ven bosque, ríos y claros,
-// no los senderos chicos; la línea de la ruta va encima. En la app de
-// iPhone sale de lo bajado para usar sin señal (OfflineMaps.swift).
+// ---------- Vistas: Satélite (principal) y Mapa con curvas de nivel ----------
+// Satélite: EOxCloudless (Sentinel-2), gratis para uso personal sin fines de
+// lucro (CC BY-NC-SA 4.0), con el crédito a la vista. Unos 10 m de detalle:
+// se ven bosque, ríos y claros, no los senderos chicos; la ruta va encima.
+// Mapa: OpenFreeMap con senderos + relieve + curvas de nivel calculadas en
+// el teléfono desde la elevación de AWS Terrain Tiles (como Wikiloc).
+// En la app de iPhone todo sale de lo bajado para usar sin señal
+// (OfflineMaps.swift) y, si no está bajado, de internet.
 export const SAT_ATTRIBUTION = 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)';
 const SAT_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg';
 const SAT_URL_APP = 'gymtrack://app/offline/sat/{z}/{x}/{y}.jpg';
-const SAT_KEY = 'gymtrack_rutas_satelite';
+const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const DEM_URL_APP = 'gymtrack://app/offline/dem/{z}/{x}/{y}.png';
+const VIEW_KEY = 'gymtrack_rutas_vista';     // 'satelite' (por defecto) o 'mapa'
+const CONTOUR_JS = new URL('../../../assets/vendor/maplibre-contour/index.min.js', import.meta.url).href;
 
 export function satPreferred() {
-  try { return localStorage.getItem(SAT_KEY) === '1'; } catch { return false; }
+  try { return localStorage.getItem(VIEW_KEY) !== 'mapa'; } catch { return true; }
 }
 
-export function setSatellite(map, on) {
-  try { localStorage.setItem(SAT_KEY, on ? '1' : '0'); } catch {}
+let _contourLib = null;
+function loadContourLib() {
+  if (window.mlcontour) return Promise.resolve(window.mlcontour);
+  if (_contourLib) return _contourLib;
+  _contourLib = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = CONTOUR_JS;
+    sc.onload = () => window.mlcontour ? resolve(window.mlcontour) : reject(new Error('sin curvas'));
+    sc.onerror = () => { _contourLib = null; reject(new Error('sin curvas')); };
+    document.head.appendChild(sc);
+  });
+  return _contourLib;
+}
+
+let _dem = null;
+async function demSource() {
+  if (_dem) return _dem;
+  const ml = await loadContourLib();
+  _dem = new ml.DemSource({
+    url: IS_NATIVE ? DEM_URL_APP : DEM_URL,
+    encoding: 'terrarium',
+    maxzoom: 12,                 // lo mismo que se baja para usar sin señal
+    worker: !IS_NATIVE,          // en la app, el pedido a gymtrack:// va mejor desde la página
+    cacheSize: 100,
+    timeoutMs: 10000,
+  });
+  _dem.setupMaplibre(window.maplibregl);
+  return _dem;
+}
+
+const TERRAIN_LAYERS = ['hillshade', 'contour-lines', 'contour-labels'];
+
+async function ensureTerrain(map) {
+  if (map.getSource('contours')) return;
+  let dem;
+  try { dem = await demSource(); } catch { return; }
+  if (map.getSource('contours')) return;
+  const layers = map.getStyle().layers || [];
+  const firstLabel = layers.find(l => l.type === 'symbol')?.id;
+  const firstOwn = layers.find(l => /^(all-routes|route|guide|me)/.test(l.id))?.id;
+  const before = firstLabel || firstOwn;
+  map.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 256, maxzoom: 12 });
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem',
+    paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#5b4a3a' } }, before);
+  map.addSource('contours', {
+    type: 'vector', maxzoom: 15,
+    tiles: [dem.contourProtocolUrl({
+      thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [10, 50], 15: [10, 50] },
+      contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level',
+    })],
+  });
+  map.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', 'source-layer': 'contours',
+    paint: { 'line-color': 'rgba(150,95,40,0.6)', 'line-width': ['match', ['get', 'level'], 1, 1.2, 0.5] } }, before);
+  map.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', 'source-layer': 'contours',
+    filter: ['>', ['get', 'level'], 0],
+    layout: { 'symbol-placement': 'line', 'text-size': 10, 'text-font': ['Noto Sans Regular'],
+      'text-field': ['concat', ['number-format', ['get', 'ele'], {}], ' m'] },
+    paint: { 'text-color': '#7a4b1c', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1 } }, before);
+}
+
+function ensureSat(map) {
+  if (map.getSource('sat')) return;
+  map.addSource('sat', {
+    type: 'raster', tiles: [IS_NATIVE ? SAT_URL_APP : SAT_URL], tileSize: 256,
+    minzoom: 0, maxzoom: 14, attribution: SAT_ATTRIBUTION,
+  });
+  // Debajo de las líneas de rutas y de los nombres del mapa.
+  const layers = map.getStyle().layers || [];
+  const firstLabel = layers.find(l => l.type === 'symbol')?.id;
+  const firstOwn = layers.find(l => /^(all-routes|route|guide|me)/.test(l.id))?.id;
+  map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } }, firstLabel || firstOwn);
+}
+
+// on = satélite; si no, mapa con curvas de nivel.
+export async function setSatellite(map, on, { save = true } = {}) {
+  if (save) { try { localStorage.setItem(VIEW_KEY, on ? 'satelite' : 'mapa'); } catch {} }
   if (!map) return;
-  if (on && !map.getSource('sat')) {
-    map.addSource('sat', {
-      type: 'raster', tiles: [IS_NATIVE ? SAT_URL_APP : SAT_URL], tileSize: 256,
-      minzoom: 0, maxzoom: 14, attribution: SAT_ATTRIBUTION,
-    });
-    // Debajo de las líneas de rutas y de los nombres del mapa.
-    const layers = map.getStyle().layers || [];
-    const firstOwn = layers.find(l => /^(all-routes|route|guide|me)/.test(l.id))?.id;
-    const firstLabel = layers.find(l => l.type === 'symbol')?.id;
-    map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } }, firstLabel || firstOwn);
-  }
+  try { if (on) ensureSat(map); } catch {}
   if (map.getLayer('sat')) map.setLayoutProperty('sat', 'visibility', on ? 'visible' : 'none');
+  if (!on) await ensureTerrain(map).catch(() => {});
+  for (const id of TERRAIN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible');
   const el = map.getContainer();
   let credit = el.querySelector('.rt-sat-credit');
   if (on && !credit) {
@@ -240,7 +312,7 @@ export function setSatellite(map, on) {
   if (credit) credit.hidden = !on;
 }
 
-// Botón Mapa / Satélite sobre el mapa.
+// Botón Satélite / Mapa sobre el mapa. Empieza en satélite.
 export function addLayerToggle(map, { top = false } = {}) {
   if (!map) return;
   const el = map.getContainer();
@@ -252,5 +324,5 @@ export function addLayerToggle(map, { top = false } = {}) {
   b.onclick = () => { setSatellite(map, !satPreferred()); paint(); };
   el.appendChild(b);
   paint();
-  if (satPreferred()) setSatellite(map, true);
+  setSatellite(map, satPreferred(), { save: false });
 }
