@@ -8,7 +8,7 @@ Rama: `nativa-completa`. Se entrega **una sola versión**, cuando está todo.
 - Compartir de Rutas: sticker, imagen, video plano y vuelo 3D.
 - Rutas: grabación (GPS + barómetro, copia cada 5 s), seguir con avisos, ruta guardada, importar GPX/KML/KMZ/FIT/GZ/ZIP,
   mapa de senderos propio con curvas de nivel, zonas sin señal, copia a la cuenta, entrenamiento en Salud.
-- Pantalla bloqueada: ruta y descanso.
+- Pantalla bloqueada: ruta, descanso y apnea.
 
 ## Probado
 - 108 pruebas de `GymTrackCore` (Linux) y la app entera compila para iPhone y la empaqueta xtool, como en la PC.
@@ -38,6 +38,14 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - **Apnea:** encabezado propio en vez de `NavigationStack`, y el vidrio adentro del botón (no por fuera).
 - **Ubicación:** se pide al abrir, después de la animación. **Coach y Calculadora:** botones redondos otra vez.
 - **Animación al abrir:** `App/Intro.swift`.
+
+## Segunda vuelta en el iPhone (30 dic)
+- La pantalla bloqueada ya funciona en el entreno y en las rutas, confirmado en su iPhone.
+- **Coach y Calculadora:** fijos encima de la barra (56 pt, borde del color de la app); antes subían con el panel y parecían
+  parte de él. Solo se esconden con la lista del entreno abierta, donde taparían los ✓.
+- **Apnea en la pantalla bloqueada** (`ApneaLive`, `ApneaLock`): sin botones, para no cambiar la lista de App Intents. Durante
+  la sesión la app sigue despierta con un silencio mezclado; si iOS igual la duerme, el cuadro pasa solo a la fase que sigue y
+  después hay que abrir la app. El sonido no cambia: lo decide "Sonido continuo con pantalla bloqueada".
 
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.

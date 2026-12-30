@@ -1,4 +1,4 @@
-// Pantalla bloqueada y Dynamic Island: la ruta que se graba y el descanso.
+// Pantalla bloqueada y Dynamic Island: la ruta que se graba, el descanso y la apnea.
 import ActivityKit
 import AppIntents
 import GymTrackShared
@@ -10,11 +10,13 @@ struct GymTrackWidgetBundle: WidgetBundle {
     var body: some Widget {
         RouteLiveActivity()
         WorkoutLiveActivity()
+        ApneaLiveActivity()
     }
 }
 
 private let accent = Color(red: 0.2, green: 0.85, blue: 0.55)
 private let orange = Color(red: 1.0, green: 0.55, blue: 0.2)
+private let blue = Color(red: 0.4, green: 0.7, blue: 1.0)
 
 private func km(_ m: Double) -> String {
     m < 1000 ? "\(Int(m.rounded())) m"
@@ -236,6 +238,130 @@ private struct WorkoutButtons: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Serie hecha")
             }
+        }
+    }
+}
+
+// ---------- Apnea ----------
+// La app manda la fase de ahora y la que sigue. Si iOS la durmió y la fase ya se
+// acabó (stale), se pasa sola a la que sigue: una apnea terminada no sigue contando.
+struct ApneaLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: ApneaActivityAttributes.self) { ctx in
+            let v = ApneaMoment(ctx.state, stale: ctx.isStale)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Label(v.title, systemImage: v.symbol).font(.subheadline.weight(.bold)).foregroundStyle(v.color).lineLimit(1)
+                        ApneaTime(v: v).font(.system(size: 38, weight: .bold).monospacedDigit())
+                            .frame(maxWidth: 130, alignment: .leading)
+                    }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(ctx.attributes.title).font(.caption).foregroundStyle(.secondary)
+                        Text(v.round).font(.subheadline.weight(.semibold))
+                        ApneaLeft(end: ctx.state.end)
+                    }
+                    .lineLimit(1)
+                }
+                ApneaBar(v: v)
+                Text(v.after).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .padding(14)
+            .foregroundStyle(.white)
+            .activityBackgroundTint(Color.black.opacity(0.75))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { ctx in
+            let v = ApneaMoment(ctx.state, stale: ctx.isStale)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Label(v.title, systemImage: v.symbol).font(.caption.weight(.bold)).foregroundStyle(v.color).lineLimit(1)
+                        ApneaTime(v: v).font(.title.bold().monospacedDigit()).frame(maxWidth: 96, alignment: .leading)
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(v.round).font(.caption.weight(.semibold)).lineLimit(1)
+                        ApneaLeft(end: ctx.state.end)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ApneaBar(v: v)
+                        Text(v.after).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: v.symbol).foregroundStyle(v.color)
+            } compactTrailing: {
+                ApneaTime(v: v).font(.caption2.monospacedDigit()).multilineTextAlignment(.trailing).frame(width: 40)
+            } minimal: {
+                Image(systemName: v.symbol).foregroundStyle(v.color)
+            }
+        }
+    }
+}
+
+private struct ApneaMoment {
+    let step: ApneaActivityAttributes.Step?         // nil = ya terminó todo
+    let pausedLeft: Double?
+    let after: String
+    init(_ s: ApneaActivityAttributes.ContentState, stale: Bool) {
+        pausedLeft = s.pausedLeft
+        if stale && s.pausedLeft == nil {
+            step = s.next
+            after = s.next == nil ? "Abrí GymTrack para ver cómo te fue"
+                : s.next?.end == nil ? "Al respirar, tocá Respiré en la app" : "Abrí GymTrack para ver lo que sigue"
+        } else {
+            step = s.now
+            if s.pausedLeft != nil { after = "Abrí GymTrack para seguir" }
+            else if let n = s.next {
+                after = "Luego: " + (n.hold ? "aguantar" : "respirar") + (n.end.map { " " + clock($0.timeIntervalSince(n.start)) } ?? " al máximo")
+            } else { after = s.now.end == nil ? "Al respirar, tocá Respiré en la app" : "Última apnea" }
+        }
+    }
+    var title: String { step == nil ? "Terminaste" : pausedLeft != nil ? "En pausa" : step!.title }
+    var round: String { step?.round ?? "" }
+    var symbol: String { step == nil ? "checkmark.circle.fill" : pausedLeft != nil ? "pause.fill" : step!.hold ? "lungs.fill" : "wind" }
+    var color: Color { step == nil ? accent : pausedLeft != nil ? orange : step!.hold ? accent : blue }
+}
+
+// El reloj avanza solo: baja hasta 0:00 y ahí se queda, o sube si es sin límite.
+private struct ApneaTime: View {
+    let v: ApneaMoment
+    var body: some View {
+        if let p = v.pausedLeft {
+            Text(clock(p.rounded(.up)))
+        } else if let s = v.step {
+            if let e = s.end { Text(timerInterval: s.start...max(s.start, e), countsDown: true) }
+            else { Text(timerInterval: s.start...s.start.addingTimeInterval(15 * 60), countsDown: false) }
+        } else {
+            Text("Listo")
+        }
+    }
+}
+
+private struct ApneaBar: View {
+    let v: ApneaMoment
+    var body: some View {
+        if v.pausedLeft == nil, let s = v.step, let e = s.end {
+            ProgressView(timerInterval: s.start...max(s.start, e), countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                .tint(v.color)
+        }
+    }
+}
+
+// Lo que falta de toda la tabla: sigue siendo cierto aunque la app duerma.
+private struct ApneaLeft: View {
+    let end: Date?
+    var body: some View {
+        if let end {
+            HStack(spacing: 4) {
+                Text("faltan")
+                Text(timerInterval: min(Date(), end)...end, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 46)
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

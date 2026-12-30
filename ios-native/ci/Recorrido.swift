@@ -131,7 +131,16 @@ final class Recorrido: XCTestCase {
             shot(where_)
         }
         check("inicio")
-        tap("Subir el panel"); sleep(1); check("panel-arriba"); tap("Bajar el panel"); sleep(1)
+        // Fijos encima de la barra: no se mueven con el panel.
+        func place() -> [CGRect] { ["Coach", "Calculadora"].compactMap { find($0, exact: true, in: app.buttons)?.frame } }
+        let down = place()
+        XCTAssertEqual(down.count, 2)
+        if down.count == 2 {
+            XCTAssertLessThan(down[0].midX, 80); XCTAssertGreaterThan(down[1].midX, app.frame.width - 80)
+            if let t = find("Inicio", exact: true, in: app.buttons) { XCTAssertLessThan(t.frame.minY - down[0].maxY, 40, "No están pegados a la barra") }
+        }
+        tap("Subir el panel"); sleep(1); XCTAssertEqual(place(), down, "Se movieron con el panel"); check("panel-arriba")
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }; shot("panel-final"); tap("Bajar el panel"); sleep(1)
         for s in ["Entrenar", "Progreso", "Rutinas"] { tap(s, exact: true); sleep(1); check(s) }
         open("entrenar"); tap("Empezar rutina"); tap("Empezar", exact: true); sleep(1); check("entrenando")
     }
@@ -215,6 +224,15 @@ final class Recorrido: XCTestCase {
         tapLocked("15 segundos más"); shot("mas-15")
         tapLocked("Serie hecha"); shot("serie-hecha")
         app.activate(); sleep(3); shot("en-la-app"); see("Serie 3 de 3")
+    }
+    // La apnea: la fase, el tiempo y la ronda, y que cambie de fase con el teléfono bloqueado.
+    func testBloqueoApnea() {
+        open("apnea-sesion", env: ["GYMTRACK_VIVO": "1"]); sleep(2); allowAsked(); shot("en-la-app")
+        lock(); allowAsked(); shot("bloqueada")
+        let round = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Ronda'")).firstMatch
+        XCTAssertTrue(round.waitForExistence(timeout: 8), "No está la apnea en la pantalla bloqueada")
+        sleep(75); XCUIDevice.shared.press(.home); sleep(2); shot("mas-tarde")
+        app.activate(); sleep(2); shot("de-vuelta")
     }
     // La grabación de verdad, con el GPS simulado que se mueve (ver recorrido.sh).
     func testRuta() {

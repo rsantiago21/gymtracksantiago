@@ -24,11 +24,15 @@ final class ApneaRunner: ObservableObject {
 
     private var voice: Bool { ApneaStore.shared.data.prefs.voice }
     private var visible: Bool { UIApplication.shared.applicationState != .background }
-    // "Sonido continuo con pantalla bloqueada" de Ajustes: con eso la app sigue
-    // despierta (keepAlive = CueAudio.shared.hold) y suena ella misma, sin pausar la música.
+    // Durante la sesión la app sigue despierta con el teléfono bloqueado (un
+    // silencio mezclado con la música, que no la pausa: CueAudio.shared.hold), para
+    // cambiar de fase en la pantalla bloqueada. En pausa y al terminar, se suelta.
     var keepAlive: ((Bool) -> Void)?
+    // "Sonido continuo con pantalla bloqueada" de Ajustes: con eso suena ella
+    // misma; apagado, suenan los avisos del iPhone.
     private var lockSound: Bool { keepAlive != nil && Store.shared.settings["lockAlarmOn"].bool == true }
     private var audible: Bool { visible || lockSound }
+    private var watching: NSObjectProtocol?
 
     // MARK: - Empezar y seguir
 
@@ -54,6 +58,7 @@ final class ApneaRunner: ObservableObject {
     private func begin(at now: Date) {
         KeepAwake.set("apnea", true)
         save()
+        if let run { ApneaLive.sync(run) }
         arm(now)
         loop?.cancel()
         loop = Task { [weak self] in
@@ -66,7 +71,14 @@ final class ApneaRunner: ObservableObject {
 
     // Al abrir la app: si había una sesión en marcha, seguirla o guardarla.
     func restore() {
-        guard !Demo.on, run == nil, var r = Disk.read(ApneaRun.self, Self.file) else { return }
+        // La pantalla bloqueada solo se puede crear con la app abierta: probar al volver.
+        if watching == nil {
+            watching = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.cameBack() }
+            }
+        }
+        guard !Demo.on, run == nil else { return }
+        guard var r = Disk.read(ApneaRun.self, Self.file) else { ApneaLive.end(); return }
         let now = Date()
         r.advance(now)
         if let p = r.pausedAt, now.timeIntervalSince(p) > 6 * 3600 { r.stop(p) }
@@ -80,6 +92,9 @@ final class ApneaRunner: ObservableObject {
             begin(at: now)
             Router.shared.full = .apnea
         }
+    }
+    private func cameBack() {
+        if let run { ApneaLive.sync(run) } else { Notices.shared.cancel(group: Self.group) }     // el aviso de que terminó ya se vio
     }
     private func save() { if let run, !Demo.on { Disk.write(run, Self.file) } }
 
@@ -98,6 +113,7 @@ final class ApneaRunner: ObservableObject {
         run = r
         if r.isOver { finish(r, now: now); return }
         save()
+        ApneaLive.sync(r)
         if now.timeIntervalSince(r.phaseStart) < 1.5 { announce() }
     }
 
@@ -109,7 +125,7 @@ final class ApneaRunner: ObservableObject {
         guard r.breathed(now) else { return }
         run = r
         if r.isOver { finish(r, now: now); return }
-        save(); arm(now); announce()
+        save(); arm(now); announce(); ApneaLive.sync(r)
     }
     func togglePause() {
         guard var r = run else { return }
@@ -120,6 +136,7 @@ final class ApneaRunner: ObservableObject {
         save()
         CueAudio.shared.stopSpeaking()
         arm(now)
+        ApneaLive.sync(r)
     }
     func markContraction() {
         guard var r = run else { return }
@@ -142,10 +159,12 @@ final class ApneaRunner: ObservableObject {
     private func finish(_ r: ApneaRun, now: Date) {
         loop?.cancel(); loop = nil
         cues = []
-        Notices.shared.cancel(group: Self.group)
-        KeepAwake.set("apnea", false)
-        if lockSound { keepAlive?(false) }
         let store = ApneaStore.shared, fresh = now.timeIntervalSince(r.endedAt ?? now) < 1.5
+        // Bloqueada y sin sonar ella misma, el "Terminaste" lo da el aviso del iPhone, que sale justo ahora.
+        if audible || r.stopped || !fresh { Notices.shared.cancel(group: Self.group) }
+        KeepAwake.set("apnea", false)
+        ApneaLive.end()
+        keepAlive?(false)
         if let rec = r.newRecord {
             let before = store.best
             store.update { $0.add(rec) }
@@ -169,7 +188,7 @@ final class ApneaRunner: ObservableObject {
     private func arm(_ now: Date) {
         guard let r = run else { return }
         cues = r.cues(now)
-        if lockSound { keepAlive?(!r.isPaused) }
+        keepAlive?(!r.isPaused)
         schedule(now)
     }
     private func schedule(_ now: Date) {

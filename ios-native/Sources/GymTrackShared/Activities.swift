@@ -54,6 +54,33 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
     public init(name: String, startedAt: Date) { self.name = name; self.startedAt = startedAt }
 }
 
+// ---------- Apnea ----------
+public struct ApneaActivityAttributes: ActivityAttributes {
+    public struct Step: Codable, Hashable {
+        public var title: String             // "Respira", "Aguanta"
+        public var hold: Bool
+        public var round: String             // "Ronda 3 de 8"
+        public var start: Date
+        public var end: Date?                // nil = aguantar sin límite: el reloj sube
+        public init(title: String, hold: Bool, round: String, start: Date, end: Date?) {
+            self.title = title; self.hold = hold; self.round = round; self.start = start; self.end = end
+        }
+    }
+    public struct ContentState: Codable, Hashable {
+        public var now: Step
+        public var next: Step?               // nil = es la última
+        public var end: Date?                // fin de toda la tabla
+        public var pausedLeft: Double?       // en pausa: segundos que le faltan a la fase
+        public init(now: Step, next: Step?, end: Date?, pausedLeft: Double?) {
+            self.now = now; self.next = next; self.end = end; self.pausedLeft = pausedLeft
+        }
+    }
+
+    public var id: String
+    public var title: String                 // "Tabla CO2" o "Prueba de récord"
+    public init(id: String, title: String) { self.id = id; self.title = title }
+}
+
 // ---------- Botones ----------
 // iOS corre estos botones dentro de la app (LiveActivityIntent), aunque la
 // pantalla esté bloqueada. La app deja acá qué hacer con cada uno al arrancar.

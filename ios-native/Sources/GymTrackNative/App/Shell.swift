@@ -15,7 +15,7 @@ struct Shell: View {
     @State private var drag: CGFloat = 0
     @State private var dockHeight: CGFloat = 0
 
-    private let bar: CGFloat = 64, peek: CGFloat = 72
+    private let bar: CGFloat = 64, peek: CGFloat = 72, round: CGFloat = 56
 
     var body: some View {
         GeometryReader { g in
@@ -27,14 +27,16 @@ struct Shell: View {
             let downTop = training ? full : full - bar - bottom - dock - peek
             let upTop = full * 0.30
             let top = max(g.safeAreaInsets.top, min(full, (router.panelUp ? upTop : downTop) + drag))
-            // Los botones redondos: en el título del panel o, entrenando, encima del cuadro.
-            let aboveDock: CGFloat = full - bar - bottom - max(dock, peek) - 46
-            let roundTop: CGFloat = training && !router.panelUp ? aboveDock : top + 10
+            // Los botones redondos: fijos encima de la barra (o del cuadro de abajo). No siguen al panel.
+            let gap: CGFloat = training ? max(dock, peek) : dock + 8
+            let roundTop: CGFloat = full - bar - bottom - gap - round
+            // Con la lista del entreno abierta taparían los ✓ de las series: ahí se esconden, como en la web.
+            let roundOff = training && router.panelUp
             ZStack(alignment: .top) {
                 pal.bg
                 VStack(spacing: 0) {
                     topBar.padding(.top, g.safeAreaInsets.top).frame(height: 46 + g.safeAreaInsets.top).opacity(intro.ui)
-                    StageView(widgets: widgets, lens: lens, panelUp: router.panelUp, lower: { move(false) }, footInset: training ? 52 : 0)
+                    StageView(widgets: widgets, lens: lens, panelUp: router.panelUp, lower: { move(false) }, footInset: training ? 64 : 0)
                 }
                 // Mismo alto en todas las secciones; solo se achica si hay un cuadro abajo.
                 .frame(height: full - bar - bottom - (training ? max(dock, peek) : dock + peek))
@@ -44,9 +46,9 @@ struct Shell: View {
                     .opacity(intro.ui)
                     .zIndex(training && router.panelUp ? 3 : 1)
 
-                // Suben y bajan con el panel, así no tapan lo de adentro.
                 floating.offset(y: roundTop)
-                    .opacity(intro.ui)
+                    .opacity(roundOff ? 0 : intro.ui)
+                    .allowsHitTesting(!roundOff).accessibilityHidden(roundOff)
                     .zIndex(4)
 
                 VStack(spacing: 8) {
@@ -140,7 +142,9 @@ struct Shell: View {
                         Text(training.isActive && router.section == .entrenar ? "Tu entreno" : router.section.title).font(.subheadline.bold())
                         if !router.panelUp { Text("Deslizá hacia arriba para ver más").font(.caption2).foregroundStyle(pal.muted) }
                     }
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 }
+                .padding(.horizontal, router.panelUp ? 16 : round + 24)      // a los lados flotan Coach y Calculadora
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)      // alto fijo: con letra gigante se cortaba
             .padding(.top, 8).frame(maxWidth: .infinity).frame(height: peek - 6, alignment: .top)
@@ -153,8 +157,8 @@ struct Shell: View {
             PanelScroll(enabled: router.panelUp, pulled: { move(false) }) {
                 SectionPanel(section: router.section)
                     .padding(.horizontal, 16)
-                    // Que un cuadro abajo (ruta o entreno en curso) no tape lo último.
-                    .padding(.bottom, 28 + (training.isActive && router.section == .entrenar || dockHeight == 0 ? 0 : dockHeight + 8))
+                    // Que ni los botones redondos ni un cuadro abajo (ruta o entreno en curso) tapen lo último.
+                    .padding(.bottom, training.isActive && router.section == .entrenar ? 28 : round + 28 + (dockHeight == 0 ? 0 : dockHeight + 8))
             }
             .id(router.section)
             .overlay { if !router.panelUp { Color.black.opacity(0.0001).onTapGesture { move(true) }.gesture(dragGesture) } }
@@ -197,13 +201,19 @@ struct Shell: View {
             Spacer()
             floater("plus.forwardslash.minus", "Calculadora") { router.sheet = .calculadora }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
     }
     private func floater(_ symbol: String, _ say: String, _ run: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); Keyboard.close(); run() } label: {
-            Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(pal.accent)
-                .frame(width: 46, height: 46)
+            // Borde y brillo del color de la app, para que se noten encima de cualquier cosa.
+            Image(systemName: symbol).font(.system(size: 23, weight: .semibold)).foregroundStyle(pal.accent)
+                .shadow(color: pal.accent.opacity(0.5), radius: 4)
+                .frame(width: round, height: round)
+                .background(pal.accent.opacity(0.14), in: Circle())
+                .background(pal.bg.opacity(0.4), in: Circle())
                 .glass(Circle(), interactive: true)
+                .overlay(Circle().strokeBorder(pal.accent, lineWidth: 1.5))
+                .shadow(color: pal.accent.opacity(0.35), radius: 10)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain).accessibilityLabel(say)
