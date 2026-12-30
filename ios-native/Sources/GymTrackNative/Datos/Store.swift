@@ -320,7 +320,8 @@ final class Store: ObservableObject {
                 // Se lee lo último de la cuenta y se cambian solo las claves tocadas.
                 let sent = outbox.settings
                 var s = try await Fetch.settings(api)
-                sent.forEach { s[$0] = $1 }
+                // Apnea se junta por id: no se pierde una tabla hecha mientras tanto en la web.
+                sent.forEach { s[$0] = $0 == "apnea" ? ApneaData.upload(base: remoteSettings[$0], account: s[$0], phone: $1) : $1 }
                 try await Upload.settings(s, userId: user, api: api)
                 remoteSettings = s
                 for (k, v) in sent where outbox.settings[k] == v { outbox.settings[k] = nil }

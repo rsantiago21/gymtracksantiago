@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Lo que se estaba grabando si iOS cerró la app.
         RouteSession.shared.restore()
         WorkoutSession.shared.restore()
+        ApneaRunner.shared.restore()
         return true
     }
 }
