@@ -333,3 +333,9 @@ body.rt-away-on .page.active { padding-bottom: calc(var(--dock-h, 0px) + 84px); 
 .rt-pill svg { flex: none; color: var(--accent); filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .rt-pill:active { transform: scale(.97); }
 .rt-pill .rt-orb-badge { top: -6px; right: 6px; }
+
+/* Un solo mapa para todas las pantallas: su caja llena el lugar del mapa de
+   cada pantalla. Fondo oscuro mientras carga (no un blanco). */
+.rt .rt-map { background: #0e1116; }
+.rt .rt-map-host, .rt .rt-map-host.maplibregl-map { position: absolute; inset: 0; background: #0e1116; }
+.rt .rt-map-host canvas { outline: none; }

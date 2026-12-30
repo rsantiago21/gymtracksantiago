@@ -91,6 +91,33 @@ function watchProblems(map, el) {
   if (el.clientHeight < 10) show('El mapa no tiene espacio para dibujarse. La grabación sigue funcionando.');
 }
 
+// Un solo mapa para todas las pantallas de Rutas (Santiago, 30 dic: se veía
+// en blanco un par de segundos en cada pantalla porque se rehacía). Al
+// cambiar de pantalla se quita lo de la anterior y queda el mapa base.
+const SCREEN_LAYERS = ['all-routes-case', 'all-routes', 'guide', 'route-case', 'route', 'route-ends', 'me-acc', 'me'];
+const SCREEN_SOURCES = ['all-routes', 'guide', 'route', 'route-ends', 'me'];
+export function clearScreen(map) {
+  if (!map) return;
+  try { map.stop(); } catch {}
+  for (const id of SCREEN_LAYERS) { try { if (map.getLayer(id)) map.removeLayer(id); } catch {} }
+  for (const id of SCREEN_SOURCES) { try { if (map.getSource(id)) map.removeSource(id); } catch {} }
+  setWaypoints(map, []);
+  map._gtOnPick = null;
+  map.getCanvas().style.cursor = '';
+}
+
+// Cargar la librería y el estilo antes de abrir Rutas (desde Entrenar), sin
+// crear el mapa: así la primera vez abre más rápido y no gasta datos de más.
+let _preloaded = false;
+export function preloadMap() {
+  if (_preloaded) return;
+  _preloaded = true;
+  const conn = navigator.connection;
+  if (conn && conn.saveData) return;
+  loadMapLib().catch(() => { _preloaded = false; });
+  if (!IS_NATIVE) fetch(STYLE_URL, { cache: 'force-cache' }).catch(() => {});
+}
+
 function addOrSet(map, id, data) {
   const src = map.getSource(id);
   if (src) { src.setData(data); return false; }
@@ -116,11 +143,14 @@ export function showRoutes(map, routes, onPick) {
     map.addLayer({ id: 'all-routes', type: 'line', source: 'all-routes',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 } });
-    if (onPick) {
-      map.on('click', 'all-routes', e => { const id = e.features?.[0]?.properties?.id; if (id) onPick(id); });
-      map.on('mouseenter', 'all-routes', () => { map.getCanvas().style.cursor = 'pointer'; });
-      map.on('mouseleave', 'all-routes', () => { map.getCanvas().style.cursor = ''; });
-    }
+  }
+  // El mapa se reusa entre pantallas: los toques se enganchan una sola vez.
+  map._gtOnPick = onPick || null;
+  if (!map._gtPickBound) {
+    map._gtPickBound = true;
+    map.on('click', 'all-routes', e => { const id = e.features?.[0]?.properties?.id; if (id && map._gtOnPick) map._gtOnPick(id); });
+    map.on('mouseenter', 'all-routes', () => { if (map._gtOnPick) map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'all-routes', () => { map.getCanvas().style.cursor = ''; });
   }
 }
 
@@ -378,6 +408,14 @@ export async function setSatellite(map, on, { save = true } = {}) {
   if (!map) return;
   try { if (on) ensureSat(map); } catch {}
   if (map.getLayer('sat')) map.setLayoutProperty('sat', 'visibility', on ? 'visible' : 'none');
+  // En satélite, fondo oscuro mientras bajan las fotos (no un blanco).
+  try {
+    const bg = (map.getStyle()?.layers || []).find(l => l.type === 'background');
+    if (bg) {
+      if (map._gtBg === undefined) map._gtBg = map.getPaintProperty(bg.id, 'background-color') ?? null;
+      map.setPaintProperty(bg.id, 'background-color', on ? '#0e1116' : (map._gtBg ?? '#f8f4f0'));
+    }
+  } catch {}
   if (!on) await ensureTerrain(map).catch(() => {});
   for (const id of TERRAIN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible');
   const el = map.getContainer();
@@ -395,7 +433,8 @@ export async function setSatellite(map, on, { save = true } = {}) {
 export function addLayerToggle(map, { top = false } = {}) {
   if (!map) return;
   const el = map.getContainer();
-  if (el.querySelector('.rt-layer-btn')) return;
+  const had = el.querySelector('.rt-layer-btn');
+  if (had) { had.classList.toggle('top', !!top); return; }
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'rt-layer-btn' + (top ? ' top' : '');

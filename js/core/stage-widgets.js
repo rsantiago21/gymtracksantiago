@@ -307,8 +307,16 @@ function widgetsFor(page) {
 // ---------------------------------------------------------
 // Pintar
 // ---------------------------------------------------------
+let mapPreloadAsked = false;
 export function renderStageWidgets(page = lastPage) {
   lastPage = page;
+  // En Entrenar (donde está el botón Rutas), cargar el mapa por detrás para
+  // que Rutas abra rápido. Una sola vez y cuando el teléfono está libre.
+  if (page === 'workout' && !mapPreloadAsked) {
+    mapPreloadAsked = true;
+    const go = () => import('../features/rutas/map.js').then(m => m.preloadMap()).catch(() => {});
+    setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 4000 }) : go()), 2500);
+  }
   const box = document.getElementById('stageWidgets');
   if (!box) return;
   closePop();
