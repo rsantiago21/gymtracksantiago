@@ -31,7 +31,22 @@ public static class FakeWsl {
                 Say("DEVICE|00008101-001122334455AA|iPhone viejo|iPhone13,2|17.6|WiFi");
                 return 0;
             case "install":
+                Say("Servicio de Apple: 172.20.0.1:27015");
                 Say("Bajando lo último de GitHub en /home/tiago/gymtracksantiago ...");
+                if (args.Contains("web")) {
+                    // No compila: no debe decir "no se pudo hablar con el iPhone".
+                    Say("/home/tiago/gymtracksantiago/ios/Sources/GymTrack/WebAppView.swift:12:5: error: cannot find 'foo' in scope");
+                    Say("/home/tiago/gymtracksantiago/ios/Sources/GymTrack/Health.swift:40:9: error: missing return");
+                    Say("");
+                    Say("STAGE|compilar");
+                    Say("BUILDERR|/home/tiago/gymtracksantiago/ios/Sources/GymTrack/WebAppView.swift:12:5: error: cannot find 'foo' in scope");
+                    Say("BUILDERR|/home/tiago/gymtracksantiago/ios/Sources/GymTrack/Health.swift:40:9: error: missing return");
+                    Say("ERRORLINE|/home/tiago/gymtracksantiago/ios/Sources/GymTrack/Health.swift:40:9: error: missing return");
+                    Say("AUTH|si");
+                    Say("ERROR: La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó.");
+                    return 1;
+                }
+                Say("Installing to device: iPhone de Santiago (udid: 00008120-000A1B2C3D4E5F)");
                 Say("Compilando e instalando GymTrack nativa (la primera vez tarda varios minutos)...");
                 Say("[401/520] Compiling GymTrackNative SessionStore.swift");
                 Console.Out.Write("[Connecting]   0%\r[Connecting] 100%\n");
@@ -39,6 +54,7 @@ public static class FakeWsl {
                     // Falla que NO es de la cuenta de Apple: no debe decir "sesión vencida".
                     Say("");
                     Say("Error: AFCClient.Error.muxError(-1)");
+                    Say("STAGE|instalar");
                     Say("ERRORLINE|Error: AFCClient.Error.muxError(-1)");
                     Say("AUTH|si");
                     Say("ERROR: La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó.");
@@ -47,7 +63,9 @@ public static class FakeWsl {
                 Console.Out.Write("[Verifying]  50%\r[Verifying] 100%\n");
                 Say("COMMIT|0123456789abcdef0123456789abcdef01234567");
                 Say("LISTO: GymTrack nativa quedó instalado.");
-                return 0;
+                // Como en la PC de Santiago: instala bien pero bash sale con 127.
+                Say(".gymtrack-instalador/gymtrack.sh: line 331: $'\\r': command not found");
+                return 127;
             case "ipa":
                 Say("LISTO: copié GymTrackNative.ipa a C:\\Users\\prueba\\Desktop");
                 return 0;
