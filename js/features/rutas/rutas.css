@@ -290,3 +290,4 @@ body.rt-away-on .page.active { padding-bottom: calc(var(--dock-h, 0px) + 84px); 
 .rt-start:active { transform: translateX(-50%) scale(.97); }
 .rt-home .rt-sat-credit { bottom: auto; top: calc(var(--safe-top) + 104px); }
 .rt-home .rt-map-msg { top: calc(var(--safe-top) + 56px); }
+.rt-import-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 12px; font-weight: 700; }
