@@ -4864,3 +4864,71 @@ img{ -webkit-user-drag: none; user-drag: none; }
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* =========================================
+   Vidrio (inspirado en Liquid Glass de iOS 26), Santiago 30 dic.
+   Un solo estilo compartido: translúcido, borde claro y brillo arriba.
+   El desenfoque solo donde hay algo detrás (barra de abajo); los botones
+   de al lado de la silueta usan el mismo vidrio sin desenfoque, así el
+   teléfono no hace trabajo de más.
+   ========================================= */
+:root{
+  --glass-bg: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03)), color-mix(in srgb, var(--panel) 55%, transparent);
+  --glass-edge: rgba(255,255,255,.22);
+  --glass-hi: rgba(255,255,255,.30);
+  --glass-shadow: 0 6px 18px rgba(0,0,0,.28);
+  --glass-accent: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0)), color-mix(in srgb, var(--accent) 26%, transparent);
+  --glass-blur: blur(16px) saturate(170%);
+}
+[data-theme="light"]{
+  --glass-bg: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.45)), color-mix(in srgb, var(--panel) 50%, transparent);
+  --glass-edge: rgba(0,0,0,.10);
+  --glass-hi: rgba(255,255,255,.95);
+  --glass-shadow: 0 6px 16px rgba(0,0,0,.10);
+  --glass-accent: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.1)), color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.glass{
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+
+/* Barra de abajo: vidrio con desenfoque y la pestaña activa en una pastilla */
+.bottom-nav{
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0)), color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-top: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+[data-theme="light"] .bottom-nav{ background: color-mix(in srgb, var(--bg) 70%, transparent); }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))){
+  .bottom-nav{ background: var(--bg); }
+}
+.bottom-nav button .ico{
+  display: grid; place-items: center;
+  width: 48px; height: 30px; border-radius: 999px;
+  border: 1px solid transparent;
+  transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.bottom-nav button.active .ico{
+  background: var(--glass-accent);
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+
+/* Botones de al lado de la silueta: el ícono en un círculo de vidrio, el nombre sin caja */
+.stage-widget.is-btn .sw-ico{
+  display: grid; place-items: center;
+  width: 52px; height: 52px; border-radius: 50%;
+  font-size: 24px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+.stage-widget.is-primary .sw-ico{
+  width: 58px; height: 58px; font-size: 28px;
+  background: var(--glass-accent);
+}
+body.stage-on.dock-full .stage-widget.is-btn .sw-ico{ width: 42px; height: 42px; font-size: 20px; }
+body.stage-on.dock-full .stage-widget.is-primary .sw-ico{ width: 44px; height: 44px; font-size: 22px; }
