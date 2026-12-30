@@ -13,8 +13,6 @@ struct MasSheet: View {
                 row("Ejercicios", "list.bullet", .ejercicios)
                 row("Perfil", "person", .perfil)
                 row("Ajustes", "gearshape", .ajustes)
-                row("Coach", "star", .coach)
-                row("Calculadora", "function", .calculadora)
                 if store.isAdmin { row("Admin", "key", .admin) }
                 MasRow(title: "Acerca de", symbol: "info.circle", last: true) { about = true }
             }

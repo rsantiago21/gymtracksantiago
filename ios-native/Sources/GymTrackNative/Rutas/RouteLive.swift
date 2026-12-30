@@ -6,6 +6,18 @@ import GymTrackCore
 import GymTrackShared
 import UIKit
 
+// Si el iPhone no deja mostrar el cuadro, se dice una vez por apertura (y por qué).
+@MainActor
+enum LiveProblem {
+    private static var said = false
+    static func say(_ error: Error?) {
+        guard !said else { return }
+        said = true
+        Router.shared.say(error.map { "No se pudo mostrar en la pantalla bloqueada: \($0.localizedDescription)" }
+            ?? "Las «Actividades en vivo» están apagadas en Ajustes › GymTrack, y así no sale nada en la pantalla bloqueada")
+    }
+}
+
 @MainActor
 enum RouteLive {
     private typealias Live = Activity<RouteActivityAttributes>
@@ -31,6 +43,7 @@ enum RouteLive {
         }
         // Solo se puede crear con la app abierta. Mientras tanto, el aviso con
         // botón cambia de Pausar a Seguir.
+        if !allowed, phase == .active { LiveProblem.say(nil) }
         if closed == s.id || !allowed || (activity == nil && phase != .active) {
             if phase == .background, noticed != s.paused { buttonNotice(s) }
             return
@@ -46,7 +59,7 @@ enum RouteLive {
         if let a = activity { queue { await a.update(content) } }
         else {
             do { activity = try Live.request(attributes: RouteActivityAttributes(sport: s.sport.label, symbol: s.sport.symbol), content: content, pushType: nil) }
-            catch { note("no se pudo: \(error)") }
+            catch { note("no se pudo: \(error)"); LiveProblem.say(error) }
             guard activity != nil else { return }
         }
         sent = (state, now)

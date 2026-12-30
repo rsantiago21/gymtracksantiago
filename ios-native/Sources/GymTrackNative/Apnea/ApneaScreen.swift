@@ -21,13 +21,16 @@ struct ApneaScreen: View {
             } else if Demo.on && Demo.screen == "apnea-progreso" {
                 ScrollView { VStack(spacing: 14) { ApneaTodayCard(); ApneaProgressView() }.padding(16) }
             } else {
-                NavigationStack(path: $path) {
-                    ApneaMenu(path: $path)
-                        .navigationDestination(for: ApneaPage.self) { page($0) }
-                }
+                // Una página a la vez: el menú o la última que se abrió.
+                Group { if let p = path.last { page(p) } else { ApneaMenu(path: $path) } }
+                    .id(path.last)
+                    .transition(.opacity)
+                    .environment(\.apneaBack, goBack)
+                    .overlay(alignment: .leading) { edge }
             }
         }
         .animation(.easeOut(duration: 0.2), value: runner.run == nil)
+        .animation(.easeOut(duration: 0.18), value: path)
         .onAppear(perform: enter)
         // Al terminar se vuelve a donde tiene sentido: Tablas, o el menú si fue el récord.
         .onChange(of: runner.run?.id) { _, id in
@@ -35,6 +38,17 @@ struct ApneaScreen: View {
         }
     }
 
+    private func goBack() {
+        if path.isEmpty { Router.shared.full = nil } else { path.removeLast() }
+    }
+    // Deslizar desde el borde izquierdo también vuelve.
+    @ViewBuilder private var edge: some View {
+        if !path.isEmpty {
+            Color.black.opacity(0.0001).frame(width: 14).ignoresSafeArea()
+                .gesture(DragGesture(minimumDistance: 12).onEnded { v in if v.translation.width > 60 { goBack() } })
+                .accessibilityHidden(true)
+        }
+    }
     @ViewBuilder private func page(_ p: ApneaPage) -> some View {
         switch p {
         case .tables: ApneaTables(path: $path)
@@ -63,37 +77,52 @@ struct ApneaScreen: View {
     }
 }
 
-// Marco de cada página: título del iPhone, botón (i) y, si hace falta, un
-// botón fijo abajo que nunca se esconde.
+// Marco de cada página: título, volver, botón (i) y, si hace falta, un botón
+// fijo abajo que nunca se esconde. Con encabezado propio, como las demás
+// ventanas de la app: con el de iOS (NavigationStack), en el iPhone de Santiago
+// respondían los botones de arriba y nada de lo de abajo.
 struct ApneaPageFrame<C: View, F: View>: View {
     @Environment(\.pal) private var pal
+    @Environment(\.apneaBack) private var back
     let title: String
     @ViewBuilder var content: C
     @ViewBuilder var foot: F
     @State private var info = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) { content }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
-        }
-        .closesKeyboard()
-        .safeAreaInset(edge: .bottom, spacing: 0) { foot }
-        .background(pal.bg.ignoresSafeArea())
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { info = true } label: { Image(systemName: "info.circle") }
-                    .accessibilityLabel("Seguridad y cómo funcionan las tablas")
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(spacing: 16) { content }
+                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
             }
+            .closesKeyboard()
+            foot
         }
+        .background(pal.bg.ignoresSafeArea())
         .sheet(isPresented: $info) { ApneaInfoSheet() }
+    }
+    private var header: some View {
+        HStack {
+            Button { Haptics.tap(); back() } label: { icon("chevron.left") }.buttonStyle(.plain).accessibilityLabel("Volver")
+            Spacer(minLength: 8)
+            Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            Button { info = true } label: { icon("info.circle") }.buttonStyle(.plain).accessibilityLabel("Seguridad y cómo funcionan las tablas")
+        }
+        .padding(.horizontal, 10).padding(.vertical, 4)
+    }
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(pal.accent)
+            .frame(width: 48, height: 48).contentShape(Rectangle())
     }
 }
 extension ApneaPageFrame where F == EmptyView {
     init(title: String, @ViewBuilder content: () -> C) { self.init(title: title, content: content, foot: { EmptyView() }) }
 }
+private struct ApneaBackKey: EnvironmentKey { static let defaultValue: @MainActor () -> Void = {} }
+extension EnvironmentValues { var apneaBack: @MainActor () -> Void { get { self[ApneaBackKey.self] } set { self[ApneaBackKey.self] = newValue } } }
 
 // El botón Empezar, siempre a la vista.
 struct ApneaStartBar: View {
@@ -127,18 +156,15 @@ struct ApneaMenu: View {
             }
             Button { path = [.history] } label: {
                 Label("Historial", systemImage: "clock.arrow.circlepath").font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 58).contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .glass(RoundedRectangle(cornerRadius: 18), interactive: true).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .glass(RoundedRectangle(cornerRadius: 18), interactive: true)
-            Button("Anotar récord") { path = [.manual] }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(pal.accent).frame(minHeight: 44)
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { Router.shared.full = nil } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Volver")
+            Button { path = [.manual] } label: {
+                Text("Anotar récord").font(.subheadline.weight(.semibold)).foregroundStyle(pal.accent)
+                    .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -170,10 +196,10 @@ struct ApneaMenu: View {
                 Text(title).font(.headline).multilineTextAlignment(.center)
                 Text(note).font(.footnote).foregroundStyle(pal.muted)
             }
-            .padding(12).frame(maxWidth: .infinity, minHeight: 172).contentShape(Rectangle())
+            .padding(12).frame(maxWidth: .infinity, minHeight: 172)
+            .glass(RoundedRectangle(cornerRadius: 24), interactive: true).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glass(RoundedRectangle(cornerRadius: 24), interactive: true)
     }
 }
 

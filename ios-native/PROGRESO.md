@@ -30,6 +30,15 @@ Se leyó todo el código por partes y se arreglaron unos 50 errores: cola sin se
 estaba subiendo, descanso con el teléfono bloqueado, doble toque, Salud, disco lleno grabando, límite de 8 h del cuadro
 de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 
+## Primera prueba en el iPhone de verdad (30 dic): seis arreglos
+- **Pantalla bloqueada:** en la PC (Linux) la extensión quedaba vacía. Se arregla en `Package.swift` (`-u _main`) y lo
+  revisa `ci/enlace.sh`. Armada en una Mac nunca se ve: no vale como prueba.
+- **Distancia en cero adentro de la casa:** el filtro no distingue vueltas cortas de estar quieto. Ahora cuentan los pasos
+  (`RouteTrack.step`), sin sumar dos veces.
+- **Apnea:** encabezado propio en vez de `NavigationStack`, y el vidrio adentro del botón (no por fuera).
+- **Ubicación:** se pide al abrir, después de la animación. **Coach y Calculadora:** botones redondos otra vez.
+- **Animación al abrir:** `App/Intro.swift`.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

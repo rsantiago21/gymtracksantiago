@@ -25,12 +25,14 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var offRoute = false
     @Published private(set) var lineDistance: Double?          // m hasta la ruta que se sigue
     @Published private(set) var remaining: Double?
+    @Published private(set) var bySteps = false                // la distancia de ahora sale de los pasos (GPS débil)
     @Published var ready = false                               // pantalla "Listo para empezar"
 
     private var saving = false
     private let track = RouteTrack()
     private var follow: RouteFollow?
-    private let gps = CLLocationManager(), altimeter = CMAltimeter()
+    private let gps = CLLocationManager(), altimeter = CMAltimeter(), pedometer = CMPedometer()
+    private var stepRun = 0                                    // cada Empezar o Seguir cuenta desde cero
     private var baro: Double?, background: CLBackgroundActivitySession?
     private var saver: Timer?, savedAt = Date.distantPast, savedRevision = -1
     private let writer = DispatchQueue(label: "gymtrack.ruta.borrador")
@@ -73,6 +75,16 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         refresh()
     }
 
+    // ---------- Permiso ----------
+    // La pregunta de la ubicación, al abrir la app. Vuelve cuando ya contestó, para
+    // no juntarla con otra. Antes solo se pedía al tocar «Nueva ruta».
+    func askPermission() async {
+        guard Demo.asks, gps.authorizationStatus == .notDetermined else { return }
+        for _ in 0..<100 where UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 100_000_000) }
+        gps.requestWhenInUseAuthorization()
+        for _ in 0..<400 where gps.authorizationStatus == .notDetermined { try? await Task.sleep(nanoseconds: 300_000_000) }
+    }
+
     // ---------- Listo para empezar ----------
     // Mira el GPS sin grabar nada.
     func prepare(guide g: RouteGuide?) {
@@ -80,12 +92,17 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         guide = g; follow = g.map(RouteFollow.init); ready = true
         denied = false; offRoute = false; lineDistance = nil; remaining = follow?.total
         if Demo.fakeRoute { return }
-        if gps.authorizationStatus == .notDetermined { gps.requestWhenInUseAuthorization() }
         checkPermission()
         gps.desiredAccuracy = kCLLocationAccuracyBest
         gps.startUpdatingLocation()
-        startBarometer()
-        Task { await Notices.shared.askPermission() }
+        // De a una pregunta: ubicación, movimiento (barómetro y pasos) y avisos.
+        Task {
+            if gps.authorizationStatus == .notDetermined { gps.requestWhenInUseAuthorization() }
+            for _ in 0..<400 where gps.authorizationStatus == .notDetermined && ready { try? await Task.sleep(nanoseconds: 300_000_000) }
+            guard ready || isOn else { return }
+            startBarometer()
+            await Notices.shared.askPermission()
+        }
     }
     func leaveReady() {
         guard ready else { return }
@@ -100,13 +117,14 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         ready = false; follow = guide.map(RouteFollow.init); offRoute = false
         track.start(sport: s, autoPause: s.autoPause, now: now)
         isOn = true; paused = false
-        if !Demo.fakeRoute { updates(precise: true) }
+        if !Demo.fakeRoute { updates(precise: true); startSteps() }
         KeepAwake.set("ruta", true)
         refresh(); saveNow()
         Haptics.success()
     }
     func pause() {
         guard isOn, !paused, !saving else { return }
+        stopSteps()
         track.pause(now: now); paused = true; autoPaused = false
         if !Demo.fakeRoute { updates(precise: false) }          // el GPS sigue, con poca batería, para poder seguir desde la pantalla bloqueada
         KeepAwake.set("ruta", false)
@@ -116,6 +134,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         guard isOn, paused, !saving else { return }
         if !Demo.fakeRoute { checkPermission(); updates(precise: true) }
         track.resume(now: now); paused = false
+        if !Demo.fakeRoute { startSteps() }
         KeepAwake.set("ruta", true)
         refresh(); saveNow()
     }
@@ -171,7 +190,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         track.reset(); ended(); clearDraft()
     }
     private func ended() {
-        isOn = false; paused = false; autoPaused = false; guide = nil; follow = nil; offRoute = false; lineDistance = nil; remaining = nil
+        isOn = false; paused = false; autoPaused = false; bySteps = false; guide = nil; follow = nil; offRoute = false; lineDistance = nil; remaining = nil
         stats = RouteStats(); last = nil
         stopUpdates(); KeepAwake.set("ruta", false)
         RouteLive.end()
@@ -194,7 +213,28 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
             saver = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         }
     }
+    // Los pasos cuentan la distancia donde el GPS no alcanza: adentro de la casa,
+    // vueltas cortas, un túnel. En bici no.
+    private func startSteps() {
+        stepRun += 1
+        let run = stepRun
+        guard track.sport.onFoot, CMPedometer.isDistanceAvailable() else { return }
+        // Llega en otro hilo: el cierre no puede ser del hilo principal.
+        pedometer.startUpdates(from: Date()) { @Sendable [weak self] d, _ in
+            guard let d else { return }
+            let meters = d.distance?.doubleValue ?? d.numberOfSteps.doubleValue * 0.7
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.stepRun == run, self.isOn, !self.paused, !self.saving else { return }
+                    self.track.step(total: meters, baro: self.baro, now: self.now)
+                    self.refresh()
+                }
+            }
+        }
+    }
+    private func stopSteps() { stepRun += 1; pedometer.stopUpdates() }
     private func stopUpdates() {
+        stopSteps()
         gps.stopUpdatingLocation()
         gps.allowsBackgroundLocationUpdates = false
         background?.invalidate(); background = nil
@@ -247,7 +287,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     private func refresh() {
         guard !saving else { return }
         let t = now
-        stats = track.stats(now: t); autoPaused = track.isAutoPaused(now: t)
+        stats = track.stats(now: t); autoPaused = track.isAutoPaused(now: t); bySteps = track.isBySteps(now: t)
         RouteLive.sync(self)
     }
     // Quieto no llegan lecturas nuevas: igual se guarda y se revisa la auto-pausa.

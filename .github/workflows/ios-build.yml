@@ -27,10 +27,14 @@ on:
         description: Pruebas que usan la app (testRuta testEntreno...; vacío = ninguna, todas = todas)
         default: ''
       mac:
-        description: Mac para el iPhone simulado (macos-26, macos-15, macos-26-intel)
+        description: Mac para el iPhone simulado (xcode-27, macos-26, macos-26-intel)
         default: macos-26
       xtool:
         description: Empaquetar también con xtool, como el instalador de Windows
+        type: boolean
+        default: false
+      paquete:
+        description: Usar en las pruebas la app armada por xtool, como en la PC
         type: boolean
         default: false
       web:
@@ -65,6 +69,25 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO
+
+  # Las cuentas de la app nativa, y que la pantalla bloqueada no quede vacía al
+  # armarla en Linux, que es como la arma la PC.
+  nucleo:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container: swift:6.4-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enlace de la pantalla bloqueada
+        run: |
+          apt-get update -q && apt-get install -y -q lld-18 >/dev/null
+          ./ci/enlace.sh
+      - name: Pruebas de GymTrackCore
+        run: ./ci/nucleo.sh
 
   build-native:
     # Con el iPhone simulado no hace falta: ese trabajo también la compila (caben pocas Mac a la vez).
@@ -116,7 +139,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compilar para el iPhone simulado
         run: |
-          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"; xcodebuild -version
+          case "$(xcodebuild -version)" in *"Xcode 27"*) ;; *) x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x";; esac; xcodebuild -version
           set -o pipefail
           ./scripts/copy-icon.sh
           gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
@@ -127,21 +150,32 @@ jobs:
       - name: Abrir cada pantalla en el iPhone simulado
         timeout-minutes: 40
         run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas ${{ inputs.pantallas || 'inicio' }}
+      - name: Armarla con xtool, como en la PC
+        if: inputs.paquete
+        run: |
+          brew install xtool-org/tap/xtool
+          ./scripts/copy-icon.sh
+          xtool dev build --triple "$(uname -m)-apple-ios-simulator"
+          plutil -p xtool/GymTrackNative.app/Info.plist; plutil -p xtool/GymTrackNative.app/PlugIns/*.appex/Info.plist
+          otool -l xtool/GymTrackNative.app/GymTrackNative | grep -A6 LC_BUILD_VERSION
       - name: Usar la app como una persona
         if: always() && inputs.pruebas
         timeout-minutes: 45
+        env:
+          PAQUETE: ${{ inputs.paquete && 'xtool/GymTrackNative.app' || '' }}
         run: ./ci/recorrido.sh capturas ${{ inputs.pruebas != 'todas' && inputs.pruebas || '' }}
       # Las fotos también quedan en una rama aparte, para verlas sin bajar nada.
       - name: Guardar las fotos en su rama
         if: always() && github.event_name == 'workflow_dispatch'
         env:
           PRUEBAS: ${{ inputs.pruebas }}
+          ETIQUETA: ${{ inputs.paquete && '-xtool' || '' }}
         run: |
           [ -d capturas ] || exit 0
           cp ../vercel.json capturas/ 2>/dev/null || true      # sin vista previa de Vercel
           cd capturas && git init -q -b fotos . && git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Fotos de ${GITHUB_REF_NAME} ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}${PRUEBAS:+-${PRUEBAS%% *}}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}${PRUEBAS:+-${PRUEBAS%% *}}${ETIQUETA}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

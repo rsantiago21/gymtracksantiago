@@ -34,6 +34,7 @@ señal. **No se toca nada fuera de `ios-native/`** (y del flujo `.github/workflo
   cambia lo tocado. Ojo: cambiar una clave de un objeto grande lo sube entero.
 - Pesos guardados en kg; mostrar con `store.units.text(kg)` y guardar con `.toKg`.
 - Sin barra encima del teclado (ni flechas ni "Listo"): se cierra tocando afuera.
+- El vidrio (`.glass(interactive:)`) va adentro del `label` del botón, nunca por fuera del `Button`.
 - Un toque por error no empieza nada: primero se ve, después un botón grande.
 - Sin círculos en los botones alrededor del cuerpo.
 - Nada caro en `body`: calcular una vez y guardar por `store.version`.
@@ -43,7 +44,9 @@ señal. **No se toca nada fuera de `ios-native/`** (y del flujo `.github/workflo
 
 ## Compilar y probar
 
-- Core (Linux con Docker): copiar Core y Tests y `swift test` (segundos).
+- Core (Linux con Docker): `ci/nucleo.sh` (segundos).
+- La PC de Santiago usa Xcode 27 y xtool en Linux. Para probar parecido: `mac: xcode-27` y `paquete: true` (la app
+  armada por xtool). Lo que cambia al enlazar en Linux solo lo ve `ci/enlace.sh`.
 - Pantallas: solo compila en Mac. Flujo de GitHub "iPhone app (compilar)" sobre la
   rama. Con `simular` abre la app en un iPhone simulado con datos de mentira y
   deja fotos en la rama `capturas-nativa/<rama>`.

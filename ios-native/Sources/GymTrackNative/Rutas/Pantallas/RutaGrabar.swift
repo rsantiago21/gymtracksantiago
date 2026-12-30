@@ -9,10 +9,11 @@ private struct GpsState: View {
     @Environment(\.pal) private var pal
     var body: some View {
         let a = route.last.map { Int($0.acc.rounded()) }
-        let color = a == nil ? pal.muted : a! < 10 ? pal.green : a! <= Int(RouteTrack.maxAccuracy) ? pal.orange : pal.danger
+        let color: Color = route.bySteps ? pal.green : a == nil ? pal.muted : a! < 10 ? pal.green : a! <= Int(RouteTrack.maxAccuracy) ? pal.orange : pal.danger
+        let text: String = route.bySteps ? "Contando tus pasos" : a == nil ? "Buscando GPS…" : a! <= Int(RouteTrack.maxAccuracy) ? "GPS listo ±\(a!) m" : "GPS débil ±\(a!) m"
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(a.map { $0 <= Int(RouteTrack.maxAccuracy) ? "GPS listo ±\($0) m" : "GPS débil ±\($0) m" } ?? "Buscando GPS…").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+            Text(text).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(color)
         }
         .lineLimit(1)
     }

@@ -109,6 +109,42 @@ final class Recorrido: XCTestCase {
         tap("Empezar", optional: true); sleep(4); shot("sesion")
         tap("Pausa", optional: true); shot("pausa")
     }
+    // Los cuatro botones de Apnea, entrando como una persona: desde Entrenar.
+    func testApneaBotones() {
+        open("entrenar", env: ["GYMTRACK_APNEA": "vacia"])
+        for (b, page) in [("Prueba de récord", "Sentate o acostate"), ("Tablas", "récord"), ("Historial", "Todavía no hay sesiones"), ("Anotar récord", "Si ya sabés tu apnea")] {
+            tap("Apnea", exact: true); sleep(1); shot("menu")
+            tap(b); sleep(1); see(page); shot(b.replacingOccurrences(of: " ", with: "-"))
+            tap("Volver", exact: true); sleep(1); tap("Volver", exact: true); sleep(1)
+        }
+    }
+    // Coach y Calculadora flotan en todas las secciones, sin tapar la barra ni el panel.
+    func testFlotantes() {
+        open("inicio")
+        func check(_ where_: String) {
+            for (name, title) in [("Coach", "Tu asistente"), ("Calculadora", "Calculadora")] {
+                guard let b = find(name, exact: true, in: app.buttons) else { shot("FALTA"); XCTFail("No está \(name) en \(where_)"); continue }
+                XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 44)
+                for other in ["Inicio", "Entrenar", "Más"] { XCTAssertFalse(b.frame.intersects(app.buttons.matching(NSPredicate(format: "label == %@", other)).allElementsBoundByIndex.last!.frame), "\(name) tapa \(other)") }
+                b.tap(); sleep(1); see(title); tap("Cerrar"); sleep(1)
+            }
+            shot(where_)
+        }
+        check("inicio")
+        tap("Subir el panel"); sleep(1); check("panel-arriba"); tap("Bajar el panel"); sleep(1)
+        for s in ["Entrenar", "Progreso", "Rutinas"] { tap(s, exact: true); sleep(1); check(s) }
+        open("entrenar"); tap("Empezar rutina"); tap("Empezar", exact: true); sleep(1); check("entrenando")
+    }
+    // La silueta que se arma al abrir, y que después quede todo.
+    func testApertura() {
+        app.launchEnvironment = ["GYMTRACK_DEMO": "1", "GYMTRACK_PANTALLA": "inicio", "GYMTRACK_INTRO": "1"]
+        app.launch()
+        let intro = app.descendants(matching: .any)["animacion-apertura"]
+        XCTAssertTrue(intro.waitForExistence(timeout: 6), "No salió la animación")
+        for i in 0..<4 { shot("cuadro-\(i)") }
+        XCTAssertTrue(intro.waitForNonExistence(timeout: 8)); sleep(1); shot("lista")
+        XCTAssertNotNil(find("Entrenar", exact: true)); XCTAssertNotNil(find("Coach", exact: true))
+    }
     func testAjustes() {
         open("ajustes")
         for t in ["Claro", "Oscuro", "Full black"] { tap(t, exact: true); shot(t.replacingOccurrences(of: " ", with: "-")) }
@@ -119,7 +155,8 @@ final class Recorrido: XCTestCase {
         open("inicio")
         app.swipeUp(); shot("panel-inicio")
         for s in ["Perfil", "Ejercicios", "Coach", "Calculadora", "Acerca de"] {
-            tap("Más", exact: true); tap(s); shot(s.replacingOccurrences(of: " ", with: "-")); tap("Cerrar"); sleep(1)
+            if !["Coach", "Calculadora"].contains(s) { tap("Más", exact: true) }       // esos dos flotan
+            tap(s); shot(s.replacingOccurrences(of: " ", with: "-")); tap("Cerrar"); sleep(1)
             tap("Cerrar", optional: true, wait: 1)
         }
         tap("Progreso", exact: true)
@@ -160,6 +197,15 @@ final class Recorrido: XCTestCase {
         tapLocked("Pausar")
         app.activate(); sleep(3); see("En pausa"); shot("en-la-app")
         tap("Terminar", exact: true); tap("Descartar ruta"); tap("Descartar", exact: true)
+    }
+    // Al abrir por primera vez, pide la ubicación (recorrido.sh borra el permiso antes).
+    func testPermiso() {
+        app.resetAuthorizationStatus(for: .location)
+        open("inicio", env: ["GYMTRACK_GPS": "1", "GYMTRACK_PERMISOS": "1"])
+        let a = phone.alerts.firstMatch
+        XCTAssertTrue(a.waitForExistence(timeout: 12), "No pidió la ubicación al abrir"); shot("pregunta")
+        XCTAssertTrue(a.label.localizedCaseInsensitiveContains("loca") || a.label.localizedCaseInsensitiveContains("ubica"), "La primera pregunta no es la ubicación: \(a.label)")
+        allowAsked(); sleep(2); shot("despues"); allowAsked()
     }
     func testBloqueoEntreno() {
         open("entrenar", env: ["GYMTRACK_VIVO": "1"])

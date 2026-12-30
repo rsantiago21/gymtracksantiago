@@ -13,11 +13,20 @@ enum BodyPaint: Equatable {
 }
 
 // Trazos ya leídos, una sola vez.
-private struct BodyShape { let piece: SilhouettePiece; let path: Path }
+private struct BodyShape {
+    let piece: SilhouettePiece; let path: Path
+    let center: CGPoint, order: Double       // para armarla al abrir: 0 el tronco … 1 lo más lejano
+}
 @MainActor private enum BodyShapes {
     static let male = make(SilhouetteData.male), female = make(SilhouetteData.female)
     static func make(_ pieces: [SilhouettePiece]) -> [String: [BodyShape]] {
-        Dictionary(grouping: pieces.map { BodyShape(piece: $0, path: path($0.d)) }) { $0.piece.view }
+        Dictionary(grouping: pieces, by: \.view).mapValues { list in
+            let middle = CGPoint(x: 200, y: 330)
+            let all = list.map { p -> (SilhouettePiece, Path, CGPoint) in let d = path(p.d), b = d.boundingRect; return (p, d, CGPoint(x: b.midX, y: b.midY)) }
+            func far(_ c: CGPoint) -> Double { hypot(c.x - middle.x, c.y - middle.y) }
+            let most = max(1, all.map { far($0.2) }.max() ?? 1)
+            return all.map { BodyShape(piece: $0.0, path: $0.1, center: $0.2, order: far($0.2) / most) }
+        }
     }
     static func path(_ d: String) -> Path {
         var p = Path(), nums: [Double] = [], cmd = "M"
@@ -49,6 +58,7 @@ struct BodyView: View {
     var selected: Set<String> = []          // zonas resaltadas; las demás se apagan un poco
     var animate = true                      // encender los músculos de a uno al cambiar
     var duration = 0.9
+    var build = 1.0                         // 0 sin piezas → 1 armada (al abrir la app)
     var onTap: ((String) -> Void)?
     @State private var light = 1.0          // 0 apagado → 1 encendido
 
@@ -62,10 +72,11 @@ struct BodyView: View {
         let shapes = shapes, values = values
         // Los músculos se encienden de más a menos trabajado.
         let order = Dictionary(uniqueKeysWithValues: Set(values.values.map { ($0 * 1000).rounded() }).sorted(by: isRecovery ? (<) : (>)).enumerated().map { ($1, $0) })
-        LightCanvas(progress: light, shapes: shapes.map { s in
+        LightCanvas(progress: light, build: build, shapes: shapes.map { s in
             let v = values[s.piece.id]
             return .init(path: s.path, idle: idle(s.piece), lit: v.map(color), order: v.flatMap { order[($0 * 1000).rounded()] } ?? 0,
-                         selected: isSelected(s.piece), dim: !selected.isEmpty && !s.piece.zone.isEmpty && !isSelected(s.piece), hair: s.piece.style == "hair")
+                         selected: isSelected(s.piece), dim: !selected.isEmpty && !s.piece.zone.isEmpty && !isSelected(s.piece), hair: s.piece.style == "hair",
+                         center: s.center, far: s.order)
         }, edge: pal.bg, ring: pal.heat, steps: max(1, order.count))
         .aspectRatio(Self.ratio, contentMode: .fit)
         .overlay {
@@ -142,26 +153,38 @@ struct BodyView: View {
 
 // El dibujo, aparte para poder animarlo.
 private struct LightCanvas: View, Animatable {
-    struct Item { let path: Path, idle: Color, lit: Color?, order: Int, selected: Bool, dim: Bool, hair: Bool }
+    struct Item { let path: Path, idle: Color, lit: Color?, order: Int, selected: Bool, dim: Bool, hair: Bool, center: CGPoint, far: Double }
     var progress: Double
+    var build: Double
     let shapes: [Item]
     let edge: Color, ring: Color
     let steps: Int
-    var animatableData: Double { get { progress } set { progress = newValue } }
+    var animatableData: AnimatablePair<Double, Double> { get { .init(progress, build) } set { progress = newValue.first; build = newValue.second } }
 
     var body: some View {
         Canvas { ctx, size in
             ctx.scaleBy(x: size.width / 400, y: size.width / 400)
             for s in shapes {
                 var c = ctx
-                c.opacity = s.dim ? 0.45 : 1
+                // Como en la web: cada pieza llega de un poco más afuera, chica y transparente.
+                let piece = IntroMotion.piece(build, far: s.far)
+                guard piece > 0 else { continue }
+                if piece < 1 {
+                    let away = CGFloat((1 - piece) * 0.22), size = CGFloat(0.55 + 0.45 * piece)
+                    let dx: CGFloat = (s.center.x - 200) * away, dy: CGFloat = (s.center.y - 330) * away
+                    c.translateBy(x: s.center.x + dx, y: s.center.y + dy)
+                    c.scaleBy(x: size, y: size)
+                    c.translateBy(x: -s.center.x, y: -s.center.y)
+                }
+                let base = (s.dim ? 0.45 : 1) * piece
+                c.opacity = base
                 c.fill(s.path, with: .color(s.idle))
                 if let lit = s.lit {
                     // Cada nivel empieza un poquito después que el anterior.
                     let start = 0.6 * Double(s.order) / Double(steps)
                     c.opacity *= max(0, min(1, (progress - start) / 0.4))
                     c.fill(s.path, with: .color(lit))
-                    c.opacity = s.dim ? 0.45 : 1
+                    c.opacity = base
                 }
                 if s.selected { c.stroke(s.path, with: .color(ring), style: .init(lineWidth: 3, lineJoin: .round)) }
                 else if !s.hair { c.stroke(s.path, with: .color(edge), style: .init(lineWidth: 1.5, lineJoin: .round)) }
