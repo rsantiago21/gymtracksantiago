@@ -4,13 +4,12 @@
 //
 // Al crear o editar una rutina, cada ejercicio puede llevar sus series y
 // sus reps (un número o un rango, "8-10"; en ejercicios por tiempo son
-// segundos). Arriba hay una fila "Todos" que llena los ejercicios de una vez.
+// segundos). Un ejercicio recién agregado empieza vacío.
 // Al empezar la rutina se abren esas series con las reps como meta en gris:
 // nada queda anotado hasta marcar la serie.
 //
 // Se guarda en los ajustes del usuario, sin tablas nuevas:
 //   settings.routineSets[idRutina] = {
-//     all: { sets, reps },
 //     ex:  { [idEjercicio]: { sets, reps | sec, n: 'nombre en minúsculas' } }
 //   }
 // La clave es el id del ejercicio, así sigue bien si le cambian el nombre
@@ -151,19 +150,15 @@ export function goalValue(lo, hi, prev) {
 // ---------------------------------------------------------
 // Guarda lo escrito por nombre mientras el modal está abierto y lo pasa a
 // ids al leerlo. names() devuelve los ejercicios de la rutina en orden.
-export function bindSetsEditor({ routineId, allRow, list, names, planOn }) {
+export function bindSetsEditor({ routineId, list, names, planOn }) {
   const saved = getRoutineSets(routineId);
-  const all = { sets: String(saved?.all?.sets ?? ''), reps: saved?.all?.reps ?? '' };
   const vals = new Map();   // nombre → { sets, reps, sec } (texto de los cuadros)
-  const initial = new Set(names().map(lower));   // los que ya estaban en la rutina
 
   const valOf = (name) => {
     const k = lower(name);
     if (!vals.has(k)) {
-      const e = entryFor(saved, name);
-      vals.set(k, initial.has(k)
-        ? { sets: String(e?.sets ?? ''), reps: e?.reps ?? '', sec: e?.sec ?? '' }
-        : { sets: all.sets, reps: all.reps, sec: '' });   // recién agregado: lo de "Todos"
+      const e = entryFor(saved, name);   // recién agregado: vacío
+      vals.set(k, { sets: String(e?.sets ?? ''), reps: e?.reps ?? '', sec: e?.sec ?? '' });
     }
     return vals.get(k);
   };
@@ -175,13 +170,15 @@ export function bindSetsEditor({ routineId, allRow, list, names, planOn }) {
   const cellsHtml = (name) => {
     const type = typeOf(name);
     if (type === 'cardio') return '<span class="rt-goal"></span>';
-    if (byPlan(type)) return '<span class="rt-goal rt-goal-plan">ciclo</span>';
+    if (byPlan(type)) return '<span class="rt-goal rt-goal-plan">Por ciclo</span>';
     const v = valOf(name);
     const f = type === 'time' ? 'sec' : 'reps';
+    const box = (key, label, long) => `<label><small>${label}</small><input class="input rt-in" data-f="${key}" type="text"
+        inputmode="${key === 'sets' ? 'numeric' : 'decimal'}" maxlength="${key === 'sets' ? 2 : 7}" placeholder="–" value="${esc(v[key])}" aria-label="${long} de ${esc(name)}"></label>`;
     return `<span class="rt-goal">
-      <input class="input rt-in" data-f="sets" type="text" inputmode="numeric" maxlength="2" placeholder="–" value="${esc(v.sets)}" aria-label="Series de ${esc(name)}">
+      ${box('sets', 'Series', 'Series')}
       <span class="rt-x" aria-hidden="true">×</span>
-      <input class="input rt-in" data-f="${f}" type="text" inputmode="decimal" maxlength="7" placeholder="${f === 'sec' ? 'seg' : '–'}" value="${esc(v[f])}" aria-label="${f === 'sec' ? 'Segundos' : 'Reps'} de ${esc(name)}">
+      ${f === 'sec' ? box('sec', 'Seg', 'Segundos') : box('reps', 'Reps', 'Reps')}
     </span>`;
   };
 
@@ -202,36 +199,7 @@ export function bindSetsEditor({ routineId, allRow, list, names, planOn }) {
       const name = names()[+row.dataset.idx];
       row.querySelectorAll('.rt-in').forEach(inp => wire(inp, (f, v) => { valOf(name)[f] = v; }));
     });
-    const some = names().some(n => typeOf(n) !== 'cardio' && !byPlan(typeOf(n)));
-    allRow.hidden = !names().length || (!some && !planOn());
-    allRow.classList.toggle('is-plan', planOn());
   };
-
-  // Fila "Todos": llena los ejercicios que tienen lo mismo que "Todos" (o
-  // están vacíos, si "Todos" está vacío) y respeta los que ya son distintos.
-  // Si todos son distintos, los cambia todos.
-  allRow.querySelectorAll('.rt-in').forEach(inp => {
-    const f = inp.dataset.f;
-    inp.value = all[f];
-    let follow = null;
-    const pick = () => {
-      const can = names().filter(n => { const t = typeOf(n); return t !== 'cardio' && (f === 'sets' || t !== 'time'); });
-      const same = can.filter(n => valOf(n)[f] === all[f]);
-      follow = same.length ? same : can;
-    };
-    inp.addEventListener('focus', pick);
-    wire(inp, (_, v) => {
-      if (v === all[f]) return;
-      if (!follow) pick();
-      all[f] = v;
-      follow.forEach(n => {
-        valOf(n)[f] = v;
-        const el = list.querySelector(`.rt-item[data-idx="${names().indexOf(n)}"] .rt-in[data-f="${f}"]`);
-        if (el) el.value = v;
-      });
-    });
-    inp.addEventListener('blur', () => { follow = null; });
-  });
 
   // Lo que se guarda (null si no hay nada puesto)
   const read = () => {
@@ -247,11 +215,7 @@ export function bindSetsEditor({ routineId, allRow, list, names, planOn }) {
       e.n = lower(name);
       ex[String(findExerciseByName(name)?.id ?? e.n)] = e;
     });
-    const a = {};
-    if (cleanSets(all.sets)) a.sets = cleanSets(all.sets);
-    if (rangeText(all.reps)) a.reps = rangeText(all.reps);
-    if (!Object.keys(ex).length && !Object.keys(a).length) return null;
-    return { all: a, ex };
+    return Object.keys(ex).length ? { ex } : null;
   };
 
   return { cellsHtml, bindRows, read };
