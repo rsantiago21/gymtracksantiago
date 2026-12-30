@@ -106,9 +106,13 @@ function Save-Settings {
 }
 
 # --- Ubuntu (WSL) ------------------------------------------------------------
+# La ruta de wsl.exe se busca una vez, igual que la busca PowerShell, para que
+# todas las llamadas usen el mismo wsl.exe.
+$script:WslExe = 'wsl.exe'
+try { $c = Get-Command wsl.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1; if ($c.Source) { $script:WslExe = $c.Source } } catch {}
 function Get-UbuntuDistro {
     try {
-        $names = & wsl.exe -l -q 2>$null
+        $names = & $script:WslExe -l -q 2>$null
     } catch { return $null }
     foreach ($n in $names) {
         $c = ($n -replace "`0", '').Trim()
@@ -129,13 +133,12 @@ function Copy-BashScript {
     # "$'\r': command not found" y una instalación buena parecía fallida.
     $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((([IO.File]::ReadAllText($BashSrc)) -replace "`r", ''))
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = 'wsl.exe'
+    $psi.FileName = $script:WslExe
     $psi.Arguments = ((@('-d', $script:Distro, '--cd', '~', '--exec', 'sh', '-c', 'mkdir -p .gymtrack-instalador && cat > .gymtrack-instalador/gymtrack.sh') | ForEach-Object { Quote-Arg $_ }) -join ' ')
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $p = [System.Diagnostics.Process]::Start($psi)
-    $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
-    $p.StandardInput.Close()
+    try { $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $p.StandardInput.Close() } catch { }
     $null = $p.StandardError.ReadToEndAsync()
     $null = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()
@@ -149,7 +152,7 @@ function Get-WslArgLine([string[]]$BashArgs) {
 
 # Ventana de Ubuntu visible: para lo que vos escribís (sudo, Apple ID).
 function Start-VisibleWsl([string[]]$BashArgs) {
-    return Start-Process -FilePath 'wsl.exe' -ArgumentList (Get-WslArgLine $BashArgs) -PassThru
+    return Start-Process -FilePath $script:WslExe -ArgumentList (Get-WslArgLine $BashArgs) -PassThru
 }
 
 # Tarea en segundo plano: la salida va a un archivo y la ventana la va leyendo.
@@ -157,7 +160,7 @@ $script:Job = $null
 function Start-BgJob([string[]]$BashArgs, [scriptblock]$OnDone, [bool]$ShowLog = $true, [string]$Title = '') {
     if ($script:Job) { Show-Error 'Ya hay algo corriendo. Esperá que termine.'; return }
     $out = [IO.Path]::GetTempFileName()
-    $inner = 'wsl.exe ' + (Get-WslArgLine $BashArgs) + ' > "' + $out + '" 2>&1 < nul'
+    $inner = '"' + $script:WslExe + '" ' + (Get-WslArgLine $BashArgs) + ' > "' + $out + '" 2>&1 < nul'
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'cmd.exe'
     $psi.Arguments = '/d /s /c "' + $inner + '"'
@@ -246,9 +249,9 @@ function Set-Relay([string]$WinIp) {
 # Arma o revisa el puente (sin ventana). Devuelve @{ ok; msg }.
 function Invoke-RelaySetup {
     if (-not (Test-AppleService)) { return @{ ok = $false; msg = 'No encuentro el servicio de Apple (puerto 27015). Abrí Apple Devices o iTunes.' } }
-    $mirrored = & wsl.exe -d $script:Distro --exec bash -c 'timeout 2 bash -c ''exec 3<>/dev/tcp/127.0.0.1/27015'' 2>/dev/null && echo si'
+    $mirrored = & $script:WslExe -d $script:Distro --exec bash -c 'timeout 2 bash -c ''exec 3<>/dev/tcp/127.0.0.1/27015'' 2>/dev/null && echo si'
     if ((As-Text $mirrored).Trim() -eq 'si') { return @{ ok = $true; msg = 'Ubuntu ya llega al servicio de Apple por 127.0.0.1 (red mirrored). No hace falta puente.' } }
-    $out = & wsl.exe -d $script:Distro --exec sh -c "ip route show default | awk '{print `$3; exit}'"
+    $out = & $script:WslExe -d $script:Distro --exec sh -c "ip route show default | awk '{print `$3; exit}'"
     $ip = (As-Text ($out | Select-Object -First 1)).Trim()
     if (-not $ip) { return @{ ok = $false; msg = 'No sé la IP de Windows que ve Ubuntu.' } }
     # Si el puente ya apunta a esa IP, no se toca nada.
@@ -416,7 +419,7 @@ function Forget-ApplePassword { Remove-Item -Path $SecretFile -Force -ErrorActio
 # Corre gymtrack.sh y espera. $StdinText (la contraseña) va por la entrada estándar.
 function Invoke-WslSync([string[]]$BashArgs, [string]$StdinText = $null) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = 'wsl.exe'
+    $psi.FileName = $script:WslExe
     $psi.Arguments = Get-WslArgLine $BashArgs
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
@@ -424,10 +427,10 @@ function Invoke-WslSync([string[]]$BashArgs, [string]$StdinText = $null) {
     $p = [System.Diagnostics.Process]::Start($psi)
     if ($StdinText) {
         $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($StdinText + "`n")
-        $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        try { $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length) } catch { }
         [Array]::Clear($bytes, 0, $bytes.Length)
     }
-    $p.StandardInput.Close()
+    try { $p.StandardInput.Close() } catch { }
     $errTask = $p.StandardError.ReadToEndAsync()
     $out = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()
@@ -1014,7 +1017,7 @@ $btnPrep.Add_Click({
     if (-not $script:Distro) {
         Say 'Instalando Ubuntu (WSL) en una ventana aparte...'
         Say 'Cuando termine: reiniciá la PC si lo pide, abrí "Ubuntu" una vez para crear tu usuario y contraseña, y volvé a abrir este instalador.'
-        try { $script:Visible = Start-Process wsl.exe -ArgumentList '--install -d Ubuntu' -PassThru; Set-Busy $true 'Instalando Ubuntu...' } catch { Show-Error $_.Exception.Message }
+        try { $script:Visible = Start-Process -FilePath $script:WslExe -ArgumentList '--install -d Ubuntu' -PassThru; Set-Busy $true 'Instalando Ubuntu...' } catch { Show-Error $_.Exception.Message }
         return
     }
     if ($txtMail.Text.Trim()) { [System.Windows.Forms.Clipboard]::SetText($txtMail.Text.Trim()) }
