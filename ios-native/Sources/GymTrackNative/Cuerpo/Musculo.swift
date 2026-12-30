@@ -73,7 +73,8 @@ private struct MuscleCardView: View {
     var body: some View {
         MuscleStatRow(items: stats)
         if let r = card.recovery {
-            line(Palette.recovery(r.pct), "\(r.text) · \(Int((r.pct * 100).rounded()))% recuperado")
+            let pct = Int((r.pct * 100).rounded())
+            line(Palette.recovery(r.pct), "\(r.text) · \(pct)% recuperado")
         } else {
             line(Palette.recovery(1), "Listo · no lo entrenaste en los últimos 7 días")
         }
@@ -89,13 +90,13 @@ private struct MuscleCardView: View {
         }
     }
     private var stats: [MuscleStatRow.Item] {
-        let s = card.strength
-        let strengthSub = s.map { $0.label.isEmpty ? "vs. tu grupo más fuerte" : $0.label } ?? "sin datos"
-        return [
-            .init(label: "Series · 7 días", value: MuscleCard.setsText(card.weekSets), sub: card.weekSets > 0 ? "\(card.weekPct)% de tu semana" : "nada esta semana"),
-            .init(label: "Fuerza", value: s.map { "\($0.score)" } ?? "—", sub: strengthSub),
-            .init(label: "Último día", value: card.last.map { Dates.ago($0) } ?? "—", sub: card.last.map { Dates.weekDayMonth($0) } ?? "en \(ZoneIndex.days) días"),
-        ]
+        typealias Item = MuscleStatRow.Item
+        var strength = Item("Fuerza", "—", "sin datos")
+        if let s = card.strength { strength = Item("Fuerza", String(s.score), s.label.isEmpty ? "vs. tu grupo más fuerte" : s.label) }
+        var last = Item("Último día", "—", "en \(ZoneIndex.days) días")
+        if let d = card.last { last = Item("Último día", Dates.ago(d), Dates.weekDayMonth(d)) }
+        let share: String = card.weekSets > 0 ? "\(card.weekPct)% de tu semana" : "nada esta semana"
+        return [Item("Series · 7 días", MuscleCard.setsText(card.weekSets), share), strength, last]
     }
     private func bestName(_ s: StrengthScore.Group) -> String { store.index.byId[s.bestExerciseId].map(store.name) ?? s.bestName }
     private func line(_ color: Color, _ text: String) -> some View {
@@ -157,15 +158,10 @@ private struct MuscleProgressView: View {
     @ViewBuilder private func content(_ p: MuscleProgress) -> some View {
         let u = store.units
         VStack(alignment: .leading, spacing: 14) {
-            MuscleStatRow(items: [
-                .init(label: "Series · 30 días", value: "\(p.sets)"),
-                .init(label: "Volumen · 30 días", value: "\(Num.grouped(u.display(p.volume))) \(u.label)"),
-                .init(label: "Récord estimado", value: p.best1RM > 0 ? u.full(p.best1RM) : "—"),
-            ])
+            MuscleStatRow(items: stats(p))
             if p.points.count >= 2 {
                 Text("Volumen por entreno (\(u.label))").font(.footnote).foregroundStyle(pal.muted)
-                MuscleChart(lines: [.init(label: "Volumen", color: pal.accent, points: p.points.map { .init(date: $0.date, value: u.display($0.value)) })],
-                            format: { "\(Num.grouped($0)) \(u.label)" })
+                MuscleChart(lines: [line(p)], format: { Num.grouped($0) + " " + u.label })
             } else {
                 EmptyNote("Registrá más sesiones para ver la evolución.")
             }
@@ -173,14 +169,27 @@ private struct MuscleProgressView: View {
             VStack(spacing: 0) { ForEach(p.exercises) { row($0) } }
         }
     }
-    private func row(_ e: MuscleProgress.Ex) -> some View {
+    private func stats(_ p: MuscleProgress) -> [MuscleStatRow.Item] {
         let u = store.units
-        return Button { open(e.exercise) } label: {
+        let volume: String = Num.grouped(u.display(p.volume)) + " " + u.label
+        let best: String = p.best1RM > 0 ? u.full(p.best1RM) : "—"
+        return [MuscleStatRow.Item("Series · 30 días", String(p.sets)), MuscleStatRow.Item("Volumen · 30 días", volume), MuscleStatRow.Item("Récord estimado", best)]
+    }
+    private func line(_ p: MuscleProgress) -> MuscleChart.Line {
+        let u = store.units
+        let points = p.points.map { MuscleProgress.Point(date: $0.date, value: u.display($0.value)) }
+        return MuscleChart.Line(label: "Volumen", color: pal.accent, points: points)
+    }
+    private func sub(_ e: MuscleProgress.Ex) -> String {
+        let n = MuscleText.sessions(e.sessions)
+        return e.volume > 0 ? "\(n) · \(Num.grouped(store.units.display(e.volume))) \(store.units.label)" : n
+    }
+    private func row(_ e: MuscleProgress.Ex) -> some View {
+        Button { open(e.exercise) } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.name(e.exercise)).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
-                    Text(MuscleText.sessions(e.sessions) + (e.volume > 0 ? " · \(Num.grouped(u.display(e.volume))) \(u.label)" : ""))
-                        .font(.footnote).foregroundStyle(pal.muted)
+                    Text(sub(e)).font(.footnote).foregroundStyle(pal.muted)
                 }
                 Spacer(minLength: 8)
                 MuscleChevron()
@@ -216,7 +225,8 @@ private struct MuscleExerciseView: View {
         MuscleStatRow(items: stats(list, metric))
         if list.count >= 2 {
             Text(chartTitle(metric)).font(.footnote).foregroundStyle(pal.muted)
-            MuscleChart(lines: [.init(label: "Valor", color: pal.accent, points: points(list, metric))], height: 220, format: { "\(Num.text($0)) \(unit(metric))" })
+            let suffix = " " + unit(metric)
+            MuscleChart(lines: [MuscleChart.Line(label: "Valor", color: pal.accent, points: points(list, metric))], height: 220, format: { Num.text($0) + suffix })
         } else {
             EmptyNote("Hacen falta 2 o más sesiones para ver la gráfica.")
         }
@@ -234,9 +244,15 @@ private struct MuscleExerciseView: View {
         }
     }
     private func points(_ list: [MuscleProgress.Session], _ m: MuscleProgress.Metric) -> [MuscleProgress.Point] {
-        list.map { .init(date: $0.date, value: m == .weight ? store.units.display($0.value(m)) : $0.value(m)) }
+        let u = store.units
+        return list.map { s -> MuscleProgress.Point in
+            let v: Double = s.value(m)
+            return MuscleProgress.Point(date: s.date, value: m == .weight ? u.display(v) : v)
+        }
     }
-    private func unit(_ m: MuscleProgress.Metric) -> String { m == .weight ? store.units.label : m == .reps ? "reps" : m == .time ? "s" : "min" }
+    private func unit(_ m: MuscleProgress.Metric) -> String { 
+        switch m { case .weight: return store.units.label; case .reps: return "reps"; case .time: return "s"; case .cardio: return "min" }
+    }
     private func chartTitle(_ m: MuscleProgress.Metric) -> String {
         switch m {
         case .weight: return "Récord estimado (1RM) por sesión, \(store.units.label)"
@@ -246,16 +262,20 @@ private struct MuscleExerciseView: View {
         }
     }
     private func stats(_ list: [MuscleProgress.Session], _ m: MuscleProgress.Metric) -> [MuscleStatRow.Item] {
-        let u = store.units, best = list.map { $0.value(m) }.max() ?? 0
+        typealias Item = MuscleStatRow.Item
+        let u = store.units
+        let values: [Double] = list.map { $0.value(m) }
+        let best: Double = values.max() ?? 0
         guard m == .weight else {
-            let total = m == .cardio ? "\(Num.grouped(list.reduce(0) { $0 + $1.value(m) })) min" : "\(list.reduce(0) { $0 + $1.block.workSets.count })"
-            return [.init(label: "Lo mejor", value: "\(Num.text(best)) \(unit(m))"), .init(label: "Sesiones", value: "\(list.count)"),
-                    .init(label: m == .cardio ? "En total" : "Series", value: total)]
+            let sets: Int = list.map(\.block.workSets.count).reduce(0, +)
+            let last = m == .cardio ? Item("En total", Num.grouped(values.reduce(0, +)) + " min") : Item("Series", String(sets))
+            return [Item("Lo mejor", Num.text(best) + " " + unit(m)), Item("Sesiones", String(list.count)), last]
         }
-        let top = list.flatMap(\.block.workSets).reduce(SetRecord()) { $1.w > $0.w ? $1 : $0 }
-        let volume = u.display(list.reduce(0) { $0 + $1.volume }) / 1000
-        return [.init(label: "Récord estimado", value: u.full(best)), .init(label: "Mejor serie", value: "\(u.text(top.w)) \(u.label) × \(top.reps)"),
-                .init(label: "Volumen total", value: u.isLb ? "\(Num.text(volume)) mil lb" : "\(Num.text(volume)) t")]
+        var top = SetRecord()
+        for s in list.flatMap(\.block.workSets) where s.w > top.w { top = s }
+        let volume: Double = u.display(list.map(\.volume).reduce(0, +)) / 1000
+        return [Item("Récord estimado", u.full(best)), Item("Mejor serie", "\(u.full(top.w)) × \(top.reps)"),
+                Item("Volumen total", Num.text(volume) + (u.isLb ? " mil lb" : " t"))]
     }
     private func set(_ s: SetRecord, _ m: MuscleProgress.Metric) -> String {
         switch m {
@@ -288,19 +308,25 @@ private struct MuscleMeasuresView: View {
     private var saved: GymTrackCore.Measurement? { store.db.measurements.first { $0.date == Dates.iso(date) } }
 
     var body: some View {
-        let known = keys.compactMap { k in last(k).map { MuscleStatRow.Item(label: label(k), value: "\(Num.text($0)) cm") } }
+        let known = known
         if known.isEmpty { Text("Sin medidas registradas").font(.subheadline).foregroundStyle(pal.muted) } else { MuscleStatRow(items: known) }
         if editing { form } else { Button("Registrar medida") { start() }.buttonStyle(.secondary) }
         let lines = lines
         if lines.isEmpty { EmptyNote("Registrá la medida 2 o más veces para ver la evolución.") }
-        else { MuscleChart(lines: lines, height: 230, format: { "\(Num.text($0)) cm" }) }
+        else { MuscleChart(lines: lines, height: 230, format: { Num.text($0) + " cm" }) }
+    }
+    private var known: [MuscleStatRow.Item] {
+        keys.compactMap { k -> MuscleStatRow.Item? in
+            guard let v = last(k) else { return nil }
+            return MuscleStatRow.Item(label(k), Num.text(v) + " cm")
+        }
     }
     private var lines: [MuscleChart.Line] {
         let colors = [pal.accent, pal.orange]
         return keys.enumerated().compactMap { i, k -> MuscleChart.Line? in
-            let p: [MuscleProgress.Point] = store.db.measurements.compactMap { m in
+            let p: [MuscleProgress.Point] = store.db.measurements.compactMap { m -> MuscleProgress.Point? in
                 guard let v = m.values[k], let d = Dates.day(m.date) else { return nil }
-                return .init(date: d, value: v)
+                return MuscleProgress.Point(date: d, value: v)
             }
             return p.count >= 2 ? MuscleChart.Line(label: label(k), color: colors[i % 2], points: p) : nil
         }

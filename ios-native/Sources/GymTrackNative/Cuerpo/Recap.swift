@@ -27,7 +27,9 @@ struct RecapView: View {
 
     private var meta: String {
         let sets = blocks.reduce(0) { $0 + $1.workSets.count }
-        return "\(blocks.count) \(blocks.count == 1 ? "ejercicio" : "ejercicios") · \(MuscleText.series(sets))" + (durationMinutes.map { $0 > 0 ? " · \($0) min" : "" } ?? "")
+        let text = "\(MuscleText.exercises(blocks.count)) · \(MuscleText.series(sets))"
+        if let m = durationMinutes, m > 0 { return "\(text) · \(m) min" }
+        return text
     }
     var body: some View {
         RecapPage(title: title, name: name, meta: meta) {
@@ -50,7 +52,7 @@ struct WeekRecapSheet: View {
         if r.totals.isEmpty {
             RecapPage(title: "Tu semana", name: "Todavía no entrenaste esta semana", meta: "Cuando entrenés, tus músculos se van a encender acá.") { EmptyView() }
         } else {
-            RecapPage(title: "Tu semana", name: "Resumen de la semana", meta: "\(r.workouts) \(r.workouts == 1 ? "entreno" : "entrenos") · \(MuscleText.series(r.sets))") {
+            RecapPage(title: "Tu semana", name: "Resumen de la semana", meta: "\(MuscleText.workouts(r.workouts)) · \(MuscleText.series(r.sets))") {
                 BodyPair(paint: .week(r.totals), selected: Set([picked].compactMap { $0 })) { z in picked = picked == z ? nil : z }.frame(maxHeight: 330)
                 legend
                 tapText(r).font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 40)
@@ -77,9 +79,14 @@ struct WeekRecapSheet: View {
         guard let z = picked else { return Text("Tocá un músculo para ver sus series.").foregroundColor(pal.muted) }
         let v = r.totals[z] ?? 0
         let sets = v > 0 ? Heat.setsText(v) : "sin series"
-        let text = Text(Zones.label(z)).bold() + Text(": \(sets) esta semana")
+        let name: Text = Text(verbatim: Zones.label(z)).bold()
+        let rest: Text = Text(verbatim: ": " + sets + " esta semana")
+        let text: Text = name + rest
         guard let s = WeekRecap.status(v) else { return text }
-        return text + Text(" · ") + Text(s.label).bold().foregroundColor(s.color)
+        let status: Text = Text(verbatim: s.label).bold().foregroundColor(s.color)
+        let dot: Text = Text(verbatim: " · ")
+        let tail: Text = dot + status
+        return text + tail
     }
     @ViewBuilder private func skipped(_ list: [String]) -> some View {
         VStack(spacing: 3) {

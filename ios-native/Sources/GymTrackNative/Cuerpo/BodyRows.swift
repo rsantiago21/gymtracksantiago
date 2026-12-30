@@ -6,9 +6,14 @@ import SwiftUI
 struct MuscleName: View {
     @Environment(\.pal) private var pal
     let label: String, detail: String
+    private var text: Text {
+        let name: Text = Text(verbatim: label).fontWeight(.semibold)
+        if detail.isEmpty { return name }
+        let part: Text = Text(verbatim: " (" + detail + ")").font(.footnote).foregroundColor(pal.muted)
+        return name + part
+    }
     var body: some View {
-        (Text(label).fontWeight(.semibold) + Text(detail.isEmpty ? "" : " (\(detail))").font(.footnote).foregroundColor(pal.muted))
-            .font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        text.font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -65,7 +70,11 @@ struct MuscleMeterRow: View {
 // Tres o cuatro datos en fila, cada uno en su caja.
 struct MuscleStatRow: View {
     @Environment(\.pal) private var pal
-    struct Item: Identifiable { let label: String, value: String; var sub: String?; var color: Color?; var id: String { label } }
+    struct Item: Identifiable {
+        let label: String, value: String, sub: String?, color: Color?
+        var id: String { label }
+        init(_ label: String, _ value: String, _ sub: String? = nil, _ color: Color? = nil) { self.label = label; self.value = value; self.sub = sub; self.color = color }
+    }
     let items: [Item]
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -81,5 +90,7 @@ struct MuscleStatRow: View {
 
 enum MuscleText {
     static func series(_ n: Int) -> String { "\(n) \(n == 1 ? "serie" : "series")" }
+    static func exercises(_ n: Int) -> String { "\(n) \(n == 1 ? "ejercicio" : "ejercicios")" }
+    static func workouts(_ n: Int) -> String { "\(n) \(n == 1 ? "entreno" : "entrenos")" }
     static func sessions(_ n: Int) -> String { "\(n) \(n == 1 ? "sesión" : "sesiones")" }
 }

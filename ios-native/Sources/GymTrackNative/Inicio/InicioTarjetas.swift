@@ -24,7 +24,7 @@ struct InicioTodayCard: View {
                 button("Seguir el entreno", .entrenar)
             } else if let w = done {
                 Label("Ya entrenaste: \(w.name)", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(pal.green)
-                Text("\(MuscleText.series(w.workSetCount))" + (w.durationMinutes.map { " · \($0) min" } ?? "")).font(.footnote).foregroundStyle(pal.muted)
+                Text(doneText(w)).font(.footnote).foregroundStyle(pal.muted)
             } else if routines.isEmpty {
                 Text("Sin rutina para hoy.").font(.subheadline).foregroundStyle(pal.muted)
                 button("Ver mis rutinas", .rutinas)
@@ -34,13 +34,18 @@ struct InicioTodayCard: View {
             }
         }
     }
+    private func doneText(_ w: Workout) -> String {
+        let n = MuscleText.series(w.workSetCount)
+        guard let m = w.durationMinutes else { return n }
+        return "\(n) · \(m) min"
+    }
     private func routine(_ r: Routine) -> some View {
         let names = r.exerciseIds.compactMap { store.index.byId[$0] }.map(store.name)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(r.name).font(.headline)
                 Spacer()
-                Text("\(names.count) \(names.count == 1 ? "ejercicio" : "ejercicios")").font(.footnote).foregroundStyle(pal.muted)
+                Text(MuscleText.exercises(names.count)).font(.footnote).foregroundStyle(pal.muted)
             }
             Text(names.joined(separator: " · ")).font(.footnote).foregroundStyle(pal.muted).lineLimit(3)
         }
@@ -71,11 +76,9 @@ struct InicioWeekCard: View {
     private func stats(_ s: WeekSummary) -> [MuscleStatRow.Item] {
         let c = s.current, p = s.previous, u = store.units
         let a = delta(c.count, p.count), b = delta(c.sets, p.sets), v = percent(c.volume, p.volume)
-        return [
-            .init(label: "Entrenos", value: "\(c.count)", sub: a.0, color: a.1),
-            .init(label: "Series", value: "\(c.sets)", sub: b.0, color: b.1),
-            .init(label: "Volumen", value: "\(Num.grouped(u.display(c.volume))) \(u.label)", sub: v.0, color: v.1),
-        ]
+        let volume: String = Num.grouped(u.display(c.volume)) + " " + u.label
+        return [MuscleStatRow.Item("Entrenos", String(c.count), a.0, a.1), MuscleStatRow.Item("Series", String(c.sets), b.0, b.1),
+                MuscleStatRow.Item("Volumen", volume, v.0, v.1)]
     }
     private func color(_ d: Int) -> Color { d > 0 ? pal.green : d < 0 ? pal.danger : pal.muted }
     private func arrow(_ d: Int) -> String { d > 0 ? "↑" : d < 0 ? "↓" : "=" }
@@ -90,16 +93,22 @@ struct InicioWeekCard: View {
         return ("\(arrow(d)) \(abs(d))%", color(d))
     }
     private func note(_ s: WeekSummary) -> Text {
+        func muted(_ s: String) -> Text { Text(verbatim: s).foregroundColor(pal.muted) }
         guard !s.records.isEmpty else {
-            return Text(s.current.count > 0 ? "Sin récords nuevos esta semana."
-                : "Todavía no entrenaste esta semana. La pasada a esta altura llevabas \(s.previous.count).").foregroundColor(pal.muted)
+            if s.current.count > 0 { return muted("Sin récords nuevos esta semana.") }
+            return muted("Todavía no entrenaste esta semana. La pasada a esta altura llevabas \(s.previous.count).")
         }
-        var t = Text(s.records.count == 1 ? "Récord: " : "Récords: ").foregroundColor(pal.muted)
+        var t: Text = muted(s.records.count == 1 ? "Récord: " : "Récords: ")
         for (i, r) in s.records.prefix(2).enumerated() {
-            let name = store.index.find(r.name).map(store.name) ?? r.name
-            t = t + Text(i > 0 ? " · " : "") + Text(name).bold() + Text(" \(store.units.full(r.w)) × \(r.reps)")
+            let name: String = store.index.find(r.name).map(store.name) ?? r.name
+            let bold: Text = Text(verbatim: name).bold()
+            let mark: Text = Text(verbatim: " \(store.units.full(r.w)) × \(r.reps)")
+            if i > 0 { t = t + muted(" · ") }
+            t = t + bold
+            t = t + mark
         }
-        return s.records.count > 2 ? t + Text(" · y \(s.records.count - 2) más").foregroundColor(pal.muted) : t
+        if s.records.count > 2 { t = t + muted(" · y \(s.records.count - 2) más") }
+        return t
     }
 }
 
@@ -151,13 +160,14 @@ struct InicioAnalysisCard: View {
     }
     private func row(_ g: String, _ s: RangeStats) -> some View {
         let v = Double(s.groups[g] ?? 0), top = max(1, Double(s.groups.values.max() ?? 0)), goal = s.goals[g] ?? 0
+        let mark = CGFloat(min(1, goal / top))
         return HStack(spacing: 10) {
             Text(RangeStats.labels[g] ?? g).font(.subheadline).lineLimit(1).minimumScaleFactor(0.8).frame(width: 78, alignment: .leading)
             Bar(value: v / top, height: 10)
                 .overlay {
                     // La rayita marca la meta del grupo en estos días.
                     GeometryReader { p in
-                        Capsule().fill(pal.text).frame(width: 3, height: 18).position(x: p.size.width * min(1, goal / top), y: p.size.height / 2)
+                        Capsule().fill(pal.text).frame(width: 3, height: 18).position(x: p.size.width * mark, y: p.size.height / 2)
                     }
                 }
             Text("\(Int(v))").font(.subheadline.bold().monospacedDigit()).frame(width: 34, alignment: .trailing)
@@ -174,7 +184,8 @@ struct InicioRadar: View {
     var body: some View {
         GeometryReader { g in
             let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
-            let r = Double(max(10, min(g.size.width / 2 - 70, g.size.height / 2 - 28)))
+            let half: CGFloat = min(g.size.width / 2 - 70, g.size.height / 2 - 28)
+            let r: Double = Double(max(10, half))
             ZStack {
                 ForEach(1..<5) { k in polygon(c, r * Double(k) / 4, []).stroke(pal.text.opacity(0.15), lineWidth: 1) }
                 spokes(c, r).stroke(pal.text.opacity(0.15), lineWidth: 1)
@@ -188,18 +199,36 @@ struct InicioRadar: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Radar: " + zip(labels, current).map { "\($0) \(Int(($1 * 100).rounded())) por ciento de la meta" }.joined(separator: ", "))
+        .accessibilityLabel(spoken)
     }
-    private func angle(_ i: Int) -> Double { -Double.pi / 2 + 2 * Double.pi * Double(i) / Double(max(1, labels.count)) }
-    private func at(_ i: Int, _ c: CGPoint, _ r: Double) -> CGPoint { CGPoint(x: Double(c.x) + cos(angle(i)) * r, y: Double(c.y) + sin(angle(i)) * r) }
+    private var spoken: String {
+        var parts: [String] = []
+        for (l, v) in zip(labels, current) { parts.append("\(l) \(Int((v * 100).rounded())) por ciento de la meta") }
+        return "Radar: " + parts.joined(separator: ", ")
+    }
+    private func angle(_ i: Int) -> Double {
+        let turn: Double = 2 * Double.pi * Double(i) / Double(max(1, labels.count))
+        return turn - Double.pi / 2
+    }
+    private func at(_ i: Int, _ c: CGPoint, _ r: Double) -> CGPoint {
+        let a: Double = angle(i)
+        let dx: Double = cos(a) * r, dy: Double = sin(a) * r
+        return CGPoint(x: c.x + CGFloat(dx), y: c.y + CGFloat(dy))
+    }
     private func label(_ i: Int, _ c: CGPoint, _ r: Double) -> CGPoint {
-        let p = at(i, c, r + 16), side = cos(angle(i))
-        return CGPoint(x: p.x + (abs(side) < 0.1 ? 0 : side > 0 ? 24 : -24), y: p.y)
+        let p = at(i, c, r + 16), side: Double = cos(angle(i))
+        let dx: CGFloat = abs(side) < 0.1 ? 0 : side > 0 ? 24 : -24
+        return CGPoint(x: p.x + dx, y: p.y)
     }
     // Sin valores dibuja el polígono entero (la rejilla).
     private func polygon(_ c: CGPoint, _ r: Double, _ values: [Double]) -> Path {
         Path { p in
-            p.addLines(labels.indices.map { at($0, c, r * (values.isEmpty ? 1 : values[safe: $0] ?? 0)) })
+            var points: [CGPoint] = []
+            for i in labels.indices {
+                let v: Double = values.isEmpty ? 1 : (values[safe: i] ?? 0)
+                points.append(at(i, c, r * v))
+            }
+            p.addLines(points)
             p.closeSubpath()
         }
     }
@@ -215,12 +244,14 @@ struct InicioRangeCard: View {
     @ObservedObject private var state = InicioState.shared
     var body: some View {
         let s = BodyData.shared.range(state.days), c = s.current, p = s.previous, u = store.units
+        let volume: String = Num.grouped(u.display(c.volume)) + " " + u.label
+        let dVolume: Int = Int((u.display(c.volume) - u.display(p.volume)).rounded())
         Card {
             SectionTitle("Últimos \(state.days) días", note: "contra los \(state.days) anteriores")
             Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 16) {
                 GridRow {
                     cell("Entrenos", "\(c.count)", c.count - p.count)
-                    cell("Volumen", "\(Num.grouped(u.display(c.volume))) \(u.label)", Int((u.display(c.volume) - u.display(p.volume)).rounded()))
+                    cell("Volumen", volume, dVolume)
                 }
                 GridRow {
                     cell("Series", "\(c.sets)", c.sets - p.sets)
@@ -252,7 +283,7 @@ struct InicioRecentCard: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(w.name).font(.subheadline.weight(.semibold))
-                Text("\(w.ex.count) \(w.ex.count == 1 ? "ejercicio" : "ejercicios") · \(MuscleText.series(w.workSetCount))").font(.footnote).foregroundStyle(pal.muted)
+                Text("\(MuscleText.exercises(w.ex.count)) · \(MuscleText.series(w.workSetCount))").font(.footnote).foregroundStyle(pal.muted)
             }
             Spacer(minLength: 8)
             Text(Dates.long(w.date)).font(.footnote.monospacedDigit()).foregroundStyle(pal.muted)

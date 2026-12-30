@@ -14,14 +14,17 @@ struct MuscleChart: View {
 
     private var near: [(line: Line, point: MuscleProgress.Point)] {
         guard let picked else { return [] }
-        return lines.compactMap { l in
-            l.points.min { abs($0.date.timeIntervalSince(picked)) < abs($1.date.timeIntervalSince(picked)) }.map { (l, $0) }
-        }
+        func far(_ p: MuscleProgress.Point) -> Double { abs(p.date.timeIntervalSince(picked)) }
+        var out: [(line: Line, point: MuscleProgress.Point)] = []
+        for l in lines { if let p = l.points.min(by: { far($0) < far($1) }) { out.append((line: l, point: p)) } }
+        return out
     }
     private var range: ClosedRange<Double> {
-        let v = lines.flatMap { $0.points.map(\.value) }
-        let lo = v.min() ?? 0, hi = v.max() ?? 1, pad = max((hi - lo) * 0.18, 0.5)
-        return max(0, lo - pad)...(hi + pad)
+        let v: [Double] = lines.flatMap { $0.points.map(\.value) }
+        let lo: Double = v.min() ?? 0, hi: Double = v.max() ?? 1
+        let pad: Double = max((hi - lo) * 0.18, 0.5)
+        let bottom: Double = max(0, lo - pad), top: Double = hi + pad
+        return bottom...top
     }
 
     var body: some View {
@@ -49,21 +52,12 @@ struct MuscleChart: View {
         }
     }
     private var chart: some View {
-        let dots = (lines.map(\.points.count).max() ?? 0) <= 24
-        return Chart {
-            ForEach(lines) { l in
-                ForEach(l.points) { p in
-                    LineMark(x: .value("Fecha", p.date), y: .value(l.label, p.value), series: .value("Serie", l.label))
-                        .foregroundStyle(l.color).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                    if dots { PointMark(x: .value("Fecha", p.date), y: .value(l.label, p.value)).foregroundStyle(l.color).symbolSize(32) }
-                }
-            }
+        Chart {
+            ForEach(lines) { l in marks(l) }
             if let p = near.first?.point {
-                RuleMark(x: .value("Fecha", p.date)).foregroundStyle(pal.muted.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
+                RuleMark(x: .value("Fecha", p.date)).foregroundStyle(pal.muted.opacity(0.5))
             }
-            ForEach(near, id: \.line.id) { n in
-                PointMark(x: .value("Fecha", n.point.date), y: .value(n.line.label, n.point.value)).foregroundStyle(n.line.color).symbolSize(90)
-            }
+            ForEach(near, id: \.line.id) { n in dot(n.line, n.point, 90) }
         }
         .chartYScale(domain: range)
         .chartXSelection(value: $picked)
@@ -81,6 +75,18 @@ struct MuscleChart: View {
         }
         .chartLegend(.hidden)
         .frame(height: height)
+    }
+    // Con muchos puntos solo se dibuja la línea.
+    @ChartContentBuilder private func marks(_ l: Line) -> some ChartContent {
+        ForEach(l.points) { p in
+            LineMark(x: .value("Fecha", p.date), y: .value("Valor", p.value), series: .value("Serie", l.label))
+                .foregroundStyle(l.color)
+                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        }
+        if l.points.count <= 24 { ForEach(l.points) { p in dot(l, p, 32) } }
+    }
+    private func dot(_ l: Line, _ p: MuscleProgress.Point, _ size: CGFloat) -> some ChartContent {
+        PointMark(x: .value("Fecha", p.date), y: .value("Valor", p.value)).foregroundStyle(l.color).symbolSize(size)
     }
     private func dayMonth(_ d: Date) -> String {
         let c = Dates.calendar.dateComponents([.day, .month], from: d)

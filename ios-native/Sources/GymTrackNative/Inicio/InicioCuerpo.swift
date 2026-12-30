@@ -45,9 +45,12 @@ private struct StrengthList: View {
     @Environment(\.pal) private var pal
     let score: StrengthScore
     private var rows: [(info: StrengthScore.GroupInfo, s: StrengthScore.Group?)] {
-        let order = Dictionary(uniqueKeysWithValues: StrengthScore.groupInfo.enumerated().map { ($1.id, $0) })
-        return StrengthScore.groupInfo.map { (info: $0, s: score.groups[$0.id]) }
-            .sorted { (-($0.s?.score ?? -1), order[$0.info.id] ?? 0) < (-($1.s?.score ?? -1), order[$1.info.id] ?? 0) }
+        // De mayor a menor; los empates quedan en el orden de siempre.
+        let known = StrengthScore.groupInfo.enumerated().sorted { a, b in
+            let x: Int = score.groups[a.element.id]?.score ?? -1, y: Int = score.groups[b.element.id]?.score ?? -1
+            return x != y ? x > y : a.offset < b.offset
+        }
+        return known.map { (info: $0.element, s: score.groups[$0.element.id]) }
     }
     var body: some View {
         if score.groups.isEmpty {
@@ -57,14 +60,16 @@ private struct StrengthList: View {
             VStack(spacing: 0) {
                 ForEach(rows, id: \.info.id) { r in
                     Button { InicioState.shared.open(r.info.zones[0]) } label: {
-                        MuscleMeterRow(label: r.info.label, sub: r.s?.label ?? "", value: r.s.map { "\($0.score)" } ?? "—",
-                                 fill: r.s.map { max(0.03, Double($0.score) / 100) } ?? 0, color: pal.heat)
-                            .opacity(r.s == nil ? 0.5 : 1)
+                        row(r.info, r.s)
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
+    }
+    @ViewBuilder private func row(_ g: StrengthScore.GroupInfo, _ s: StrengthScore.Group?) -> some View {
+        if let s { MuscleMeterRow(label: g.label, sub: s.label, value: String(s.score), fill: max(0.03, Double(s.score) / 100), color: pal.heat) }
+        else { MuscleMeterRow(label: g.label, sub: "", value: "—", fill: 0).opacity(0.5) }
     }
     @ViewBuilder private var total: some View {
         if let overall = score.overall, let bw = score.bodyweight {

@@ -28,9 +28,11 @@ enum InicioStage: SectionStage {
 
     // Metas de peso y grasa, con una flecha y lo que falta.
     static func goals(_ g: BodyGoals) -> StageWidget {
-        let parts = [("peso", g.weight), ("grasa", g.fat)].filter { $0.1.goal != nil }.map { "\($0.0): \($0.1.goalText), \($0.1.say)" }
-        let say = parts.isEmpty ? "Metas: todavía no pusiste. Tocá para poner tu peso y porcentaje de grasa"
-            : "Metas. \(parts.joined(separator: ". ")). Tocá para cambiarlas"
+        var parts: [String] = []
+        if g.weight.goal != nil { parts.append("peso: \(g.weight.goalText), \(g.weight.say)") }
+        if g.fat.goal != nil { parts.append("grasa: \(g.fat.goalText), \(g.fat.say)") }
+        var say = "Metas: todavía no pusiste. Tocá para poner tu peso y porcentaje de grasa"
+        if !parts.isEmpty { say = "Metas. " + parts.joined(separator: ". ") + ". Tocá para cambiarlas" }
         return .custom(say, action: { Router.shared.sheet = .metas }) { InicioGoalsSpot(goals: g, trailing: true) }
     }
 
@@ -39,6 +41,19 @@ enum InicioStage: SectionStage {
         let f = TodayFood.now
         return .custom("Comida hoy: \(Num.grouped(f.protein)) gramos de proteína y \(Num.grouped(f.kcal)) kcal. Tocá para ver el día y anotar",
                        action: { Router.shared.sheet = .comida }) { TodayFoodSpot(food: f) }
+    }
+}
+
+// Número grande con su unidad chica.
+private struct NumberUnit: View {
+    @Environment(\.pal) private var pal
+    let number: String, unit: String, size: CGFloat
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(verbatim: number).font(.system(size: size, weight: .heavy)).monospacedDigit()
+            Text(verbatim: unit).font(.system(size: size * 0.55, weight: .bold)).foregroundStyle(pal.muted)
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 
@@ -62,8 +77,7 @@ struct InicioGoalsSpot: View {
     @ViewBuilder private func line(_ g: BodyGoals.Goal, missing: String) -> some View {
         if let goal = g.goal {
             VStack(alignment: trailing ? .trailing : .leading, spacing: 0) {
-                (Text(BodyGoals.number(goal)).font(.system(size: 23, weight: .heavy)) + Text(" \(g.unit)").font(.system(size: 13, weight: .bold)).foregroundColor(pal.muted))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                NumberUnit(number: BodyGoals.number(goal), unit: g.unit, size: 23)
                 HStack(spacing: 3) {
                     if g.done { Text("¡cumplida!").foregroundStyle(pal.green) }
                     else if let left = g.leftText {
@@ -104,12 +118,16 @@ private struct TodayFoodSpot: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Comida hoy").font(.system(size: 14, weight: .semibold)).foregroundStyle(pal.muted).lineLimit(1).minimumScaleFactor(0.7)
-            (Text(Num.grouped(food.protein)).font(.system(size: 30, weight: .heavy)) + Text(" g").font(.system(size: 15, weight: .bold)).foregroundColor(pal.muted))
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            NumberUnit(number: Num.grouped(food.protein), unit: "g", size: 30)
             bar(food.protein, food.proteinGoal)
-            Text(Num.grouped(food.kcal) + (food.kcalGoal.map { " de \(Num.grouped($0))" } ?? "") + " kcal").font(.system(size: 13)).foregroundStyle(pal.muted).lineLimit(2)
+            Text(kcal).font(.system(size: 13)).foregroundStyle(pal.muted).lineLimit(2)
             bar(food.kcal, food.kcalGoal)
         }
+    }
+    private var kcal: String {
+        let k = Num.grouped(food.kcal)
+        guard let g = food.kcalGoal else { return k + " kcal" }
+        return "\(k) de \(Num.grouped(g)) kcal"
     }
     @ViewBuilder private func bar(_ v: Double, _ goal: Double?) -> some View {
         if let goal, goal > 0 { Bar(value: v / goal, height: 4).frame(width: 72) }
