@@ -18,7 +18,6 @@ export const W = 1080, H = 1920;
 const FONT = '-apple-system, system-ui, Inter, "Segoe UI", Roboto, sans-serif';
 const PLAIN = '#ff9f4a';          // rutas sin alturas: un solo color, igual que en el mapa
 const DARK = '#0b0d10';
-const TEAL = '#0ee8e1';
 const PAD = 76;
 
 // ---------- La ruta lista para dibujar ----------
@@ -191,29 +190,40 @@ function wrap(ctx, str, size, max, lines = 2) {
   return out;
 }
 
-// El logo de GymTrack (los mismos trazos de assets/icons/logo.svg) y el nombre.
-// Es el único lugar donde se dibuja: si cambia el logo, se cambia acá.
+// El logo de GymTrack, la mancuerna con picos que eligió Santiago (30 dic), sin
+// fondo, y el nombre. Es el único lugar donde se dibuja: si cambia, se cambia acá.
+const LOGO = {
+  x: 106, y: 312, w: 812, h: 420,                        // lo que ocupa el dibujo en su cuadro de 1024
+  discs: [[106, 412, 64, 200, 28], [194, 318, 88, 388, 34], [854, 412, 64, 200, 28], [742, 318, 88, 388, 34]],
+  peaks: 'M322 486 L430 320 Q452 288 474 320 L540 420 L580 362 Q600 334 620 362 L702 486 Z',
+  water: 'M322 538 L430 704 Q452 736 474 704 L540 604 L580 662 Q600 690 620 662 L702 538 Z',
+};
 function brand(ctx, cx, y, h, halo = 0) {
   ctx.save();
   ctx.font = `800 ${h}px ${FONT}`;
-  const lw = h * 1.72, gap = h * .36, tw = ctx.measureText('GymTrack').width;
+  const lw = h * 1.95, k = lw / LOGO.w, gap = h * .4, tw = ctx.measureText('GymTrack').width;
   const x = cx - (lw + gap + tw) / 2;
-  const logo = () => {
-    ctx.beginPath();
-    for (const [a, b, w, hh, r] of [[70, 186, 34, 140, 12], [114, 150, 40, 212, 14], [358, 150, 40, 212, 14], [408, 186, 34, 140, 12]]) {
-      ctx.moveTo(a + r, b); ctx.arcTo(a + w, b, a + w, b + hh, r); ctx.arcTo(a + w, b + hh, a, b + hh, r); ctx.arcTo(a, b + hh, a, b, r); ctx.arcTo(a, b, a + w, b, r); ctx.closePath();
-    }
-  };
-  const pulse = () => { ctx.beginPath(); [[154, 256], [200, 256], [226, 206], [262, 310], [290, 230], [308, 256], [358, 256]].forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); };
-  ctx.save();
-  ctx.translate(x, y - h * .87); ctx.scale(lw / 384, lw / 384); ctx.translate(-64, -144);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  if (halo) {
-    ctx.strokeStyle = 'rgba(11,13,16,.62)'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8;
-    ctx.lineWidth = 34; logo(); ctx.stroke(); ctx.lineWidth = 58; pulse(); ctx.stroke(); ctx.shadowBlur = 0;
+  const discs = new Path2D(), peaks = new Path2D(LOGO.peaks), water = new Path2D(LOGO.water);
+  for (const [a, b, w, hh, r] of LOGO.discs) {
+    discs.moveTo(a + r, b); discs.arcTo(a + w, b, a + w, b + hh, r); discs.arcTo(a + w, b + hh, a, b + hh, r); discs.arcTo(a, b + hh, a, b, r); discs.arcTo(a, b, a + w, b, r); discs.closePath();
   }
-  ctx.fillStyle = ctx.strokeStyle = TEAL;
-  logo(); ctx.fill(); ctx.lineWidth = 24; pulse(); ctx.stroke();
+  ctx.save();
+  ctx.translate(x, y - h * .36 - LOGO.h * k / 2); ctx.scale(k, k); ctx.translate(-LOGO.x, -LOGO.y);
+  ctx.lineJoin = 'round';
+  if (halo) {
+    ctx.strokeStyle = 'rgba(11,13,16,.62)'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.lineWidth = 4.5 / k;
+    ctx.stroke(discs); ctx.stroke(peaks); ctx.stroke(water); ctx.shadowBlur = 0;
+  }
+  const paint = (path, y0, c0, y1, c1, line) => {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, c0); g.addColorStop(1, c1);
+    ctx.fillStyle = ctx.strokeStyle = g;
+    ctx.fill(path);
+    if (line) { ctx.lineWidth = line; ctx.stroke(path); }
+  };
+  paint(discs, 300, '#ffffff', 730, '#c9d4ff');
+  paint(peaks, 300, '#ffd766', 490, '#ff5f7a', 16);
+  paint(water, 530, '#5b8cff', 728, '#1f2a7a', 16);
   ctx.restore();
   text(ctx, 'GymTrack', x + lw + gap, y, { size: h, halo });
   ctx.restore();
