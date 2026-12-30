@@ -115,6 +115,9 @@ All in `%LOCALAPPDATA%\GymTrackInstalador\` on your PC:
   read it). Never in plain text, the log, the repo or the window's output.
   It goes to xtool through its standard input, not as a command argument.
 - `app\`: copy of the installer files for the automatic task.
+- `ultima-instalacion.log`: the full output of the last install (send it if
+  something fails). `fondo.log`: what the automatic mode did, and any error
+  of the window with the script line where it happened.
 - In Ubuntu, xtool keeps its own sign-in token.
 
 Never stored: the Ubuntu (sudo) password and the 2‑step codes.

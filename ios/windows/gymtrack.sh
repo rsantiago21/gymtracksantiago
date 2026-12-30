@@ -234,7 +234,24 @@ do_install() {
   cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   say "Compilando e instalando $name (la primera vez tarda varios minutos)..."
   [ "$GYMTRACK_CONN" = "network" ] && say "Instalando por Wi-Fi (el iPhone tiene que estar en la misma red)."
-  stdbuf -oL -eL ./run.sh || fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
+  local logf="$HOME/.gymtrack-instalador/ultima-instalacion.log" st errline
+  mkdir -p "$HOME/.gymtrack-instalador"
+  stdbuf -oL -eL ./run.sh 2>&1 | tee "$logf"
+  st="${PIPESTATUS[0]}"
+  if [ "$st" != 0 ]; then
+    say ""
+    # xtool no abre la app después de instalar, así que si llegó a "Verifying 100%"
+    # la app quedó instalada aunque después haya salido un error.
+    if tr '\r' '\n' < "$logf" | grep -qE '^\[Verifying\] *100%'; then
+      say "INSTALADO_CON_AVISO"
+      say "La app quedó instalada, pero xtool terminó con un error al final."
+    else
+      errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]' | tail -1)"
+      say "ERRORLINE|$errline"
+      if xtool auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi
+      fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
+    fi
+  fi
   say "COMMIT|$(git -C "$REPO_DIR" rev-parse HEAD)"
   say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }

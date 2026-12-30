@@ -27,6 +27,8 @@ if (-not $IsAdmin -and -not $Fondo) {
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+# Un error en un botón o un timer no debe mostrar el cuadro de .NET: va al log.
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
 
 $env:WSL_UTF8 = '1'
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -45,16 +47,57 @@ $RenewDays = 5        # renueva a los 5 días (la firma gratis dura 7): quedan 2
 $WarnDays = 6         # desde el día 6, avisa si todavía no pudo
 $UpdateEveryHours = 20
 
-function Show-Error([string]$msg) {
-    [System.Windows.Forms.MessageBox]::Show($msg, 'GymTrack', 'OK', 'Error') | Out-Null
+$TestMode = [bool]$env:GYMTRACK_UITEST   # solo para la prueba automática en GitHub
+function Show-Message([string]$msg, [string]$title = 'GymTrack', [string]$icon = 'Information') {
+    if ($TestMode) { Write-AppLog "MENSAJE: $msg"; return }
+    [System.Windows.Forms.MessageBox]::Show($msg, $title, 'OK', $icon) | Out-Null
+}
+function Show-Error([string]$msg) { Show-Message $msg 'GymTrack' 'Error' }
+
+# Texto seguro: un comando que no imprime nada da "nada" (no ""), y llamar
+# .Trim() sobre eso rompía "Preparar todo". As-Text siempre devuelve texto.
+function As-Text($x) {
+    if ($null -eq $x) { return '' }
+    return ((@($x) | ForEach-Object { [string]$_ }) -join "`n")
 }
 
+$script:AppLogBox = $null
+function Write-AppLog([string]$s) {
+    try {
+        $dir = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+        $f = Join-Path $dir 'fondo.log'
+        if ((Test-Path $f) -and (Get-Item $f).Length -gt 2MB) { Remove-Item $f -Force }
+        Add-Content -Path $f -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $s) -Encoding UTF8
+    } catch {}
+    if ($env:GYMTRACK_UITEST_LOG) { try { Add-Content -Path $env:GYMTRACK_UITEST_LOG -Value $s -Encoding UTF8 } catch {} }
+}
+function Report-Error($err, [string]$where = '') {
+    # Mensaje + línea del script, en el log de la ventana y en fondo.log.
+    $msg = ''; $trace = ''
+    if ($err -is [System.Management.Automation.ErrorRecord]) { $msg = $err.Exception.Message; $trace = $err.ScriptStackTrace }
+    elseif ($err -is [Exception]) {
+        $msg = $err.Message
+        $e2 = $err; while ($e2) { if ($e2 -is [System.Management.Automation.IContainsErrorRecord]) { $trace = $e2.ErrorRecord.ScriptStackTrace; break }; $e2 = $e2.InnerException }
+    } else { $msg = As-Text $err }
+    $line = "ERROR ($where): $msg"
+    if ($trace) { $line += " | " + (($trace -split "`n") -join ' <- ') }
+    Write-AppLog $line
+    if ($env:GYMTRACK_UITEST_ERRORS) { try { Add-Content -Path $env:GYMTRACK_UITEST_ERRORS -Value $line -Encoding UTF8 } catch {} }
+    if ($script:AppLogBox) {
+        try { $script:AppLogBox.AppendText(($line -replace "`n", "`r`n") + "`r`n"); $lblStatus.Text = 'Algo falló. El detalle está en el log de abajo (y en fondo.log).' } catch {}
+    }
+}
+[System.Windows.Forms.Application]::add_ThreadException({ param($s0, $ev) Report-Error $ev.Exception 'ventana' })
+
 # --- Ajustes (sin contraseñas) -------------------------------------------------
-$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'web' }
+$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'nativo'; appChosen = '' }
 if (Test-Path $SettingsFile) {
     try {
         $j = Get-Content -Raw -Path $SettingsFile | ConvertFrom-Json
-        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
+        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app', 'appChosen')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
+        # Hasta que la elijas a mano, arranca en la nativa (la que usás ahora).
+        if ($Settings.appChosen -ne 'si') { $Settings.app = 'nativo' }
     } catch {}
 }
 function Save-Settings {
@@ -147,7 +190,7 @@ $timer.Add_Tick({
         $text = $j.Text.ToString()
         Remove-Item $j.Out -ErrorAction SilentlyContinue
         Set-Busy $false ''
-        if ($j.OnDone) { & $j.OnDone $code $text }
+        if ($j.OnDone) { try { & $j.OnDone $code $text } catch { Report-Error $_ 'al terminar una tarea' } }
     }
 })
 
@@ -192,9 +235,9 @@ function Set-Relay([string]$WinIp) {
 function Invoke-RelaySetup {
     if (-not (Test-AppleService)) { return @{ ok = $false; msg = 'No encuentro el servicio de Apple (puerto 27015). Abrí Apple Devices o iTunes.' } }
     $mirrored = & wsl.exe -d $script:Distro --exec bash -c 'timeout 2 bash -c ''exec 3<>/dev/tcp/127.0.0.1/27015'' 2>/dev/null && echo si'
-    if (([string]$mirrored).Trim() -eq 'si') { return @{ ok = $true; msg = 'Ubuntu ya llega al servicio de Apple por 127.0.0.1 (red mirrored). No hace falta puente.' } }
+    if ((As-Text $mirrored).Trim() -eq 'si') { return @{ ok = $true; msg = 'Ubuntu ya llega al servicio de Apple por 127.0.0.1 (red mirrored). No hace falta puente.' } }
     $out = & wsl.exe -d $script:Distro --exec sh -c "ip route show default | awk '{print `$3; exit}'"
-    $ip = ([string]($out | Select-Object -First 1)).Trim()
+    $ip = (As-Text ($out | Select-Object -First 1)).Trim()
     if (-not $ip) { return @{ ok = $false; msg = 'No sé la IP de Windows que ve Ubuntu.' } }
     # Si el puente ya apunta a esa IP, no se toca nada.
     $already = (netsh interface portproxy show v4tov4) | Where-Object { ($_.Trim() -split '\s+')[0] -eq $ip -and ($_.Trim() -split '\s+')[1] -eq '27015' }
@@ -228,8 +271,26 @@ function Record-Install([string]$text, [string]$app, [string]$udid, [string]$con
     if ($m.Success) { $st.commit = $m.Groups[1].Value }
     Save-State $st
 }
+$LastInstallLog = Join-Path $SettingsDir 'ultima-instalacion.log'
+function Save-LastInstallLog([string]$text) {
+    try {
+        if (-not (Test-Path $SettingsDir)) { New-Item -ItemType Directory -Path $SettingsDir | Out-Null }
+        Set-Content -Path $LastInstallLog -Value $text -Encoding UTF8
+    } catch {}
+}
+function Get-ErrorLine([string]$text) {
+    $m = [regex]::Matches($text, '(?m)^ERRORLINE\|(.*)$')
+    if ($m.Count -gt 0) { $e = $m[$m.Count - 1].Groups[1].Value.Trim(); if ($e) { return $e } }
+    $e2 = @(($text -split "`n") | Where-Object { $_ -match '^(Error|error|fatal)[: ]|^ERROR:' } | Select-Object -Last 1)
+    if ($e2.Count -gt 0) { return (As-Text $e2[0]).Trim() }
+    return ''
+}
 function Test-AuthProblem([string]$text) {
-    return ($text -match '(?i)(xtool auth|logged out|log ?in|unauthori[sz]ed|session|expired|invalid.*token|token.*invalid|401)')
+    # Solo si xtool dice que no hay sesión, o la línea de error real habla de la cuenta.
+    # (Antes miraba palabras sueltas en todo el log y daba falsas alarmas.)
+    if ($text -match '(?m)^AUTH\|no') { return $true }
+    $e = Get-ErrorLine $text
+    return ($e -match '(?i)(xtool auth|not logged in|logged out|log in again|authenticat|unauthori[sz]ed|incorrect password|invalid (apple id|credentials|password)|session (has )?expired)')
 }
 
 # --- Contraseña del Apple ID aparte (opcional, cifrada con DPAPI) -------------
@@ -242,7 +303,7 @@ function Save-ApplePassword([string]$plain) {
 function Get-ApplePasswordPlain {
     if (-not (Test-Path $SecretFile)) { return $null }
     try {
-        $sec = (Get-Content -Path $SecretFile -Raw).Trim() | ConvertTo-SecureString
+        $sec = (As-Text (Get-Content -Path $SecretFile -Raw)).Trim() | ConvertTo-SecureString
         $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
         try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
     } catch { return $null }
@@ -398,9 +459,10 @@ function Invoke-AutoCycle([bool]$Force) {
         $why = 'renovar'; if ($update) { $why = 'versión nueva' }
         Write-FondoLog "Instalando ($why) en $($dev.name) por $($dev.conn)..."
         $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn))
+        Save-LastInstallLog $r.Text
         if ($r.Code -ne 0 -and (Test-AuthProblem $r.Text)) {
             $rl = Invoke-Relogin
-            if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)) }
+            if ($rl.ok) { $r = Invoke-WslSync @('install', $dev.udid, $app, (ConnArg $dev.conn)); Save-LastInstallLog $r.Text }
             elseif ($rl.tried) { Notify-Once 'apple-codigo' 'GymTrack: Apple pide iniciar sesión' 'No pude entrar solo (puede que Apple pida el código). Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
             else { Notify-Once 'apple-sesion' 'GymTrack: la sesión de Apple venció' 'Abrí el instalador y tocá "Iniciar sesión Apple de nuevo".'; return }
         }
@@ -409,12 +471,17 @@ function Invoke-AutoCycle([bool]$Force) {
             Write-FondoLog "Listo ($why)."
         } else {
             $tail = (($r.Text -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 15) -join ' | '
-            Write-FondoLog ('Falló: ' + $tail)
+            Write-FondoLog ('Falló: ' + (Get-ErrorLine $r.Text) + ' | ' + $tail)
             if ($age -ge $WarnDays) { Notify-Once 'fallo' 'GymTrack: no pude renovar' 'La app vence pronto. Abrí el instalador y tocá Instalar para ver el detalle.' }
         }
     } finally { $mx.ReleaseMutex(); $mx.Dispose() }
 }
 
+if ($Fondo -and $TestMode) {
+    # Prueba automática: un ciclo completo y salir.
+    try { Invoke-AutoCycle $true } catch { Report-Error $_ 'prueba modo automático' }
+    exit
+}
 if ($Fondo) {
     $one = New-Object System.Threading.Mutex($false, 'Local\GymTrackFondo')
     if (-not $one.WaitOne(0)) { exit }
@@ -422,7 +489,7 @@ if ($Fondo) {
     $script:Tray.Icon = [System.Drawing.SystemIcons]::Information
     $script:Tray.Text = 'GymTrack: renovación automática'
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    [void]$menu.Items.Add('Renovar ahora', $null, { Invoke-AutoCycle $true })
+    [void]$menu.Items.Add('Renovar ahora', $null, { try { Invoke-AutoCycle $true } catch { Report-Error $_ 'Renovar ahora' } })
     [void]$menu.Items.Add('Abrir instalador', $null, { Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -File "' + $PSCommandPath + '"') })
     [void]$menu.Items.Add('Salir (hasta el próximo inicio)', $null, { $script:Tray.Visible = $false; [System.Windows.Forms.Application]::Exit() })
     $script:Tray.ContextMenuStrip = $menu
@@ -430,10 +497,10 @@ if ($Fondo) {
     Write-FondoLog 'Modo automático iniciado.'
     $first = New-Object System.Windows.Forms.Timer
     $first.Interval = 3 * 60 * 1000   # 3 minutos después de iniciar sesión
-    $first.Add_Tick({ $first.Stop(); Invoke-AutoCycle $false })
+    $first.Add_Tick({ $first.Stop(); try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' } })
     $every = New-Object System.Windows.Forms.Timer
     $every.Interval = 60 * 60 * 1000  # después, cada hora
-    $every.Add_Tick({ Invoke-AutoCycle $false })
+    $every.Add_Tick({ try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' } })
     $first.Start(); $every.Start()
     [System.Windows.Forms.Application]::Run()
     $script:Tray.Dispose()
@@ -443,8 +510,21 @@ if ($Fondo) {
 # --- Ventana -----------------------------------------------------------------
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'GymTrack para iPhone'
-$form.Size = New-Object System.Drawing.Size(820, 920)
+# Que entre en la pantalla con cualquier escala de Windows: la ventana se ajusta al
+# área de trabajo, se puede agrandar o maximizar, la parte de arriba se desplaza
+# y el log (lo que se está corriendo) queda siempre abajo a la vista.
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form.Size = New-Object System.Drawing.Size([math]::Min(840, $wa.Width), [math]::Min(940, $wa.Height))
+$form.MinimumSize = New-Object System.Drawing.Size(520, 420)
 $form.StartPosition = 'CenterScreen'
+$bottom = New-Object System.Windows.Forms.Panel
+$bottom.Dock = 'Bottom'; $bottom.Height = 170
+$bottom.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 8)
+$main = New-Object System.Windows.Forms.Panel
+$main.Dock = 'Fill'; $main.AutoScroll = $true
+$form.Controls.Add($main)
+$form.Controls.Add($bottom)
+$main.BringToFront()
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 
 function New-Ctl($type, $x, $y, $w, $h, $parent) {
@@ -456,7 +536,7 @@ function New-Ctl($type, $x, $y, $w, $h, $parent) {
 }
 
 # 1. Preparar
-$g1 = New-Ctl System.Windows.Forms.GroupBox 12 8 780 250 $form
+$g1 = New-Ctl System.Windows.Forms.GroupBox 12 8 780 250 $main
 $g1.Text = '1. Preparar la PC (una vez)'
 $checks = New-Ctl System.Windows.Forms.ListView 12 22 470 150 $g1
 $checks.View = 'Details'; $checks.FullRowSelect = $true; $checks.HeaderStyle = 'Nonclickable'
@@ -502,7 +582,7 @@ $lblNote = New-Ctl System.Windows.Forms.Label 12 214 760 30 $g1
 $lblNote.Text = 'La contraseña de Ubuntu (y la del Apple ID la primera vez) se escriben en la ventana negra de Ubuntu que se abre. La de Ubuntu nunca se guarda.'
 
 # 2. iPhone
-$g2 = New-Ctl System.Windows.Forms.GroupBox 12 264 780 170 $form
+$g2 = New-Ctl System.Windows.Forms.GroupBox 12 264 780 170 $main
 $g2.Text = '2. Elegir el iPhone (por cable, o por Wi-Fi después de la primera vez)'
 $devs = New-Ctl System.Windows.Forms.ListView 12 22 600 136 $g2
 $devs.View = 'Details'; $devs.FullRowSelect = $true; $devs.MultiSelect = $false; $devs.HideSelection = $false
@@ -513,7 +593,7 @@ $btnWifi = New-Ctl System.Windows.Forms.Button 622 62 148 32 $g2
 $btnWifi.Text = 'Wi-Fi: primera vez'
 
 # 3. Instalar
-$g3 = New-Ctl System.Windows.Forms.GroupBox 12 440 780 135 $form
+$g3 = New-Ctl System.Windows.Forms.GroupBox 12 440 780 135 $main
 $g3.Text = '3. Instalar (también sirve para renovar los 7 días)'
 $lblApp = New-Ctl System.Windows.Forms.Label 12 26 40 20 $g3
 $lblApp.Text = 'App:'
@@ -522,7 +602,7 @@ $cmbApp.DropDownStyle = 'DropDownList'
 [void]$cmbApp.Items.Add('GymTrack vieja (la web adentro, carpeta ios)')
 [void]$cmbApp.Items.Add('GymTrack nativa (la completa, carpeta ios-native)')
 $cmbApp.SelectedIndex = $(if ($Settings.app -eq 'nativo') { 1 } else { 0 })
-$cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); Save-Settings })
+$cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); $Settings.appChosen = 'si'; Save-Settings })
 function Get-AppChoice { if ($cmbApp.SelectedIndex -eq 1) { 'nativo' } else { 'web' } }
 function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack nativa' } else { 'GymTrack' } }
 $btnInstall = New-Ctl System.Windows.Forms.Button 12 58 300 36 $g3
@@ -533,7 +613,7 @@ $progress = New-Ctl System.Windows.Forms.ProgressBar 12 104 756 18 $g3
 $progress.Style = 'Continuous'; $progress.Value = 0
 
 # 4. Automático
-$g4 = New-Ctl System.Windows.Forms.GroupBox 12 581 780 150 $form
+$g4 = New-Ctl System.Windows.Forms.GroupBox 12 581 780 150 $main
 $g4.Text = '4. Automático (con la PC prendida)'
 $chkAuto = New-Ctl System.Windows.Forms.CheckBox 12 22 760 22 $g4
 $chkAuto.Text = 'Renovar y actualizar solo, al iniciar Windows (cada 5 días, o cuando haya versión nueva en GitHub)'
@@ -548,10 +628,14 @@ $btnPwForget = New-Ctl System.Windows.Forms.Button 690 70 80 24 $g4
 $btnPwForget.Text = 'Olvidarla'
 $lblPw = New-Ctl System.Windows.Forms.Label 30 98 740 44 $g4
 
-$lblStatus = New-Ctl System.Windows.Forms.Label 12 737 780 20 $form
+$lblStatus = New-Object System.Windows.Forms.Label
+$lblStatus.Dock = 'Top'; $lblStatus.Height = 22; $lblStatus.AutoEllipsis = $true
 $lblStatus.Text = 'Revisando...'
-$log = New-Ctl System.Windows.Forms.TextBox 12 759 780 110 $form
-$log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true
+$log = New-Object System.Windows.Forms.TextBox
+$log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true; $log.Dock = 'Fill'
+$bottom.Controls.Add($log)
+$bottom.Controls.Add($lblStatus)
+$script:AppLogBox = $log
 $log.Font = New-Object System.Drawing.Font('Consolas', 8.5)
 
 function Add-Log([string]$s) {
@@ -666,7 +750,8 @@ $chkPw.Add_CheckedChanged({
         $txtPw.Enabled = $true; $btnPwSave.Enabled = $true; $txtPw.Focus() | Out-Null
         $lblPw.Text = 'Escribí la contraseña del Apple ID aparte (el correo va en el paso 1) y tocá Guardar.'
     } elseif (Test-ApplePassword) {
-        if ([System.Windows.Forms.MessageBox]::Show('¿Olvidar la contraseña guardada?', 'GymTrack', 'YesNo', 'Question') -eq 'Yes') { Forget-ApplePassword }
+        $ans = 'Yes'; if (-not $TestMode) { $ans = [System.Windows.Forms.MessageBox]::Show('¿Olvidar la contraseña guardada?', 'GymTrack', 'YesNo', 'Question') }
+        if ($ans -eq 'Yes') { Forget-ApplePassword }
         Update-AutoLabels
     } else { Update-AutoLabels }
 })
@@ -687,7 +772,7 @@ $btnWifi.Add_Click({
         "3. Instalá una vez por cable con este instalador.`n" +
         "4. Después: iPhone y PC en el mismo Wi-Fi, con el iPhone desbloqueado o cargando. Tocá Buscar iPhones: aparece con Conexión = Wi-Fi.`n`n" +
         "Si no aparece o falla por Wi-Fi, usá el cable: funciona igual."
-    [System.Windows.Forms.MessageBox]::Show($m, 'GymTrack: Wi-Fi') | Out-Null
+    Show-Message $m 'GymTrack: Wi-Fi'
 })
 
 $btnXip.Add_Click({
@@ -764,14 +849,19 @@ $btnInstall.Add_Click({
     Start-BgJob @('install', $udid, (Get-AppChoice), $conn) {
         param($code, $text)
         if ($script:InstMutex) { $script:InstMutex.ReleaseMutex(); $script:InstMutex.Dispose(); $script:InstMutex = $null }
+        Save-LastInstallLog $text
         if ($code -eq 0) {
             Record-Install $text $script:Inst.app $script:Inst.udid $script:Inst.conn
             Update-AutoLabels
+            $extra = ''
+            if ($text -match 'INSTALADO_CON_AVISO') { $extra = "`n`nxtool terminó con un aviso después de instalar; la app quedó instalada. El detalle está en $LastInstallLog" }
             $lblStatus.Text = "Listo: $($script:AppName) quedó instalado. En 7 días tocá Instalar otra vez para renovar."
-            [System.Windows.Forms.MessageBox]::Show("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar.", 'GymTrack') | Out-Null
+            Show-Message ("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar." + $extra)
             return
         }
-        $hint = 'La instalación falló. El detalle está abajo.'
+        $errLine = Get-ErrorLine $text
+        $hint = 'La instalación falló.'
+        if ($errLine) { $hint += ' Error: ' + $errLine }
         if ($text -match 'Developer Mode') { $hint = 'Activá el Modo de desarrollador en el iPhone (Ajustes > Privacidad y seguridad), reiniciá y tocá Instalar otra vez.' }
         elseif (Test-AuthProblem $text) {
             $hint = 'Parece que la sesión de Apple venció. Tocá "Iniciar sesión Apple de nuevo" y después Instalar.'
@@ -786,7 +876,9 @@ $btnInstall.Add_Click({
         elseif ($text -match '(?i)(muxError|27015|Connecting)') { $hint = 'No se pudo hablar con el iPhone. Abrí Apple Devices, desbloqueá el iPhone, tocá Preparar todo (rearma el puente) e Instalar.' }
         elseif ($text -match '(?i)bundle.?id') { $hint = 'El bundle ID está ocupado: cambiá bundleID en xtool.yml (ios o ios-native).' }
         elseif ($text -match 'No encuentro .*ios-native') { $hint = 'La app nativa todavía no está en GitHub (main). Elegí la otra app o esperá a que se publique.' }
-        $lblStatus.Text = $hint
+        $hint += "`n`nEl detalle completo quedó en $LastInstallLog (lo podés mandar)."
+        $lblStatus.Text = ($hint -split "`n")[0]
+        Say $hint
         Show-Error $hint
     } $true 'Compilando e instalando (la primera vez tarda varios minutos)...'
 })
@@ -812,4 +904,6 @@ $form.Add_Shown({
 })
 $form.Add_FormClosing({ if ($script:Job) { try { $script:Job.Proc.Kill() } catch {} } })
 
-try { [void]$form.ShowDialog() } catch { Show-Error $_.Exception.Message }
+if ($TestMode) { . (Join-Path $Here 'prueba-ventana.ps1') }
+
+try { [void]$form.ShowDialog() } catch { Report-Error $_ 'ventana' }

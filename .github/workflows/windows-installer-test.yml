@@ -1,0 +1,68 @@
+# Prueba la ventana del instalador de Windows (ios/windows) en un Windows real de
+# GitHub, con un wsl.exe de mentira (no hay Ubuntu ni iPhone). Aprieta todos los
+# botones y falla si aparece cualquier error.
+name: Instalador de Windows (prueba)
+
+on:
+  pull_request:
+    paths:
+      - 'ios/windows/**'
+      - '.github/workflows/windows-installer-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ventana:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: El error de "Preparar todo" en PowerShell 5.1 (cómo era antes)
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          $m = & cmd /c "exit 0"
+          try { ([string]$m).Trim() | Out-Null; 'Antes: sin error' } catch { 'Antes, se reproduce: ' + $_.Exception.Message }
+
+      - name: wsl.exe de mentira
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path fake | Out-Null
+          Add-Type -OutputAssembly fake\wsl.exe -OutputType ConsoleApplication -TypeDefinition (Get-Content -Raw ios\windows\pruebas\FakeWsl.cs)
+          "$PWD\fake" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Ventana, apretando todos los botones
+        shell: powershell
+        run: |
+          (Get-Command wsl.exe).Source
+          $env:GYMTRACK_UITEST = '1'
+          $env:GYMTRACK_UITEST_LOG = "$PWD\prueba.log"
+          $env:GYMTRACK_UITEST_ERRORS = "$PWD\errores.log"
+          Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File ios\windows\GymTrackInstalador.ps1' -Wait -NoNewWindow
+          if (Test-Path prueba.log) { Get-Content prueba.log }
+          if (Test-Path errores.log) { '--- ERRORES ---'; Get-Content errores.log; exit 1 }
+          if (-not (Select-String -Path prueba.log -Pattern 'PRUEBA: fin' -Quiet)) { 'La prueba no llegó al final'; exit 1 }
+
+      - name: Modo automático, un ciclo
+        shell: powershell
+        run: |
+          $env:GYMTRACK_UITEST = '1'
+          $env:GYMTRACK_UITEST_LOG = "$PWD\fondo-prueba.log"
+          $env:GYMTRACK_UITEST_ERRORS = "$PWD\errores-fondo.log"
+          Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File ios\windows\GymTrackInstalador.ps1 -Fondo' -Wait -NoNewWindow
+          Get-Content "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -ErrorAction SilentlyContinue | Select-Object -Last 30
+          if (Test-Path errores-fondo.log) { '--- ERRORES ---'; Get-Content errores-fondo.log; exit 1 }
+          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\)' -Quiet)) { 'El ciclo automático no instaló'; exit 1 }
+
+      - name: Fotos de la ventana
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ventana-instalador
+          path: |
+            ventana-*.png
+            prueba.log
+          if-no-files-found: ignore
