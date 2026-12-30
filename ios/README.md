@@ -103,6 +103,17 @@ get locked. If Apple asks for the 2‑step code or refuses, it stops and tells
 you; you type the code yourself in **Iniciar sesión Apple de nuevo**.
 **Olvidarla** deletes it.
 
+### It updates itself
+
+Each time the window opens (and once a day in the automatic mode) it checks
+GitHub, `main` branch of this repo, for a newer `ios/windows`. If there is
+one, it downloads the three files over https to a temporary folder, checks
+them, swaps them (keeping a backup until the swap is done) and opens again.
+If the download fails or a file looks wrong, it keeps the version that
+worked. It never updates during an install. Settings, the saved password and
+the automatic task stay as they are. `version.txt` beside the files says
+which version is there.
+
 ### What is stored, and where
 
 All in `%LOCALAPPDATA%\GymTrackInstalador\` on your PC:

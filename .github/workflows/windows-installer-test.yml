@@ -57,6 +57,33 @@ jobs:
           if (Test-Path errores-fondo.log) { '--- ERRORES ---'; Get-Content errores-fondo.log; exit 1 }
           if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\)' -Quiet)) { 'El ciclo automático no instaló'; exit 1 }
 
+      - name: Se actualiza solo (baja este mismo commit de GitHub)
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        env:
+          REF_NUEVA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'instalador'
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Copy-Item ios\windows\GymTrackInstalador.ps1, ios\windows\gymtrack.sh, ios\windows\GymTrack-Instalar.bat -Destination $d
+          Add-Content "$d\gymtrack.sh" '# copia vieja'
+          'vieja' | Set-Content "$d\version.txt"
+          $env:GYMTRACK_UPDATE_REF = $env:REF_NUEVA
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\GymTrackInstalador.ps1" -SoloActualizar
+          if ($LASTEXITCODE -ne 0) { 'La actualización falló'; exit 1 }
+          if ((Get-Content "$d\version.txt" -Raw).Trim() -ne $env:REF_NUEVA) { 'No guardó la versión nueva'; exit 1 }
+          if ((Get-Content "$d\gymtrack.sh" -Raw) -match 'copia vieja') { 'No cambió gymtrack.sh'; exit 1 }
+          'Actualización buena: OK'
+          # Una versión que no existe: tiene que dejar los archivos como estaban.
+          $antes = (Get-FileHash "$d\GymTrackInstalador.ps1").Hash
+          Remove-Item "$d\version.txt"
+          $env:GYMTRACK_UPDATE_REF = '0000000000000000000000000000000000000000'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\GymTrackInstalador.ps1" -SoloActualizar
+          if ($LASTEXITCODE -eq 0) { 'Debió fallar'; exit 1 }
+          if ((Get-FileHash "$d\GymTrackInstalador.ps1").Hash -ne $antes) { 'Cambió archivos aunque falló'; exit 1 }
+          if (Get-ChildItem $d -Filter *.bak) { 'Quedaron copias .bak'; exit 1 }
+          'Descarga fallida: dejó la versión que andaba. OK'
+
       - name: Fotos de la ventana
         if: always()
         uses: actions/upload-artifact@v4

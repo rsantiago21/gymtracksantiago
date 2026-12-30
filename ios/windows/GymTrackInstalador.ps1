@@ -11,14 +11,14 @@
 #
 # Con -Fondo corre sin ventana (lo arranca la tarea "GymTrack renovar iPhone" al
 # iniciar sesión en Windows): renueva cada 5 días y actualiza cuando hay versión nueva.
-param([switch]$Fondo)
+param([switch]$Fondo, [switch]$SoloActualizar, [string]$Actualizado = '')
 
 $ErrorActionPreference = 'Continue'
 
 # --- Administrador -----------------------------------------------------------
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 $IsAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $IsAdmin -and -not $Fondo) {
+if (-not $IsAdmin -and -not $Fondo -and -not $SoloActualizar) {
     $argLine = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '"'
     try { Start-Process powershell.exe -Verb RunAs -ArgumentList $argLine } catch {}
     exit
@@ -249,7 +249,7 @@ function Invoke-RelaySetup {
 
 # --- Estado de la última instalación -----------------------------------------
 function Load-State {
-    $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = '' }
+    $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = ''; lastSelfCheck = '' }
     if (Test-Path $StateFile) {
         try { $j = Get-Content -Raw -Path $StateFile | ConvertFrom-Json; foreach ($k in @($s.Keys)) { if ($j.$k) { $s[$k] = [string]$j.$k } } } catch {}
     }
@@ -354,13 +354,87 @@ function Parse-Devices([string]$text) {
 }
 function ConnArg([string]$c) { if ($c -eq 'WiFi') { return 'network' } elseif ($c -eq 'USB') { return 'usb' } else { return '' } }
 
+# --- El instalador se actualiza solo (desde GitHub, rama main) ----------------
+# Baja los archivos de ios/windows del repo de GymTrack por https a una carpeta
+# temporal, los revisa y recién ahí los cambia, guardando copia de los viejos.
+# Si algo falla, quedan los que andaban. Nunca durante una instalación.
+$RepoRaw = 'https://raw.githubusercontent.com/rsantiago21/gymtracksantiago'
+$RepoApi = 'https://api.github.com/repos/rsantiago21/gymtracksantiago'
+$InstallerFiles = @('GymTrackInstalador.ps1', 'gymtrack.sh', 'GymTrack-Instalar.bat')
+function Get-InstallerVersion([string]$dir) {
+    $f = Join-Path $dir 'version.txt'
+    if (Test-Path $f) { return (As-Text (Get-Content -Path $f -Raw)).Trim() }
+    return ''
+}
+function Get-LatestInstallerRef {
+    if ($env:GYMTRACK_UPDATE_REF) { return $env:GYMTRACK_UPDATE_REF }
+    $r = Invoke-RestMethod -Uri "$RepoApi/commits?sha=main&path=ios/windows&per_page=1" -UseBasicParsing -TimeoutSec 20 -Headers @{ 'User-Agent' = 'GymTrackInstalador' }
+    return [string](@($r)[0].sha)
+}
+function Update-Installer([string]$dir) {
+    $tmp = $null
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $ref = Get-LatestInstallerRef
+        if ($ref -notmatch '^[0-9a-f]{40}$') { return @{ updated = $false; ok = $false; msg = 'No pude saber cuál es la última versión del instalador.' } }
+        if ((Get-InstallerVersion $dir) -eq $ref) { return @{ updated = $false; ok = $true; msg = 'El instalador está al día.' } }
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ('gymtrack-actualizar-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        foreach ($f in $InstallerFiles) {
+            Invoke-WebRequest -Uri "$RepoRaw/$ref/ios/windows/$f" -OutFile (Join-Path $tmp $f) -UseBasicParsing -TimeoutSec 60 -Headers @{ 'User-Agent' = 'GymTrackInstalador' }
+        }
+        # Revisar antes de cambiar nada: que estén completos y sean lo que parecen.
+        $ps = Join-Path $tmp 'GymTrackInstalador.ps1'
+        $tk = $null; $pe = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($ps, [ref]$tk, [ref]$pe)
+        if ($pe -and $pe.Count -gt 0) { throw 'el archivo nuevo de la ventana viene incompleto o con errores' }
+        if (-not (Select-String -Path $ps -Pattern 'function Update-Installer' -SimpleMatch -Quiet)) { throw 'el archivo nuevo no parece el instalador' }
+        if ((As-Text (Get-Content -Path (Join-Path $tmp 'gymtrack.sh') -Raw)) -notmatch '^#!/usr/bin/env bash') { throw 'gymtrack.sh nuevo no parece el correcto' }
+        if (-not (Select-String -Path (Join-Path $tmp 'GymTrack-Instalar.bat') -Pattern 'GymTrackInstalador.ps1' -SimpleMatch -Quiet)) { throw 'el .bat nuevo no parece el correcto' }
+        # Windows quiere CRLF en .bat y .ps1 (GitHub los da con LF); la ventana con BOM por los acentos.
+        foreach ($f in @('GymTrackInstalador.ps1', 'GymTrack-Instalar.bat')) {
+            $p = Join-Path $tmp $f
+            $txt = ([IO.File]::ReadAllText($p)) -replace "`r?`n", "`r`n"
+            [IO.File]::WriteAllText($p, $txt, (New-Object System.Text.UTF8Encoding($f -like '*.ps1')))
+        }
+        # Cambiar, con copia de respaldo; si algo falla a la mitad, se vuelve atrás.
+        $done = @()
+        try {
+            foreach ($f in $InstallerFiles) {
+                $dst = Join-Path $dir $f
+                if (Test-Path $dst) { Copy-Item -Path $dst -Destination "$dst.bak" -Force }
+                Copy-Item -Path (Join-Path $tmp $f) -Destination $dst -Force
+                $done += $f
+            }
+            Set-Content -Path (Join-Path $dir 'version.txt') -Value $ref -Encoding ASCII
+        } catch {
+            foreach ($f in $done) { $dst = Join-Path $dir $f; if (Test-Path "$dst.bak") { Copy-Item -Path "$dst.bak" -Destination $dst -Force } }
+            throw
+        }
+        foreach ($f in $InstallerFiles) { Remove-Item -Path (Join-Path $dir "$f.bak") -Force -ErrorAction SilentlyContinue }
+        return @{ updated = $true; ok = $true; ref = $ref; msg = "El instalador se actualizó solo (versión $($ref.Substring(0, 7)))." }
+    } catch {
+        return @{ updated = $false; ok = $false; msg = ('No pude actualizar el instalador (sigue la versión que tenías): ' + $_.Exception.Message) }
+    } finally {
+        if ($tmp) { Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+if ($SoloActualizar) {
+    $r = Update-Installer $Here
+    Write-AppLog $r.msg
+    Write-Output $r.msg
+    if ($r.ok) { exit 0 } else { exit 1 }
+}
+
 # --- Modo automático (tarea al iniciar sesión) --------------------------------
 function Test-AutoTask { return [bool](Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) }
 function Copy-AppFiles {
     if (-not (Test-Path $AppDir)) { New-Item -ItemType Directory -Path $AppDir | Out-Null }
     if ((Resolve-Path $Here).Path -ne (Resolve-Path $AppDir).Path) {
-        foreach ($f in @('GymTrackInstalador.ps1', 'gymtrack.sh', 'GymTrack-Instalar.bat')) {
-            Copy-Item -Path (Join-Path $Here $f) -Destination (Join-Path $AppDir $f) -Force
+        foreach ($f in @('GymTrackInstalador.ps1', 'gymtrack.sh', 'GymTrack-Instalar.bat', 'version.txt')) {
+            $src = Join-Path $Here $f
+            if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $AppDir $f) -Force }
         }
     }
 }
@@ -409,6 +483,21 @@ function Invoke-AutoCycle([bool]$Force) {
     $mx = New-Object System.Threading.Mutex($false, 'Local\GymTrackInstalando')
     if (-not $mx.WaitOne(0)) { return }
     try {
+        # Primero, ¿hay versión nueva del instalador? (como mucho una vez cada 20 h)
+        $stU = Load-State
+        $sinceU = 999
+        if ($stU.lastSelfCheck) { try { $sinceU = ((Get-Date).ToUniversalTime() - [datetime]::Parse($stU.lastSelfCheck, $null, 'RoundtripKind').ToUniversalTime()).TotalHours } catch {} }
+        if (-not $TestMode -and $sinceU -ge $UpdateEveryHours) {
+            $stU.lastSelfCheck = (Get-Date).ToUniversalTime().ToString('o'); Save-State $stU
+            $u = Update-Installer $Here
+            Write-FondoLog $u.msg
+            if ($u.updated) {
+                # Arranca la versión nueva (sigue con permisos de administrador) y esta se cierra.
+                Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Fondo -Actualizado ' + $u.ref.Substring(0, 7))
+                $script:RestartForUpdate = $true
+                return
+            }
+        }
         $script:Distro = Get-UbuntuDistro
         if (-not $script:Distro) { Write-FondoLog 'No encuentro Ubuntu.'; return }
         try { Copy-BashScript } catch { Write-FondoLog $_.Exception.Message; return }
@@ -484,7 +573,11 @@ if ($Fondo -and $TestMode) {
 }
 if ($Fondo) {
     $one = New-Object System.Threading.Mutex($false, 'Local\GymTrackFondo')
-    if (-not $one.WaitOne(0)) { exit }
+    $wait = 0; if ($Actualizado) { $wait = 60000 }   # la versión vieja se está cerrando
+    $got = $false
+    try { $got = $one.WaitOne($wait) } catch [System.Threading.AbandonedMutexException] { $got = $true }
+    if (-not $got) { exit }
+    if ($Actualizado) { Write-FondoLog "Modo automático reiniciado con el instalador nuevo ($Actualizado)." }
     $script:Tray = New-Object System.Windows.Forms.NotifyIcon
     $script:Tray.Icon = [System.Drawing.SystemIcons]::Information
     $script:Tray.Text = 'GymTrack: renovación automática'
@@ -497,10 +590,10 @@ if ($Fondo) {
     Write-FondoLog 'Modo automático iniciado.'
     $first = New-Object System.Windows.Forms.Timer
     $first.Interval = 3 * 60 * 1000   # 3 minutos después de iniciar sesión
-    $first.Add_Tick({ $first.Stop(); try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' } })
+    $first.Add_Tick({ $first.Stop(); try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' }; if ($script:RestartForUpdate) { $script:Tray.Visible = $false; [System.Windows.Forms.Application]::Exit() } })
     $every = New-Object System.Windows.Forms.Timer
     $every.Interval = 60 * 60 * 1000  # después, cada hora
-    $every.Add_Tick({ try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' } })
+    $every.Add_Tick({ try { Invoke-AutoCycle $false } catch { Report-Error $_ 'modo automático' }; if ($script:RestartForUpdate) { $script:Tray.Visible = $false; [System.Windows.Forms.Application]::Exit() } })
     $first.Start(); $every.Start()
     [System.Windows.Forms.Application]::Run()
     $script:Tray.Dispose()
@@ -897,6 +990,18 @@ $btnIpa.Add_Click({
 })
 
 $form.Add_Shown({
+    if ($Actualizado) { Say "El instalador se actualizó solo (versión $Actualizado). Tu configuración y la contraseña guardada siguen igual." }
+    elseif (-not $TestMode) {
+        $lblStatus.Text = 'Buscando versión nueva del instalador...'; $form.Refresh()
+        $u = Update-Installer $Here
+        if ($u.updated) {
+            # Abrir la versión nueva (ya con permisos de administrador) y cerrar esta.
+            Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Actualizado ' + $u.ref.Substring(0, 7))
+            $form.Close()
+            return
+        }
+        if (-not $u.ok) { Say $u.msg }
+    }
     $timer.Start(); $visTimer.Start()
     try { if (Test-AutoTask) { Copy-AppFiles } } catch {}
     Update-AutoLabels
