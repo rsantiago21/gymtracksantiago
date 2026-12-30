@@ -1,12 +1,13 @@
 // =========================================================
 // js/features/food/overview.js
 // Progreso → Comida: resumen visual del día (anillos de proteína y
-// calorías), los tiempos de comida con un botón + cada uno, repetir con
-// un toque y los últimos 7 días. Para anotar se abre la ventana de Comida.
+// calorías), los tiempos de comida, repetir y los últimos 7 días. Tocar un
+// tiempo o algo de Repetir abre la ventana para anotar (meal.js): nada queda
+// anotado hasta guardar ahí.
 // =========================================================
 import { icon } from '../../core/icons.js';
 import { esc, todayLocalISO } from '../../core/utils.js';
-import { MEALS, guessMeal, foodDaySummary, foodLastDays, foodQuickPicks, quickAdd, openFoodLog } from './index.js';
+import { dayMeals, guessMeal, foodDaySummary, foodLastDays, foodQuickPicks, openFoodLog } from './index.js';
 
 const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -39,10 +40,7 @@ export function renderFoodHub(container) {
   const g = s.goals;
   const nowMeal = guessMeal(Date.now());
 
-  // Los cuatro tiempos de siempre y cualquier otro que se haya usado hoy
-  const meals = MEALS.map(m => s.meals.find(x => x.name === m.name) || { name: m.name, items: [], protein_g: 0, kcal: 0, at: m.at });
-  s.meals.forEach(x => { if (!meals.some(m => m.name === x.name)) meals.push(x); });
-  meals.sort((a, b) => a.at - b.at);
+  const meals = dayMeals(s.meals);
 
   const { recent, saved } = foodQuickPicks();
   const days = foodLastDays(7);
@@ -77,12 +75,11 @@ export function renderFoodHub(container) {
 
       ${saved.length || recent.length ? `
         <div class="fh-quick">
-          <h3>Repetir con un toque <small class="muted">· va a ${esc(nowMeal)}</small></h3>
+          <h3>Repetir <small class="muted">en ${esc(nowMeal.toLowerCase())}</small></h3>
           <div class="fh-chips">
             ${saved.map(t => `<button type="button" class="fh-chip saved" data-fh-saved="${esc(t.id)}">${icon('star', 14)} ${esc(t.name)}</button>`).join('')}
             ${recent.map(r => `<button type="button" class="fh-chip" data-fh-recent="${esc(r.id)}">${esc(r.name)}${r.grams ? ` · ${fmtNum(r.grams)} g` : ''}</button>`).join('')}
           </div>
-          <p class="muted fh-toast" id="fhToast" hidden></p>
         </div>` : ''}
 
       <div class="fh-week">
@@ -107,14 +104,9 @@ export function renderFoodHub(container) {
   container.onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.fhMeal) { openFoodLog({ meal: b.dataset.fhMeal, focus: 'search' }); return; }
+    if (b.dataset.fhMeal) { openFoodLog({ meal: b.dataset.fhMeal }); return; }
     if (b.hasAttribute('data-fh-open')) { openFoodLog(); return; }
-    const n = b.dataset.fhSaved ? quickAdd({ savedId: b.dataset.fhSaved, meal: nowMeal })
-      : b.dataset.fhRecent ? quickAdd({ entryId: b.dataset.fhRecent, meal: nowMeal }) : 0;
-    if (n) {
-      renderFoodHub(container);
-      const t = container.querySelector('#fhToast');
-      if (t) { t.textContent = `Anotado en ${nowMeal}. Para editarlo, tocá ${nowMeal}.`; t.hidden = false; }
-    }
+    if (b.dataset.fhSaved) openFoodLog({ add: { savedId: b.dataset.fhSaved } });
+    else if (b.dataset.fhRecent) openFoodLog({ add: { entryId: b.dataset.fhRecent } });
   };
 }

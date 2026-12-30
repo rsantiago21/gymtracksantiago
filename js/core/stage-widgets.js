@@ -119,8 +119,8 @@ function foodSpot() {
       ${mini(s.protein_g, g.protein_g)}
       <small class="sw-sub">${fnum(s.kcal)}${g.kcal ? ` de ${fnum(g.kcal)}` : ''} kcal</small>
       ${mini(s.kcal, g.kcal)}`,
-    aria: `Comida hoy: ${fnum(s.protein_g)} gramos de proteína y ${fnum(s.kcal)} kcal. Tocá para anotar`,
-    onTap: () => openFoodLog({ focus: 'search' })
+    aria: `Comida hoy: ${fnum(s.protein_g)} gramos de proteína y ${fnum(s.kcal)} kcal. Tocá para ver el día y anotar`,
+    onTap: () => openFoodLog()
   };
 }
 
