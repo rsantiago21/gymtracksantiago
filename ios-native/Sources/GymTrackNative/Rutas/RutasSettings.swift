@@ -19,6 +19,8 @@ struct RutasSettings: View {
             AjustesLabel(title: "Si me salgo de la ruta que sigo", note: "Suena, vibra y avisa en la pantalla bloqueada")
             FueraDeRuta()
             AjustesLine()
+            CorrerAvisos()
+            AjustesLine()
             Toggle(isOn: $prefs.health) { AjustesLabel(title: "Guardar mis rutas en Salud", note: "Como entrenamiento, con su línea y su distancia") }.tint(pal.heat).frame(minHeight: 44)
             Toggle(isOn: $prefs.buttonNotice) { AjustesLabel(title: "Aviso con botón de Pausar", note: "Prendelo solo si el botón de la pantalla bloqueada no responde") }.tint(pal.heat).frame(minHeight: 44)
             Toggle(isOn: $prefs.videoCredit) { AjustesLabel(title: "Crédito en el video", note: "El del satélite, chiquito abajo en «Mapa plano». Si lo apagás, copialo en la descripción") }.tint(pal.heat).frame(minHeight: 44)

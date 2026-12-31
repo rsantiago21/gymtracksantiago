@@ -63,18 +63,19 @@ private struct Detalle: View {
     var body: some View {
         GeometryReader { g in
             let whole = g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
-            let mapHeight = full ? whole : max(360, whole * 0.56)
+            // Corrida en pista: no hay línea ni mapa, solo el espacio de los botones de arriba.
+            let mapHeight = !route.hasLine ? g.safeAreaInsets.top + 60 : full ? whole : max(360, whole * 0.56)
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 0) {
-                        mapBox(top: g.safeAreaInsets.top, bottom: full ? g.safeAreaInsets.bottom : 0).frame(height: mapHeight)
+                        Group { if route.hasLine { mapBox(top: g.safeAreaInsets.top, bottom: full ? g.safeAreaInsets.bottom : 0) } else { Color.clear } }.frame(height: mapHeight)
                         if !full { content(scroll).padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 40 + g.safeAreaInsets.bottom) }
                     }
                     .background(ScrollYOld { scrolled = $0 })
                 }
                 .scrollDisabled(full)
                 .modifier(ScrollY { scrolled = $0 })
-                .overlay(alignment: .top) { bar(top: g.safeAreaInsets.top, solid: !full && scrolled > mapHeight - profile - 190, named: scrolled > mapHeight - g.safeAreaInsets.top - 40) }
+                .overlay(alignment: .top) { bar(top: g.safeAreaInsets.top, solid: !full && scrolled > (route.hasLine ? mapHeight - profile - 190 : 4), named: scrolled > mapHeight - g.safeAreaInsets.top - 40) }
                 .ignoresSafeArea()
                 .onAppear { if Demo.screen.hasSuffix("abajo") { Task { try? await Task.sleep(nanoseconds: 3_000_000_000); scroll.scrollTo("fin", anchor: .bottom) } }
                             if Demo.screen.hasSuffix("medio") { Task { try? await Task.sleep(nanoseconds: 3_000_000_000); scroll.scrollTo("numeros", anchor: .top) } } }
@@ -117,6 +118,7 @@ private struct Detalle: View {
 
     private func save() { store.save(route) }
     private func paint(_ top: CGFloat) {
+        guard route.hasLine else { return }
         map.show(route, runs: info.runs) { p in
             shot = RoutePhotos.list(route).first { $0.id == p.id }
         }
@@ -150,7 +152,8 @@ private struct Detalle: View {
             Spacer(minLength: 8)
             Text(route.name).font(.headline).lineLimit(1).opacity(solid && named ? 1 : 0)
             Spacer(minLength: 8)
-            Button { share = true } label: { MapIcon(symbol: "square.and.arrow.up") }.buttonStyle(.plain).accessibilityLabel("Compartir")
+            if route.hasLine { Button { share = true } label: { MapIcon(symbol: "square.and.arrow.up") }.buttonStyle(.plain).accessibilityLabel("Compartir") }
+            else { Color.clear.frame(width: 44, height: 44) }
         }
         .padding(.horizontal, 12).padding(.top, top + 4).padding(.bottom, 8)
         .background { if solid { Rectangle().fill(.ultraThinMaterial).overlay(alignment: .bottom) { Rectangle().fill(pal.line).frame(height: 1) } } }
@@ -177,6 +180,10 @@ private struct Detalle: View {
             }
             HStack(alignment: .top) {
                 StatCell(label: "Distancia", value: RouteFormat.km(route.stats.distance))
+                if !route.hasLine {
+                    StatCell(label: "Tiempo", value: RouteFormat.duration(route.stats.totalTime))
+                    StatCell(label: "Ritmo", value: RouteFormat.paceOrSpeed(distance: route.stats.distance, seconds: route.stats.movingTime, pace: true))
+                } else {
                 StatCell(label: "Subida", value: info.hasEle ? RouteFormat.meters(route.stats.gain) : "–")
                 Button { withAnimation { scroll.scrollTo("dificultad", anchor: .center) } } label: {
                     VStack(alignment: .leading, spacing: 5) {
@@ -186,13 +193,15 @@ private struct Detalle: View {
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                }
             }
+            if let r = route.run, !r.laps.isEmpty { TablaVueltas(run: r) }
             if let m = info.slopeMeters { Pendientes(meters: m) }
             photos
             VStack(alignment: .leading, spacing: 12) {
                 SectionTitle("Estadísticas").id("numeros")
                 Numeros(route: route, info: info)
-                DificultadBox(route: route, info: info) { route.difficulty = $0; save() }.id("dificultad")
+                if route.hasLine { DificultadBox(route: route, info: info) { route.difficulty = $0; save() }.id("dificultad") }
             }
             if !route.demo { notes }
             if let w = forecast { Clima(forecast: w.f, old: w.old) }
@@ -258,12 +267,12 @@ private struct Detalle: View {
             }
         } else {
             VStack(spacing: 10) {
-                HStack(spacing: 10) {
+                if route.hasLine { HStack(spacing: 10) {
                     Button { sheet = .follow } label: { Label("Seguir", systemImage: "location.north.fill") }.buttonStyle(.primary).disabled(RouteSession.shared.isOn)
                     Button { sheet = .offline } label: { Label("Mapa sin señal", systemImage: "square.and.arrow.down").frame(minHeight: 50) }.buttonStyle(.secondary)
-                }
+                } }
                 HStack(spacing: 10) {
-                    Button { share = true } label: { Label("Compartir", systemImage: "square.and.arrow.up") }.buttonStyle(.secondary)
+                    if route.hasLine { Button { share = true } label: { Label("Compartir", systemImage: "square.and.arrow.up") }.buttonStyle(.secondary) }
                     Button { confirm = .delete } label: { Label("Borrar", systemImage: "trash") }.buttonStyle(.danger)
                 }
                 Text(state).font(.footnote).foregroundStyle(pal.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 4)
@@ -448,7 +457,7 @@ private struct Numeros: View {
         let s = route.stats, t = info.time
         func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
         var out: [(String, String, String)] = []
-        let type = ("Tipo de ruta", info.type ?? "–", ""), dist = ("Distancia", RouteFormat.km(s.distance), "")
+        let type = route.run?.lapM != nil ? ("Dónde", "Pista", "") : ("Tipo de ruta", info.type ?? "–", ""), dist = ("Distancia", RouteFormat.km(s.distance), "")
         if let t, let avg = info.avg {
             let pace = RouteFormat.paceOrSpeed(distance: s.distance, seconds: t.moving, pace: true)
             out += [dist, ("Velocidad media", RouteFormat.kmh(avg), pace.hasPrefix("–") ? "" : pace)]
@@ -459,7 +468,7 @@ private struct Numeros: View {
         if let t, let a = t.start { hours = Dates.hour(date(a)) + (t.total < 86400 ? t.end.map { " – " + Dates.hour(date($0)) } ?? "" : "") }
         if let t { out += [("En movimiento", t.moving > 0 ? RouteFormat.duration(t.moving) : "–", ""), ("Tiempo total", RouteFormat.duration(t.total), "")] }
         if t != nil, info.avg != nil { out += [type, info.vmax.map { ("Velocidad máx.", RouteFormat.kmh($0), "") } ?? ("Hora", hours.isEmpty ? "–" : hours, "")] }
-        out.append(("Dificultad", info.difficulty(of: route).level?.label ?? "–", ""))
+        if route.hasLine { out.append(("Dificultad", info.difficulty(of: route).level?.label ?? "–", "")) }
         // La fecha es la del recorrido. Si el archivo no la trae, se dice cuándo se importó.
         if let a = t?.start { out.append(("Fecha", Dates.long(date(a)), info.vmax != nil || info.avg == nil ? hours : "")) }
         else if route.source == .imported { out.append(("Importada", Dates.long(date(route.createdAt)), "")) }

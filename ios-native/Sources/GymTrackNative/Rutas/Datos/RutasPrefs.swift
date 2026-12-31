@@ -13,6 +13,13 @@ final class RutasPrefs: ObservableObject {
     func setPace(_ s: Sport, _ on: Bool) { put("ritmo." + s.rawValue, on) }
     // El último deporte que se usó.
     var sport: Sport { get { Sport.of(get("deporte", "senderismo")) } set { put("deporte", newValue.rawValue) } }
+    // Correr: la carrera elegida (se suelta al terminar), si es en pista y sus avisos.
+    var runId: String? { get { let v = get("correr.carrera", ""); return v.isEmpty ? nil : v } set { put("correr.carrera", newValue ?? "") } }
+    var runTrack: Bool { get { get("correr.pista", false) } set { put("correr.pista", newValue) } }
+    var runLap: Int { get { get("correr.vuelta", 400) } set { put("correr.vuelta", newValue) } }
+    var runAutoLap: Bool { get { get("correr.vueltasSolas", true) } set { put("correr.vueltasSolas", newValue) } }
+    var runVoice: Bool { get { get("correr.voz", true) } set { put("correr.voz", newValue) } }
+    var runKm: Bool { get { get("correr.km", true) } set { put("correr.km", newValue) } }
     // Avisar si me salgo a más de X metros durante Y segundos.
     var offMeters: Int { get { get("fueraMetros", 25) } set { put("fueraMetros", newValue) } }
     var offSeconds: Int { get { get("fueraSegundos", 10) } set { put("fueraSegundos", newValue) } }

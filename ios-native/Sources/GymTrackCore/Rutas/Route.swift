@@ -121,9 +121,12 @@ public struct Route: Codable, Hashable, Identifiable, Sendable {
     public var notes = ""
     public var difficulty: Difficulty?
     public var stats: RouteStats
+    public var run: RunRecord?             // vueltas, series y si fue en pista (solo Correr)
     public var light = false               // solo la línea simplificada (bajada de la cuenta)
     public var synced = false
     public var demo: Bool { source == .demo }
+    // Una carrera en pista (o adentro) guarda como mucho el lugar: no hay nada que dibujar.
+    public var hasLine: Bool { segments.contains { s in s.contains { $0.lat != s[0].lat || $0.lon != s[0].lon } } }
 
     public init(id: String = UUID().uuidString.lowercased(), name: String, sport: Sport, source: Source,
                 startedAt: Double?, createdAt: Double = Date().timeIntervalSince1970 * 1000,

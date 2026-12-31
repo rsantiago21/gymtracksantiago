@@ -27,8 +27,11 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var remaining: Double?
     @Published private(set) var bySteps = false                // la distancia de ahora sale de los pasos (GPS débil)
     @Published var ready = false                               // pantalla "Listo para empezar"
+    @Published private(set) var run: RunEngine?                // la carrera: series, vueltas y kilómetros (solo Correr)
 
     private var saving = false
+    private var engine: RunEngine?, runLoop: Task<Void, Never>?, watch = LapWatch()     // run es la copia que ven las pantallas
+    private var measured = 0.0                                 // metros según el teléfono (en pista, la distancia sale de las vueltas)
     private let track = RouteTrack()
     private var follow: RouteFollow?
     private let gps = CLLocationManager(), altimeter = CMAltimeter(), pedometer = CMPedometer()
@@ -70,7 +73,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         Task { await RouteStore.shared.catchUp() }                 // lo que quedó sin subir
         guard let d = Disk.read(RouteDraft.self, Self.draftFile) else { RouteLive.clean(); return }
         track.restore(d)
-        guide = d.guide; follow = d.guide.map(RouteFollow.init)
+        guide = d.guide; follow = d.guide.map(RouteFollow.init); engine = d.run; run = d.run
         isOn = true; paused = true
         updates(precise: false)
         refresh()
@@ -112,19 +115,27 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     }
 
     // ---------- Botones ----------
+    // En pista se puede sin ubicación: cuentan las vueltas.
+    func canStart(_ s: Sport) -> Bool { s == .correr && RutasPrefs.shared.runTrack && guide == nil || !denied && !imprecise }
     func start(_ s: Sport) {
-        guard !isOn, !denied else { return }
+        guard !isOn, canStart(s) else { return }
         RutasPrefs.shared.sport = s
         ready = false; follow = guide.map(RouteFollow.init); offRoute = false
-        track.start(sport: s, autoPause: s.autoPause, now: now)
-        isOn = true; paused = false
+        let p = RutasPrefs.shared
+        engine = s == .correr ? RunEngine(workout: p.runId.flatMap { RunWorkouts.find($0, Store.shared.settings.raw) }, track: p.runTrack && guide == nil ? Double(p.runLap) : nil) : nil
+        // En las series se descansa parado: ahí la auto-pausa confunde.
+        track.start(sport: s, autoPause: s.autoPause && engine?.workout == nil && engine?.track == nil, now: now)
+        run = engine; measured = 0
+        isOn = true; paused = false; spotHere()
         if !Demo.fakeRoute { updates(precise: true); startSteps() }
         KeepAwake.set("ruta", true)
         refresh(); saveNow()
         Haptics.success()
+        runCues(true); if let e = engine?.start() { tell(e) }
     }
     func pause() {
         guard isOn, !paused, !saving else { return }
+        runTick(); runCues(false)
         stopSteps()
         track.pause(now: now); paused = true; autoPaused = false
         if !Demo.fakeRoute { updates(precise: false) }          // el GPS sigue, con poca batería, para poder seguir desde la pantalla bloqueada
@@ -137,7 +148,69 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         track.resume(now: now); paused = false
         if !Demo.fakeRoute { startSteps() }
         KeepAwake.set("ruta", true)
-        refresh(); saveNow()
+        refresh(); saveNow(); runCues(true)
+    }
+
+    // ---------- La carrera ----------
+    // La vuelta a la pista, o la serie por distancia que se corrió ahí.
+    func lap() {
+        guard isOn, !paused, !saving, engine?.track != nil else { return }
+        runTick()
+        guard let e = engine?.lap(at: elapsed()), !e.isEmpty else { return }
+        spotHere(); tell(e); refresh(); saveNow()
+    }
+    func skipStep() {
+        guard isOn, !paused, !saving, engine?.step != nil else { return }
+        runTick()
+        if let e = engine?.skip(at: elapsed()) { stepChanged(e); refresh(); saveNow() }
+    }
+    // La próxima vuelta se cuenta desde acá.
+    private func spotHere() { watch.reset(at: last.flatMap { now - $0.time < 3000 ? $0 : nil }) }
+    // Mira seguido si toca cambiar de paso. La app sigue despierta con la pantalla
+    // apagada: por la ubicación, y por un silencio mezclado con la música (como en Apnea).
+    private func runCues(_ on: Bool) {
+        runLoop?.cancel(); runLoop = nil
+        guard let r = engine else { return }
+        let needs = r.workout != nil || r.track != nil
+        if needs, !Demo.on { CueAudio.shared.hold(on) }
+        guard on, needs else { return }
+        runLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.runTick()
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
+        }
+    }
+    private func runTick() {
+        guard isOn, !paused, !saving, let e = engine?.update(elapsed: elapsed(), raw: measured), !e.isEmpty else { return }
+        run = engine
+        stepChanged(e)
+        if e != [.tick] { RouteLive.sync(self); saveNow() }
+    }
+    private func stepChanged(_ e: [RunEvent]) {
+        if engine?.track != nil, engine?.step?.goal.m != nil, e.contains(where: { if case .step = $0 { return true }; return false }) { spotHere() }
+        tell(e)
+    }
+    // Si pasaron varias cosas juntas se dice solo la última.
+    private func tell(_ events: [RunEvent]) {
+        guard let e = events.last(where: { if case .tick = $0 { return false }; return true }) ?? events.last else { return }
+        func t(_ d: Double, _ f: Double, _ l: Double) -> CueAudio.Tone { .init(delay: d, frequency: f, length: l) }
+        let p = RutasPrefs.shared
+        let tones: [CueAudio.Tone], text: String
+        switch e {
+        case .tick: tones = [t(0, 1250, 0.07)]; text = ""
+        case .step(let s): tones = s.kind == .work ? [t(0, 880, 0.16), t(0.22, 1320, 0.4)] : [t(0, 660, 0.4)]; text = s.spoken
+        case .ten: tones = [t(0, 880, 0.12)]; text = "Diez segundos"
+        case .hundred: tones = [t(0, 880, 0.12)]; text = "Faltan cien metros"
+        case .lap(let n, let s): tones = [t(0, 990, 0.16)]; text = "Vuelta \(n). \(RunText.spokenTime(s))"
+        case .km(let n, let s):
+            guard p.runKm else { return }
+            tones = [t(0, 990, 0.16)]; text = "Kilómetro \(n). \(RunText.spokenTime(s))"
+        case .done: tones = CueAudio.restTones; text = "Terminaste la carrera"
+        }
+        CueAudio.shared.playTones(tones, volume: 0.6)
+        if e != .tick { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
+        if p.runVoice, !text.isEmpty { CueAudio.shared.speak(text, language: "es-ES", rate: 1.05) }
     }
     @discardableResult
     func addPoint(_ type: WaypointType, name: String, note: String, photo: UIImage?) -> Bool {
@@ -157,8 +230,10 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         var token = UIBackgroundTaskIdentifier.invalid
         token = app.beginBackgroundTask { app.endBackgroundTask(token) }
         let held = token
-        let backup = track.draft(now: now, guide: guide)
-        let done = track.finish(name: name, now: now)
+        let backup = track.draft(now: now, guide: guide, run: engine)
+        var closing = engine
+        let record = closing?.finish(at: track.elapsed(now: now))
+        let done = track.finish(name: name, now: now, run: record)
         if let done, !RouteStore.shared.save(done), !Demo.on, let backup {
             // Sin espacio en el teléfono: la grabación queda en pausa, sin perder nada.
             track.restore(backup)
@@ -171,7 +246,8 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         defer { saving = false; ended() }
         guard var r = done else { clearDraft(); app.endBackgroundTask(held); return nil }
         clearDraft()
-        if !Demo.fakeRoute {
+        RutasPrefs.shared.runId = nil                     // la próxima empieza de cero
+        if !Demo.fakeRoute, r.hasLine {
             let fixed = await MapTiles.fixHeights(r.segments)
             if fixed != r.segments {
                 r.segments = fixed
@@ -194,6 +270,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         isOn = false; paused = false; autoPaused = false; bySteps = false; guide = nil; follow = nil; offRoute = false; lineDistance = nil; remaining = nil
         stats = RouteStats(); last = nil
         stopUpdates(); KeepAwake.set("ruta", false)
+        runCues(false); engine = nil; run = nil
         RouteLive.end()
         Notices.shared.cancel(group: "ruta")
     }
@@ -283,12 +360,23 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
             lineDistance = f.distance; remaining = f.remaining
             if isOn { offRoute = f.offRoute; if let event { alert(event) } }
         }
+        // Volvió a pasar por donde marcó la última vuelta.
+        if isOn, !paused, let e = engine, let lap = e.track, RutasPrefs.shared.runAutoLap, e.step?.goal.m == nil || e.stepLapsTotal != nil,
+           let at = watch.feed(r, run: e.sinceMark, lap: lap), let events = engine?.lap(at: elapsed(Date(timeIntervalSince1970: at / 1000))), !events.isEmpty {
+            stepChanged(events); saveNow()
+        }
         if isOn { refresh() }
     }
     private func refresh() {
         guard !saving else { return }
         let t = now
         stats = track.stats(now: t); autoPaused = track.isAutoPaused(now: t); bySteps = track.isBySteps(now: t)
+        measured = stats.distance
+        if engine != nil {
+            if runLoop == nil { runTick() }                      // sin series alcanza con cada lectura
+            if let e = engine, e.track != nil { stats.distance = e.distance; stats.movingTime = stats.totalTime; stats.gain = 0 }
+            run = engine
+        }
         RouteLive.sync(self)
     }
     // Quieto no llegan lecturas nuevas: igual se guarda y se revisa la auto-pausa.
@@ -320,7 +408,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     // ---------- Copia por si iOS cierra la app ----------
     @objc private func saveNow() {
-        guard !Demo.fakeRoute, let d = track.draft(now: now, guide: guide) else { return }
+        guard !Demo.fakeRoute, let d = track.draft(now: now, guide: guide, run: engine) else { return }
         savedAt = Date(); savedRevision = track.revision
         writer.async { Disk.write(d, Self.draftFile) }
     }
@@ -345,8 +433,27 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     // ---------- Iphone simulado ----------
     // Media ruta de prueba ya caminada.
-    func demo(recording: Bool, guide g: RouteGuide? = nil) {
+    func demo(recording: Bool, guide g: RouteGuide? = nil, run id: String? = nil, track lap: Double? = nil) {
         guard Demo.fakeRoute else { return }
+        if recording, id != nil || lap != nil {
+            // Una carrera por la mitad: en la tercera rápida, a 3,8 m/s.
+            var e = RunEngine(workout: id.flatMap { RunWorkouts.find($0, .null) }, track: lap)
+            let secs = id == nil ? 660 : 1072
+            track.start(sport: .correr, autoPause: false, now: now - Double(secs) * 1000); isOn = true
+            _ = e.start()
+            for s in 1...secs {
+                let d = Double(s) * 3.8
+                _ = e.update(elapsed: Double(s), raw: d)
+                if lap != nil, e.sinceMark >= e.lapLength { _ = e.lap(at: Double(s)) }
+            }
+            engine = e; run = e
+            let p = DemoRoutes.colors.segments[0]
+            for (i, q) in p.prefix(140).enumerated() {
+                feed(GpsReading(lat: q.lat, lon: q.lon, ele: q.ele, acc: 5, altAcc: 4, speed: 3.8, time: now - Double(140 - i) * 1000))
+            }
+            measured = Double(secs) * 3.8; runCues(true)
+            return
+        }
         let pts = DemoRoutes.colors.segments[0], n = pts.count / 2
         guide = g; follow = g.map(RouteFollow.init)
         if recording {
