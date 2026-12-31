@@ -1,0 +1,150 @@
+Attributes: Application, 0x10aca0140, pid: 2804, label: ' '
+Element subtree:
+ →Application, 0x10aca0140, pid: 2804, label: ' '
+    Window, 0x10aca0000, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10aca30c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10aca3700, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10aca1400, {{0.0, 0.0}, {402.0, 100.0}}
+        Other, 0x10aca35c0, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'Home screen icons'
+          Other, 0x10aca3d40, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10aca3e80, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x10aca2800, {{1206.0, 0.0}, {402.0, 874.0}}
+              Button, 0x10aca2940, {{36.2, 19.0}, {66.0, 28.0}}, label: 'Edit'
+              Button, 0x10aca1540, {{299.8, 19.0}, {66.0, 28.0}}, label: 'Done'
+              Icon, 0x10aca1680, {{0.0, 0.0}, {0.0, 0.0}}
+                Icon, 0x10aca2e40, {{24.3, 88.0}, {168.3, 191.0}}, identifier: 'Maps', label: 'Maps', value: Widget
+                  Button, 0x10aca17c0, {{19.6, 83.3}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10aca1900, {{209.7, 88.0}, {168.3, 191.0}}, identifier: 'Calendar', label: 'Calendar', value: Widget, Stack
+                  Button, 0x10aca2bc0, {{205.0, 83.3}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10aca2d00, {{26.0, 288.7}, {72.0, 90.7}}, identifier: 'Calendar', label: 'Calendar', value: Thursday, December...
+                  Button, 0x10aca3480, {{20.3, 280.7}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10768f980, {{120.7, 288.7}, {68.0, 90.7}}, identifier: 'Photos', label: 'Photos'
+                  Button, 0x10768fc00, {{112.7, 280.7}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10768fd40, {{213.7, 288.7}, {68.0, 90.7}}, identifier: 'Maps', label: 'Maps'
+                  Button, 0x10768fac0, {{205.7, 280.7}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10768d400, {{306.0, 288.7}, {68.0, 90.7}}, identifier: 'News', label: 'News'
+                  Button, 0x10768d2c0, {{298.0, 280.7}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47cdc0, {{28.3, 389.0}, {68.0, 90.7}}, identifier: 'Health', label: 'Health'
+                  Button, 0x10a47e440, {{20.3, 381.0}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47e580, {{120.7, 389.0}, {68.0, 90.7}}, identifier: 'Wallet', label: 'Wallet'
+                  Button, 0x10a47e300, {{112.7, 381.0}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47e6c0, {{213.7, 389.0}, {68.0, 90.7}}, identifier: 'Siri', label: 'Siri'
+                  Button, 0x10a47e800, {{205.7, 381.0}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47e940, {{305.7, 389.0}, {68.3, 90.7}}, identifier: 'Settings', label: 'Settings'
+                  Button, 0x10a47ea80, {{298.0, 381.0}, {26.0, 26.0}}, identifier: 'DeleteButton'
+              Icon, 0x10a47ebc0, {{0.0, 0.0}, {0.0, 0.0}}
+                Icon, 0x10a47ee40, {{430.3, 88.0}, {68.0, 90.7}}, identifier: 'Fitness', label: 'Fitness'
+                  Button, 0x10a47ef80, {{422.3, 80.0}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47ed00, {{522.7, 88.0}, {68.0, 90.7}}, identifier: 'Watch', label: 'Watch'
+                  Button, 0x10a47f0c0, {{514.7, 80.0}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47fe80, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'Reminders', label: 'Reminders'
+                Icon, 0x10a47fd40, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'Files', label: 'Files'
+                Icon, 0x10a47cc80, {{430.3, 188.3}, {68.0, 90.7}}, identifier: 'Preview', label: 'Preview'
+                  Button, 0x10a47c780, {{422.3, 180.3}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                Icon, 0x10a47dcc0, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'Utilities', label: 'Utilities folder'
+                  Icon, 0x10a47c640, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'Passwords', label: 'Passwords'
+                  Icon, 0x10a47d2c0, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'Shortcuts', label: 'Shortcuts'
+                Icon, 0x10a47d180, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'Contacts', label: 'Contacts'
+                Icon, 0x10a47d540, {{0.0, 0.0}, {0.0, 0.0}}, identifier: 'GymTrack', label: 'GymTrack'
+                Icon, 0x10a47d400, {{411.7, 288.7}, {105.0, 94.0}}, identifier: 'GymTrackUI-Runner', label: 'GymTrackUI-Runner'
+                  Button, 0x10a47d680, {{422.3, 280.7}, {26.0, 26.0}}, identifier: 'DeleteButton'
+              Icon, 0x10a47da40, {{0.0, 0.0}, {0.0, 0.0}}
+              Other, 0x10a47db80, {{162.8, 704.0}, {76.4, 29.4}}, identifier: 'spotlight-pill', value: Page 1 of 3
+                PageIndicator, 0x10a47de00, {{162.0, 703.7}, {78.0, 35.0}}, identifier: 'Page control', value: Page 1 of 3
+                Other, 0x10a47e080, {{162.8, 704.0}, {76.4, 29.4}}, identifier: 'spotlight-pill'
+                  Other, 0x10a47df40, {{162.8, 704.0}, {76.4, 29.4}}
+                    Image, 0x10a47f480, {{174.2, 713.1}, {11.1, 10.5}}, identifier: 'magnifyingglass', label: 'Search'
+                    StaticText, 0x10a47f340, {{188.3, 711.5}, {39.5, 14.0}}, label: 'Search'
+              Other, 0x10a47fc00, {{0.0, 753.7}, {402.0, 120.3}}
+                Other, 0x10a47f5c0, {{17.0, 753.7}, {368.0, 103.3}}
+                  Other, 0x10a47f700, {{0.0, 753.7}, {402.0, 103.3}}, label: 'Dock'
+                    Other, 0x10a47f980, {{0.0, 753.7}, {402.0, 103.3}}
+                    Icon, 0x10a47f840, {{123.0, 771.3}, {68.0, 68.0}}, identifier: 'Safari', label: 'Safari'
+                      Button, 0x10a47fac0, {{115.0, 763.3}, {26.0, 26.0}}, identifier: 'DeleteButton'
+                    Icon, 0x10a47f200, {{211.0, 771.3}, {68.0, 68.0}}, identifier: 'Messages', label: 'Messages'
+                      Button, 0x10a47e1c0, {{203.0, 763.3}, {26.0, 26.0}}, identifier: 'DeleteButton'
+          Other, 0x10acc8000, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10acc9180, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x10acc92c0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10acc9400, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10acc9540, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x10acc9680, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10acc97c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10acc9900, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10acc9a40, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x10acc9b80, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10acc9cc0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10acc9e00, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x10acc9f40, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10accabc0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10accad00, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10accb200, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x10accae40, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10accaf80, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10accb0c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x10acc8140, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10acc8280, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10acc83c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acc8500, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acc8640, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acc8780, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acc88c0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10acc8a00, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10acc8b40, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10acc8c80, {{138.3, 14.0}, {125.3, 36.7}}
+            Other, 0x10acc8dc0, {{138.3, 14.0}, {125.3, 36.7}}
+    Window, 0x10acc8f00, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acca1c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acca300, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10accaa80, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10acca440, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x10acca580, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x10acca6c0, {{138.3, 14.0}, {125.3, 36.7}}
+                Other, 0x10acca800, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x10acca940, {{139.3, 15.0}, {123.3, 34.7}}
+          Other, 0x10acf4000, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10acf4140, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x10acf4280, {{138.3, 14.0}, {125.3, 36.7}}
+            Other, 0x10acf43c0, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x10acf4500, {{139.0, 14.7}, {124.0, 35.3}}
+          Other, 0x10acf4640, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10acf4780, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x10acf48c0, {{128.3, 10.0}, {145.3, 52.0}}
+              Other, 0x10acf4a00, {{138.3, 14.0}, {125.3, 36.7}}
+                Other, 0x10acf4b40, {{138.3, 14.0}, {125.3, 36.7}}
+                  Other, 0x10acf4c80, {{138.3, 14.0}, {125.3, 36.7}}
+                Other, 0x10acf4dc0, {{138.3, 14.0}, {125.3, 36.7}}
+          Other, 0x10acf4f00, {{218.0, 28.0}, {9.0, 9.0}}
+    Window, 0x10acf5040, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf5180, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acf52c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acf5400, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acf5540, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acf5680, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf57c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acf5900, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf5a40, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acf5b80, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acf5cc0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf5e00, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acf5f40, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acf6080, {{0.0, 0.0}, {134.0, 291.3}}
+      Other, 0x10acf61c0, {{0.0, 0.0}, {134.0, 291.3}}
+        Other, 0x10acf6300, {{0.0, 0.0}, {134.0, 291.3}}
+    Window, 0x10acf6440, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf6580, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10acf66c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window (Main), 0x10acf6800, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf6940, {{138.3, 14.0}, {125.3, 36.7}}
+    Window, 0x10acf6a80, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acf6bc0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf6d00, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x10acf6e40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10acf6f80, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x10aca0140, pid: 2804, label: ' '
+Query chain:
+ →Find: Application 'com.apple.springboard'
+  Output: {
+    Application, 0x10acf70c0, pid: 2804, label: ' '
+  }
