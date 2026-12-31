@@ -11,6 +11,8 @@ export function modal(title, html, submit) {
   $('#modalTitle').textContent = title;
   $('#modalBody').innerHTML = html;
   $('#modal').classList.remove('hidden');
+  const box = $('#modalBody').closest('.modal-box');
+  if (box) box.scrollTop = 0;   // antes abría por donde había quedado la anterior
   submit();
 }
 

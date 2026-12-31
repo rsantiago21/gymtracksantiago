@@ -403,6 +403,11 @@ export async function updateRoutine(id, name, exerciseNames, allExercises, sched
   }
 }
 
+export async function setRoutineDays(id, scheduledDay) {
+  const { error } = await supabase.from('routines').update({ scheduled_day: scheduledDay }).eq('id', id);
+  if (error) throw error;
+}
+
 export async function deleteRoutine(id) {
   const { error } = await supabase.from('routines').delete().eq('id', id);
   if (error) throw error;
