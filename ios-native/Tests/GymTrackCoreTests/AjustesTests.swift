@@ -135,6 +135,11 @@ final class AjustesTests: XCTestCase {
         XCTAssertNil(old[0].at); XCTAssertEqual(CoachText.today(old, now: at(30, 17, 48)), text("miércoles 30 de diciembre de 2026", "17:48"))
     }
 
+    // Las reglas son las mismas en la web y aquí ("reglas" es COACH_RULES de coach.js).
+    func testReglasDelCoach() throws {
+        XCTAssertEqual(CoachText.rules, try file("ajustes-coach")["reglas"].string)
+    }
+
     func testRespuestaLegible() {
         XCTAssertEqual(CoachText.tidy("## Plan **A**\n* uno\n  - dos\n*énfasis* #1\n**x**"), "**Plan A**\n• uno\n  • dos\n*énfasis* #1\n**x**")
     }

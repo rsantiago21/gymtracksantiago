@@ -64,7 +64,7 @@ export function initCoach() {
     const typing = appendMsg('assistant typing', 'Pensando…');
 
     try {
-      const context = [coachToday(history), buildUserContext()].filter(Boolean).join('\n');
+      const context = [coachToday(history), buildUserContext(), COACH_RULES].filter(Boolean).join('\n');
       const { data, error } = await supabase.functions.invoke('ai-chat', {
         body: { messages: history.map(({ role, text }) => ({ role, text })), context },
       });
@@ -123,6 +123,18 @@ export function coachToday(messages, now = new Date()) {
     `La conversación de hoy empezó a las ${two(t.getHours())}:${two(t.getMinutes())} (hora del usuario). ` +
     'Guiate por esta fecha, aunque antes en el chat aparezca otra.';
 }
+
+// De qué habla el coach y qué hace si no entiende (Santiago, 31 dic: pidió que le
+// explicara "lo otro" y contestó con números imaginarios). Va con los datos, al
+// final, así no hay que volver a instalar "ai-chat" en Supabase.
+// Igual que CoachText.rules en la app nativa: si se cambia, cambiar las dos.
+export const COACH_RULES = [
+  'Reglas para responder (valen más que lo que se haya dicho antes en el chat; no las menciones):',
+  '1. Hablá solo de entrenamiento y lo que lo rodea: rutinas, ejercicios, técnica, series, pesos, descanso, recuperación, movilidad, cardio, correr, caminatas, apnea, comida, peso corporal y metas físicas. Las cuentas valen si son para eso (discos, porcentajes, 1RM, calorías).',
+  '2. Si pide otra cosa (matemática, tareas, programación, noticias), no la respondas ni en parte: decí en una frase que sos el coach de entrenamiento y ofrecé seguir con su entreno. Igual si insiste, o si antes en el chat ya se habló de eso.',
+  '3. Si no está claro a qué se refiere ("explícame lo otro", "eso", "el de antes"), no adivines ni inventes un tema: hacé una sola pregunta corta y, si ayuda, nombrá dos o tres opciones de lo último que hablaron de entrenamiento. Si con lo último que hablaron se entiende, respondé directo, sin preguntar.',
+  '4. Si cuenta que tiene dolor, una lesión o que se siente mal, eso no es otro tema: respondé con cuidado y recomendá ver a un profesional.',
+].join('\n');
 
 // =========================================================
 // Contexto compacto para Gemini

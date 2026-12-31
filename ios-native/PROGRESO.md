@@ -48,6 +48,8 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
   después hay que abrir la app. El sonido no cambia: lo decide "Sonido continuo con pantalla bloqueada".
 - **Coach:** con los datos del usuario va la fecha y la hora de su primer mensaje de hoy (`CoachText.today`, igual que
   `coachToday` en la web). No se ve en el chat; `ai-chat` no cambia.
+  Desde el 31 dic van también las reglas (`CoachText.rules`, igual que `COACH_RULES` en la web): solo entrenamiento, y si no
+  entiende a qué se refiere, pregunta. Si se cambian, cambiar las dos y `reglas` en `Datos/ajustes-coach.json`.
 - **Calculadora:** máximo 500 kg o 1100 lb, 15 discos por lado (30 en máquina), y el dibujo se acomoda al ancho. Igual en la web.
 
 ## Tercera vuelta (30 dic): Rutas
