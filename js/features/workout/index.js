@@ -19,7 +19,7 @@ import { displayName, technicalName, searchText, guideFor, guideThumbHtml, openG
 import { initGymDock } from './gym-dock.js';
 import { setsByZone, setsByZoneForBlocks, normalizeHeat, heatSummaryHtml, zoneSetsText, exerciseShares, indexAnatomy } from '../body/heatmap.js';
 import { zoneLabel } from '../body/muscle-map.js';
-import { activePlan, targetsFor } from '../routine-plan.js';
+import { activePlan, targetsFor, minutesFor, planLabel, raiseHtml, bindRaise } from '../routine-plan.js';
 import { goalFor, goalLabel, goalText, goalValue, plannedSets, repsGoal, secGoal } from '../routine-sets.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
@@ -49,8 +49,11 @@ export function addRoutineExercises(routine, { prefill = true } = {}) {
   (routine.ex || []).forEach(ex => {
     const name = typeof ex === 'string' ? ex : ex.name;
     const t = plan ? targetsFor(plan, name) : null;
+    if (t && !t.targets.length) return;   // hoy no toca
+    const min = plan && !t ? minutesFor(plan, name) : null;
     addExerciseRow(name, t
       ? { prefill: false, targets: t.targets, planInfo: t.info }
+      : min ? { prefill: false, planInfo: `Hoy tocan ${min} min` }
       : { prefill, goal: goalFor(routine, name) });
   });
 }
@@ -453,15 +456,20 @@ function openStartPreview(routines) {
     const goal = goalLabel(r, name);
     return `<li><span class="sp-n">${i + 1}</span><span class="sp-name">${esc(ex ? displayName(ex) : name)}</span>${goal ? `<small class="sp-goal">${esc(goal)}</small>` : ''}</li>`;
   }).join('');
+  // En qué semana va, una vez por texto (las rutinas del mismo plan van juntas)
+  const plans = routines.map(r => activePlan(r)).filter(Boolean), withLift = plans.filter(p => !p.only || p.only.length);
+  const weeks = [...new Set((withLift.length ? withLift : plans).map(p => planLabel(p)))];
   modal(routines.map(r => r.name).join(' + '), `
     <div class="start-preview">
-      <p class="muted">${routines.reduce((a, r) => a + (r.ex || []).length, 0)} ejercicios</p>
+      <p class="muted">${routines.reduce((a, r) => a + (r.ex || []).length, 0)} ejercicios${weeks.length ? `<br>${weeks.map(esc).join('<br>')}` : ''}</p>
+      ${routines.map(raiseHtml).join('')}
       <ul class="start-preview-list">${items}</ul>
       <button type="button" class="primary start-preview-go" id="startPreviewGo">${icon('play', 22)} Empezar</button>
       <button type="button" class="secondary start-preview-back" id="startPreviewBack">Volver</button>
     </div>`, () => {
     // Sin la X de arriba: Volver ya cierra (Santiago, 30 dic)
     $('#modal').classList.add('modal-no-x');
+    bindRaise($('#modalBody'), () => openStartPreview(routines));
     $('#startPreviewGo').onclick = () => { closeModal(); $('#todayStart')?.click(); };
     $('#startPreviewBack').onclick = closeModal;
   });
@@ -546,7 +554,7 @@ function plannedBlocks(routines) {
       const exObj = findExercise(name);
       if (!exObj) return;
       const last = SB.lastPerformanceFor(exObj.name, state.db.workouts);
-      const n = plannedSets(r, name) || last?.length || 3;
+      const n = plannedSets(r, name) ?? (last?.length || 3);
       blocks.push({ exercise_id: exObj.id, name: exObj.name, muscle_group: exObj.muscle_group, sets: Array.from({ length: n }, () => ({})) });
     });
   });

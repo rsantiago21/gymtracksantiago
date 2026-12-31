@@ -94,8 +94,8 @@ export function saveDraft() {
       // Lo que toca según el plan, para no perderlo si se cierra la app.
       if (c.dataset.targets) {
         try { block.targets = JSON.parse(c.dataset.targets); } catch {}
-        block.planInfo = c.dataset.planInfo || '';
       }
+      if (c.dataset.planInfo) block.planInfo = c.dataset.planInfo;
       blocks.push(block);
     });
 
@@ -159,7 +159,7 @@ export function restoreDraft(draft) {
     const targets = Array.isArray(block.targets) && block.targets.length ? block.targets : null;
     _addExerciseRow(block.name, targets
       ? { prefill: false, targets, planInfo: block.planInfo }
-      : { prefill: false });
+      : { prefill: false, planInfo: block.planInfo });
     const card = [...$$('#exerciseLog .exercise-card')].pop();
     if (!card) return;
     const ex = _findExercise(block.name);
