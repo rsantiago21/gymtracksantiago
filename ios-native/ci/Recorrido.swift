@@ -106,13 +106,15 @@ final class Recorrido: XCTestCase {
         shot("apnea")
         tap("Tablas"); shot("tablas")
         tap("Hacer la tabla", optional: true); shot("previa")
-        tap("Empezar", optional: true); sleep(4); shot("sesion")
+        tap("Avisos"); sleep(1); see("Antes de aguantar"); shot("avisos"); tap("Cerrar"); sleep(1)
+        tap("Empezar", optional: true); sleep(4); see("Relajación"); shot("relajacion")
+        tap("Empezar la tabla ya"); sleep(2); see("Ronda 1"); shot("sesion")
         tap("Pausa", optional: true); shot("pausa")
     }
     // Los cuatro botones de Apnea, entrando como una persona: desde Entrenar.
     func testApneaBotones() {
         open("entrenar", env: ["GYMTRACK_APNEA": "vacia"])
-        for (b, page) in [("Prueba de récord", "Sentate o acostate"), ("Tablas", "récord"), ("Historial", "Todavía no hay sesiones"), ("Anotar récord", "Si ya sabés tu apnea")] {
+        for (b, page) in [("Prueba de récord", "alguien cerca"), ("Tablas", "récord"), ("Historial", "Todavía no hay sesiones"), ("Anotar récord", "Si ya sabés tu apnea")] {
             tap("Apnea", exact: true); sleep(1); shot("menu")
             tap(b); sleep(1); see(page); shot(b.replacingOccurrences(of: " ", with: "-"))
             tap("Volver", exact: true); sleep(1); tap("Volver", exact: true); sleep(1)

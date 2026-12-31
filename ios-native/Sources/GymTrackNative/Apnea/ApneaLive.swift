@@ -58,8 +58,7 @@ enum ApneaLive {
 
     private static func state(_ run: ApneaRun, _ lock: ApneaLock) -> ApneaActivityAttributes.ContentState {
         func step(_ s: ApneaLock.Step) -> ApneaActivityAttributes.Step {
-            let round = run.table != nil ? "Ronda \(s.round + 1) de \(run.rounds.count)" : s.kind == .prep ? "Preparación" : "Apnea máxima"
-            return .init(title: s.title, hold: s.kind == .hold || s.kind == .open, round: round, start: s.start, end: s.end)
+            .init(title: s.title, hold: s.kind == .hold || s.kind == .open, round: run.roundText(s.kind, round: s.round), start: s.start, end: s.end)
         }
         return .init(now: step(lock.step), next: lock.next.map(step), end: lock.end, pausedLeft: lock.pausedLeft)
     }
