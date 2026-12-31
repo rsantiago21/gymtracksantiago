@@ -49,6 +49,135 @@ final class RutinasTests: XCTestCase {
         }
     }
 
+    // ---------- Ciclos listos ----------
+    func testReadyCycles() throws {
+        let j = try web()["cycles"]
+        XCTAssertEqual(ReadyCycle.all.map(\.id), j["list"].array!.map { $0["id"].string! })
+        for (c, w) in zip(ReadyCycle.all, j["list"].array!) {
+            XCTAssertEqual([c.name, c.level, c.source, c.text], ["name", "level", "source", "text"].map { w[$0].string! })
+            XCTAssertEqual(c.care, w["care"].string ?? ""); XCTAssertEqual(c.weekdays, w["weekdays"].string)
+            XCTAssertEqual(c.once, w["once"].bool ?? false); XCTAssertEqual(c.days, w["days"].int)
+            XCTAssertEqual(RoutinePlan(phases: c.phases).json["phases"], w["phases"], c.id)
+        }
+        for o in j["others"].array! { XCTAssertEqual(ReadyCycle.others(for: o["n"].int!), o["list"].array?.map { $0.int! }) }
+    }
+
+    // Cada día de enero a abril con los seis casos de rutinas.mjs.
+    func testCyclesDayByDay() throws {
+        let j = try web(), all = exercises(j), index = ExerciseIndex(all, archived: []), squat = index.find("Sentadilla")!, bike = index.find("Bicicleta")!
+        for row in j["cycles"]["rows"].array! {
+            let id = row["id"].int!, when = Dates.day(row["day"].string!)!, at = "\(id) \(row["day"].string!) \(row["units"].string!)"
+            let days = row["days"].string!, plan = j["cycles"]["plans"][row["plan"].int!]
+            let settings = Settings(raw: ["units": row["units"], "routinePlans": [String(id): plan], "routineSets": [String(id): j["cycles"]["sets"]]])
+            let r = Routine(id: id, name: "R", scheduledDay: days.isEmpty ? nil : days, exerciseIds: [1, 3, 4, 5, 6, 7])
+            let p = try XCTUnwrap(RoutinePlan.active(for: r, settings: settings)), units = Units(settings.units)
+            XCTAssertEqual(p.json, RoutinePlan(json: p.json)?.json, at)
+            XCTAssertEqual(p.label(when, units: units), row["label"].string, at)
+            XCTAssertEqual(p.current(when).done, row["done"].bool, at)
+            XCTAssertEqual(p.othersDelta(when), row["other"].int, at)
+            XCTAssertEqual(p.minutes(for: bike.name, on: when), row["min"].number, at)
+            let t = p.targets(for: squat, units: units, on: when)
+            XCTAssertEqual(t?.sets.map(\.reps), row["sets"].array?.map { $0[0].int }, at)
+            for (a, b) in zip(t?.sets ?? [], row["sets"].array ?? []) { XCTAssertEqual(a.w ?? -1, b[1].number ?? -1, accuracy: 0.001, at) }
+
+            let q = CycleQuestion.pending(for: r, settings: settings, index: index, on: when), w = row["ask"]
+            XCTAssertEqual(q == nil, w.isNull, at)
+            if let q {
+                XCTAssertEqual(q.kind == .end ? "end" : "max", w["kind"].string, at)
+                XCTAssertEqual(q.round, w["round"].int, at); XCTAssertEqual(q.mark, w["mark"].string, at)
+                XCTAssertEqual(q.next.map(\.id), w["next"].array!.map { $0.string! }, at)
+                XCTAssertEqual(q.items.map(\.key), w["items"].array!.map { $0[0].string! }, at)
+                for (a, b) in zip(q.items, w["items"].array!) {
+                    XCTAssertEqual(a.from ?? -1, b[1].number ?? -1, accuracy: 0.001, at); XCTAssertEqual(a.to ?? -1, b[2].number ?? -1, accuracy: 0.001, at)
+                }
+            }
+        }
+    }
+
+    func testCycleAnswers() throws {
+        let j = try web(), index = ExerciseIndex(exercises(j), archived: [])
+        let r = Routine(id: 100, name: "R", scheduledDay: "tuesday,thursday", exerciseIds: [1, 5, 6])
+        var raw: JSON = ["routinePlans": ["100": j["cycles"]["plans"][0]]]
+        func ask(_ day: String, _ r: Routine) -> CycleQuestion? { CycleQuestion.pending(for: r, settings: Settings(raw: raw), index: index, on: Dates.day(day)!) }
+        XCTAssertNil(ask("2027-02-21", r))
+        let end = try XCTUnwrap(ask("2027-02-23", r))
+        XCTAssertEqual(end.next.map(\.id), ["sube"]); XCTAssertEqual(end.items.first?.to, 105)
+        // Repetir: no vuelve a preguntar en esa vuelta y no cambia el peso.
+        var other = raw
+        end.answer(for: r, in: &other, on: Dates.day("2027-02-23")!)
+        XCTAssertEqual(other["routinePlans"]["100"]["raised"], 2); XCTAssertEqual(other["routinePlans"]["100"]["refs"]["sentadilla"], 100)
+        XCTAssertEqual(other["routinePlans"]["100"]["min"], raw["routinePlans"]["100"]["min"])
+        // Un ciclo que no estaba ofrecido no empieza.
+        end.answer(for: r, next: ReadyCycle.find("smolov"), in: &other, on: Dates.day("2027-02-23")!)
+        XCTAssertEqual(other["routinePlans"]["100"]["name"], "5×5 para volver")
+
+        end.answer(for: r, raise: true, next: ReadyCycle.find("sube"), in: &raw, on: Dates.day("2027-02-23")!)
+        var p = raw["routinePlans"]["100"]
+        XCTAssertEqual([p["startDate"], p["name"], p["refs"]["sentadilla"]], ["2027-02-22", "5×5 que sube", 105])
+        XCTAssertEqual(p["next"], [["smolovjr", "smolov"]]); XCTAssertEqual(p["others"], [0, 0, 0, 1, 1, -1])
+
+        let choice = try XCTUnwrap(ask("2027-04-06", r)), hard = try XCTUnwrap(ReadyCycle.find("smolovjr"))
+        XCTAssertEqual(choice.next.map(\.id), ["smolovjr", "smolov"])
+        let days = try XCTUnwrap(CycleQuestion.days(for: hard, r))
+        XCTAssertEqual(CycleQuestion.daysText(days), "lunes, miércoles, viernes, sábado")
+        choice.answer(for: r, next: hard, in: &raw, on: Dates.day("2027-04-06")!)
+        p = raw["routinePlans"]["100"]
+        XCTAssertEqual([p["startDate"], p["once"], p["next"]], ["2027-04-05", true, ["volver"]])
+
+        let moved = Routine(id: 100, name: "R", scheduledDay: days, exerciseIds: [1, 5, 6]), max = try XCTUnwrap(ask("2027-04-07", moved))
+        XCTAssertEqual(max.kind, .newMax)
+        max.answer(for: moved, refs: ["sentadilla": 110, "otro": 1], in: &raw, on: Dates.day("2027-04-07")!)
+        XCTAssertEqual(raw["routinePlans"]["100"]["refs"], ["sentadilla": 110]); XCTAssertNil(ask("2027-04-07", moved))
+        let over = try XCTUnwrap(ask("2027-05-04", moved))
+        XCTAssertTrue(over.done && over.items.isEmpty); XCTAssertEqual(over.next.map(\.id), ["volver"])
+    }
+
+    // El editor no pierde nada de lo que trae un plan, y al entrenar cada ejercicio abre lo suyo.
+    func testCyclesInEditorAndWorkout() throws {
+        let j = try web(), all = exercises(j), index = ExerciseIndex(all, archived: []), kg = Units("kg")
+        for (i, days) in ["tuesday,thursday", "", "monday,wednesday,friday", "monday,wednesday,friday,saturday", "monday,wednesday,friday,saturday", "monday"].enumerated() {
+            let plan = j["cycles"]["plans"][i], r = Routine(id: 7, name: "R", scheduledDay: days, exerciseIds: [1, 5, 6])
+            let d = RoutineDraft(r, settings: Settings(raw: ["routinePlans": ["7": plan]]), index: index, catalog: all)
+            var out: JSON = [:]
+            d.write(to: &out, routineId: 7, workouts: [], units: kg)
+            XCTAssertEqual(out["routinePlans"]["7"], plan, "\(i)")
+        }
+        var d = RoutineDraft()
+        d.name = "Pierna"; d.add([index.find("Remo")!, index.find("Sentadilla")!, index.find("Bicicleta")!, index.find("Dominadas")!])
+        let settings = Settings(raw: [:]), squat = index.find("Sentadilla")!, row = index.find("Remo")!
+        d.planOn = true; d.use(ReadyCycle.find("smolov")!, settings: settings)
+        XCTAssertEqual(d.exercises.filter(d.follows).map(\.name), ["Sentadilla"]); XCTAssertEqual(d.scheduledDay, "monday,wednesday,friday,saturday")
+        XCTAssertEqual(d.others?.last, -1); XCTAssertEqual(d.phases.count, 13); XCTAssertNil(d.problem)
+        d.setFollows(row, true); XCTAssertEqual(d.only, ["sentadilla", "remo"])
+        d.setFollows(index.find("Dominadas")!, true); XCTAssertNil(d.only)
+        d.setFollows(row, false); XCTAssertEqual(d.only, ["sentadilla", "dominadas"])
+
+        var raw: JSON = ["routinePlans": ["7": j["cycles"]["plans"][3]], "routineSets": ["7": j["cycles"]["sets"]]]
+        RoutineDraft.rename("Sentadilla", "Sentadilla libre", in: &raw)
+        XCTAssertEqual(raw["routinePlans"]["7"]["only"], ["sentadilla libre"])
+        raw["routinePlans"]["7"] = j["cycles"]["plans"][0]
+        var db = Database(); db.exercises = all
+        let r = Routine(id: 7, name: "R", scheduledDay: "monday,wednesday,friday,saturday", exerciseIds: [1, 5, 6]), monday = Dates.day("2027-01-11")!
+        func planned(_ e: Exercise, _ when: Date) -> PlannedExercise? { RoutineReader.planned(e, in: r, db: db, settings: Settings(raw: raw), now: when) }
+        XCTAssertEqual(planned(squat, monday)?.label, "5 × 5")
+        XCTAssertEqual(planned(index.find("Bicicleta")!, monday)?.planInfo, "Hoy tocan 25 min")
+        XCTAssertEqual(DraftBlock.make(index.find("Bicicleta")!, last: nil, planned: planned(index.find("Bicicleta")!, monday)).sets.count, 1)
+        XCTAssertEqual(planned(index.find("Press de banca")!, monday)?.sets, 3)
+        XCTAssertEqual(planned(index.find("Press de banca")!, Dates.addDays(monday, 21))?.sets, 4)     // semana 4: una más
+        raw["routinePlans"]["7"] = j["cycles"]["plans"][4]
+        let friday = planned(squat, Dates.addDays(monday, 5))                                          // Smolov, sábado de entrada
+        XCTAssertEqual(friday?.isRest, true); XCTAssertEqual(friday?.label, "hoy no toca")
+    }
+
+    // Nombres del catálogo general que salían con el dibujo de otro ejercicio.
+    func testGuideNames() {
+        for (name, key) in [("Jalón al Pecho en Polea Alta", "pulldown"), ("Pullover en Polea Alta (Brazos Rígidos)", "pulldown_straight"),
+                            ("Sentadilla Trasera con Barra (Back Squat)", "squat"), ("Sentadilla Búlgara con Mancuernas", "squat_bulgarian"),
+                            ("Estiramiento de Pecho en Pared", nil), ("Estiramiento de Flexor de Cadera (Zancada)", nil)] as [(String, String?)] {
+            XCTAssertEqual(ExerciseGuide.match(name)?.key, key, name)
+        }
+    }
+
     func testMaxAndLists() throws {
         let j = try web(), index = ExerciseIndex(exercises(j), archived: []), wk = workouts(j)
         for m in j["max"].array ?? [] {

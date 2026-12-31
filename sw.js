@@ -113,6 +113,7 @@ const SHELL = [
   'js/features/progress/profile.js',
   'js/features/plan-cycles.js',
   'js/features/plan-import.js',
+  'js/features/plan-match.js',
   'js/features/routine-plan.js',
   'js/features/routine-sets.js',
   'js/features/test-data.js',

@@ -10,6 +10,7 @@ struct ApneaScreen: View {
     @Environment(\.pal) private var pal
     @ObservedObject private var runner = ApneaRunner.shared
     @State private var path: [ApneaPage] = []
+    @State private var cues = false                        // solo para las fotos de prueba
 
     var body: some View {
         ZStack {
@@ -32,6 +33,7 @@ struct ApneaScreen: View {
         .animation(.easeOut(duration: 0.2), value: runner.run == nil)
         .animation(.easeOut(duration: 0.18), value: path)
         .onAppear(perform: enter)
+        .sheet(isPresented: $cues) { ApneaCuesSheet() }
         // Al terminar se vuelve a donde tiene sentido: Tablas, o el menú si fue el récord.
         .onChange(of: runner.run?.id) { _, id in
             if id != nil { path = runner.run?.table == nil ? [] : [.tables] }
@@ -70,6 +72,7 @@ struct ApneaScreen: View {
         case "apnea-previa": path = [.tables, .preview(.o2)]
         case "apnea-historial": path = [.history]
         case "apnea-record": path = [.record]
+        case "apnea-avisos": path = [.record]; cues = true
         case "apnea-sesion": runner.demoSession()
         case "apnea-resultado": if let s = ApneaStore.shared.data.sessions.first(where: { !$0.completed }) { runner.outcome = .table(s) }
         default: break
@@ -213,6 +216,7 @@ struct ApneaInfoSheet: View {
             ForEach(ApneaType.allCases, id: \.self) { t in
                 ApneaInfoItem(title: t.label, text: ApneaTexts.trains(t) + " " + ApneaTexts.how(t, record: store.current?.sec, prefs: store.data.prefs))
             }
+            ApneaInfoItem(title: "Preparación del récord", text: ApneaTexts.warmUp)
             Button("Entendido") { dismiss() }.buttonStyle(.primary)
         }
     }
@@ -228,13 +232,17 @@ private struct ApneaInfoItem: View {
     }
 }
 private struct ApneaSafety: View {
+    var body: some View { ApneaWarning(title: ApneaTexts.safetyTitle, text: ApneaTexts.safety) }
+}
+struct ApneaWarning: View {
     @Environment(\.pal) private var pal
+    let title: String, text: String
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(pal.orange)
             VStack(alignment: .leading, spacing: 4) {
-                Text(ApneaTexts.safetyTitle).font(.headline).foregroundStyle(pal.orange)
-                Text(ApneaTexts.safety).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.headline).foregroundStyle(pal.orange)
+                Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -244,29 +252,52 @@ private struct ApneaSafety: View {
 }
 
 // ---------- Prueba de récord ----------
+// La preparación paso por paso, lo que se puede cambiar y Empezar.
 struct ApneaRecordIntro: View {
     @Environment(\.pal) private var pal
     @ObservedObject private var store = ApneaStore.shared
     var body: some View {
+        let p = store.data.prefs, phases = Apnea.recordPhases(store.current?.sec ?? 0, prefs: p)
         ApneaPageFrame(title: "Prueba de récord") {
-            Card(padding: 18) {
-                ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(i + 1)").font(.headline.monospacedDigit()).foregroundStyle(pal.accent).frame(width: 18)
-                        Text(s).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.vertical, 4)
+            ApneaWarning(title: ApneaTexts.recordTitle, text: ApneaTexts.recordSafety)
+            if let recent {
+                Text(recent).font(.subheadline).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Card {
+                ForEach(Array(phases.enumerated()), id: \.offset) { _, ph in step(ph) }
+            }
+            Card {
+                Text("Apneas suaves").font(.headline)
+                ApneaChips(options: [0, 1, 2, 3], value: p.warmHolds, label: { $0 == 0 ? "No" : "\($0)" }) { v in store.update { $0.prefs.warmHolds = v } }
+                Text("Relajarte primero").font(.headline).padding(.top, 4)
+                ApneaChips(options: Array(ApneaChips.relax.dropFirst()), value: p.prepSec, label: ApneaChips.minutes) { v in store.update { $0.prefs.prepSec = v } }
+                if p.warmHolds > 0 {
+                    Text("Descanso final").font(.headline).padding(.top, 4)
+                    ApneaChips(options: [120, 180, 240, 300], value: p.finalSec, label: ApneaChips.minutes) { v in store.update { $0.prefs.finalSec = v } }
                 }
             }
+            ApneaCuesButton()
         } foot: {
-            ApneaStartBar(title: "Empezar") { ApneaRunner.shared.startRecord() }
+            ApneaStartBar(title: "Empezar · \(Apnea.time(phases.reduce(0) { $0 + $1.sec })) de preparación") { ApneaRunner.shared.startRecord() }
         }
     }
-    private var steps: [LocalizedStringKey] {
-        ["Sentate o acostate cómodo. Nada de agua.",
-         "Respirá tranquilo \(Apnea.time(store.data.prefs.prepSec)) (podés saltarlo).",
-         "Tomá aire y aguantá. Marcá la primera contracción si querés.",
-         "Tocá **Respiré** en cuanto respirés."]
+    private func step(_ ph: ApneaPhase) -> some View {
+        HStack {
+            Text(ph.kind == .prep ? "Respirá tranquilo" : ph.kind == .hold ? "Apnea suave" : "Apnea máxima")
+            Spacer(minLength: 8)
+            Text(ph.kind == .open ? "a tu ritmo" : Apnea.time(ph.sec)).monospacedDigit()
+        }
+        .fontWeight(ph.kind == .prep ? .regular : .bold)
+        .foregroundStyle(ph.kind == .open ? pal.accent : pal.text)
+        .frame(minHeight: 30)
+        .accessibilityElement(children: .combine)
+    }
+    // Nada de una prueba máxima todos los días.
+    private var recent: String? {
+        guard let d = store.data.records.last(where: { !$0.manual })?.date, Date().timeIntervalSince(d) < 5 * 86400 else { return nil }
+        let days = max(0, Int(Date().timeIntervalSince(d) / 86400))
+        return "Tu última prueba fue \(days == 0 ? "hoy" : days == 1 ? "ayer" : "hace \(days) días"). Es mejor una por semana."
     }
 }
 

@@ -27,6 +27,8 @@ struct EntrenoHost: View {
         try? await Task.sleep(nanoseconds: 900_000_000)
         switch Demo.screen {
         case "entrenar-rutina": session.start(routines: today)
+        case "entrenar-ciclo", "entrenar-ciclo-fin":
+            if let r = today.last { RutinasDemo.putCycle(on: r, end: Demo.screen.hasSuffix("fin")); session.start(routines: [r]) }
         case "entrenar-cargar": session.open(.load)
         case "entrenar-libre": session.startBlank()
         case "entrenar-curso-agregar": session.open(.add)

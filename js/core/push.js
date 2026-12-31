@@ -117,7 +117,8 @@ export function ensurePush({ ask = false } = {}) {
   return ensuring;
 }
 
-function canSend() {
+// ¿Llegan avisos con la pantalla bloqueada?
+export function canPush() {
   if (IS_NATIVE) return true;
   return pushSupported() && Notification.permission === 'granted'
     && !!localStorage.getItem(SENT_KEY);
@@ -125,7 +126,7 @@ function canSend() {
 
 // items: [{ at: hora en ms, title, body, tag }]. Reemplaza lo pendiente del grupo.
 export function schedulePush(group, items) {
-  if (!canSend()) return;
+  if (!canPush()) return;
   const now = Date.now();
   const list = items
     .filter(i => i.at > now - 1000)

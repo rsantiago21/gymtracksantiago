@@ -81,10 +81,12 @@ public enum RoutineSets {
 
     // ---------- Lo que toca al entrenar ----------
     // nil si el ejercicio no tiene nada puesto. Pasar db.exercises en exercises.
-    public static func goal(for ex: Exercise, in routine: Routine, settings: Settings, exercises: [Exercise] = []) -> SetGoal? {
+    public static func goal(for ex: Exercise, in routine: Routine, settings: Settings, exercises: [Exercise] = [], on when: Date = Date()) -> SetGoal? {
         guard ex.type != "cardio", let e = entry(for: ex, routineId: routine.id, settings: settings, exercises: exercises) else { return nil }
         let time = ex.type == "time", r = parseRange(time ? e.sec : e.reps)
-        var g = SetGoal(sets: cleanSets(e.sets))
+        // Con plan, los que no siguen los ciclos suman o restan alguna serie según la semana.
+        let delta = time ? 0 : RoutinePlan.active(for: routine, settings: settings)?.othersDelta(when) ?? 0
+        var g = SetGoal(sets: cleanSets(e.sets).map { max(1, $0 + delta) })
         if let r {
             let hi = r.hi > r.lo ? r.hi : nil
             if time { g.seconds = r.lo; g.secondsMax = hi } else { g.reps = r.lo; g.repsMax = hi }
@@ -94,16 +96,21 @@ public enum RoutineSets {
     // Cuántas series abre la rutina en ese ejercicio (nil = como siempre).
     public static func plannedSets(for ex: Exercise, in routine: Routine, settings: Settings, exercises: [Exercise] = [], on when: Date = Date()) -> Int? {
         if let n = RoutinePlan.active(for: routine, settings: settings)?.targets(for: ex, units: Units(settings.units), on: when)?.sets.count { return n }
-        return goal(for: ex, in: routine, settings: settings, exercises: exercises)?.sets
+        return goal(for: ex, in: routine, settings: settings, exercises: exercises, on: when)?.sets
     }
     // Texto corto, con el plan si lo hay: "4 × 8-10", "3 × 30 s", "4 series". "" si no hay nada.
     public static func label(for ex: Exercise, in routine: Routine, settings: Settings, exercises: [Exercise] = [], on when: Date = Date()) -> String {
-        if let t = RoutinePlan.active(for: routine, settings: settings)?.targets(for: ex, units: Units(settings.units), on: when)?.sets {
-            let reps = t.compactMap(\.reps).filter { $0 > 0 }
-            guard let first = reps.first else { return "\(t.count) series" }
-            return "\(t.count) × " + (Set(reps).count > 1 ? reps.map(String.init).joined(separator: "/") : "\(first)")
-        }
-        return goal(for: ex, in: routine, settings: settings, exercises: exercises)?.label ?? ""
+        let plan = RoutinePlan.active(for: routine, settings: settings)
+        if let t = plan?.targets(for: ex, units: Units(settings.units), on: when) { return label(t) }
+        if let m = plan?.minutes(for: ex.name, on: when) { return "\(Num.text(m)) min" }
+        return goal(for: ex, in: routine, settings: settings, exercises: exercises, on: when)?.label ?? ""
+    }
+    static func label(_ targets: RoutinePlan.Targets) -> String {
+        let n = targets.sets.count, reps = targets.sets.compactMap(\.reps).filter { $0 > 0 }
+        if n == 0 { return "hoy no toca" }
+        guard let first = reps.first, let lo = reps.min(), let hi = reps.max() else { return "\(n) series" }
+        if lo == hi { return "\(n) × \(first)" }
+        return "\(n) × " + (reps.count > 4 ? "\(lo)-\(hi)" : reps.map(String.init).joined(separator: "/"))
     }
 }
 

@@ -50,7 +50,7 @@ export const GUIDES = [
     m:[['press','bench','banca']], no:['inclin','declin','mancuern','dumbbell','cerrad','close','pierna','leg','hombro','shoulder','militar','overhead'],
     how:['Acostado, ojos bajo la barra, pies firmes.','Baja la barra a la mitad del pecho.','Empuja hasta estirar los brazos.'] },
   { key:'fly_cable', name:'Cruce de poleas', img:'Cable_Crossover', muscles:'Pecho',
-    m:[['cruce','crossover','cross','apertura','fly','flye','pec'],['polea','cable','crossover','cruce']], no:['posterior','rear','invers','reverse'],
+    m:[['cruce','crossover','cross','apertura','fly','flye','pec'],['polea','cable','crossover','cruce']], no:['posterior','rear','invers','reverse','jalon','pulldown'],
     how:['De pie entre las dos poleas, un paso adelante.','Junta las manos al frente en arco.','Abre despacio hasta sentir el estiramiento.'] },
   { key:'fly_machine', name:'Aperturas en máquina (pec deck)', img:'Butterfly', muscles:'Pecho',
     m:[['pec','mariposa','butterfly','contractor','apertura','fly','peck']], no:['posterior','rear','invers','reverse','mancuern','dumbbell','polea','cable','inclin'],
@@ -88,7 +88,7 @@ export const GUIDES = [
     m:[['jalon','pulldown','pull down','jalones'],['cerrad','close','estrech','neutro','triangulo','v bar','v-bar']], no:['tricep','brazo recto','straight','rigid'],
     how:['Sentado, agarre estrecho.','Lleva el agarre al pecho sacando pecho.','Sube despacio.'] },
   { key:'pulldown_straight', name:'Jalón con brazos rectos', img:'Straight-Arm_Pulldown', muscles:'Dorsales',
-    m:[['jalon','pulldown','pull down','pullover'],['brazo recto','brazos recto','straight','rigid','polea alta']], no:['tricep'],
+    m:[['jalon','pulldown','pull down','pullover'],['brazo recto','brazos recto','straight','rigid','pullover en polea']], no:['tricep'],
     how:['De pie frente a la polea alta.','Baja la barra hasta los muslos con brazos casi rectos.','Sube controlando.'] },
   { key:'pulldown', name:'Jalón al pecho', img:'Wide-Grip_Lat_Pulldown', muscles:'Dorsales, bíceps',
     m:[['jalon','pulldown','pull down','jalones','lat pull']], no:['tricep','cerrad','close','estrech','straight','brazo recto'],
@@ -144,7 +144,7 @@ export const GUIDES = [
     m:[['bulgar','split squat','sentadilla dividida','zancada estatica','zancada bulgara']],
     how:['Pie de atrás apoyado en un banco.','Baja la rodilla de atrás hacia el suelo.','Sube con la pierna de adelante.'] },
   { key:'squat_goblet', name:'Sentadilla goblet (con mancuerna)', img:'Goblet_Squat', muscles:'Cuádriceps, glúteos',
-    m:[['sentadill','squat'],['goblet','copa','mancuern','dumbbell','kettlebell','pesa rusa']],
+    m:[['sentadill','squat'],['goblet','copa','mancuern','dumbbell','kettlebell','pesa rusa']], no:['bulgar'],
     how:['Sujeta la mancuerna pegada al pecho.','Baja entre las rodillas con el torso erguido.','Sube empujando el suelo.'] },
   { key:'squat_smith', name:'Sentadilla en Smith', img:'Smith_Machine_Squat', muscles:'Cuádriceps, glúteos',
     m:[['sentadill','squat'],['smith','multipower','guiad']],
@@ -374,7 +374,9 @@ export function matchGuide(name) {
   const n = norm(name);
   if (_matchCache.has(n)) return _matchCache.get(n);
   let best = null, bestScore = 0;
-  for (const g of GUIDES) {
+  // Un estiramiento no es el ejercicio de ese músculo: "Estiramiento de Pecho" salía
+  // con el nombre y el dibujo del pec deck.
+  if (!/^ (estir|stretch)/.test(n)) for (const g of GUIDES) {
     const s = scoreGuide(g, n);
     if (s > bestScore) { best = g; bestScore = s; }
   }
