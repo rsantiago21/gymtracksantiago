@@ -76,9 +76,15 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
             }
         }
         public var exercises: [String] { plans.flatMap(\.exercises) }
+        // Con dos rutinas el mismo día (fuerza y estirar), la que falta. Si hizo un entreno libre, no se sabe: nada.
+        public var left: [Plan] {
+            let names = done.map { searchKey($0.name) }, rest = plans.filter { p in !names.contains { $0.contains(searchKey(p.name)) } }
+            return rest.count < plans.count ? rest : []
+        }
         public var detail: String {
             switch kind {
             case .done:
+                if !left.isEmpty { return "Falta: " + left.map(\.name).joined(separator: " + ") }
                 let sets = done.reduce(0) { $0 + $1.sets }, min = done.compactMap(\.minutes).reduce(0, +)
                 return "\(sets) \(sets == 1 ? "serie" : "series")" + (min > 0 ? " · \(min) min" : "")
             case .training: return exercises.isEmpty ? "Sin ejercicios todavía" : "\(exercises.count) \(exercises.count == 1 ? "ejercicio" : "ejercicios")"

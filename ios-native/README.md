@@ -23,6 +23,7 @@ both can be installed. Once this one works for you, delete the old one.
   with off-route alerts, trail map with contour lines, maps for no signal,
   sharing as a sticker, image, flat video or 3D drone video.
 - **Lock screen:** the route (Pausar / Seguir) and the rest between sets.
+- **Widgets:** Hoy, Tu semana and Accesos, for the Home Screen and the lock screen.
 
 ## Install
 

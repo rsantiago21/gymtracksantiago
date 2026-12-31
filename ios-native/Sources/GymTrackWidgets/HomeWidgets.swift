@@ -9,6 +9,7 @@ import WidgetKit
 struct DayEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
+    var today: WidgetLink { snapshot?.day(date).kind == .apnea ? .apnea : .hoy }      // si hoy solo hay apnea, abre Apnea
     var content: WidgetContent { WidgetContent(snapshot: snapshot, date: date) }
 }
 
@@ -39,7 +40,7 @@ private extension WidgetFamily {
 
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "hoy", provider: DayProvider()) { e in Sized { TodayWidgetView(e.content, size: $0) }.dress(e, .hoy) }
+        StaticConfiguration(kind: "hoy", provider: DayProvider()) { e in Sized { TodayWidgetView(e.content, size: $0) }.dress(e, e.today) }
             .configurationDisplayName("Hoy")
             .description("Lo que toca hoy: tu rutina, los ejercicios y la apnea.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])

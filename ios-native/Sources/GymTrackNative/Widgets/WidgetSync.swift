@@ -24,12 +24,16 @@ enum WidgetSync {
             .sink { _ in MainActor.assumeIsolated { update() } }
             .store(in: &watching)
     }
-    private static func update() {
+    private static var current: WidgetSnapshot {
         let store = Store.shared
+        if store.session != nil { return WidgetSnapshot(db: store.db, settings: store.settings, apnea: ApneaStore.shared.data) }
         // Al cerrar sesión se borra todo lo suyo; queda solo el color.
-        var now = WidgetSnapshot()
-        if store.session != nil { now = WidgetSnapshot(db: store.db, settings: store.settings, apnea: ApneaStore.shared.data) }
-        else { now.theme = store.settings.theme; now.accent = store.settings.accent }
+        var s = WidgetSnapshot()
+        s.theme = store.settings.theme; s.accent = store.settings.accent
+        return s
+    }
+    private static func update() {
+        let now = current
         guard now != saved, WidgetFile.write(now) else { return }
         saved = now
         WidgetCenter.shared.reloadAllTimelines()
@@ -45,9 +49,10 @@ enum WidgetSync {
         if ApneaRunner.shared.run != nil { router.full = .apnea; return true }
         switch link {
         case .hoy:
-            // Muestra la rutina de hoy; empezar es otro toque.
-            let i = EntrenoHome.info
-            if !workout.isActive, !i.today.isEmpty, i.doneToday.isEmpty { workout.start(routines: i.today); return true }
+            // Muestra la rutina de hoy, o la que falta; empezar es otro toque.
+            let i = EntrenoHome.info, left = Set(current.day(Date()).left.map(\.name))
+            let due = i.doneToday.isEmpty ? i.today : i.today.filter { left.contains($0.name) }
+            if !workout.isActive, !due.isEmpty { workout.start(routines: due); return true }
             show { router.go(.entrenar, panel: true) }
         case .semana: show { router.go(.inicio, panel: true) }
         case .rutas: if router.full != .rutas { show { router.full = .rutas } }

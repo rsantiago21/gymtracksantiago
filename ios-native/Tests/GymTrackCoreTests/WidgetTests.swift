@@ -40,6 +40,17 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(monday.week.allSatisfy { !$0.done })
         XCTAssertEqual(s.day(at("2027-01-11", 0)).streak, 0)
     }
+    func testTwoRoutinesSameDay() {
+        var s = make([("2026-12-30", "Empuje")])
+        s.plans["wednesday"]?.append(.init(name: "Estirar arriba", exercises: ["Estirar pecho"]))
+        XCTAssertEqual(s.day(at("2026-12-30")).detail, "Falta: Estirar arriba")
+        s.done.insert(.init(day: "2026-12-30", name: "Estirar arriba", sets: 6, minutes: nil), at: 0)
+        XCTAssertEqual(s.day(at("2026-12-30")).detail, "7 series · 50 min")
+        s.done = [.init(day: "2026-12-30", name: "Empuje + Estirar arriba", sets: 9, minutes: 70)]
+        XCTAssertEqual(s.day(at("2026-12-30")).detail, "9 series · 70 min")
+        s.done = [.init(day: "2026-12-30", name: "Entreno libre", sets: 3, minutes: 20)]
+        XCTAssertEqual(s.day(at("2026-12-30")).detail, "3 series · 20 min")
+    }
     func testApnea() {
         var a = ApneaData()
         a.plan = ApneaPlan(days: ["wednesday", "thursday"])

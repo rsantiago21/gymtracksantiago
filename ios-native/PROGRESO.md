@@ -67,6 +67,16 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
   hecho no deja la vista previa quieta, y el video hecho sigue al volver a la app.
 - **Falta ver en un iPhone:** que el pedazo que dibuja la app caiga justo encima de la línea del mapa en cerros empinados.
 
+## Widgets (31 dic)
+- **Hoy**, **Tu semana** y **Accesos** (`GymTrackWidgets/HomeWidgets.swift`, dibujados en `GymTrackShared/WidgetViews.swift`), para la
+  pantalla de inicio y la bloqueada. Solo abren pantallas (`gymtrack://hoy`...), no empiezan nada y no agregan App Intents.
+- La app les deja `widgets.json` en la carpeta compartida (App Group) cada vez que cambia algo (`WidgetSync`, `WidgetSnapshot`). Van las
+  rutinas de cada día, no "lo de hoy": así cambian solos a medianoche. Lo que se anota en la web se ve al abrir la app.
+- Con el Apple ID gratis se puede un solo grupo, y hace falta xtool 1.25 o más nuevo (con uno más viejo la app anda igual y los widgets
+  quedan pidiendo abrir la app). xtool le cambia el nombre al grupo al firmar: `WidgetFile` lo busca en el permiso.
+- **Apple Watch:** todavía no. Los cambios de xtool para el reloj (PR 350 y 498) no están publicados.
+- **Falta ver en un iPhone:** que lleguen los datos con la firma gratis, y los widgets con los íconos en modo transparente.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.
