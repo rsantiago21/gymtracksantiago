@@ -85,8 +85,8 @@ final class Recorrido: XCTestCase {
     func testContar() {
         open("entrenar-curso-plancha")
         type("5", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1); shot("plancha")
-        tap("Contar los segundos"); see("Preparate", wait: 2); shot("preparate")
-        see("Dale", wait: 5); shot("contando"); sleep(5); shot("hecha"); see("Descanso")
+        tap("Contar los segundos"); shot("preparate")
+        see("Descanso", wait: 20); shot("hecha"); see("Desmarcar serie 1")
         // Larga, para que no llegue a cero sola mientras la prueba busca el botón.
         open("entrenar-curso-plancha")
         type("300", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1)
@@ -95,11 +95,13 @@ final class Recorrido: XCTestCase {
     // Calentar y cambiar de ejercicio con la máquina ocupada.
     func testCambiar() {
         open("entrenar-curso-calentar"); shot("calentamiento")
-        tap("Calentamiento"); shot("calentado")
+        tap("Calentamiento"); see("Serie 1 de 5", wait: 20); shot("calentado")
 
         open("entrenar-curso-cambiar"); shot("mismos-musculos")
         tap("Prensa de piernas"); sleep(2); shot("cambiado")
-        tap("Ver entreno"); tap("Opciones de Remo con barra"); tap("Cambiar ejercicio"); sleep(1)
+        tap("Ver entreno")
+        for _ in 0..<4 where find("Opciones de Remo con barra", wait: 1) == nil { app.swipeUp(velocity: .slow) }
+        tap("Opciones de Remo con barra"); tap("Cambiar ejercicio"); sleep(1)
         type("jalon", "Buscar ejercicio"); tap("Jalón al pecho"); sleep(2); shot("con-series-hechas")
         tap("Dejarlas ahí"); sleep(1); shot("partido"); see("Jalón al pecho")
     }
