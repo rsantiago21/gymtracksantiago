@@ -31,8 +31,6 @@ export function loadMapLib() {
   return _lib;
 }
 
-const ROUTE_COLORS = ['#ff9f4a', '#0ee8e1', '#c084fc', '#4ade80', '#ffd166', '#7cc4ff', '#ff6464'];
-
 // Crea un mapa en el elemento. Resuelve cuando el estilo cargó (o falla).
 // En la app de iPhone el mapa sale de gymtrack://app/offline/... : lo bajado
 // para usar sin señal sale del teléfono y lo demás de internet
@@ -94,16 +92,14 @@ function watchProblems(map, el) {
 // Un solo mapa para todas las pantallas de Rutas (Santiago, 30 dic: se veía
 // en blanco un par de segundos en cada pantalla porque se rehacía). Al
 // cambiar de pantalla se quita lo de la anterior y queda el mapa base.
-const SCREEN_LAYERS = ['all-routes-case', 'all-routes', 'guide', 'route-case', 'route', 'route-ends', 'probe', 'me-acc', 'me'];
-const SCREEN_SOURCES = ['all-routes', 'guide', 'route', 'route-ends', 'probe', 'me'];
+const SCREEN_LAYERS = ['guide', 'route-case', 'route', 'route-ends', 'probe', 'me-acc', 'me'];
+const SCREEN_SOURCES = ['guide', 'route', 'route-ends', 'probe', 'me'];
 export function clearScreen(map) {
   if (!map) return;
   try { map.stop(); } catch {}
   for (const id of SCREEN_LAYERS) { try { if (map.getLayer(id)) map.removeLayer(id); } catch {} }
   for (const id of SCREEN_SOURCES) { try { if (map.getSource(id)) map.removeSource(id); } catch {} }
   setWaypoints(map, []);
-  map._gtOnPick = null;
-  map.getCanvas().style.cursor = '';
 }
 
 // Cargar la librería y el estilo antes de abrir Rutas (desde Entrenar), sin
@@ -129,30 +125,6 @@ const lineFeature = (segments, props = {}) => ({
   type: 'Feature', properties: props,
   geometry: { type: 'MultiLineString', coordinates: segments.map(s => s.map(p => [p[1], p[0]])) },
 });
-
-// Todas las rutas en un mapa (pantalla "Mis rutas").
-export function showRoutes(map, routes, onPick) {
-  const data = {
-    type: 'FeatureCollection',
-    features: routes.map((r, i) => lineFeature(r.segments, { id: r.id, color: ROUTE_COLORS[i % ROUTE_COLORS.length] })),
-  };
-  if (addOrSet(map, 'all-routes', data)) {
-    map.addLayer({ id: 'all-routes-case', type: 'line', source: 'all-routes',
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#000', 'line-width': 6, 'line-opacity': 0.35 } });
-    map.addLayer({ id: 'all-routes', type: 'line', source: 'all-routes',
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 } });
-  }
-  // El mapa se reusa entre pantallas: los toques se enganchan una sola vez.
-  map._gtOnPick = onPick || null;
-  if (!map._gtPickBound) {
-    map._gtPickBound = true;
-    map.on('click', 'all-routes', e => { const id = e.features?.[0]?.properties?.id; if (id && map._gtOnPick) map._gtOnPick(id); });
-    map.on('mouseenter', 'all-routes', () => { if (map._gtOnPick) map.getCanvas().style.cursor = 'pointer'; });
-    map.on('mouseleave', 'all-routes', () => { map.getCanvas().style.cursor = ''; });
-  }
-}
 
 // ---------- Colores por pendiente ----------
 // Mi elección de límites (el rojo, más de 15 %, lo pidió Santiago).
@@ -402,7 +374,7 @@ async function ensureTerrain(map) {
   if (map.getSource('contours')) return;
   const layers = map.getStyle().layers || [];
   const firstLabel = layers.find(l => l.type === 'symbol')?.id;
-  const firstOwn = layers.find(l => /^(all-routes|route|guide|me)/.test(l.id))?.id;
+  const firstOwn = layers.find(l => /^(route|guide|me)/.test(l.id))?.id;
   const before = firstLabel || firstOwn;
   map.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], tileSize: 256, maxzoom: 12 });
   map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem',
@@ -432,7 +404,7 @@ function ensureSat(map) {
   // Debajo de las líneas de rutas y de los nombres del mapa.
   const layers = map.getStyle().layers || [];
   const firstLabel = layers.find(l => l.type === 'symbol')?.id;
-  const firstOwn = layers.find(l => /^(all-routes|route|guide|me)/.test(l.id))?.id;
+  const firstOwn = layers.find(l => /^(route|guide|me)/.test(l.id))?.id;
   map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } }, firstLabel || firstOwn);
 }
 

@@ -11,6 +11,7 @@ final class ApneaTests: XCTestCase {
     private var web: JSON { Self.web }
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     override func setUp() { NSTimeZone.default = TimeZone(identifier: "UTC")! }
+    override func tearDown() { NSTimeZone.resetSystemTimeZone() }
 
     func testPrefs() {
         for c in web["prefs"].array! { XCTAssertEqual(ApneaPrefs(json: c["in"]).json, c["out"], "\(c["in"])") }

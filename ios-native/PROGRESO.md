@@ -50,6 +50,12 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
   `coachToday` en la web). No se ve en el chat; `ai-chat` no cambia.
 - **Calculadora:** máximo 500 kg o 1100 lb, 15 discos por lado (30 en máquina), y el dibujo se acomoda al ancho. Igual en la web.
 
+## Tercera vuelta (30 dic): Rutas
+- **Inicio de Rutas limpio** (`RutasMapa.home`): donde está él, a unos 2,5 km. Sin permiso o sin posición, todo Costa Rica, y se
+  acomoda solo cuando llega la primera, si no movió el mapa. Las rutas guardadas solo se ven al abrirlas. Igual en la web.
+- **Fechas:** las dos apps usan el día del teléfono. La prueba que fallaba después de las 6 p. m. comparaba la ruta de prueba
+  (que siempre es de hoy) con datos fijos del 30 de diciembre. Las pruebas ya no dependen ni del día ni de la zona.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

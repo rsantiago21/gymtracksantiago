@@ -14,13 +14,13 @@ final class PuntoMapa: NSObject, MKAnnotation {
 }
 
 private final class Linea: MKMultiPolyline {
-    var color = UIColor.orange, width: CGFloat = 4.5, alpha: CGFloat = 1, routeId: String?
-    static func make(_ segments: [[GeoPoint]], _ color: UIColor, width: CGFloat, alpha: CGFloat = 1, id: String? = nil) -> Linea {
+    var color = UIColor.orange, width: CGFloat = 4.5, alpha: CGFloat = 1
+    static func make(_ segments: [[GeoPoint]], _ color: UIColor, width: CGFloat, alpha: CGFloat = 1) -> Linea {
         let l = Linea(segments.filter { $0.count > 1 }.map { s in
             let c = s.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
             return MKPolyline(coordinates: c, count: c.count)
         })
-        l.color = color; l.width = width; l.alpha = alpha; l.routeId = id
+        l.color = color; l.width = width; l.alpha = alpha
         return l
     }
 }
@@ -67,7 +67,7 @@ private final class DibujoVivo: MKOverlayRenderer {
 }
 
 @MainActor
-final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate {
     static let shared = RutasMapa()
     private static let styleKey = "rutasVista", offlineKey = "rutasSateliteBajado"
 
@@ -90,8 +90,8 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
     private var liveSegments: [[GeoPoint]] = []
     private var lines: [Linea] = []
     private var probe: PuntoMapa?, me: PuntoMapa?
-    private var onPick: ((String) -> Void)?, onPhoto: ((RoutePhoto) -> Void)?
-    private var programmatic = false
+    private var onPhoto: ((RoutePhoto) -> Void)?
+    private var waiting: MKCoordinateRegion?          // en el inicio, esperando la posición: lo que se dejó a la vista
     private let monitor = NWPathMonitor()
 
     private override init() {
@@ -119,10 +119,7 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
         m.backgroundColor = UIColor(hexRGB: "#0e1116")
         m.tintColor = UIColor(hexRGB: "#3b82f6")                    // el punto de "acá estás", siempre azul
         m.insetsLayoutMarginsFromSafeArea = false
-        m.setRegion(MKCoordinateRegion(center: .init(latitude: 9.75, longitude: -84), latitudinalMeters: 330_000, longitudinalMeters: 330_000), animated: false)
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        tap.delegate = self; tap.cancelsTouchesInView = false
-        m.addGestureRecognizer(tap)
+        m.setRegion(Self.country, animated: false)
         map = m; drawn = false
         applyStyle()
         return m
@@ -166,17 +163,27 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
         if let l = live { m.removeOverlay(l.overlay); live = nil }
         liveSegments = []
         m.removeAnnotations(m.annotations.filter { !($0 is MKUserLocation) })
-        probe = nil; me = nil; onPick = nil; onPhoto = nil
+        probe = nil; me = nil; onPhoto = nil; waiting = nil
     }
     private func add(_ l: Linea) { lines.append(l); map?.addOverlay(l, level: .aboveLabels) }
 
-    private static let colors = ["#ff9f4a", "#0ee8e1", "#c084fc", "#4ade80", "#ffd166", "#7cc4ff", "#ff6464"]
-    // Todas las rutas; tocar una la abre.
-    func showAll(_ items: [RouteItem], pick: @escaping (String) -> Void) {
-        warm(); clear()
-        for i in items { add(.make(i.route.segments, .black, width: 6, alpha: 0.35)) }
-        for (n, i) in items.enumerated() { add(.make(i.route.segments, UIColor(hexRGB: Self.colors[n % Self.colors.count]), width: 3.5, id: i.id)) }
-        onPick = pick
+    // Todo Costa Rica: lo que se ve mientras no hay posición.
+    private static let country = MKCoordinateRegion(center: .init(latitude: 9.75, longitude: -84), latitudinalMeters: 330_000, longitudinalMeters: 330_000)
+    // El inicio de Rutas: el mapa limpio donde estoy. Las rutas guardadas solo
+    // se ven al abrirlas (Santiago, 30 dic).
+    func home() {
+        let m = warm(); clear()
+        if following { setFollowing(false) }
+        showMe(true)
+        let l = Demo.fakeRoute ? nil : m.userLocation.location ?? RouteSession.shared.known
+        if let l { center(l) } else { m.setRegion(Self.country, animated: false) }
+        // Sin posición, o con una vieja, se acomoda cuando llegue la de ahora.
+        waiting = (l.map { -$0.timestamp.timeIntervalSinceNow } ?? .infinity) > 120 ? m.region : nil
+    }
+    private func center(_ l: CLLocation) {
+        // Con ubicación aproximada se ve toda la zona donde puede estar.
+        let side = max(2500, min(20_000, l.horizontalAccuracy * 2.5))
+        map?.setRegion(MKCoordinateRegion(center: l.coordinate, latitudinalMeters: side, longitudinalMeters: side), animated: false)
     }
     // Una ruta con los colores por pendiente (si trae alturas).
     func show(_ r: Route, runs: [SlopeRun], photo: @escaping (RoutePhoto) -> Void) {
@@ -261,6 +268,14 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
     // ---------- MapKit ----------
     func mapViewDidFinishRenderingMap(_ m: MKMapView, fullyRendered: Bool) { if !drawn, m.window != nil { drawn = true } }
     func mapView(_ m: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { if !Demo.fakeRoute { following = mode != .none } }
+    // Llegó la primera posición: el inicio va ahí, si no se movió el mapa a mano.
+    func mapView(_ m: MKMapView, didUpdate u: MKUserLocation) {
+        guard let r = waiting, let l = u.location else { return }
+        waiting = nil
+        let now = m.region, d = r.span.latitudeDelta
+        if abs(now.center.latitude - r.center.latitude) < d * 0.05, abs(now.center.longitude - r.center.longitude) < d * 0.05,
+           abs(now.span.latitudeDelta - d) < d * 0.1 { center(l) }
+    }
     func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
         if let t = o as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: t) }
         if let l = live, o === l.overlay { return l.renderer }
@@ -282,26 +297,6 @@ final class RutasMapa: NSObject, ObservableObject, MKMapViewDelegate, UIGestureR
         m.deselectAnnotation(a, animated: false)
         onPhoto?(p)
     }
-    // Tocar una línea abre esa ruta.
-    @objc private func tapped(_ g: UITapGestureRecognizer) {
-        guard let m = map, let onPick else { return }
-        let at = g.location(in: m)
-        var best: (Double, String)?
-        for l in lines { if let id = l.routeId {
-            for line in l.polylines {
-                let pts = line.points()
-                for i in 1..<max(1, line.pointCount) {
-                    let a = m.convert(pts[i - 1].coordinate, toPointTo: m), b = m.convert(pts[i].coordinate, toPointTo: m)
-                    let dx = Double(b.x - a.x), dy = Double(b.y - a.y), px = Double(at.x - a.x), py = Double(at.y - a.y)
-                    let k = max(0, min(1, (px * dx + py * dy) / max(dx * dx + dy * dy, 0.001)))
-                    let ex = k * dx - px, ey = k * dy - py, d = (ex * ex + ey * ey).squareRoot()
-                    if d < 24, d < best?.0 ?? .infinity { best = (d, id) }
-                }
-            }
-        } }
-        if let id = best?.1 { Haptics.tap(); onPick(id) }
-    }
-    nonisolated func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
 }
 
 // Puntos sobre el mapa. Al tocarlos, el nombre sale en una etiqueta oscura.

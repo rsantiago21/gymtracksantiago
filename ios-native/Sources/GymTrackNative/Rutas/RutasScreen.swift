@@ -203,7 +203,6 @@ struct RutasHome: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sheet: Sheet?
     @State private var picking = false
-    @State private var asked = false
     enum Sheet: String, Identifiable { case open, info, zones; var id: String { rawValue } }
 
     var body: some View {
@@ -235,9 +234,7 @@ struct RutasHome: View {
             }
             .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 22)
         }
-        .onAppear { paint(fit: true); if Demo.screen == "rutas-abrir" { sheet = .open }; if Demo.screen == "rutas-zonas" { sheet = .zones }; if Demo.screen == "rutas-info" { sheet = .info } }
-        .onChange(of: store.items) { _, _ in paint(fit: !asked) }
-        .onChange(of: model.filter) { _, _ in paint(fit: true) }
+        .onAppear { map.home(); if Demo.screen == "rutas-abrir" { sheet = .open }; if Demo.screen == "rutas-zonas" { sheet = .zones }; if Demo.screen == "rutas-info" { sheet = .info } }
         .sheet(item: $sheet) { s in
             switch s {
             case .open: AbrirRuta(model: model) {
@@ -264,14 +261,6 @@ struct RutasHome: View {
                 .environment(\.colorScheme, .dark)
         }
         .buttonStyle(.plain)
-    }
-    private func paint(fit: Bool) {
-        let shown = store.items.filter { model.filter == nil || $0.route.sport == model.filter }
-        map.showAll(shown) { model.open($0) }
-        map.showMe(true)
-        var b: GeoBox?
-        for i in shown { if let x = Geo.bounds(i.route.segments) { b = b?.union(x) ?? x } }
-        if fit, let b { map.fit(b, UIEdgeInsets(top: 130, left: 40, bottom: 140, right: 90)); asked = true }
     }
 }
 
