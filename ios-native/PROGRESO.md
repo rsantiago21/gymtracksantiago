@@ -77,6 +77,11 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - **Probado en el iPhone simulado** (`testWidgets`): se agregan desde la galería, traen los datos de la app y abren la pantalla que toca.
 - **Falta ver en un iPhone:** que lleguen los datos con la firma gratis, los de la pantalla bloqueada y los íconos en modo transparente.
 
+## La app quedaba en el logo al abrir (31 dic), arreglado
+- Con el teléfono (o el simulador) recién prendido, iOS tarda en contestar los pedidos de avisos, y `RouteSession.cameFront` y
+  `Firma.check` los hacían en el hilo principal: la app esperaba en el logo. Pasaba desde antes de los widgets. Ahora `Notices` los
+  hace en una fila aparte. Regla: al abrir, nada que le pregunte algo a iOS va en el hilo principal (la carpeta de los widgets tampoco).
+
 ## Apple Watch: para después (31 dic, todavía no tiene reloj)
 - **Se puede, en teoría, con el Apple ID gratis:** Apple deja usar App Groups y Salud en el reloj sin pagar. También dura 7 días, gasta un
   App ID más (de 10 por semana) y el reloj cuenta como uno de los 3 aparatos.

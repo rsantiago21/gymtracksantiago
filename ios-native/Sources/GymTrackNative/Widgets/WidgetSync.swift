@@ -11,9 +11,17 @@ enum WidgetSync {
     private static var watching = Set<AnyCancellable>()
     private static var saved: WidgetSnapshot?
 
+    // Buscar la carpeta le pregunta a iOS: aparte, para que la app abra sin esperar esa respuesta.
     static func start() {
-        guard watching.isEmpty, WidgetFile.folder != nil else { return }     // sin carpeta compartida no hay a quién avisar
-        saved = WidgetFile.read()
+        Task.detached(priority: .utility) {
+            guard WidgetFile.folder != nil else { return }                   // sin carpeta compartida no hay a quién avisar
+            let before = WidgetFile.read()
+            await watch(before)
+        }
+    }
+    private static func watch(_ before: WidgetSnapshot?) {
+        guard watching.isEmpty else { return }
+        saved = before
         Store.shared.$version.map { _ in () }
             .merge(with: Store.shared.$session.map { _ in () }, ApneaStore.shared.$data.map { _ in () })
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
