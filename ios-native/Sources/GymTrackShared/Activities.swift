@@ -15,11 +15,14 @@ public struct RouteActivityAttributes: ActivityAttributes {
         public var gain: Double              // metros de subida
         public var pace: String              // "12:30 /km" o "4,8 km/h"
         public var offRoute: Bool
+        public var step: String?             // paso de la carrera: "Rápido 3 de 8", o "5 vueltas"
+        public var stepEnd: Date?            // cuándo termina, si es por tiempo
 
         public init(line: [Float], distance: Double, elapsed: Double, runningSince: Date?,
-                    gain: Double, pace: String, offRoute: Bool) {
+                    gain: Double, pace: String, offRoute: Bool, step: String? = nil, stepEnd: Date? = nil) {
             self.line = line; self.distance = distance; self.elapsed = elapsed
             self.runningSince = runningSince; self.gain = gain; self.pace = pace; self.offRoute = offRoute
+            self.step = step; self.stepEnd = stepEnd
         }
 
         public var paused: Bool { runningSince == nil }

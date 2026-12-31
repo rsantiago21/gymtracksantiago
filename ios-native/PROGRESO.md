@@ -67,6 +67,23 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
   hecho no deja la vista previa quieta, y el video hecho sigue al volver a la app.
 - **Falta ver en un iPhone:** que el pedazo que dibuja la app caiga justo encima de la línea del mapa en cerros empinados.
 
+## Correr: series, metas y pista sin mapa (30 dic, su pedido)
+- Solo con el deporte Correr. En "Listo para empezar" se elige la carrera (libre, lista o propia) y "Pista, sin mapa". Elegir no
+  empieza nada; al guardar, la próxima vuelve a carrera libre.
+- **Cuentas:** `RunWorkout` (las carreras) y `RunEngine` (pasos, vueltas, kilómetros, avisos), con pruebas en `CorrerTests`. En la
+  web, `run.js` hace lo mismo y `run-ui.js` tiene las pantallas: si cambia una, cambia la otra.
+- **Las propias** van en `settings.runWorkouts` (sin tablas nuevas). Para apuntar a una desde otro lado (un plan semanal) alcanza
+  con el `id`: `RunWorkouts.find(id, settings)` y `RutasPrefs.shared.runId = id` antes de abrir "Listo para empezar". Los `id` de las
+  listas (`suave-30`, `5k`, `10x1min`, `8x400`, `5x1000`, `ritmo-20`) no se cambian.
+- **Pista:** la distancia sale de las vueltas (botón Vuelta × lo que mide la pista), no del GPS. Una serie por distancia termina al
+  marcarla. `LapWatch` marca sola la vuelta cuando el GPS vuelve a pasar por el mismo lugar; el botón siempre manda. Se puede
+  empezar sin permiso de ubicación.
+- **Avisos:** tonos y voz con `CueAudio`, bajando la música sin pausarla, y un silencio mezclado para seguir despierta con el teléfono
+  bloqueado, como en Apnea. En la pantalla bloqueada sale el paso y su cuenta atrás; ahí no hay botón Vuelta (cambiaría la lista de
+  App Intents).
+- **Guardada:** `Route.run` (vueltas), que va a la cuenta dentro del GPX (`gt:carrera`). En pista no hay línea: sin mapa ni Compartir.
+- **Falta ver en un iPhone:** voz y tonos con el teléfono bloqueado y música, cuánto acierta la vuelta sola en una pista de verdad.
+
 ## Apnea: relajación, avisos y preparación del récord (31 dic). Igual en la web
 - **Relajación** antes de la tabla (`relaxSec`, 2 min): es una fase `prep`, se puede saltar y se ve en la pantalla bloqueada.
 - **Avisos** (`ApneaCuesView`, `Apnea.cues`): 10 s antes de aguantar y a la mitad vienen encendidos; los demás los elige él.

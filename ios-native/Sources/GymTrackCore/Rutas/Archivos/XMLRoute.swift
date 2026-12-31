@@ -18,7 +18,7 @@ final class XMLRoute: NSObject, XMLParserDelegate {
         if let root = d.root, root != "gpx", root != "kml" { throw RouteFileError("El archivo no es un GPX, KML ni FIT.") }
         guard ok, d.stack.isEmpty, let root = d.root else { throw RouteFileError("El archivo no es un \(d.root?.uppercased() ?? kind) válido.") }
         let f = root == "kml" ? d.kmlResult() : d.gpxResult()
-        if f.segments.isEmpty && f.waypoints.isEmpty { throw RouteFileError("El \(root.uppercased()) no tiene ruta ni puntos.") }
+        if f.segments.isEmpty && f.waypoints.isEmpty && f.run == nil { throw RouteFileError("El \(root.uppercased()) no tiene ruta ni puntos.") }
         return f
     }
 
@@ -119,7 +119,7 @@ final class XMLRoute: NSObject, XMLParserDelegate {
             pt = Pt(lat: la ?? 0, lon: lo ?? 0, ok: ok); ptDepth = stack.count
         case "name", "desc", "type":
             return (up(1) == "trk" && trkCount == 1) || (up(1) == "metadata" && metaCount == 1) || up(1) == "rte"
-        case "dificultad": return up(1) == "extensions" && up(2) == "trk" && trkCount == 1
+        case "dificultad", "carrera": return up(1) == "extensions" && up(2) == "trk" && trkCount == 1
         case "foto" where up(1) == "extensions" && up(2) == "trk" && trkCount == 1:
             guard let id = a["id"], !id.isEmpty, id.utf8.allSatisfy({ ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 95 || $0 == 45 }) else { break }
             let la = Self.float(a["lat"]), lo = Self.float(a["lon"]), both = la != nil && lo != nil
@@ -174,6 +174,7 @@ final class XMLRoute: NSObject, XMLParserDelegate {
         // Lo que escribió él mismo se respeta tal cual; lo de otras apps se limpia.
         f.notes = creator == RouteFiles.creator ? String(desc.prefix(RouteFiles.notesMax)) : RouteFiles.cleanDesc(desc, name: f.name)
         f.difficulty = trk["dificultad"].flatMap(Difficulty.init(rawValue:))
+        f.run = trk["carrera"].flatMap(RunRecord.init(text:))
         return f
     }
 

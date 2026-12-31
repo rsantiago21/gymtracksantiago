@@ -131,6 +131,18 @@ struct RutasScreen: View {
         case "detalle", "fotos", "compartir": model.open(parts[1] == "fotos" ? DemoRoutes.photosId : DemoRoutes.colorsId)
         case "propia": model.open(RouteStore.shared.items.first?.id ?? DemoRoutes.colorsId)
         case "lista": route.demo(recording: false); model.screen = .record
+        // Correr: rutas-correr-lista[-pista], rutas-carrera, rutas-editar, rutas-pista,
+        // rutas-correr-series, rutas-correr-pista, rutas-correr-pistaseries, rutas-correr-guardada[-series].
+        case "carrera", "editar", "pista", "correr":
+            let p = RutasPrefs.shared, what = parts.count > 2 ? parts[2] : "lista"
+            p.sport = .correr; p.runId = parts[1] == "pista" || parts.contains("pista") ? nil : "8x400"; p.runTrack = parts.contains("pista"); p.runLap = 400
+            switch what {
+            case "series": route.demo(recording: true, run: "8x400"); model.screen = .record
+            case "pista": route.demo(recording: true, track: 400); model.screen = .record
+            case "pistaseries": route.demo(recording: true, run: "8x400", track: 400); model.screen = .record
+            case "guardada": let r = RutaDemo.carrera(series: parts.contains("series")); RouteStore.shared.save(r); model.open(r.id)
+            default: route.demo(recording: false); model.screen = .record
+            }
         case "grabando": route.demo(recording: true, guide: parts.contains("guia") ? Self.guideDemo : nil); model.screen = .record
         default: break
         }

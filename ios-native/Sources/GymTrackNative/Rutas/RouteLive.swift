@@ -50,11 +50,12 @@ enum RouteLive {
         }
 
         let now = Date()
-        let changed = sent == nil || sent!.state.paused != s.paused || sent!.state.offRoute != s.offRoute
+        let (step, stepEnd) = Self.step(s, now)
+        let changed = sent == nil || sent!.state.paused != s.paused || sent!.state.offRoute != s.offRoute || sent!.state.step != step
         guard changed || (!s.paused && now.timeIntervalSince(sent!.at) >= 5) else { return }
-        if changed || now.timeIntervalSince(line.at) >= 15 { line = (Geo.thumbnail(s.segments), now) }
+        if changed || now.timeIntervalSince(line.at) >= 15 { line = (s.run?.track == nil ? Geo.thumbnail(s.segments) : [], now) }
         let state = RouteActivityAttributes.ContentState(line: line.points, distance: s.stats.distance, elapsed: s.elapsed(now), runningSince: s.paused ? nil : now,
-            gain: s.stats.gain, pace: RouteFormat.paceOrSpeed(distance: s.stats.distance, seconds: s.stats.movingTime, pace: RutasPrefs.shared.pace(s.sport)), offRoute: s.offRoute)
+            gain: s.stats.gain, pace: RouteFormat.paceOrSpeed(distance: s.stats.distance, seconds: s.stats.movingTime, pace: RutasPrefs.shared.pace(s.sport)), offRoute: s.offRoute, step: step, stepEnd: stepEnd)
         let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)      // arriba del entreno si están los dos
         if let a = activity { queue { await a.update(content) } }
         else {
@@ -75,6 +76,13 @@ enum RouteLive {
         let u = URL(fileURLWithPath: "/tmp/gymtrack-recorrido/cuadro.txt")
         guard let h = try? FileHandle(forWritingTo: u) else { try? Data("\(Date()) \(t)\n".utf8).write(to: u); return }
         _ = try? h.seekToEnd(); try? h.write(contentsOf: Data("\(Date()) \(t)\n".utf8)); try? h.close()
+    }
+    // "Rápido 3 de 8" y cuándo termina, o cuántas vueltas van en la pista.
+    private static func step(_ s: RouteSession, _ now: Date) -> (String?, Date?) {
+        guard let r = s.run else { return (nil, nil) }
+        if let p = r.step { return ((p.goal.m.map { "\(p.title) · \(RunText.meters($0))" }) ?? p.title, s.paused ? nil : r.left(s.elapsed(now))?.s.map { now.addingTimeInterval($0) }) }
+        if r.isDone { return ("Carrera terminada", nil) }
+        return (r.track == nil ? nil : r.lapCount == 1 ? "1 vuelta" : "\(r.lapCount) vueltas", nil)
     }
     static func flush() async { await tail?.value }
     static func end() {
