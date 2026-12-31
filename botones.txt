@@ -1,0 +1,96 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-31 07:39:15.717 Df linkd[2639:3144] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 07:39:20.429 Df linkd[2639:3144] [com.apple.appintents:Registry] App Intents enabled bundle(s) installed: "com.rsantiago21.gymtrack.nativo"
+2026-12-31 07:39:25.660 Df linkd[2639:3144] [com.apple.appintents:MetadataStore] → Beginning indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:39:29.458 Df linkd[2639:3144] [com.apple.appintents:Metadata] Processing bundle metadata for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:39:29.467 Df linkd[2639:3144] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/3CAB48A6-D83E-42D3-9B0B-BFDAECEB5CFF/GymTrackSim.app/Metadata.appintents/extract.actionsdata for App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/3CAB48A6-D83E-42D3-9B0B-BFDAECEB5CFF/GymTrackSim.app/)
+2026-12-31 07:39:32.907 Df linkd[2639:3144] [com.apple.appintents:Metadata] Processing embedded extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:39:33.239 Df linkd[2639:3144] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/3CAB48A6-D83E-42D3-9B0B-BFDAECEB5CFF/GymTrackSim.app/PlugIns/GymTrackWidgetsSim.appex/Metadata.appintents/extract.actionsdata for Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/3CAB48A6-D83E-42D3-9B0B-BFDAECEB5CFF
+2026-12-31 07:39:33.242 Df linkd[2639:3144] [com.apple.appintents:Metadata] Processing associated standalone extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:39:33.290 Df linkd[2639:3144] [com.apple.appintents:Metadata] → No standalone extensions found for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:39:33.302 Df linkd[2639:3144] [com.apple.appintents:Metadata] Processing associated daemon records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:39:38.618 Df linkd[2639:3144] [com.apple.appintents:Registry] Registering "com.rsantiago21.gymtrack.nativo" in the metadata store
+2026-12-31 07:39:44.233 Df linkd[2639:3144] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:39:47.903 Df linkd[2639:3144] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:39:47.903 Df linkd[2639:3144] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:39:47.908 Df linkd[2639:3144] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:39:47.909 Df linkd[2639:3144] [com.apple.appintents:MetadataStore] ✓ Completed indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:39:51.112 Df linkd[2639:9f13] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 07:40:26.981 Df linkd[2639:7767] [com.apple.appintents:General] Sending notification name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x101d75670>(
+com.rsantiago21.gymtrack.nativo
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 07:41:17.185 Df linkd[2639:9f13] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.pruebas.xctrunner"]
+2026-12-31 07:41:28.187 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:28.934 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:29.258 Df linkd[2639:9f13] [com.apple.appintents:Registry] com.rsantiago21.gymtrack.pruebas.xctrunner is not link enabled
+2026-12-31 07:41:29.261 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:29.564 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:30.608 Df linkd[2639:9f13] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 07:41:30.617 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:30.774 Df linkd[2639:9f13] [com.apple.appintents:Registry] App Intents enabled bundle(s) installed: "com.rsantiago21.gymtrack.nativo"
+2026-12-31 07:41:30.940 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:31.405 Df linkd[2639:7767] [com.apple.appintents:MetadataStore] → Beginning indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:41:38.706 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:39.050 Df linkd[2639:7767] [com.apple.appintents:Metadata] Processing bundle metadata for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:41:39.052 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:40.373 Df linkd[2639:7767] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/9FDBAFB0-4131-4316-9A8B-101BCCDC900C/GymTrackSim.app/Metadata.appintents/extract.actionsdata for App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/9FDBAFB0-4131-4316-9A8B-101BCCDC900C/GymTrackSim.app/)
+2026-12-31 07:41:41.776 Df linkd[2639:7767] [com.apple.appintents:Metadata] Processing embedded extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:41:43.843 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:43.900 Df linkd[2639:7767] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/9FDBAFB0-4131-4316-9A8B-101BCCDC900C/GymTrackSim.app/PlugIns/GymTrackWidgetsSim.appex/Metadata.appintents/extract.actionsdata for Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/9FDBAFB0-4131-4316-9A8B-101BCCDC900C
+2026-12-31 07:41:44.014 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:44.088 Df linkd[2639:7767] [com.apple.appintents:Metadata] Processing associated standalone extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:41:46.709 Df linkd[2639:7767] [com.apple.appintents:Metadata] → No standalone extensions found for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:41:46.709 Df linkd[2639:7767] [com.apple.appintents:Metadata] Processing associated daemon records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:41:46.712 Df linkd[2639:7767] [com.apple.appintents:Registry] Registering "com.rsantiago21.gymtrack.nativo" in the metadata store
+2026-12-31 07:41:46.729 Df linkd[2639:7767] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:41:48.781 Df linkd[2639:7767] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:41:48.822 Df linkd[2639:7767] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:41:48.836 Df linkd[2639:7767] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:41:48.847 Df linkd[2639:7767] [com.apple.appintents:MetadataStore] ✓ Completed indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:41:48.883 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:48.899 Df linkd[2639:7767] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 07:41:49.062 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:50.814 Df linkd[2639:c28b] [com.apple.appintents:General] Sending notification name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x101d75880>(
+com.rsantiago21.gymtrack.nativo
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 07:41:54.038 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:54.334 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:41:55.857 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:41:56.081 Df GymTrackWidgetsSim[14552:b816] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:42:03.580 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:42:04.360 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:43:47.458 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:48.387 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:48.574 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:48.745 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:52.857 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:53.056 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:57.711 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:43:57.852 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:02.964 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:03.135 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:06.536 I  BackgroundShortcutRunner[12429:9e85] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.ResumeRouteIntent WFLinkAction: Indexed
+2026-12-31 07:44:07.956 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:08.068 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:08.559 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:09.148 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:11.773 I  BackgroundShortcutRunner[12429:9e94] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.AddRestIntent WFLinkAction: Indexed
+2026-12-31 07:44:13.459 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:13.810 I  BackgroundShortcutRunner[12429:9e85] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.PauseRouteIntent WFLinkAction: Indexed
+2026-12-31 07:44:13.975 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:14.079 I  BackgroundShortcutRunner[12429:9e85] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.FinishSetIntent WFLinkAction: Indexed
+2026-12-31 07:44:18.610 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:19.465 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:21.766 I  BackgroundShortcutRunner[18419:e446] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.AddRestIntent WFLinkAction: Indexed
+2026-12-31 07:44:21.767 I  BackgroundShortcutRunner[18419:e445] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.PauseRouteIntent WFLinkAction: Indexed
+2026-12-31 07:44:21.769 I  BackgroundShortcutRunner[18419:e446] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.ResumeRouteIntent WFLinkAction: Indexed
+2026-12-31 07:44:21.769 I  BackgroundShortcutRunner[18419:e445] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.FinishSetIntent WFLinkAction: Indexed
+2026-12-31 07:44:23.466 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:44:23.546 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:44:26.537 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:26.692 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2026-12-31 07:44:30.623 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:44:30.796 Df GymTrackWidgetsSim[15721:c45e] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2026-12-31 07:45:22.375 Df log[21400:0] [com.apple.log:] log run noninteractively, parent: 2478 (launchd_sim), args: 'log' 'show' '--last' '12m' '--style' 'compact' '--info' '--debug' '--predicate' 'eventMessage CONTAINS "RouteIntent" OR eventMessage CONTAINS "SetIntent" OR eventMessage CONTAINS "RestIntent" OR
