@@ -111,9 +111,15 @@ final class Recorrido: XCTestCase {
         type("12", "Reps", clear: true); app.staticTexts["Corregir entreno"].firstMatch.tap(); sleep(1); shot("corregido")
         for _ in 0..<5 where find("Guardar cambios", wait: 1) == nil { app.swipeUp() }
         tap("Guardar cambios"); sleep(2); shot("guardado")
-
+        for _ in 0..<4 where find("50 kg × 12", wait: 1) == nil { app.swipeDown() }
+        see("50 kg × 12"); shot("quedo")
+    }
+    // La copia de seguridad: arma el archivo y abre la hoja de compartir.
+    func testCopia() {
         open("ajustes-copia"); sleep(2); shot("copia")
-        tap("Guardar copia"); sleep(4); shot("copia-lista")
+        let b = app.buttons["Guardar copia"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 30)); b.tap(); sleep(6); shot("copia-lista")
+        try? app.debugDescription.write(toFile: "\(out)/\(test)-hoja.txt", atomically: true, encoding: .utf8)
     }
     // Abrirla cerrada del todo, desde su ícono y sin datos de prueba: tiene que pasar del logo a la entrada.
     func testAbrirDesdeElIcono() {
