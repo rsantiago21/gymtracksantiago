@@ -169,6 +169,15 @@ final class RutinasTests: XCTestCase {
         XCTAssertEqual(friday?.isRest, true); XCTAssertEqual(friday?.label, "hoy no toca")
     }
 
+    // Nombres del catálogo general que salían con el dibujo de otro ejercicio.
+    func testGuideNames() {
+        for (name, key) in [("Jalón al Pecho en Polea Alta", "pulldown"), ("Pullover en Polea Alta (Brazos Rígidos)", "pulldown_straight"),
+                            ("Sentadilla Trasera con Barra (Back Squat)", "squat"), ("Sentadilla Búlgara con Mancuernas", "squat_bulgarian"),
+                            ("Estiramiento de Pecho en Pared", nil), ("Estiramiento de Flexor de Cadera (Zancada)", nil)] as [(String, String?)] {
+            XCTAssertEqual(ExerciseGuide.match(name)?.key, key, name)
+        }
+    }
+
     func testMaxAndLists() throws {
         let j = try web(), index = ExerciseIndex(exercises(j), archived: []), wk = workouts(j)
         for m in j["max"].array ?? [] {
