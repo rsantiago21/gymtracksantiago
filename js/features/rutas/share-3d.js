@@ -128,9 +128,9 @@ void main(){ vec3 r=normalize(F+R*n.x*t.x+U*(n.y-t.z)*t.y); o=vec4(mix(hz,zn,smo
 // q va multiplicado por w para que se interpole parejo en la pantalla.
 const VS_LINE = `#version 300 es
 precision highp float;
-in vec3 p; in vec3 other; in vec3 sde; in vec3 col;               // sde: lado, metros desde el inicio, 0 principio o 1 final
+in vec3 p; in vec3 other; in vec3 sde;               // sde: lado, metros desde el inicio, 0 principio o 1 final
 uniform mat4 M; uniform vec2 vp; uniform float w,ref,lift,near,cap;
-out float vd; out vec3 vc; out vec4 q; flat out float len;
+out float vd; out vec4 q; flat out float len;
 void main(){
   vec4 c=M*vec4(p,1.), o=M*vec4(other,1.);
   if (o.w<near && c.w>near) o=mix(c,o,(c.w-near)/(c.w-o.w));
@@ -142,19 +142,19 @@ void main(){
   c.xy+=(n*sde.x-t*cap)*W/vp*c.w;
   float along=sde.z>.5?L/W+cap:-cap;
   c.z-=2.*near*lift/max(c.w,1.);                                 // un poco delante del suelo
-  q=vec4(vec3(along,sde.x,L/W)*c.w,c.w); len=L/W; vd=sde.y; vc=col; gl_Position=c;
+  q=vec4(vec3(along,sde.x,L/W)*c.w,c.w); len=L/W; vd=sde.y; gl_Position=c;
 }`;
 const FS_LINE = `#version 300 es
 precision highp float;
-in float vd; in vec3 vc; in vec4 q; flat in float len;
-uniform vec2 span; uniform vec4 flatC; uniform float alpha; uniform int part; out vec4 o;
+in float vd; in vec4 q; flat in float len;
+uniform vec2 span; uniform vec4 flatC; uniform int part; out vec4 o;
 void main(){
   if (vd<span.x||vd>span.y) discard;
   vec2 r=q.xy/q.w; float L=q.z/q.w;
   float e=length(vec2(r.x<0.?r.x:max(0.,r.x-L),r.y)), k=fwidth(e);
   float a=1.-smoothstep(1.-k*1.2,1.,e);
   if (a<=.02||(part==1&&a<.98)||(part==2&&a>=.98)) discard;
-  o=flatC.a>0.?flatC:vec4(vc,alpha); o.a*=a;
+  o=flatC; o.a*=a;
 }`;
 
 function program(gl, vs, fs) {
@@ -257,13 +257,13 @@ export async function droneScene(scene, satCanvas, signal) {
 
   // ----- La línea sobre el suelo -----
   const LIFT = D * .004;                                          // para que el suelo no la tape a pedazos
-  const pts = [];                                                 // { x, y, z, d, c, gap }
+  const pts = [];                                                 // { x, y, z, d, gap }
   for (const q of scene.path) {
     const x = (q.x - cx) * M, y = (cy - q.y) * M, k = pts.at(-1);
     const n = k && !q.gap ? Math.max(1, Math.ceil(Math.hypot(x - k.x, y - k.y) / (step * .8))) : 1;
     for (let i = 1; i <= n; i++) {
       const f = i / n, X = n > 1 ? lerp(k.x, x, f) : x, Y = n > 1 ? lerp(k.y, y, f) : y;
-      pts.push({ x: X, y: Y, z: ground(X, Y) + LIFT, d: n > 1 ? lerp(k.d, q.d, f) : q.d, c: q.c, gap: !!q.gap && i === 1 });
+      pts.push({ x: X, y: Y, z: ground(X, Y) + LIFT, d: n > 1 ? lerp(k.d, q.d, f) : q.d, gap: !!q.gap && i === 1 });
     }
   }
   const total = scene.total;
@@ -291,10 +291,9 @@ export async function droneScene(scene, satCanvas, signal) {
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1], q = pts[i];
       if (q.gap) continue;
-      const c = rgb(q.c);
       for (const [e, s] of [[0, -1], [0, 1], [1, -1], [1, 1]]) {
         const v = e ? q : p, o = e ? p : q;
-        lv.push(v.x, v.y, v.z, o.x, o.y, o.z, s, v.d, e, ...c);
+        lv.push(v.x, v.y, v.z, o.x, o.y, o.z, s, v.d, e);
       }
       quads++;
     }
@@ -303,7 +302,7 @@ export async function droneScene(scene, satCanvas, signal) {
     const lvao = gl.createVertexArray();
     gl.bindVertexArray(lvao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lv), gl.STATIC_DRAW);
-    attrs(gl, line, 48, [['p', 3], ['other', 3], ['sde', 3], ['col', 3]]);
+    attrs(gl, line, 36, [['p', 3], ['other', 3], ['sde', 3]]);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, lix, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
 
@@ -391,8 +390,10 @@ export async function droneScene(scene, satCanvas, signal) {
     return {
       canvas, free,
       size(w, h) { if (canvas.width !== w) { canvas.width = w; canvas.height = h; } },
-      // Dibuja el cuadro del segundo t y dice dónde quedaron los puntos.
-      draw(t, seconds) {
+      // Dibuja el cuadro del segundo t y dice dónde quedaron los puntos. La línea
+      // va de un solo color y se corta en el mismo cuadro donde está el punto.
+      draw(t, seconds, color) {
+        const one = rgb(color);
         if (gl.isContextLost()) throw new Error('Se perdió la vista 3D.');
         if (trackFor !== seconds) { track = follow(seconds); trackFor = seconds; }
         const p = droneProgress(t, seconds), fol = track(p);
@@ -426,19 +427,18 @@ export async function droneScene(scene, satCanvas, signal) {
         gl.uniformMatrix4fv(line.u.M, false, cam.m); gl.uniform2f(line.u.vp, W / 2, H / 2); gl.uniform1f(line.u.near, cam.n); gl.uniform1f(line.u.ref, pose.dist);
         // once: lo transparente se pinta una sola vez por píxel, porque los pedazos se
         // montan. Primero el centro y después los bordes suaves donde no hay centro.
-        const pass = ({ w, from = -1, to = hd, color = null, alpha = 1, lift, cap = 1, once = false, hidden = false }) => {
+        const pass = ({ w, from = -1, to = hd, color, lift, cap = 1, once = false, hidden = false }) => {
           gl.depthFunc(hidden ? gl.GREATER : gl.LEQUAL);
-          gl.uniform1f(line.u.w, w / 2 * k); gl.uniform1f(line.u.cap, cap); gl.uniform2f(line.u.span, from, to); gl.uniform4fv(line.u.flatC, color || [0, 0, 0, 0]); gl.uniform1f(line.u.alpha, alpha); gl.uniform1f(line.u.lift, lift);
+          gl.uniform1f(line.u.w, w / 2 * k); gl.uniform1f(line.u.cap, cap); gl.uniform2f(line.u.span, from, to); gl.uniform4fv(line.u.flatC, color); gl.uniform1f(line.u.lift, lift);
           if (once) { gl.enable(gl.STENCIL_TEST); gl.clear(gl.STENCIL_BUFFER_BIT); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); }
           else gl.disable(gl.STENCIL_TEST);
           for (const part of once ? [1, 2] : [0]) { gl.uniform1i(line.u.part, part); gl.drawElements(gl.TRIANGLES, quads * 6, gl.UNSIGNED_INT, 0); }
         };
         const up = pose.dist * .012;
         pass({ w: 9, from: hd, to: total + 1, color: [1, 1, 1, .55], lift: up, once: true });  // lo que falta
-        pass({ w: 15, alpha: .3, lift: up, once: true, hidden: true });                        // recorrido detrás de una montaña
+        pass({ w: 15, color: [...one, .3], lift: up, once: true, hidden: true });              // recorrido detrás de una montaña
         pass({ w: 25, color: [.043, .051, .063, 1], lift: up });                               // borde oscuro
-        pass({ w: 15, lift: up * 1.15 });                                                       // colores por pendiente
-        pass({ w: 15, lift: up * 1.2, cap: 0 });                                                // cada color termina parejo
+        pass({ w: 15, color: [...one, 1], lift: up * 1.15 });                                   // lo recorrido
         gl.disable(gl.STENCIL_TEST);
         gl.bindVertexArray(null);
         const see = q => clear(cam.E, q) ? project(cam, q) : null;

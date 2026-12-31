@@ -17,7 +17,10 @@ final class CompartirModel: ObservableObject {
 
     @Published var kind = ShareKind.sticker { didSet { if kind != oldValue { say(nil); open() } } }
     @Published var video = VideoKind.drone { didSet { if video != oldValue { Local.d.set(video.rawValue, forKey: Self.videoKey); dropVideo(); open() } } }
-    @Published var seconds = 15 { didSet { if seconds != oldValue { Local.d.set(seconds, forKey: Self.secondsKey); dropVideo(); drone?.set(seconds: Double(seconds)) } } }
+    @Published var seconds = 15 { didSet { if seconds != oldValue { Local.d.set(seconds, forKey: Self.secondsKey); dropVideo(); drone?.set(seconds: Double(seconds)); open() } } }
+    // Los datos que muestra el video. Hasta que él toque la lista, los de siempre.
+    @Published private var picked: Set<VideoDatum>?
+    @Published private(set) var offered: [VideoDatum] = []   // los que esta ruta tiene
     @Published private(set) var sticker: UIImage?
     @Published private(set) var image: UIImage?
     @Published private(set) var flat: FlatArt?
@@ -29,19 +32,22 @@ final class CompartirModel: ObservableObject {
     @Published private(set) var message: String?
     @Published private(set) var failed = false               // la ruta no tiene línea
 
-    private static let secondsKey = "gymtrack_rutas_video_seg", videoKey = "gymtrack_rutas_video_tipo"
+    private static let secondsKey = "gymtrack_rutas_video_seg", videoKey = "gymtrack_rutas_video_tipo", dataKey = "gymtrack_rutas_video_datos"
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("compartir-\(UUID().uuidString)", isDirectory: true)
     private var art: ShareArt?
     private var photos: [String: UIImage] = [:]
     private var photosJob: Task<Void, Never>?, imageJob: Task<Void, Never>?, flatJob: Task<Void, Never>?, droneJob: Task<Void, Never>?
     private var videoJob: Task<Void, Never>?
     private var leftApp = false
+    private let color = Themed.videoAccent()
+    private var mark: (p: Double, at: Date)?                 // desde dónde se calcula lo que falta
     private var noSatellite: Set<ShareKind> = []
 
     init(_ route: Route) {
         self.route = route
         if let s = Local.d.object(forKey: Self.secondsKey) as? Int, Self.lengths.contains(s) { seconds = s }
         if let v = (Local.d.string(forKey: Self.videoKey)).flatMap(VideoKind.init(rawValue:)) { video = v }
+        picked = Local.d.string(forKey: Self.dataKey).map(VideoDatum.parse)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
     func start() async {
@@ -54,6 +60,7 @@ final class CompartirModel: ObservableObject {
         }.value
         guard let made else { failed = true; return }
         art = made.0
+        offered = made.0.scene.available(places: !ShareMoment.plan(route, total: made.0.scene.total, intro: 0, end: 60).isEmpty)
         if let g = made.1 {
             sticker = UIImage(cgImage: g)
             write(sticker?.pngData(), "png")
@@ -119,6 +126,24 @@ final class CompartirModel: ObservableObject {
         }
     }
 
+    // ---------- Datos del video ----------
+    private func look(_ k: VideoKind) -> VideoLook { VideoLook(color: color, data: picked ?? VideoDatum.initial(drone: k == .drone)) }
+    func shows(_ k: VideoDatum) -> Bool { look(video).data.contains(k) }
+    var shownCount: Int { offered.filter(shows).count }
+    func title(_ k: VideoDatum) -> String { art?.scene.title(k) ?? "" }
+    func toggle(_ k: VideoDatum) {
+        guard progress == nil else { return }
+        var s = look(video).data
+        if s.remove(k) == nil { s.insert(k) }
+        picked = s
+        Local.d.set(VideoDatum.text(s), forKey: Self.dataKey)
+        dropVideo()
+        drone?.set(data: s)
+        restyle()
+        open()
+    }
+    private func restyle() { if let f = flat, f.look != look(.flat) { flat = f.with(look(.flat)) } }
+
     // ---------- Video ----------
     private func makeFlat() {
         guard flat == nil, flatJob == nil, let art else { return }
@@ -127,11 +152,12 @@ final class CompartirModel: ObservableObject {
             let bg = await SatImage.eox(FlatFlight(art.scene, mapTop: art.mapTop).base)
             guard !Task.isCancelled else { return }
             if bg == nil { noSatellite.insert(.video) }
-            let pics = photos, r = route, lengths = Self.lengths, credit = RutasPrefs.shared.videoCredit
+            let pics = photos, r = route, lengths = Self.lengths, credit = RutasPrefs.shared.videoCredit, style = look(.flat)
             flat = await Task.detached(priority: .userInitiated) {
-                FlatArt(art, r, bg: bg, photos: pics, lengths: lengths, credit: credit)
+                FlatArt(art, r, bg: bg, photos: pics, lengths: lengths, credit: credit, look: style)
             }.value
             flatJob = nil
+            restyle()                                       // si marcó algo mientras cargaba
         }
     }
     private func makeDrone() {
@@ -140,7 +166,7 @@ final class CompartirModel: ObservableObject {
         droneJob = Task {
             await photosJob?.value
             guard !Task.isCancelled else { return }
-            let d = DroneMap(route, art, images: photos, seconds: Double(seconds))
+            let d = DroneMap(route, art, images: photos, seconds: Double(seconds), look: look(.drone))
             d.onReady = { [weak self] in self?.droneReady = true }
             drone = d
             droneJob = nil
@@ -156,14 +182,18 @@ final class CompartirModel: ObservableObject {
     func createVideo() {
         guard progress == nil else { return }
         dropVideo()
-        progress = 0; left = nil; leftApp = false
+        progress = 0; left = nil; leftApp = false; mark = nil
         KeepAwake.set("video", true)
         let began = Date(), url = path("mp4")
         let advance: @MainActor (Double) -> Void = { [weak self] p in
             guard let self, self.progress != nil else { return }
             self.progress = p
-            let spent = Date().timeIntervalSince(began)
-            if p > 0.06 && spent > 4 { self.left = Int((spent / p * (1 - p)).rounded()) }
+            // El vuelo primero recorre la ruta (hasta 0,2) y después graba, a otro ritmo:
+            // lo que falta se calcula solo con lo grabado.
+            if self.mark == nil, p >= (self.video == .drone ? 0.2 : 0) { self.mark = (p, Date()) }
+            guard let m = self.mark else { return }
+            let spent = Date().timeIntervalSince(m.at)
+            if p - m.p > 0.04 && spent > 4 { self.left = Int((spent / (p - m.p) * (1 - p)).rounded()) }
         }
         videoJob = Task {
             do {

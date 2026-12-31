@@ -12,6 +12,9 @@ import { creditOn } from './geo.js';
 import { can3d, droneScene, DEM_CREDIT } from './share-3d.js';
 import { sceneOf, storyView, satBackground, satCanvas, drawSticker, drawCard, videoScene, drawVideoFrame, toBlob, freeCanvas } from './share-draw.js';
 import { canMakeVideo, makeVideo } from './share-video.js';
+import { readData, saveData, dataFor, dataTitle } from './share-data.js';
+import { readableAccent } from '../../core/theme.js';
+import { state } from '../../core/state.js';
 
 if (!document.querySelector('link[data-rutas-share]')) {
   const l = document.createElement('link');
@@ -32,6 +35,8 @@ const ICON = {
   back: svg('<path d="M15 18l-6-6 6-6"/>'),
   share: svg('<path d="M12 3v12M12 3l-4 4M12 3l4 4"/><path d="M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7"/>'),
   copy: svg('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 013 13.5v-9A1.5 1.5 0 014.5 3h9A1.5 1.5 0 0115 4.5V5"/>'),
+  list: svg('<path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   film: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>'),
 };
 
@@ -84,24 +89,31 @@ export function openShare(root, route, info, { back, gpx }) {
     </div>
     <div class="rts-foot">
       <div class="rts-opts" data-for="sticker"><p role="status">${HINT.sticker}</p></div>
-      <div class="rts-opts" data-for="video"><div class="rts-secs" role="group" aria-label="Duración del video">${SECONDS.map(s => `<button type="button" data-sec="${s}">${s} s</button>`).join('')}</div></div>
+      <div class="rts-opts" data-for="video"><div class="rts-secs" role="group" aria-label="Duración del video">${SECONDS.map(s => `<button type="button" data-sec="${s}">${s} s</button>`).join('')}<button type="button" class="rts-data" data-act="data" aria-haspopup="dialog">${ICON.list}<span>Datos</span></button></div></div>
       <div class="rts-opts" data-for="image"><p role="status">${HINT.image}</p></div>
       <div class="rts-btns">
         <button type="button" class="rt-glass rt-pill" data-act="copy">${ICON.copy}<span>Copiar</span></button>
         <button type="button" class="rt-glass rt-pill rts-go" data-act="go" disabled>${ICON.share}<span>Compartir</span></button>
       </div>
       <button type="button" class="textbtn rts-gpx" data-act="gpx">Exportar GPX</button>
+    </div>
+    <div class="rts-sheet" role="dialog" aria-label="Datos del video" hidden>
+      <div class="rts-sheet-top"><b>Datos del video</b><button type="button" class="rts-done" data-act="data-ok">Listo</button></div>
+      <div class="rts-list"></div>
+      <p>Solo cambia el video. El sticker y la imagen quedan igual.</p>
     </div>`;
   root.appendChild(el);
 
   const $ = s => el.querySelector(s);
   const S = cur = {
     el, kind: 'sticker', files: {}, urls: new Set(), bg: undefined, vs: null, drone: null, job: null, raf: 0, t0: 0, dead: false,
-    view: can3d() && read(VIEW_KEY) !== 'plano' ? '3d' : 'plano', credit: creditOn(), ctl: new AbortController(),
+    view: can3d() && read(VIEW_KEY) !== 'plano' ? '3d' : 'plano', credit: creditOn(), data: readData(), ctl: new AbortController(),
     seconds: SECONDS.includes(+read(SEC_KEY)) ? +read(SEC_KEY) : 15,
     onHide: null,
   };
   const scene = S.scene = sceneOf(route, info);
+  // El color que eligió para la app; el video siempre va sobre fondo oscuro.
+  const color = readableAccent(state.settings.accent, 'dark');
   const row = $('.rts-row'), go = $('[data-act="go"]'), copy = $('[data-act="copy"]'), msg = $('.rts-msg');
   const url = blob => { const u = URL.createObjectURL(blob); S.urls.add(u); return u; };
   const keep = (kind, blob, ext) => { S.files[kind] = new File([blob], fileName(route, ext), { type: blob.type }); };
@@ -156,7 +168,7 @@ export function openShare(root, route, info, { back, gpx }) {
   // Lo que se ve en la vista previa y se graba en el archivo.
   const use = (bg, drone) => {
     const old = S.vs;
-    S.vs = videoScene(scene, { bg, drone, credits: written(creditsOf(bg || drone, drone)) });
+    S.vs = videoScene(scene, { bg, drone, credits: written(creditsOf(bg || drone, drone)), look: { color, data: new Set(S.data) } });
     old?.free();
   };
   const dropDrone = () => {
@@ -214,6 +226,25 @@ export function openShare(root, route, info, { back, gpx }) {
     await videoReady();
   };
 
+  // ----- La lista de datos del video -----
+  const sheet = $('.rts-sheet'), offered = dataFor(scene);
+  const paintData = () => {
+    $('.rts-list').innerHTML = offered.map(k => `<button type="button" role="checkbox" aria-checked="${S.data.has(k)}" data-datum="${k}"><i aria-hidden="true">${ICON.check}</i><span>${esc(dataTitle(scene, k))}</span></button>`).join('');
+  };
+  const toggleData = b => {
+    const k = b.dataset.datum;
+    if (S.job) return;
+    if (!S.data.delete(k)) S.data.add(k);
+    saveData(S.data);
+    b.setAttribute('aria-checked', S.data.has(k));       // sin rehacer la lista, para no perder el lugar
+    S.note = '';
+    const made = !!S.files.video;
+    dropVideo();
+    if (S.vs) use(S.vs.bg, S.vs.drone);
+    paint();
+    if (made) startPreview().then(paint, () => {});      // el video hecho tenía parada la vista previa
+  };
+
   // ----- Botones según la opción -----
   const paint = () => {
     if (S.dead) return;
@@ -223,6 +254,8 @@ export function openShare(root, route, info, { back, gpx }) {
     el.querySelectorAll('.rts-opts').forEach(o => { o.hidden = o.dataset.for !== k; });
     el.querySelectorAll('[data-sec]').forEach(b => { b.classList.toggle('on', +b.dataset.sec === S.seconds); b.disabled = !!S.job; });
     el.querySelectorAll('[data-view]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.view === S.view); b.disabled = !!S.job; });
+    $('[data-act="data"]').disabled = !!S.job;
+    if (k !== 'video' || S.job) sheet.hidden = true;
     const loading3d = k === 'video' && S.view === '3d' && !S.drone && !file;
     copy.hidden = !(k === 'sticker' || (k === 'video' && S.job)) || (k === 'sticker' && !canCopy());
     copy.innerHTML = k === 'video' ? '<span>Cancelar</span>' : `${ICON.copy}<span>Copiar</span>`;
@@ -308,6 +341,7 @@ export function openShare(root, route, info, { back, gpx }) {
   // ----- Toques -----
   const goTo = k => { row.scrollTo({ left: KINDS.indexOf(k) * row.clientWidth, behavior: 'smooth' }); };
   el.onclick = async e => {
+    if (!sheet.hidden && !e.target.closest('.rts-sheet')) { sheet.hidden = true; return; }
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.kind) { show(b.dataset.kind); S.byTab = Date.now(); goTo(b.dataset.kind); return; }
@@ -326,8 +360,11 @@ export function openShare(root, route, info, { back, gpx }) {
       dropVideo(); paint(); startPreview().then(paint, () => {});
       return;
     }
+    if (b.dataset.datum) { toggleData(b); return; }
     const act = b.dataset.act;
     if (act === 'back') back();
+    else if (act === 'data') { paintData(); sheet.hidden = false; }
+    else if (act === 'data-ok') sheet.hidden = true;
     else if (act === 'gpx') gpx();
     else if (act === 'copy') {
       if (S.kind === 'video') { S.job?.abort(); return; }

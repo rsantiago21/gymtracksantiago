@@ -56,6 +56,17 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - **Fechas:** las dos apps usan el día del teléfono. La prueba que fallaba después de las 6 p. m. comparaba la ruta de prueba
   (que siempre es de hoy) con datos fijos del 30 de diciembre. Las pruebas ya no dependen ni del día ni de la zona.
 
+- **Video de Compartir** (la imagen y el sticker no cambian): la ruta y el perfil van de un solo color, el de la app
+  (`VideoLook`), y con el botón Datos él marca qué sale (`VideoDatum`, en `VideoData.swift`; en la web, `share-data.js`).
+  Se recuerda en `gymtrack_rutas_video_datos`.
+- **La línea quedaba atrás del punto en el 3D:** MapKit la redibuja a su ritmo. Ahora se le pide unas pocas veces por segundo,
+  y los últimos 0,7 s de línea y el punto los dibuja la app juntos (`DroneTrail`). Las marcas invisibles `trail` dicen cuánto
+  corre el terreno a cada lugar; si el mapa no dice dónde quedó el punto, sale el de respaldo. En la web la línea y el punto
+  salen del mismo cuadro: no pasaba.
+- También en el 3D: ya no se queda en "Cargando el satélite…" si el mapa no avisa que terminó, cambiar la duración con un video
+  hecho no deja la vista previa quieta, y el video hecho sigue al volver a la app.
+- **Falta ver en un iPhone:** que el pedazo que dibuja la app caiga justo encima de la línea del mapa en cerros empinados.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

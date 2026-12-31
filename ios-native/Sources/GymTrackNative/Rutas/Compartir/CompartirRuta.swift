@@ -200,13 +200,53 @@ private struct CompartirFoot: View {
 }
 private struct VideoOptions: View {
     @ObservedObject var model: CompartirModel
+    @Environment(\.pal) private var pal
+    @State private var choosing = false
     var body: some View {
         VStack(spacing: 8) {
             Segments(options: [(VideoKind.drone, "Vuelo 3D"), (VideoKind.flat, "Mapa plano")], selection: $model.video)
-            Segments(options: CompartirModel.lengths.map { ($0, "\($0) s") }, selection: $model.seconds)
-                .accessibilityLabel("Duración del video")
+            HStack(spacing: 8) {
+                Segments(options: CompartirModel.lengths.map { ($0, "\($0) s") }, selection: $model.seconds)
+                    .accessibilityLabel("Duración del video")
+                Button { Haptics.tap(); choosing = true } label: {
+                    Label("Datos", systemImage: "checklist").font(.footnote.weight(.bold)).lineLimit(1).fixedSize()
+                        .foregroundStyle(pal.text)
+                        .padding(.horizontal, 14).frame(minHeight: 40)
+                        .background(pal.panel2, in: Capsule()).overlay(Capsule().stroke(pal.line, lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain).disabled(model.offered.isEmpty)
+                .accessibilityLabel("Datos del video: \(model.shownCount) de \(model.offered.count) marcados")
+            }
         }
+        .sheet(isPresented: $choosing) { VideoDataSheet(model: model) }
         .disabled(model.progress != nil).opacity(model.progress != nil ? 0.5 : 1)
+    }
+}
+// La lista para marcar qué datos salen. Lo que se marca se ve de una vez en la
+// vista previa, que queda a la vista arriba.
+private struct VideoDataSheet: View {
+    @ObservedObject var model: CompartirModel
+    @Environment(\.pal) private var pal
+    var body: some View {
+        SheetPage("Datos del video", detents: [.medium, .large]) {
+            VStack(spacing: 0) {
+                ForEach(model.offered) { k in
+                    let on = model.shows(k)
+                    Button { Haptics.tap(); model.toggle(k) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(on ? pal.accent : pal.muted)
+                            Text(model.title(k)).font(.body.weight(.medium)).foregroundStyle(pal.text).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                    if k != model.offered.last { Rectangle().fill(pal.line).frame(height: 1).padding(.leading, 36) }
+                }
+            }
+            Text("Solo cambia el video. El sticker y la imagen quedan igual.").font(.footnote).foregroundStyle(pal.muted)
+        }
     }
 }
 private struct VideoProgress: View {
@@ -306,8 +346,16 @@ private struct LoopPlayer: UIViewRepresentable {
             if let l = layer as? AVPlayerLayer { l.player = player; l.videoGravity = .resizeAspect }
             player.play()
         }
-        @objc func toggle() { if player.rate == 0 { player.play() } else { player.pause() } }
-        func stop() { player.pause(); loop?.disableLooping(); player.removeAllItems() }
+        @objc func toggle() { if player.rate == 0 { halted = false; player.play() } else { halted = true; player.pause() } }
+        // Al volver a la app el video queda en pausa: sigue si estaba andando.
+        @objc private func back() { if window != nil, !halted { player.play() } }
+        private var halted = false
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            if window != nil { NotificationCenter.default.addObserver(self, selector: #selector(back), name: UIApplication.willEnterForegroundNotification, object: nil) }
+        }
+        func stop() { NotificationCenter.default.removeObserver(self); player.pause(); loop?.disableLooping(); player.removeAllItems() }
     }
     func makeUIView(context: Context) -> Screen {
         let s = Screen()
