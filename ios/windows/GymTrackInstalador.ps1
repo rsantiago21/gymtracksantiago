@@ -725,11 +725,35 @@ function Invoke-InstallITunes {
     }
     Write-Output ('Firma revisada: ' + $sig.SignerCertificate.Subject.Split(',')[0])
     Write-Output 'Instalando iTunes (sin ventanas, unos minutos)...'
-    $p = Start-Process -FilePath $exe -ArgumentList '/quiet /norestart' -Wait -PassThru
-    Remove-Item $exe -Force -ErrorAction SilentlyContinue
-    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "El instalador de iTunes terminó con el código $($p.ExitCode)." }
+    # El .exe de Apple no instala en silencio: se desarma y se instalan sus partes
+    # (las mismas que instala él): el servicio del iPhone, Bonjour (para verlo por
+    # Wi-Fi) e iTunes. Cada parte tiene que venir firmada por Apple.
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ('gymtrack-itunes-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    try {
+        Start-Process -FilePath $exe -ArgumentList '/extract' -WorkingDirectory $dir -Wait | Out-Null
+        $msis = @(Get-ChildItem -Path $dir -Filter *.msi -Recurse -ErrorAction SilentlyContinue)
+        if ($msis.Count -eq 0) { Start-Process -FilePath $exe -ArgumentList ('/extract "' + $dir + '"') -Wait | Out-Null; $msis = @(Get-ChildItem -Path $dir -Filter *.msi -Recurse -ErrorAction SilentlyContinue) }
+        if ($msis.Count -eq 0) { throw 'No pude desarmar el instalador de iTunes.' }
+        Write-Output ('Partes: ' + (($msis | ForEach-Object { $_.Name }) -join ', '))
+        $order = @('AppleApplicationSupport64.msi', 'AppleMobileDeviceSupport64.msi', 'Bonjour64.msi', 'iTunes64.msi')
+        $restart = $false
+        foreach ($n in $order) {
+            $m = $msis | Where-Object { $_.Name -eq $n } | Select-Object -First 1
+            if (-not $m) { continue }
+            $ms = Get-AuthenticodeSignature -FilePath $m.FullName
+            if ($ms.Status -ne 'Valid' -or $ms.SignerCertificate.Subject -notmatch 'O=Apple Inc\.') { throw "$n no viene firmado por Apple ($($ms.Status))." }
+            Write-Output "Instalando $n..."
+            $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList ('/i "' + $m.FullName + '" /qn /norestart REBOOT=ReallySuppress') -Wait -PassThru
+            if ($p.ExitCode -eq 3010) { $restart = $true }
+            elseif ($p.ExitCode -ne 0) { throw "$n terminó con el código $($p.ExitCode)." }
+        }
+    } finally {
+        Remove-Item $exe -Force -ErrorAction SilentlyContinue
+        Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+    }
     if (-not (Test-AppleSupport)) { throw 'Se instaló iTunes, pero no veo el servicio de Apple. Reiniciá Windows y abrí GymTrack otra vez.' }
-    if ($p.ExitCode -eq 3010) { Write-Output 'iTunes pide reiniciar Windows para terminar.' }
+    if ($restart) { Write-Output 'iTunes pide reiniciar Windows para terminar.' }
     Write-Output 'LISTO: iTunes instalado.'
 }
 # Al desinstalar: quita lo que armó el instalador. El Apple ID guardado se borra.
