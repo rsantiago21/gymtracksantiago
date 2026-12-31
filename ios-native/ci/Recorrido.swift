@@ -81,14 +81,19 @@ final class Recorrido: XCTestCase {
         tap("Listo", exact: true)
         tap("Más", exact: true); tap("Historial"); shot("historial")
     }
-    // Contar los segundos de una serie, calentar, cambiar de ejercicio, corregir un entreno y la copia.
-    func testIdeas() {
+    // Contar los segundos de una serie: hasta cero y parando antes.
+    func testContar() {
         open("entrenar-curso-plancha")
         type("5", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1); shot("plancha")
         tap("Contar los segundos"); see("Preparate", wait: 2); shot("preparate")
         see("Dale", wait: 5); shot("contando"); sleep(5); shot("hecha"); see("Descanso")
-        tap("Saltar"); tap("Contar los segundos"); sleep(6); tap("Parar"); shot("parada")
-
+        // Larga, para que no llegue a cero sola mientras la prueba busca el botón.
+        open("entrenar-curso-plancha")
+        type("300", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1)
+        tap("Contar los segundos"); sleep(5); tap("Parar"); shot("parada"); see("Descanso")
+    }
+    // Calentar y cambiar de ejercicio con la máquina ocupada.
+    func testCambiar() {
         open("entrenar-curso-calentar"); shot("calentamiento")
         tap("Calentamiento"); shot("calentado")
 
@@ -97,7 +102,9 @@ final class Recorrido: XCTestCase {
         tap("Ver entreno"); tap("Opciones de Remo con barra"); tap("Cambiar ejercicio"); sleep(1)
         type("jalon", "Buscar ejercicio"); tap("Jalón al pecho"); sleep(2); shot("con-series-hechas")
         tap("Dejarlas ahí"); sleep(1); shot("partido"); see("Jalón al pecho")
-
+    }
+    // Corregir un entreno guardado y la copia de seguridad.
+    func testCorregir() {
         open("historial-detalle"); sleep(2)
         for _ in 0..<4 where find("Corregir", exact: true, wait: 1) == nil { app.swipeUp() }
         tap("Corregir", exact: true); sleep(1); shot("corregir")

@@ -92,7 +92,7 @@ struct HoldStrip: View {
     @ObservedObject private var hold = HoldRunner.shared
     var body: some View {
         if let s = hold.state {
-            TimelineView(.periodic(from: s.timer.startAt, by: 0.1)) { t in row(s.timer.at(t.date)) }
+            TimelineView(.periodic(from: s.timer.startAt, by: 0.25)) { t in row(s.timer.at(t.date)) }
         }
     }
     private func row(_ n: (phase: HoldTimer.Phase, left: Int, part: Double)) -> some View {
