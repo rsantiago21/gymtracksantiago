@@ -1,0 +1,400 @@
+Attributes: Application, 0x10a20d180, pid: 19912, label: 'GymTrack'
+Element subtree:
+ →Application, 0x10a20d180, pid: 19912, label: 'GymTrack'
+    Window (Main), 0x10a20ca00, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x10a20c000, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10a20c140, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10a20c280, {{-402.0, -874.0}, {1206.0, 2622.0}}
+          Other, 0x10a20c3c0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10a20c500, {{0.0, 0.0}, {402.0, 874.0}}
+              StaticText, 0x10a20df40, {{16.0, 75.3}, {40.0, 19.3}}, label: 'GYM'
+              StaticText, 0x10a20d400, {{56.0, 75.3}, {60.3, 19.3}}, label: 'TRACK'
+              Other, 0x10a20d900, {{52.3, 108.0}, {297.3, 558.0}}, label: 'Silueta de frente'
+              Button, 0x10a20e6c0, {{12.0, 113.7}, {124.0, 102.7}}, label: 'Meta semanal: 2 de 4'
+                StaticText, 0x10a20de00, {{37.5, 134.2}, {13.0, 23.0}}, label: '2'
+                StaticText, 0x10a20d680, {{12.0, 180.7}, {93.7, 17.0}}, label: 'Meta semanal'
+                StaticText, 0x10a20e800, {{12.0, 200.7}, {38.7, 15.7}}, label: '2 de 4'
+              Button, 0x10a20e080, {{12.0, 442.7}, {124.0, 94.7}}, label: 'Comida hoy: 110 gramos de proteína y 1 361 kcal. Tocá para ver el día y anotar'
+                StaticText, 0x10a20e1c0, {{12.0, 442.7}, {79.7, 17.0}}, label: 'Comida hoy'
+                StaticText, 0x10a20e300, {{12.0, 463.7}, {61.7, 36.0}}, label: '110'
+                StaticText, 0x10a20e440, {{76.7, 479.0}, {9.0, 17.0}}, label: 'g'
+                StaticText, 0x10a20e580, {{12.0, 512.7}, {116.3, 15.7}}, label: '1 361 de 2 770 kcal'
+              Button, 0x10a20e940, {{266.0, 113.7}, {124.0, 88.0}}, label: 'Racha: 17 semanas'
+                StaticText, 0x10a20ea80, {{348.3, 120.3}, {41.7, 17.0}}, label: 'Racha'
+                StaticText, 0x10a20ebc0, {{349.0, 140.3}, {41.0, 36.0}}, label: '17'
+                StaticText, 0x10a20ed00, {{336.0, 179.3}, {54.0, 15.7}}, label: 'semanas'
+              Button, 0x10a20ee40, {{266.0, 442.7}, {124.0, 112.3}}, label: 'Metas. peso: 76 kg, bajar 3 kg. grasa: 14 %, bajar 6 %. Tocá para cambiarlas'
+                StaticText, 0x10a20ef80, {{348.7, 442.7}, {41.3, 17.0}}, label: 'Metas'
+                StaticText, 0x10a20f0c0, {{340.7, 462.7}, {31.0, 27.7}}, label: '76'
+                StaticText, 0x10a20f200, {{374.7, 472.7}, {15.3, 15.3}}, label: 'kg'
+                Image, 0x10a20f340, {{346.7, 493.3}, {10.0, 11.3}}, identifier: 'arrow.down', label: 'Abajo'
+                StaticText, 0x10a20f480, {{361.0, 490.3}, {29.0, 17.0}}, label: '3 kg'
+                StaticText, 0x10a20f5c0, {{342.7, 510.3}, {31.0, 27.7}}, label: '14'
+                StaticText, 0x10a20f700, {{376.7, 520.3}, {13.3, 15.3}}, label: '%'
+                Image, 0x10a20f840, {{349.0, 541.0}, {10.0, 11.3}}, identifier: 'arrow.down', label: 'Abajo'
+                StaticText, 0x10a20f980, {{363.3, 538.0}, {26.7, 17.0}}, label: '6 %'
+              StaticText, 0x10a20fac0, {{60.3, 677.2}, {132.3, 15.7}}, label: 'Series · últimos 7 días'
+              Button, 0x10a20fc00, {{204.7, 670.0}, {62.3, 30.0}}, label: 'Frente', Selected
+              Button, 0x10a20fd40, {{269.0, 670.0}, {70.7, 30.0}}, label: 'Espalda'
+              Button, 0x10a20fe80, {{0.0, 704.0}, {402.0, 66.0}}, label: 'Subir el panel'
+                Image, 0x106a56d00, {{103.3, 737.0}, {11.7, 6.7}}, identifier: 'chevron.up', label: 'Subir'
+                StaticText, 0x106a56e40, {{133.2, 724.0}, {38.3, 18.0}}, label: 'Inicio'
+                StaticText, 0x106a56f80, {{133.2, 743.0}, {173.7, 13.3}}, label: 'Deslizá hacia arriba para ver más'
+              ScrollView, 0x106a570c0, {{0.0, 770.0}, {402.0, 6.0}}
+                Other, 0x106a57200, {{0.0, 770.0}, {402.0, 2509.3}}
+                  StaticText, 0x106a57340, {{30.0, 784.0}, {91.7, 24.0}}, label: 'Tu cuerpo'
+                  Button, 0x106a57d40, {{33.0, 821.0}, {110.7, 34.0}}, label: 'Series', Selected
+                  Button, 0x106a57c00, {{145.7, 821.0}, {110.7, 34.0}}, label: 'Fuerza'
+                  Button, 0x106a57ac0, {{258.3, 821.0}, {110.7, 34.0}}, label: 'Recuperación'
+                  StaticText, 0x106a57480, {{30.0, 868.0}, {231.7, 15.7}}, label: 'Lo que trabajaste en los últimos 7 días'
+                  Button, 0x106a575c0, {{30.0, 893.7}, {342.0, 44.0}}, label: 'Femorales (isquiotibiales), 9,5 series'
+                    StaticText, 0x106a57980, {{51.0, 906.7}, {167.0, 18.0}}, label: 'Femorales (isquiotibiales)'
+                    StaticText, 0x106a57840, {{281.7, 906.7}, {71.0, 18.0}}, label: '9,5 series'
+                    Image, 0x106a57700, {{365.0, 910.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x106a57e80, {{30.0, 937.7}, {342.0, 44.0}}, label: 'Cuádriceps (recto femoral y vastos), 8 series'
+                    StaticText, 0x10a3a8000, {{51.0, 941.8}, {174.7, 35.7}}, label: 'Cuádriceps (recto femoral y vastos)'
+                    StaticText, 0x10a3a8140, {{296.0, 950.7}, {56.7, 18.0}}, label: '8 series'
+                    Image, 0x10a3a8280, {{365.0, 954.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10a3a83c0, {{30.0, 981.7}, {342.0, 44.0}}, label: 'Pantorrillas (gemelos y sóleo), 6 series'
+                    StaticText, 0x10a3a8500, {{51.0, 994.7}, {193.0, 18.0}}, label: 'Pantorrillas (gemelos y sóleo)'
+                    StaticText, 0x10a3a8640, {{296.0, 994.7}, {56.7, 18.0}}, label: '6 series'
+                    Image, 0x10a3a8780, {{365.0, 998.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10a3a88c0, {{30.0, 1025.7}, {342.0, 44.0}}, label: 'Bíceps, 6 series'
+                    StaticText, 0x10a3a8a00, {{51.0, 1038.7}, {48.3, 18.0}}, label: 'Bíceps'
+                    StaticText, 0x10a3a8b40, {{296.0, 1038.7}, {56.7, 18.0}}, label: '6 series'
+                    Image, 0x10a3a8c80, {{365.0, 1042.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10a3a8dc0, {{30.0, 1069.7}, {342.0, 44.0}}, label: 'Dorsales (dorsal ancho), 5,5 series'
+                    StaticText, 0x10a3a8f00, {{51.0, 1082.7}, {154.0, 18.0}}, label: 'Dorsales (dorsal ancho)'
+                    StaticText, 0x10a3a9040, {{281.7, 1082.7}, {71.0, 18.0}}, label: '5,5 series'
+                    Image, 0x10a3a9180, {{365.0, 1086.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  Button, 0x10a3a92c0, {{30.0, 1113.7}, {342.0, 44.0}}, label: 'Glúteos (glúteo mayor y medio), 5 series'
+                    StaticText, 0x10a3a9400, {{51.0, 1126.7}, {199.0, 18.0}}, label: 'Glúteos (glúteo mayor y medio)'
+                    StaticText, 0x10a3a9540, {{296.0, 1126.7}, {56.7, 18.0}}, label: '5 series'
+                    Image, 0x10a3a9680, {{365.0, 1130.3}, {6.3, 10.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  StaticText, 0x10a3a97c0, {{30.0, 1167.7}, {317.7, 33.7}}, label: 'Tocá un músculo para ver sus series, tu fuerza y tus ejercicios.'
+                  StaticText, 0x10a3a9900, {{30.0, 1243.3}, {36.7, 24.0}}, label: 'Hoy'
+                  StaticText, 0x10a3a9a40, {{314.3, 1250.0}, {57.7, 15.7}}, label: 'jue 31 dic'
+                  StaticText, 0x10a3a9b80, {{30.0, 1277.3}, {137.7, 20.3}}, label: 'Cuerpo completo'
+                  StaticText, 0x10a3a9cc0, {{302.7, 1281.3}, {69.3, 15.7}}, label: '5 ejercicios'
+                  StaticText, 0x10a3a9e00, {{30.0, 1301.7}, {318.0, 33.7}}, label: 'Press de banca · Remo con barra · Sentadilla · Press militar · Crunch en polea'
+                  Button, 0x10a3a9f40, {{30.0, 1345.3}, {342.0, 44.0}}, label: 'Ver y empezar'
+                  StaticText, 0x10a3aa080, {{30.0, 1431.3}, {99.3, 24.0}}, label: 'Tu semana'
+                  StaticText, 0x10a3aa1c0, {{279.0, 1438.0}, {93.0, 15.7}}, label: 'desde el lun 28'
+                  StaticText, 0x10a3aa300, {{30.0, 1465.3}, {286.3, 15.7}}, label: 'Comparado con la semana pasada a esta altura'
+                  StaticText, 0x10a3aa440, {{40.0, 1501.0}, {50.3, 14.3}}, label: 'Entrenos'
+                  StaticText, 0x10a3aa580, {{156.7, 1501.0}, {35.3, 14.3}}, label: 'Series'
+                  StaticText, 0x10a3aa6c0, {{273.3, 1501.0}, {49.0, 14.3}}, label: 'Volumen'
+                  StaticText, 0x10a3aa800, {{40.0, 1517.3}, {12.7, 24.0}}, label: '2'
+                  StaticText, 0x10a3aa940, {{156.7, 1517.3}, {25.3, 24.0}}, label: '33'
+                  StaticText, 0x10a3aaa80, {{273.3, 1517.3}, {88.0, 22.3}}, label: '15 033 kg'
+                  StaticText, 0x10a3aabc0, {{40.0, 1543.3}, {17.3, 13.3}}, label: '= 0'
+                  StaticText, 0x10a3aad00, {{156.7, 1543.3}, {19.0, 13.3}}, label: '↑ 3'
+                  StaticText, 0x10a3aae40, {{273.3, 1541.7}, {35.3, 13.3}}, label: '↑ 75%'
+                  StaticText, 0x10a3aaf80, {{30.0, 1576.7}, {336.7, 38.0}}, label: 'Récords: Curl martillo 15 kg × 9 · Curl con barra 32,5 kg × 9 · y 4 más'
+                  Button, 0x10a3ab0c0, {{30.0, 1624.7}, {342.0, 44.0}}, label: 'Ver qué músculos trabajaste'
+                  StaticText, 0x10a3ab200, {{30.0, 1710.7}, {80.0, 14.3}}, label: 'Últimos 7 días'
+                  StaticText, 0x10a3ab340, {{208.0, 1710.7}, {84.0, 14.3}}, label: 'Último entreno'
+                  StaticText, 0x10a3ab480, {{30.0, 1727.0}, {12.7, 24.0}}, label: '4'
+                  StaticText, 0x10a3ab5c0, {{208.0, 1727.0}, {58.7, 24.0}}, label: 'Pierna'
+                  StaticText, 0x10a3ab700, {{30.0, 1753.0}, {46.3, 13.3}}, label: 'entrenos'
+                  StaticText, 0x10a3ab840, {{208.0, 1753.0}, {22.7, 13.3}}, label: 'ayer'
+                  StaticText, 0x10a3ab980, {{30.0, 1782.3}, {35.0, 14.3}}, label: 'Racha'
+                  StaticText, 0x10a3abac0, {{208.0, 1782.3}, {78.7, 14.3}}, label: 'Meta semanal'
+                  StaticText, 0x10a3abc00, {{30.0, 1798.7}, {112.3, 24.0}}, label: '17 semanas'
+                  StaticText, 0x10a3abd40, {{208.0, 1798.7}, {57.7, 24.0}}, label: '2 de 4'
+                  StaticText, 0x10a3abe80, {{30.0, 1824.7}, {47.0, 13.3}}, label: 'seguidas'
+                  StaticText, 0x10a3ac000, {{208.0, 1824.7}, {46.0, 13.3}}, label: 'sesiones'
+                  StaticText, 0x10a3ac140, {{30.0, 1892.0}, {160.7, 24.0}}, label: 'Análisis muscular'
+                  Button, 0x10a3ac280, {{33.0, 1929.0}, {110.7, 34.0}}, label: '7 días'
+                  Button, 0x10a3ac3c0, {{145.7, 1929.0}, {110.7, 34.0}}, label: '30 días', Selected
+                  Button, 0x10a3ac500, {{258.3, 1929.0}, {110.7, 34.0}}, label: '90 días'
+                  Other, 0x10a3ac640, {{47.8, 1996.2}, {301.1, 249.7}}, label: 'Radar: Espalda 100 por ciento de la meta, Pecho 58 por ciento de la meta, Piernas 100 por ciento de la meta, Core 70 por ciento de la meta, Brazos 100 por ciento de la meta, Hombros 100 por ciento de la meta'
+                    StaticText, 0x10a3ac780, {{177.2, 1996.2}, {47.7, 15.7}}, label: 'Espalda'
+                    StaticText, 0x10a3ac8c0, {{307.3, 2054.7}, {38.0, 15.7}}, label: 'Pecho'
+                    StaticText, 0x10a3aca00, {{303.7, 2171.7}, {45.3, 15.7}}, label: 'Piernas'
+                    StaticText, 0x10a3acb40, {{186.5, 2230.2}, {29.0, 15.7}}, label: 'Core'
+                    StaticText, 0x10a3acc80, {{54.8, 2171.7}, {41.7, 15.7}}, label: 'Brazos'
+                    StaticText, 0x10a3acdc0, {{47.8, 2054.7}, {55.7, 15.7}}, label: 'Hombros'
+                  StaticText, 0x10a3acf00, {{148.5, 2276.0}, {38.3, 15.7}}, label: 'Actual'
+                  StaticText, 0x10a3ad040, {{219.8, 2276.0}, {48.7, 15.7}}, label: 'Anterior'
+                  StaticText, 0x10a3ad180, {{79.7, 2301.7}, {242.7, 15.7}}, label: 'El borde es tu meta de series por grupo.'
+                  StaticText, 0x10a3ad2c0, {{30.0, 2331.3}, {209.7, 20.3}}, label: 'Series por grupo muscular'
+                  Other, 0x10a3ad400, {{30.0, 2366.7}, {342.0, 18.0}}, label: 'Espalda: 54 series, meta 51'
+                    StaticText, 0x10a3ad540, {{30.0, 2366.7}, {54.0, 18.0}}, label: 'Espalda'
+                    StaticText, 0x10a3ad680, {{352.7, 2366.7}, {19.3, 18.0}}, label: '54'
+                  Other, 0x10a3ad7c0, {{30.0, 2404.7}, {342.0, 18.0}}, label: 'Pecho: 30 series, meta 51'
+                    StaticText, 0x10a3ad900, {{30.0, 2404.7}, {43.0, 18.0}}, label: 'Pecho'
+                    StaticText, 0x10a3ada40, {{352.7, 2404.7}, {19.3, 18.0}}, label: '30'
+                  Other, 0x10a3adb80, {{30.0, 2442.7}, {342.0, 18.0}}, label: 'Piernas: 90 series, meta 51'
+                    StaticText, 0x10a3adcc0, {{30.0, 2442.7}, {51.0, 18.0}}, label: 'Piernas'
+                    StaticText, 0x10a3ade00, {{352.7, 2442.7}, {19.3, 18.0}}, label: '90'
+                  Other, 0x10a3adf40, {{30.0, 2480.7}, {342.0, 18.0}}, label: 'Core: 18 series, meta 26'
+                    StaticText, 0x10a3ae080, {{30.0, 2480.7}, {33.0, 18.0}}, label: 'Core'
+                    StaticText, 0x10a3ae1c0, {{352.7, 2480.7}, {19.3, 18.0}}, label: '18'
+                  Other, 0x10a3ae300, {{30.0, 2518.7}, {342.0, 18.0}}, label: 'Brazos: 51 series, meta 17'
+                    StaticText, 0x10a3ae440, {{30.0, 2518.7}, {47.3, 18.0}}, label: 'Brazos'
+                    StaticText, 0x10a3ae580, {{352.7, 2518.7}, {19.3, 18.0}}, label: '51'
+                  Other, 0x10a3ae6c0, {{30.0, 2556.7}, {342.0, 18.0}}, label: 'Hombros: 30 series, meta 26'
+                    StaticText, 0x10a3ae800, {{30.0, 2556.7}, {63.0, 18.0}}, label: 'Hombros'
+                    StaticText, 0x10a3ae940, {{352.7, 2556.7}, {19.3, 18.0}}, label: '30'
+                  StaticText, 0x10a3aea80, {{30.0, 2621.7}, {142.7, 24.0}}, label: 'Últimos 30 días'
+                  StaticText, 0x10a3aebc0, {{227.7, 2628.3}, {144.3, 15.7}}, label: 'contra los 30 anteriores'
+                  StaticText, 0x10a3aed00, {{30.0, 2655.7}, {50.3, 14.3}}, label: 'Entrenos'
+                  StaticText, 0x10a3aee40, {{208.0, 2655.7}, {49.0, 14.3}}, label: 'Volumen'
+                  StaticText, 0x10a3aef80, {{30.0, 2672.0}, {25.3, 24.0}}, label: '17'
+                  StaticText, 0x10a3af0c0, {{208.0, 2672.0}, {107.0, 24.0}}, label: '112 859 kg'
+                  StaticText, 0x10a3af200, {{30.0, 2698.0}, {18.7, 13.3}}, label: '↑ 2'
+                  StaticText, 0x10a3af340, {{208.0, 2698.0}, {47.7, 13.3}}, label: '↑ 21 353'
+                  StaticText, 0x10a3af480, {{30.0, 2727.3}, {35.3, 14.3}}, label: 'Series'
+                  StaticText, 0x10a3af5c0, {{208.0, 2727.3}, {46.7, 14.3}}, label: 'Récords'
+                  StaticText, 0x10a3af700, {{30.0, 2743.7}, {38.0, 24.0}}, label: '273'
+                  StaticText, 0x10a3af840, {{208.0, 2743.7}, {25.3, 24.0}}, label: '14'
+                  StaticText, 0x10a3af980, {{30.0, 2769.7}, {26.0, 13.3}}, label: '↑ 33'
+                  StaticText, 0x10a3afac0, {{208.0, 2769.7}, {24.3, 13.3}}, label: '↑ 14'
+                  StaticText, 0x10a3afc00, {{30.0, 2825.0}, {156.7, 24.0}}, label: 'Últimos entrenos'
+                  StaticText, 0x10a3afd40, {{30.0, 2868.0}, {45.7, 18.0}}, label: 'Pierna'
+                  StaticText, 0x10a3afe80, {{297.7, 2870.0}, {74.3, 15.7}}, label: '30 dic 2026'
+                  StaticText, 0x10a3b0000, {{30.0, 2888.0}, {134.3, 15.7}}, label: '6 ejercicios · 18 series'
+                  StaticText, 0x10a3b0140, {{30.0, 2921.7}, {38.7, 18.0}}, label: 'Jalón'
+                  StaticText, 0x10a3b0280, {{297.7, 2923.7}, {74.3, 15.7}}, label: '28 dic 2026'
+                  StaticText, 0x10a3b03c0, {{30.0, 2941.7}, {133.7, 15.7}}, label: '5 ejercicios · 15 series'
+                  StaticText, 0x10a3b0500, {{30.0, 2975.3}, {53.3, 18.0}}, label: 'Empuje'
+                  StaticText, 0x10a3b0640, {{297.7, 2977.3}, {74.3, 15.7}}, label: '26 dic 2026'
+                  StaticText, 0x10a3b0780, {{30.0, 2995.3}, {133.7, 15.7}}, label: '5 ejercicios · 15 series'
+                  StaticText, 0x10a3b08c0, {{30.0, 3029.0}, {45.7, 18.0}}, label: 'Pierna'
+                  StaticText, 0x10a3b0a00, {{297.7, 3031.0}, {74.3, 15.7}}, label: '25 dic 2026'
+                  StaticText, 0x10a3b0b40, {{30.0, 3049.0}, {134.3, 15.7}}, label: '6 ejercicios · 18 series'
+                  StaticText, 0x10a3b0c80, {{30.0, 3082.7}, {38.7, 18.0}}, label: 'Jalón'
+                  StaticText, 0x10a3b0dc0, {{297.7, 3084.7}, {74.3, 15.7}}, label: '23 dic 2026'
+                  StaticText, 0x10a3b0f00, {{30.0, 3102.7}, {133.7, 15.7}}, label: '5 ejercicios · 15 series'
+                  Button, 0x10a3b1040, {{30.0, 3137.3}, {342.0, 44.0}}, label: 'Ver el historial'
+              Button, 0x10a3b1180, {{20.0, 786.0}, {72.3, 56.0}}, label: 'Inicio', Selected
+                Image, 0x10a3b12c0, {{44.3, 795.7}, {23.7, 20.7}}, identifier: 'house', label: 'Casa'
+                StaticText, 0x10a3b1400, {{40.9, 819.8}, {30.7, 13.3}}, label: 'Inicio'
+              Button, 0x10a3b1540, {{92.3, 786.0}, {72.3, 56.0}}, label: 'Entrenar'
+                Image, 0x10a3b1680, {{119.0, 796.3}, {19.0, 19.0}}, identifier: 'plus.circle', label: 'Agregar'
+                StaticText, 0x10a3b17c0, {{105.6, 819.8}, {46.0, 13.3}}, label: 'Entrenar'
+              Button, 0x10a3b1900, {{164.7, 786.0}, {72.7, 56.0}}, label: 'Progreso'
+                Image, 0x10a3b1a40, {{191.0, 797.3}, {20.0, 17.3}}, identifier: 'chart.line.uptrend.xyaxis', label: 'Gráfica De Líneas'
+                StaticText, 0x10a3b1b80, {{176.7, 819.8}, {48.7, 13.3}}, label: 'Progreso'
+              Button, 0x10a3b1cc0, {{237.3, 786.0}, {72.3, 56.0}}, label: 'Rutinas'
+                Image, 0x10a3b1e00, {{264.7, 797.3}, {17.3, 17.3}}, identifier: 'square.grid.2x2', label: 'Visualización En Cuadrícula'
+                StaticText, 0x10a3b1f40, {{253.2, 819.8}, {40.3, 13.3}}, label: 'Rutinas'
+              Button, 0x10a3b2080, {{309.7, 786.0}, {72.3, 56.0}}, label: 'Más'
+                Image, 0x10a3b21c0, {{337.0, 804.0}, {17.3, 3.7}}, identifier: 'ellipsis', label: 'Más'
+                StaticText, 0x10a3b2300, {{334.6, 819.8}, {22.3, 13.3}}, label: 'Más'
+              Button, 0x10a3b2440, {{16.0, 712.0}, {56.0, 56.0}}, identifier: 'star', label: 'Coach'
+              Button, 0x10a3b2580, {{330.0, 712.0}, {56.0, 56.0}}, identifier: 'plus.forwardslash.minus', label: 'Calculadora'
+      Other, 0x10a3b26c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10a3b2800, {{-402.0, -874.0}, {1206.0, 2622.0}}
+        Other, 0x10a3b2940, {{0.0, 62.0}, {402.0, 812.0}}
+          Other, 0x10a3b2a80, {{0.0, 62.0}, {402.0, 812.0}}
+            Other, 0x10a3b2bc0, {{0.0, 62.0}, {402.0, 812.0}}
+              Other, 0x10a3b2d00, {{-402.0, -750.0}, {1206.0, 2436.0}}, identifier: 'PopoverDismissRegion', label: 'dismiss popup'
+              Other, 0x10a3b2e40, {{0.0, 62.0}, {402.0, 812.0}}
+                Other, 0x10a3b2f80, {{0.0, 62.0}, {402.0, 812.0}}
+                  StaticText, 0x10a3b30c0, {{18.0, 88.8}, {77.7, 26.3}}, label: 'Ajustes'
+                  Button, 0x10a3b3200, {{348.0, 84.0}, {36.0, 36.0}}, identifier: 'xmark', label: 'Cerrar'
+                  ScrollView, 0x10a3b3340, {{0.0, 130.0}, {402.0, 744.0}}
+                    Other, 0x10a3b3480, {{0.0, -2023.7}, {402.0, 3262.7}}
+                      StaticText, 0x10a3b35c0, {{18.0, -2019.7}, {43.3, 20.3}}, label: 'Tema'
+                      StaticText, 0x10a3b3700, {{18.0, -1825.3}, {43.0, 20.3}}, label: 'Color'
+                      Button, 0x10a3b3840, {{32.0, -1469.2}, {338.0, 34.3}}, label: 'Otro color, #0EE8E1', value: vibrant cyan
+                      StaticText, 0x10a3b3980, {{18.0, -1394.0}, {207.3, 20.3}}, label: 'Cuerpo, unidades y metas'
+                      StaticText, 0x10a3b3ac0, {{32.0, -1351.7}, {49.3, 18.0}}, label: 'Silueta'
+                      StaticText, 0x10a3b3c00, {{32.0, -1331.7}, {216.3, 14.3}}, label: 'Es el mismo dato que Sexo en tu Perfil'
+                      Button, 0x10a3b3d40, {{35.0, -1304.3}, {165.0, 34.0}}, label: 'Hombre', Selected
+                      Button, 0x10a3b3e80, {{202.0, -1304.3}, {165.0, 34.0}}, label: 'Mujer'
+                      StaticText, 0x10a3bc000, {{32.0, -1246.3}, {56.3, 18.0}}, label: 'Peso en'
+                      StaticText, 0x10a3bc140, {{32.0, -1226.3}, {204.0, 14.3}}, label: 'Los datos se guardan siempre en kg'
+                      Button, 0x10a3bc280, {{35.0, -1199.0}, {165.0, 34.0}}, label: 'kg', Selected
+                      Button, 0x10a3bc3c0, {{202.0, -1199.0}, {165.0, 34.0}}, label: 'lb'
+                      Stepper, 0x10a3bc500, {{32.0, -1135.0}, {338.0, 32.0}}, label: 'Entrenos por semana, 4', value: 4
+                        Button, 0x10a3bc640, {{276.0, -1135.0}, {47.0, 32.0}}, identifier: 'Decrement', label: 'Entrenos por semana, 4, Decrement', value: 4
+                        Button, 0x10a3bc780, {{323.0, -1135.0}, {47.0, 32.0}}, identifier: 'Increment', label: 'Entrenos por semana, 4, Increment', value: 4
+                      Button, 0x10a3bc8c0, {{32.0, -1076.0}, {338.0, 52.0}}, label: 'Series por semana de cada grupo, Tu meta para cada grupo muscular'
+                        StaticText, 0x10a3bca00, {{32.0, -1067.2}, {238.7, 18.0}}, label: 'Series por semana de cada grupo'
+                        StaticText, 0x10a3bcb40, {{32.0, -1047.2}, {196.3, 14.3}}, label: 'Tu meta para cada grupo muscular'
+                        Image, 0x10a3bcc80, {{362.3, -1056.0}, {7.0, 12.0}}, identifier: 'collapsed'
+                      StaticText, 0x10a3bcdc0, {{18.0, -988.0}, {147.7, 20.3}}, label: 'Durante el entreno'
+                      Stepper, 0x10a3bcf00, {{32.0, -945.7}, {338.0, 50.3}}, label: 'Descanso, Para los ejercicios sin un descanso propio, 1:30', value: 90
+                        Button, 0x10a3bd040, {{276.0, -936.3}, {47.0, 32.0}}, identifier: 'Decrement', label: 'Descanso, Para los ejercicios sin un descanso propio, 1:30, Decrement', value: 90
+                        Button, 0x10a3bd180, {{323.0, -936.3}, {47.0, 32.0}}, identifier: 'Increment', label: 'Descanso, Para los ejercicios sin un descanso propio, 1:30, Increment', value: 90
+                      Switch, 0x10a3bd2c0, {{32.0, -866.3}, {338.0, 28.0}}, label: 'Mantener pantalla encendida', value: 0
+                        StaticText, 0x10a3bd400, {{32.0, -861.3}, {207.3, 18.0}}, label: 'Mantener pantalla encendida'
+                        Switch, 0x10a3bd540, {{309.0, -866.3}, {63.0, 28.0}}, value: 0
+                      Switch, 0x10a3bd680, {{32.0, -809.3}, {338.0, 66.3}}, label: 'Avisos de voz, Al terminar el descanso dice "Descanso terminado". Apagado: pitidos. No pausa tu música', value: 1
+                        StaticText, 0x10a3bd7c0, {{32.0, -809.3}, {97.0, 18.0}}, label: 'Avisos de voz'
+                        StaticText, 0x10a3bd900, {{32.0, -789.3}, {243.0, 46.3}}, label: 'Al terminar el descanso dice "Descanso terminado". Apagado: pitidos. No pausa tu música'
+                        Switch, 0x10a3bda40, {{309.0, -790.0}, {63.0, 28.0}}, value: 1
+                      Switch, 0x10a3bdb80, {{32.0, -722.0}, {338.0, 50.3}}, label: 'Entreno en la pantalla bloqueada, El ejercicio, el descanso y sus botones, sin abrir la app', value: 1
+                        StaticText, 0x10a3bdcc0, {{32.0, -722.0}, {233.0, 18.0}}, label: 'Entreno en la pantalla bloqueada'
+                        StaticText, 0x10a3bde00, {{32.0, -702.0}, {244.3, 30.3}}, label: 'El ejercicio, el descanso y sus botones, sin abrir la app'
+                        Switch, 0x10a3bdf40, {{309.0, -710.7}, {63.0, 28.0}}, value: 1
+                      StaticText, 0x10a3be080, {{32.0, -650.7}, {191.3, 18.0}}, label: 'Los avisos están apagados'
+                      StaticText, 0x10a3be1c0, {{32.0, -630.7}, {297.7, 30.3}}, label: 'Sin permiso, el iPhone no te avisa cuando termina el descanso con la pantalla bloqueada'
+                      Button, 0x10a3be300, {{32.0, -590.3}, {338.0, 44.0}}, label: 'Permitir avisos'
+                      StaticText, 0x10a3be440, {{18.0, -510.3}, {45.0, 20.3}}, label: 'Salud'
+                      Switch, 0x10a3be580, {{35.7, -468.0}, {334.3, 49.3}}, label: 'Anotar comida en Salud, Lo que añadís, cambiás o borrás se pasa solo.', value: 1
+                        Image, 0x10a3be6c0, {{35.7, -451.0}, {16.7, 15.3}}, identifier: 'heart.fill', label: 'Me Encanta'
+                        StaticText, 0x10a3be800, {{66.0, -468.0}, {170.0, 18.0}}, label: 'Anotar comida en Salud'
+                        StaticText, 0x10a3be940, {{66.0, -449.0}, {203.0, 30.3}}, label: 'Lo que añadís, cambiás o borrás se pasa solo.'
+                        Switch, 0x10a3bea80, {{309.0, -457.3}, {63.0, 28.0}}, value: 1
+                      Switch, 0x10a3bebc0, {{33.3, -397.7}, {336.7, 49.3}}, label: 'Anotar entrenos en Salud, Al terminar, con su hora y su duración. Si eliminás uno, también se quita.', value: 1
+                        Image, 0x10a3bed00, {{33.3, -379.0}, {21.3, 12.3}}, identifier: 'dumbbell.fill', label: 'dumbbell.fill'
+                        StaticText, 0x10a3bee40, {{66.0, -397.7}, {181.0, 18.0}}, label: 'Anotar entrenos en Salud'
+                        StaticText, 0x10a3bef80, {{66.0, -378.7}, {234.7, 30.3}}, label: 'Al terminar, con su hora y su duración. Si eliminás uno, también se quita.'
+                        Switch, 0x10a3bf0c0, {{309.0, -387.0}, {63.0, 28.0}}, value: 1
+                      StaticText, 0x10a3bf200, {{18.0, -312.3}, {45.7, 20.3}}, label: 'Rutas'
+                      StaticText, 0x10a3bf340, {{33.3, -259.0}, {89.3, 18.0}}, label: 'Caminata'
+                      Button, 0x10a3bf480, {{183.0, -267.0}, {91.0, 34.0}}, label: 'Ritmo', Selected
+                      Button, 0x10a3bf5c0, {{276.0, -267.0}, {91.0, 34.0}}, label: 'Velocidad'
+                      StaticText, 0x10a3bf700, {{33.3, -209.0}, {107.0, 18.0}}, label: 'Senderismo'
+                      Button, 0x10a3bf840, {{183.0, -217.0}, {91.0, 34.0}}, label: 'Ritmo', Selected
+                      Button, 0x10a3bf980, {{276.0, -217.0}, {91.0, 34.0}}, label: 'Velocidad'
+                      StaticText, 0x10a3bfac0, {{33.7, -159.0}, {69.0, 18.0}}, label: 'Correr'
+                      Button, 0x10a3bfc00, {{183.0, -167.0}, {91.0, 34.0}}, label: 'Ritmo', Selected
+                      Button, 0x10a3bfd40, {{276.0, -167.0}, {91.0, 34.0}}, label: 'Velocidad'
+                      StaticText, 0x10a3bfe80, {{34.0, -109.0}, {56.0, 18.0}}, label: 'Bici'
+                      Button, 0x10a3c4000, {{183.0, -117.0}, {91.0, 34.0}}, label: 'Ritmo'
+                      Button, 0x10a3c4140, {{276.0, -117.0}, {91.0, 34.0}}, label: 'Velocidad', Selected
+                      StaticText, 0x10a3c4280, {{32.0, -59.0}, {216.7, 18.0}}, label: 'Si me salgo de la ruta que sigo'
+                      StaticText, 0x10a3c43c0, {{32.0, -39.0}, {253.3, 14.3}}, label: 'Suena, vibra y avisa en la pantalla bloqueada'
+                      Stepper, 0x10a3c4500, {{32.0, -8.7}, {338.0, 32.0}}, label: 'Avisar a más de, 25 m', value: 25
+                        Button, 0x10a3c4640, {{276.0, -8.7}, {47.0, 32.0}}, identifier: 'Decrement', label: 'Avisar a más de, 25 m, Decrement', value: 25
+                        Button, 0x10a3c4780, {{323.0, -8.7}, {47.0, 32.0}}, identifier: 'Increment', label: 'Avisar a más de, 25 m, Increment', value: 25
+                      Stepper, 0x10a3c48c0, {{32.0, 56.3}, {338.0, 32.0}}, label: 'Durante, 10 s', value: 10
+                        Button, 0x10a3c4a00, {{276.0, 56.3}, {47.0, 32.0}}, identifier: 'Decrement', label: 'Durante, 10 s, Decrement', value: 10
+                        Button, 0x10a3c4b40, {{323.0, 56.3}, {47.0, 32.0}}, identifier: 'Increment', label: 'Durante, 10 s, Increment', value: 10
+                      Switch, 0x10a3c4c80, {{32.0, 115.3}, {338.0, 50.3}}, label: 'Voz al correr, Dice cada paso y cada vuelta. Baja la música un momento, no la pausa.', value: 1
+                        StaticText, 0x10a3c4dc0, {{32.0, 115.3}, {90.3, 18.0}}, label: 'Voz al correr'
+                        StaticText, 0x10a3c4f00, {{32.0, 135.3}, {256.0, 30.3}}, label: 'Dice cada paso y cada vuelta. Baja la música un momento, no la pausa.'
+                        Switch, 0x10a3c5040, {{309.0, 126.3}, {63.0, 28.0}}, value: 1
+                      Switch, 0x10a3c5180, {{32.0, 180.5}, {338.0, 34.3}}, label: 'Avisar cada kilómetro, En la carrera libre o con una sola meta', value: 1
+                        StaticText, 0x10a3c52c0, {{32.0, 180.5}, {154.0, 18.0}}, label: 'Avisar cada kilómetro'
+                        StaticText, 0x10a3c5400, {{32.0, 200.5}, {216.0, 14.3}}, label: 'En la carrera libre o con una sola meta'
+                        Switch, 0x10a3c5540, {{309.0, 183.7}, {63.0, 28.0}}, value: 1
+                      Switch, 0x10a3c5680, {{32.0, 240.7}, {338.0, 50.3}}, label: 'Guardar mis rutas en Salud, Como entrenamiento, con su línea y su distancia', value: 1
+                        StaticText, 0x10a3c57c0, {{32.0, 240.7}, {193.3, 18.0}}, label: 'Guardar mis rutas en Salud'
+                        StaticText, 0x10a3c5900, {{32.0, 260.7}, {206.0, 30.3}}, label: 'Como entrenamiento, con su línea y su distancia'
+                        Switch, 0x10a3c5a40, {{309.0, 252.0}, {63.0, 28.0}}, value: 1
+                      Switch, 0x10a3c5b80, {{32.0, 301.0}, {338.0, 50.3}}, label: 'Aviso con botón de Pausar, Prendelo solo si el botón de la pantalla bloqueada no responde', value: 0
+                        StaticText, 0x10a3c5cc0, {{32.0, 301.0}, {188.7, 18.0}}, label: 'Aviso con botón de Pausar'
+                        StaticText, 0x10a3c5e00, {{32.0, 321.0}, {221.3, 30.3}}, label: 'Prendelo solo si el botón de la pantalla bloqueada no responde'
+                        Switch, 0x10a3c5f40, {{309.0, 312.3}, {63.0, 28.0}}, value: 0
+                      Switch, 0x10a3c6080, {{32.0, 361.3}, {338.0, 50.3}}, label: 'Crédito en el video, El del satélite, chiquito abajo en «Mapa plano». Si lo apagás, copialo en la descripción', value: 1
+                        StaticText, 0x10a3c61c0, {{32.0, 361.3}, {133.3, 18.0}}, label: 'Crédito en el video'
+                        StaticText, 0x10a3c6300, {{32.0, 381.3}, {269.0, 30.3}}, label: 'El del satélite, chiquito abajo en «Mapa plano». Si lo apagás, copialo en la descripción'
+                        Switch, 0x10a3c6440, {{309.0, 372.7}, {63.0, 28.0}}, value: 1
+                      Button, 0x10a3c6580, {{32.0, 432.7}, {338.0, 44.0}}, label: 'Mapas sin señal, Las zonas bajadas en este teléfono'
+                        StaticText, 0x10a3c66c0, {{32.0, 437.5}, {113.7, 18.0}}, label: 'Mapas sin señal'
+                        StaticText, 0x10a3c6800, {{32.0, 457.5}, {198.3, 14.3}}, label: 'Las zonas bajadas en este teléfono'
+                        Image, 0x10a3c6940, {{362.7, 449.0}, {6.7, 11.7}}, identifier: 'chevron.right', label: 'Adelante'
+                      StaticText, 0x10a3c6a80, {{18.0, 512.7}, {77.7, 20.3}}, label: 'Tus datos'
+                      StaticText, 0x10a3c6bc0, {{32.0, 555.0}, {200.0, 18.0}}, label: 'Todo guardado en tu cuenta'
+                      StaticText, 0x10a3c6d00, {{32.0, 575.0}, {131.7, 14.3}}, label: 'Todavía no se actualizó'
+                      Button, 0x10a3c6e40, {{32.0, 599.3}, {338.0, 44.0}}, label: 'Actualizar ahora'
+                        Image, 0x10a3c6f80, {{132.3, 613.0}, {13.3, 16.3}}, identifier: 'arrow.clockwise', label: 'Actualizar'
+                        StaticText, 0x10a3c70c0, {{32.0, 599.3}, {338.0, 44.0}}, label: 'Actualizar ahora'
+                      StaticText, 0x10a3c7200, {{18.0, 679.3}, {154.0, 20.3}}, label: 'Copia de seguridad'
+                      StaticText, 0x10a3c7340, {{32.0, 721.7}, {198.3, 18.0}}, label: 'Fotos de progreso y comida'
+                      StaticText, 0x10a3c7480, {{32.0, 741.7}, {331.7, 30.3}}, label: 'Están solo en este teléfono. Guardá una copia en Archivos o iCloud. La misma copia sirve en la web y acá'
+                      Button, 0x10a3c75c0, {{32.0, 782.0}, {164.0, 44.0}}, label: 'Guardar copia'
+                      Button, 0x10a3c7700, {{206.0, 782.0}, {164.0, 44.0}}, label: 'Recuperar copia'
+                      StaticText, 0x10a3c7840, {{18.0, 862.0}, {49.7, 20.3}}, label: 'Ayuda'
+                      StaticText, 0x10a3c7980, {{32.0, 904.3}, {54.3, 18.0}}, label: 'Tutorial'
+                      StaticText, 0x10a3c7ac0, {{32.0, 924.3}, {241.0, 14.3}}, label: 'Te muestra dónde está cada cosa, con voz'
+                      Button, 0x10a3c7c00, {{32.0, 948.7}, {338.0, 44.0}}, label: 'Ver tutorial'
+                      StaticText, 0x10a3c7d40, {{18.0, 1028.7}, {57.3, 20.3}}, label: 'Cuenta'
+                      StaticText, 0x10a3c7e80, {{124.2, 1071.0}, {153.7, 18.0}}, label: 'demo@gymtrack.app'
+                      Button, 0x10a3cc000, {{32.0, 1099.0}, {338.0, 44.0}}, label: 'Cambiar contraseña'
+                      Button, 0x10a3cc140, {{32.0, 1153.0}, {338.0, 44.0}}, label: 'Cerrar sesión'
+                      Other, 0x10a3cc280, {{0.0, 0.0}, {0.0, 0.0}}
+                      Other, 0x10a3cc3c0, {{0.0, 0.0}, {0.0, 0.0}}
+                    Other, 0x10a3cc500, {{369.0, 158.0}, {30.0, 654.0}}, label: 'Vertical scroll bar, 5 pages', value: 84%
+                      Other, 0x10a3cc640, {{396.0, 584.3}, {3.0, 146.3}}
+                    Other, 0x10a3cc780, {{369.0, 158.0}, {30.0, 654.0}}, label: 'Vertical scroll bar, 5 pages', value: 84%
+                      Other, 0x10a3cc8c0, {{396.0, 584.3}, {3.0, 146.3}}
+      Other, 0x10a3cca00, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x10a3ccb40, {{-402.0, -874.0}, {1206.0, 2622.0}}, identifier: 'PopoverDismissRegion', label: 'dismiss popup'
+        Other, 0x10a3ccc80, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x10a3ccdc0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x10a3ccf00, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x10a3cd040, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x10a3cd180, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x10a3cd2c0, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'ActivityListView'
+                    Other, 0x10a3cd400, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'ShareSheet.RemoteContainerView'
+                      Other, 0x10a3cd540, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x10a3cd680, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x10a3cd7c0, {{0.0, 0.0}, {402.0, 874.0}}
+                            Other, 0x10a3cd900, {{0.0, 0.0}, {402.0, 874.0}}
+                              Other, 0x10a3cda40, {{8.0, 420.5}, {386.0, 445.5}}
+                                Button, 0x10a3cdb80, {{164.5, 415.7}, {73.0, 24.0}}, label: 'Sheet Grabber', value: Half screen
+                                Other, 0x10a3cdcc0, {{8.0, 420.5}, {386.0, 445.5}}
+                                  Other, 0x10a3cde00, {{8.0, 420.5}, {386.0, 445.5}}
+                                    Other, 0x10a3cdf40, {{8.0, 420.5}, {386.0, 445.5}}
+                                      NavigationBar, 0x10a3ce080, {{8.0, 435.8}, {386.0, 88.3}}, identifier: 'UIActivityContentView'
+                                        Image, 0x10a3ce1c0, {{34.9, 447.4}, {61.5, 61.5}}
+                                        Button, 0x10a3ce300, {{340.2, 439.7}, {34.6, 34.6}}, identifier: 'header.closeButton', label: 'Close'
+                                        Other, 0x10a3ce440, {{110.7, 459.8}, {211.2, 17.3}}, identifier: 'LP.CaptionBar.TopCaption', label: 'GymTrack copia 2026-12-31'
+                                        Other, 0x10a3ce580, {{110.7, 477.1}, {211.2, 19.2}}, identifier: 'LP.CaptionBar.BottomCaption', label: 'ZIP Archive · 248 KB'
+                                      Other, 0x10a3ce6c0, {{8.0, 420.5}, {386.0, 445.5}}
+                                        Other, 0x10a3ce800, {{8.0, 420.5}, {386.0, 445.5}}
+                                          Other, 0x10a3ce940, {{8.0, 420.5}, {386.0, 445.5}}, identifier: 'shareSheet.activity.contentView'
+                                            CollectionView, 0x10a3cea80, {{8.0, 420.5}, {386.0, 445.5}}, identifier: 'activityCollectionView'
+                                              Other, 0x10a3cebc0, {{8.0, 420.5}, {386.0, 445.5}}
+                                                Other, 0x10a3ced00, {{8.0, 420.5}, {386.0, 156.3}}
+                                              Other, 0x10a3cee40, {{8.0, 420.5}, {386.0, 445.5}}
+                                              ScrollView, 0x10a3cef80, {{29.1, 524.2}, {343.8, 118.1}}
+                                                Cell, 0x10a3cf0c0, {{29.1, 524.2}, {78.7, 117.5}}, identifier: 'shareCell', label: 'Health'
+                                                  Other, 0x10a3cf200, {{29.1, 524.2}, {78.7, 117.5}}
+                                                    Other, 0x10a3cf340, {{29.1, 612.5}, {78.7, 13.8}}
+                                                      StaticText, 0x10a3cf480, {{29.1, 612.5}, {78.7, 13.8}}, identifier: 'cellTitleLabel', label: 'Health'
+                                                      StaticText, 0x10a3cf5c0, {{29.1, 612.5}, {31.4, 29.1}}, identifier: 'cellTitleLabel', label: 'Apple Inc'
+                                                      Other, 0x10a3cf700, {{29.1, 612.5}, {78.7, 13.8}}
+                                                    Image, 0x10a3cf840, {{35.8, 539.5}, {65.3, 65.3}}, identifier: 'activityImageView'
+                                                Cell, 0x10a3cf980, {{117.5, 524.2}, {78.7, 117.5}}, identifier: 'shareCell', label: 'More'
+                                                  Other, 0x10a3cfac0, {{117.5, 524.2}, {78.7, 117.5}}
+                                                    Other, 0x10a3cfc00, {{117.5, 612.5}, {78.7, 13.8}}
+                                                      StaticText, 0x10a3cfd40, {{117.5, 612.5}, {78.7, 13.8}}, identifier: 'cellTitleLabel', label: 'More'
+                                                      StaticText, 0x10a3cfe80, {{117.5, 612.5}, {31.4, 29.1}}, identifier: 'cellTitleLabel', label: 'Apple Inc'
+                                                      Other, 0x10a3d8000, {{117.5, 612.5}, {78.7, 13.8}}
+                                                    Image, 0x10a3d8140, {{124.2, 539.5}, {65.3, 65.3}}, identifier: 'activityImageView'
+                                              ScrollView, 0x10a3d8280, {{29.1, 643.2}, {343.8, 132.8}}
+                                                Cell, 0x10a3d83c0, {{29.1, 643.2}, {78.7, 132.8}}, identifier: 'actionGroupCell', label: 'Copy'
+                                                  Other, 0x10a3d8500, {{29.1, 643.2}, {78.7, 132.8}}
+                                                    Other, 0x10a3d8640, {{29.1, 731.6}, {78.7, 13.8}}
+                                                      StaticText, 0x10a3d8780, {{29.1, 731.6}, {78.7, 13.8}}, identifier: 'cellTitleLabel', label: 'Copy'
+                                                      StaticText, 0x10a3d88c0, {{29.1, 731.6}, {31.4, 29.1}}, identifier: 'cellTitleLabel', label: 'Apple Inc'
+                                                      Other, 0x10a3d8a00, {{29.1, 731.6}, {78.7, 13.8}}
+                                                    Other, 0x10a3d8b40, {{34.9, 658.6}, {67.2, 67.2}}
+                                                    Image, 0x10a3d8c80, {{53.1, 674.6}, {30.7, 35.2}}, identifier: 'activityImageView', label: 'copy'
+                                                Cell, 0x10a3d8dc0, {{117.5, 643.2}, {78.7, 132.8}}, identifier: 'actionGroupCell', label: 'Save to Files'
+                                                  Other, 0x10a3d8f00, {{117.5, 643.2}, {78.7, 132.8}}
+                                                    Other, 0x10a3d9040, {{117.5, 731.6}, {78.7, 13.8}}
+                                                      StaticText, 0x10a3d9180, {{117.5, 731.6}, {78.7, 13.8}}, identifier: 'cellTitleLabel', label: 'Save to Files'
+                                                      StaticText, 0x10a3d92c0, {{117.5, 731.6}, {31.4, 29.1}}, identifier: 'cellTitleLabel', label: 'Apple Inc'
+                                                      Other, 0x10a3d9400, {{117.5, 731.6}, {78.7, 13.8}}
+                                                    Other, 0x10a3d9540, {{123.2, 658.6}, {67.2, 67.2}}
+                                                    Image, 0x10a3d9680, {{136.0, 671.4}, {41.6, 41.6}}, identifier: 'activityImageView'
+                                              Other, 0x10a3d97c0, {{34.9, 642.3}, {332.2, 1.0}}, identifier: 'collectionView.footerView'
+                                                Other, 0x10a3d9900, {{34.9, 642.3}, {332.2, 1.0}}
+                                            Other, 0x10a3d9a40, {{34.9, 524.2}, {332.2, 1.0}}
+                                              Other, 0x10a3d9b80, {{34.9, 524.2}, {332.2, 1.0}}
+                                      Other, 0x10a3d9cc0, {{8.0, 420.5}, {386.0, 445.5}}
+                                        Other, 0x10a3d9e00, {{8.0, 420.5}, {386.0, 445.5}}
+                                Other, 0x10a3d9f40, {{8.0, 420.5}, {386.0, 445.5}}
+                                  Other, 0x10a3da080, {{8.0, 420.5}, {386.0, 445.5}}
+                                    Other, 0x10a3da1c0, {{8.0, 420.5}, {386.0, 445.5}}
+                                      Other, 0x10a3da300, {{8.0, 420.5}, {386.0, 445.5}}
+                                        Other, 0x10a3da440, {{8.0, 420.5}, {386.0, 445.5}}
+                                          Other, 0x10a3da580, {{8.0, 420.5}, {386.0, 478.8}}
+                                      Other, 0x10a3da6c0, {{8.0, 420.5}, {386.0, 445.5}}
+                                        Other, 0x10a3da800, {{8.0, 420.5}, {386.0, 478.8}}
+Path to element:
+ →Application, 0x10a20d180, pid: 19912, label: 'GymTrack'
+Query chain:
+ →Find: Target Application 'com.rsantiago21.gymtrack.nativo'
+  Output: {
+    Application, 0x10a3da940, pid: 19912, label: 'GymTrack'
+  }
