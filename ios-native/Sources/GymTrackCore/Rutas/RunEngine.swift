@@ -161,7 +161,7 @@ public struct RunEngine: Codable, Sendable {
 
     private mutating func close(at end: Double) {
         let d = distance, kind = step?.kind ?? (workout != nil ? .extra : track == nil ? .km : .lap)
-        let n = kind == .work ? step?.rep ?? 0 : 0
+        let n = kind == .work && step!.reps > 1 ? step!.rep : 0
         laps.append(RunLap(kind: kind, n: n, s: max(0, end - t0), m: max(0, d - d0)))
         t0 = end; d0 = d
     }

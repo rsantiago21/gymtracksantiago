@@ -148,6 +148,7 @@ public struct RunLap: Codable, Hashable, Sendable {
     public init(kind: RunKind, n: Int, s: Double, m: Double) { self.kind = kind; self.n = n; self.s = s; self.m = m }
     public var title: String {
         if kind == .lap || kind == .km, n == 0 { return "Final" }           // el pedazo que quedó al terminar
+        if kind == .work, n == 0 { return "Correr" }                        // una sola meta: no es una serie
         return n > 0 ? "\(kind.label) \(n)" : kind.label
     }
 }

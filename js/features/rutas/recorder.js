@@ -47,6 +47,7 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
     const c = p.coords;
     const point = [c.latitude, c.longitude, Number.isFinite(c.altitude) ? c.altitude : null, p.timestamp || Date.now()];
     rec.last = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, ele: point[2], speed: c.speed, time: point[3] };
+    rec.onFix?.(rec.last);
     if (rec.state !== 'recording') { emit(); return; }
     if (!(c.accuracy <= MAX_ACC)) { emit(); return; }   // lectura mala: se muestra pero no se usa
     let seg = rec.segments.at(-1);
@@ -139,7 +140,7 @@ function createWebRecorder({ sport = 'senderismo', onUpdate } = {}) {
   rec.discard = () => rec.stop();
   rec.snapshot = () => ({
     id: rec.id, sport: rec.sport, startedAt: rec.startedAt, segments: rec.segments,
-    waypoints: rec.waypoints, state: rec.state, savedAt: Date.now(), activeSeconds: rec.elapsed(),
+    waypoints: rec.waypoints, state: rec.state, savedAt: Date.now(), activeSeconds: rec.elapsed(), run: rec.engine?.snapshot(),
   });
   rec.restore = (d) => {
     Object.assign(rec, { id: d.id, sport: d.sport, startedAt: d.startedAt, segments: d.segments || [], waypoints: d.waypoints || [], activeSeconds: d.activeSeconds || 0, activeSince: null });
@@ -185,6 +186,7 @@ function createNativeRecorder({ sport = 'senderismo', onUpdate, resume = false }
       rec.autoPause = st.autoPause;
       rec.autoPaused = st.autoPaused;
       rec.last = st.last || rec.last;
+      if (st.last) rec.onFix?.(rec.last);
       rec.waypoints = st.waypoints || [];
       rec.follow = st.follow || null;
       rec.stats = { ...rec.stats, distance: st.distance, movingTime: st.movingTime, totalTime: st.totalTime, gain: st.gain, loss: st.loss };

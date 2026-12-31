@@ -72,7 +72,7 @@ final class CorrerTests: XCTestCase {
         var e = RunEngine(workout: RunWorkout(name: "x", warm: .open, reps: 1, work: .time(60)))
         _ = e.start(); XCTAssertTrue(go(&e, 0, 500, v: 2, from: 0).allSatisfy { if case .km = $0.1 { return true }; return false })
         XCTAssertEqual(steps(e.skip(at: 500).map { (0, $0) }), ["Correr"]); XCTAssertEqual(steps(e.skip(at: 510).map { (0, $0) }), ["FIN"])
-        XCTAssertTrue(e.isDone); XCTAssertEqual(e.skip(at: 511), []); XCTAssertEqual(e.laps.map { $0.s.rounded() }, [500, 10])
+        XCTAssertTrue(e.isDone); XCTAssertEqual(e.skip(at: 511), []); XCTAssertEqual(e.laps.map { $0.s.rounded() }, [500, 10]); XCTAssertEqual(e.laps.map(\.title), ["Calentar", "Correr"])
     }
     func testKilometros() {
         var e = RunEngine()

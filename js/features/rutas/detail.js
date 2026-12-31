@@ -16,6 +16,8 @@ import {
 } from './route-stats.js';
 import { weatherIcon, dayName } from './weather.js';
 import { photosOf } from './photos.js';
+import { hasLine } from './run.js';
+import { lapsHtml } from './run-ui.js';
 
 const svg = (d, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const REASON_ICON = {
@@ -61,7 +63,8 @@ export function statsHtml(route, info) {
   const { st, time } = info;
   const cells = [];
   const dist = cell('Distancia', fmtKm(st.distance));
-  const type = cell('Tipo de ruta', info.type || '–');
+  const line = hasLine(route);                         // corrida en pista: ni línea ni mapa
+  const type = line ? cell('Tipo de ruta', info.type || '–') : cell('Dónde', route.run?.lapM ? 'Pista' : '–');
   const diff = `<div class="rt-cell"><small>Dificultad</small><b>${DIFFICULTIES[difficultyOf(route, info).key]?.label || '–'}</b></div>`;
   if (time && info.avg) cells.push(dist, cell('Velocidad media', fmtKmh(info.avg), pace(info)));
   else cells.push(dist, type);
@@ -74,8 +77,8 @@ export function statsHtml(route, info) {
   const date = time?.start ? cell('Fecha', fmtDate(time.start), info.vmax || !info.avg ? hours : '')
     : route.source === 'imported' ? cell('Importada', fmtDate(route.createdAt))
     : cell('Fecha', route.startedAt ? fmtDate(route.startedAt) : '–');
-  cells.push(diff, date);
-  return `<div class="rt-cells">${cells.join('')}</div>${difficultyHtml(route, info)}`;
+  cells.push(...(line ? [diff] : []), date);
+  return `<div class="rt-cells">${cells.join('')}</div>${line ? difficultyHtml(route, info) : ''}`;
 }
 
 function difficultyHtml(route, info) {
@@ -130,18 +133,18 @@ export function photosHtml(route) {
 }
 
 export function detailHtml(route, info, { ico, native }) {
-  const { st } = info;
+  const { st } = info, line = hasLine(route);
   const wpts = route.waypoints || [];
   return `
     <div class="rt-dbar" id="rtDbar"><div class="rt-dbar-in">
       <button type="button" class="rt-glass rt-round" data-back="home" aria-label="Volver a Rutas">${ico('back')}</button>
       <b class="rt-dbar-title" aria-hidden="true">${esc(route.name || 'Ruta')}</b>
-      <button type="button" class="rt-glass rt-round" id="rtShare" aria-label="Compartir">${ico('share')}</button>
+      ${line ? `<button type="button" class="rt-glass rt-round" id="rtShare" aria-label="Compartir">${ico('share')}</button>` : '<span class="rt-round"></span>'}
     </div></div>
-    <div class="rt-map rt-map-detail${info.prof ? ' has-prof' : ''}" id="rtMap">
+    ${!line ? '<div class="rt-nomap-top"></div>' : `<div class="rt-map rt-map-detail${info.prof ? ' has-prof' : ''}" id="rtMap">
       <button type="button" class="rt-glass rt-round rt-full-btn" id="rtFull" aria-label="Mapa en pantalla completa">${ico('full')}</button>
       ${profileHtml(route, info)}
-    </div>
+    </div>`}
     <div class="rt-body rt-detail">
       <div class="rt-dhead">
         <span class="rt-dsport">${esc(sportOf(route.sport).label)}</span>
@@ -150,9 +153,11 @@ export function detailHtml(route, info, { ico, native }) {
       </div>
       <div class="rt-main3">
         <div><small>Distancia</small><b>${fmtKm(st.distance)}</b></div>
-        <div><small>Subida</small><b>${info.hasEle ? fmtM(st.gain) : '–'}</b></div>
-        <button type="button" id="rtDiffTop"><small>Dificultad</small>${badgeHtml(route, info)}</button>
+        ${line ? `<div><small>Subida</small><b>${info.hasEle ? fmtM(st.gain) : '–'}</b></div>
+        <button type="button" id="rtDiffTop"><small>Dificultad</small>${badgeHtml(route, info)}</button>`
+          : `<div><small>Tiempo</small><b>${fmtDuration(st.totalTime)}</b></div><div><small>Ritmo</small><b>${info.avg ? pace(info) || '–' : '–'}</b></div>`}
       </div>
+      ${lapsHtml(route)}
       ${slopeHtml(info)}
       <section id="rtPhotos">${photosHtml(route)}</section>
       <section>${h('Estadísticas')}<div id="rtStatsBox">${statsHtml(route, info)}</div></section>
@@ -162,12 +167,12 @@ export function detailHtml(route, info, { ico, native }) {
         const t = wptType(w.type);
         return `<div class="rt-witem"><span class="rt-wdot" style="--c:${t.color}">${t.letter}</span><div><b>${esc(w.name || t.label)}</b>${w.desc ? `<small>${esc(w.desc)}</small>` : ''}</div></div>`;
       }).join('')}</div></section>` : ''}
-      ${route.demo ? `<button type="button" class="secondary rt-wide rt-danger" id="rtHideDemo">${ico('trash')} Quitar ruta de prueba</button>` : `${native ? `<div class="rt-actions">
+      ${route.demo ? `<button type="button" class="secondary rt-wide rt-danger" id="rtHideDemo">${ico('trash')} Quitar ruta de prueba</button>` : `${native && line ? `<div class="rt-actions">
         <button type="button" class="primary" id="rtFollowRoute">${ico('nav')} Seguir</button>
         <button type="button" class="secondary" id="rtRouteMap">${ico('download')} Mapa sin señal</button>
       </div>` : ''}
       <div class="rt-actions">
-        <button type="button" class="secondary" id="rtShare2">${ico('share')} Compartir</button>
+        ${line ? `<button type="button" class="secondary" id="rtShare2">${ico('share')} Compartir</button>` : ''}
         <button type="button" class="secondary rt-danger" id="rtDelete">${ico('trash')} Borrar</button>
       </div>
       <p class="rt-note">${route.synced ? 'Guardada en tu cuenta.' : 'Solo en este teléfono por ahora.'}${route.light ? ' Línea simplificada: no se pudo bajar el archivo completo.' : ''}</p>`}
