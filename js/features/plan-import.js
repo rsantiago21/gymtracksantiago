@@ -15,6 +15,11 @@
 // falten. No cambia ni borra rutinas, entrenos ni ejercicios que ya existan.
 // Una rutina con el mismo nombre que una tuya no se vuelve a crear, así pegar
 // el plan dos veces no lo duplica.
+//
+// La única excepción es el interruptor "Reemplazar", que dice qué rutinas quita:
+// las del plan anterior (settings.planRoutines), las que se llaman igual y las
+// de una línea "Reemplaza: nombre, nombre". Solo viene prendido si todas son del
+// plan anterior. El historial no depende de las rutinas: queda igual.
 // =========================================================
 import { state, DAY_LABELS } from '../core/state.js';
 import { modal, closeModal } from '../core/ui.js';
@@ -57,10 +62,10 @@ function readGoal(text) {
   return m[3] && m[3] !== 'reps' ? { kind: 'time', sets, sec: range } : { kind: 'reps', sets, reps: range };
 }
 
-// { routines: [{ name, days, ex: [{ name, goal }] }], apnea: [días] | null }
+// { routines: [{ name, days, ex: [{ name, goal }] }], apnea: [días] | null, replaces: [nombres] }
 // Lanza un error con la línea que no se entiende.
 export function parsePlan(text) {
-  const out = { routines: [], apnea: null };
+  const out = { routines: [], apnea: null, replaces: [] };
   let current = null;
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('```'));
   for (const line of lines) {
@@ -74,6 +79,8 @@ export function parsePlan(text) {
       out.apnea = days;
       continue;
     }
+    const rep = line.match(/^reemplaza\s*:\s*(.+)$/i);
+    if (rep) { out.replaces.push(...rep[1].split(',').map(x => x.trim()).filter(Boolean)); continue; }
     if (/^[-•*]\s*/.test(line)) {
       if (!current) bad('Este ejercicio no está en ninguna rutina');
       const body = line.replace(/^[-•*]\s*/, '');
@@ -121,9 +128,18 @@ function findInCatalog(name, goal) {
   return mine([...like].sort((a, b) => a.name.length - b.name.length));
 }
 
+// Rutinas tuyas que este plan puede reemplazar.
+export function replaceable(plan) {
+  const ids = new Set((state.settings.planRoutines || []).map(String));
+  const names = new Set([...plan.routines.map(r => r.name), ...plan.replaces].map(plain));
+  const list = (state.db.routines || []).filter(r => ids.has(String(r.id)) || names.has(plain(r.name)));
+  return { list, allFromPlan: list.length > 0 && list.every(r => ids.has(String(r.id))) };
+}
+
 // Qué se va a agregar, con lo que falta y lo que ya existe.
-export function previewPlan(plan) {
-  const have = new Set((state.db.routines || []).map(r => plain(r.name)));
+// removed: rutinas que se van a quitar (no cuentan como repetidas).
+export function previewPlan(plan, removed = []) {
+  const have = new Set((state.db.routines || []).filter(r => !removed.includes(r)).map(r => plain(r.name)));
   const created = new Map(), missing = new Set();
   const routines = [], repeated = [];
   for (const r of plan.routines) {
@@ -159,8 +175,9 @@ export function previewPlan(plan) {
 // ---------------------------------------------------------
 // Guardar (solo agrega)
 // ---------------------------------------------------------
-async function save(pre, { apnea }) {
+async function save(pre, { apnea, removed = [] }) {
   const madeRoutines = [];
+  const before = state.settings.planRoutines || [];
   try {
     for (const e of pre.created) {
       if (!e.isNew) continue;
@@ -186,9 +203,12 @@ async function save(pre, { apnea }) {
       if (Object.keys(ex).length) setRoutineSets(id, { ex });
     }
     if (!USE_SUPABASE) saveLocal();
+    // Sin reemplazar, el plan anterior sigue ahí y también es del plan.
+    if (madeRoutines.length) state.settings.planRoutines = [...before, ...madeRoutines];
     await persistSettings();
   } catch (err) {
     // Que no quede medio plan: fuera las rutinas recién creadas (solo esas).
+    state.settings.planRoutines = before;
     for (const id of madeRoutines) {
       setRoutineSets(id, null);
       if (USE_SUPABASE) await SB.deleteRoutine(id).catch(() => {});
@@ -196,6 +216,19 @@ async function save(pre, { apnea }) {
     }
     if (!USE_SUPABASE) saveLocal();
     throw err;
+  }
+  // Lo viejo se quita al final, cuando lo nuevo ya está guardado.
+  pre.saved = true;
+  if (removed.length) {
+    for (const r of removed) {
+      if (USE_SUPABASE) await SB.deleteRoutine(r.id);
+      state.db.routines = state.db.routines.filter(x => x !== r);
+      setRoutineSets(r.id, null);
+      if (state.settings.routinePlans) delete state.settings.routinePlans[String(r.id)];
+      state.settings.planRoutines = (state.settings.planRoutines || []).filter(id => String(id) !== String(r.id));
+    }
+    if (!USE_SUPABASE) saveLocal();
+    await persistSettings();
   }
   if (apnea) await savePlanDays(pre.apnea);
 }
@@ -226,12 +259,15 @@ export function openPlanImport({ onDone } = {}, text = '') {
   });
 }
 
-function showPreview(plan, text, onDone) {
-  const pre = previewPlan(plan);
+function showPreview(plan, text, onDone, replace = null) {
+  const old = replaceable(plan);
+  if (replace === null) replace = old.allFromPlan;
+  const removed = replace ? old.list : [];
+  const pre = previewPlan(plan, removed);
   const apneaNow = getApnea().plan.days;
   const apneaSame = !!pre.apnea && pre.apnea.join() === apneaNow.join();
   const newDays = new Set(pre.routines.flatMap(r => r.days));
-  const clash = (state.db.routines || []).filter(r => String(r.scheduled_day || '').split(',').some(d => newDays.has(d.trim())));
+  const clash = (state.db.routines || []).filter(r => !old.list.includes(r) && String(r.scheduled_day || '').split(',').some(d => newDays.has(d.trim())));
   const nothing = !pre.routines.length && (!pre.apnea || apneaSame);
 
   const week = WEEK_DAYS.map(d => {
@@ -244,7 +280,7 @@ function showPreview(plan, text, onDone) {
   }).join('');
 
   const notes = [
-    pre.routines.length && `Se agregan ${count(pre.routines.length, 'rutina', 'rutinas')}${pre.created.length ? ` y ${count(pre.created.length, 'ejercicio nuevo', 'ejercicios nuevos')}` : ''}. Tus rutinas y tu historial quedan igual.`,
+    pre.routines.length && `Se agregan ${count(pre.routines.length, 'rutina', 'rutinas')}${pre.created.length ? ` y ${count(pre.created.length, 'ejercicio nuevo', 'ejercicios nuevos')}` : ''}. ${removed.length ? 'Tu historial queda igual.' : 'Tus rutinas y tu historial quedan igual.'}`,
     pre.repeated.length && `Ya tenés: ${pre.repeated.join(', ')}. No se agregan otra vez.`,
     pre.missing.length && `No están en tu catálogo y quedan fuera: ${pre.missing.join(', ')}.`,
     clash.length && `Esos días ya tienen rutina: ${clash.map(r => r.name).join(', ')}. Van a salir juntas; si no querés, quitale los días a la vieja con Editar.`
@@ -254,28 +290,35 @@ function showPreview(plan, text, onDone) {
     <label class="load-rt-switch"><span>Apnea: ${esc(dayList(pre.apnea))}${apneaNow.length ? `<br><small class="muted">Ahora: ${esc(dayList(apneaNow))}</small>` : ''}</span>
       <input type="checkbox" role="switch" id="planApnea" ${apneaNow.length ? '' : 'checked'}></label>` : '';
 
+  const replaceRow = old.list.length ? `
+    <label class="load-rt-switch"><span>Reemplazar las que ya tenés<br><small class="muted">${replace ? 'Se quitan' : 'Se quitarían'}: ${esc(old.list.map(r => r.name).join(', '))}</small></span>
+      <input type="checkbox" role="switch" id="planReplace" ${replace ? 'checked' : ''}></label>` : '';
+
   modal('Tu semana', `
     <div class="plan-in">
       <div class="plan-in-week">${week}</div>
-      ${notes}${apneaRow}
+      ${notes}${replaceRow}${apneaRow}
       <p class="plan-in-error" id="planError" role="alert" hidden></p>
       <button class="primary" id="planAdd" type="button" ${nothing ? 'disabled' : ''}>${nothing ? 'Ya está en tu cuenta' : 'Agregar a mi cuenta'}</button>
       <button class="secondary" id="planBack" type="button">Volver</button>
     </div>`, () => {
+    const sw = $('#planReplace');
+    if (sw) sw.onchange = () => showPreview(plan, text, onDone, sw.checked);
     $('#planBack').onclick = () => openPlanImport({ onDone }, text);
     $('#planAdd').onclick = async () => {
       const btn = $('#planAdd'), error = $('#planError');
       if (USE_SUPABASE && navigator.onLine === false) { error.textContent = 'Necesitás internet para agregar el plan.'; error.hidden = false; return; }
       const apnea = !!$('#planApnea')?.checked;
       if (!pre.routines.length && !apnea) { closeModal(); return; }
-      btn.disabled = true; $('#planBack').disabled = true;
+      btn.disabled = true; $('#planBack').disabled = true; if (sw) sw.disabled = true;
       btn.innerHTML = '<span class="spinner"></span>Agregando...';
       error.hidden = true;
       try {
-        await save(pre, { apnea });
+        await save(pre, { apnea, removed });
       } catch (e) {
         error.textContent = 'No se pudo agregar: ' + e.message; error.hidden = false;
         btn.disabled = false; $('#planBack').disabled = false; btn.textContent = 'Probar otra vez';
+        if (pre.saved) { btn.disabled = true; btn.textContent = 'El plan ya está agregado'; if (onDone) await onDone(); }
         return;
       }
       closeModal();
