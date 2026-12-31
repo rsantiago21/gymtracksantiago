@@ -375,7 +375,7 @@ function renderTables() {
         const k = inp.dataset.pref;
         next[k] = a === 'reset-prefs' ? DEFAULT_PREFS[k] : inp.value;
       });
-      await savePrefs(next);
+      savePrefs(next);   // sin esperar a la nube: si no, al volver taparía lo que haya abierto
       onChange();
       renderTables();
     }
@@ -515,10 +515,10 @@ function renderTablePreview(type) {
         <div class="apnea-round"><span>${i + 1}</span><span>${fmtTime(r.breathe)}</span><span><b>${fmtTime(r.hold)}</b></span></div>`).join('')}
     </div>
     <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar · ${fmtTime(tableTotal(rounds, relax))}</button></div>`;
-  body().onclick = async (e) => {
+  body().onclick = (e) => {
     if (e.target.closest('#apneaStart')) startTable(type, rec.sec, rounds);
     else if (e.target.closest('#apneaCues')) showCues(() => renderTablePreview(type));
-    else if (await tapChip(e)) keepScroll(() => renderTablePreview(type));
+    else if (tapChip(e)) keepScroll(() => renderTablePreview(type));
   };
 }
 
@@ -537,7 +537,7 @@ function chips(key, options, value, label) {
   </div>`;
 }
 
-async function tapChip(e) {
+function tapChip(e) {
   const b = e.target.closest('[data-chip]');
   if (!b) return false;
   // Se ve al instante; la nube se guarda por detrás.
@@ -625,12 +625,12 @@ function openCues(back) {
     previewCue('mark');
     again();
   };
-  body().onclick = async (e) => {
+  body().onclick = (e) => {
     const chip = e.target.closest('[data-chip]');
     const mark = e.target.closest('[data-mark]');
     if (chip) {
       if (+chip.dataset.v) previewCue(SOUND[chip.dataset.chip]);
-      await tapChip(e);
+      tapChip(e);
       again();
     } else if (mark) {
       savePrefs({ cueMarks: getApnea().prefs.cueMarks.filter(m => m !== +mark.dataset.mark) });
@@ -679,10 +679,10 @@ function renderRecordIntro(back = renderMenu) {
     </div>
     ${cuesButton(p)}
     <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar · ${fmtTime(before)} de preparación</button></div>`;
-  body().onclick = async (e) => {
+  body().onclick = (e) => {
     if (e.target.closest('#apneaStart')) startRecord(rec?.sec || 0, phases);
     else if (e.target.closest('#apneaCues')) showCues(() => renderRecordIntro(back));
-    else if (await tapChip(e)) again();
+    else if (tapChip(e)) again();
   };
 }
 const minLabel = s => (s % 60 ? fmtTime(s) : `${s / 60} min`);
