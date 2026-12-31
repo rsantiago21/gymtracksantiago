@@ -44,7 +44,7 @@ enum RouteHealth {
                 return CLLocation(coordinate: .init(latitude: p.lat, longitude: p.lon), altitude: p.ele ?? 0, horizontalAccuracy: 5,
                                   verticalAccuracy: p.ele == nil ? -1 : 5, timestamp: Date(timeIntervalSince1970: t / 1000))
             }.sorted { $0.timestamp < $1.timestamp }
-            guard points.count > 1 else { return nil }
+            guard points.count > 1, r.hasLine else { return nil }
             for i in stride(from: 0, to: points.count, by: 500) { try await line.insertRouteData(Array(points[i..<min(i + 500, points.count)])) }
             try await line.finishRoute(with: workout, metadata: nil)
             return nil

@@ -93,6 +93,7 @@ public enum RouteCloud {
         r.segments = file.segments; r.light = false
         r.notes = light.notes.isEmpty ? file.notes : light.notes
         r.difficulty = light.difficulty ?? file.difficulty
+        r.run = light.run ?? file.run
         let known = Set(file.photos.map(\.id))
         r.photos = file.photos.map { var p = $0; p.photoSynced = true; return p } + light.photos.filter { !known.contains($0.id) }
         r.waypoints = light.waypoints.map { var w = $0; w.photoSynced = w.photo; return w }

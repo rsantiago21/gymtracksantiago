@@ -24,6 +24,7 @@ public struct RouteDraft: Codable, Sendable {
     public var savedAt: Double
     public var guide: RouteGuide?
     public var walked: Double?                   // m contados por pasos
+    public var run: RunEngine?                   // la carrera (vueltas y series), si es Correr
 }
 
 // Ruta que se va siguiendo mientras se graba.
@@ -197,9 +198,10 @@ public final class RouteTrack {
 
     // ---------- Terminar ----------
     // Deja la grabación en cero. nil si no quedó nada para guardar.
-    public func finish(name: String, now: Double) -> Route? {
+    public func finish(name: String, now: Double, run: RunRecord? = nil) -> Route? {
         guard state != .idle else { return nil }
         if state == .recording { pause(now: now) }
+        if let run, run.lapM != nil { return finishTrack(name: name, now: now, run: run) }
         var st = stats(now: now)
         var segs = closed.filter { $0.count > 1 }
         // Solo adentro de la casa no hay línea, pero lo caminado se guarda en ese lugar.
@@ -216,8 +218,22 @@ public final class RouteTrack {
         let r = Geo.stats(segs)
         st.maxEle = r.maxEle; st.minEle = r.minEle; st.distance = r.distance + walkedDistance
         st.movingTime = min(st.movingTime, st.totalTime)
-        let route = Route(id: id, name: name, sport: sport, source: .recorded, startedAt: startedAt, createdAt: now,
+        var route = Route(id: id, name: name, sport: sport, source: .recorded, startedAt: startedAt, createdAt: now,
                           segments: segs, waypoints: waypoints, stats: st)
+        if let run, !run.laps.isEmpty { route.run = run }
+        reset()
+        return route
+    }
+    // En pista valen las vueltas, no la línea del GPS: queda solo el lugar (si se
+    // supo) y los números salen de lo marcado.
+    private func finishTrack(name: String, now: Double, run: RunRecord) -> Route? {
+        let total = elapsed(now: now), moving = min(total, run.movingTime)
+        let at = closed.first?.first ?? last.map { GeoPoint($0.lat, $0.lon) }
+        guard run.distance >= 20 || total >= 60 || !waypoints.isEmpty else { reset(); return nil }
+        let place = at.map { [[GeoPoint($0.lat, $0.lon, nil, startedAt), GeoPoint($0.lat, $0.lon, nil, now)]] } ?? []
+        var route = Route(id: id, name: name, sport: sport, source: .recorded, startedAt: startedAt, createdAt: now, segments: place, waypoints: waypoints,
+                          stats: RouteStats(distance: run.distance, movingTime: moving > 0 ? moving : total, totalTime: total))
+        route.run = run
         reset()
         return route
     }
@@ -233,13 +249,13 @@ public final class RouteTrack {
     }
 
     // ---------- Borrador ----------
-    public func draft(now: Double, guide: RouteGuide?) -> RouteDraft? {
+    public func draft(now: Double, guide: RouteGuide?, run: RunEngine? = nil) -> RouteDraft? {
         guard state != .idle, let startedAt else { return nil }
         let s = stats(now: now)
         return RouteDraft(id: id, sport: sport, autoPause: autoPause, startedAt: startedAt, activeSeconds: elapsed(now: now),
                           stoppedMs: filter.stoppedMs(now: now), segments: segments, waypoints: waypoints,
                           gain: s.gain, loss: s.loss, usesBaro: usesBaro, savedAt: now, guide: guide,
-                          walked: walkedDistance + max(0, waiting - (tail() - tailThen)))
+                          walked: walkedDistance + max(0, waiting - (tail() - tailThen)), run: run)
     }
     // Si la app se cerró grabando, vuelve en pausa con todo lo grabado.
     public func restore(_ d: RouteDraft) {

@@ -34,11 +34,11 @@ struct RouteLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RouteActivityAttributes.self) { ctx in
             HStack(spacing: 14) {
-                RouteShape(line: ctx.state.line)
+                RouteBox(state: ctx.state, symbol: ctx.attributes.symbol)
                     .frame(width: 74, height: 74)
                     .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
-                    Label(ctx.state.offRoute ? "Fuera de la ruta" : ctx.state.paused ? "En pausa" : ctx.attributes.sport,
+                    Label(ctx.state.offRoute ? "Fuera de la ruta" : ctx.state.paused ? "En pausa" : ctx.state.step ?? ctx.attributes.sport,
                           systemImage: ctx.state.offRoute ? "exclamationmark.triangle.fill" : ctx.attributes.symbol)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(ctx.state.offRoute || ctx.state.paused ? orange : accent)
@@ -56,7 +56,7 @@ struct RouteLiveActivity: Widget {
         } dynamicIsland: { ctx in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    RouteShape(line: ctx.state.line).frame(width: 52, height: 52)
+                    RouteBox(state: ctx.state, symbol: ctx.attributes.symbol).frame(width: 52, height: 52)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 2) {
@@ -76,6 +76,18 @@ struct RouteLiveActivity: Widget {
                     .foregroundStyle(ctx.state.paused ? orange : accent)
             }
         }
+    }
+}
+
+// La línea; en una serie por tiempo, la cuenta atrás; en pista, el ícono.
+private struct RouteBox: View {
+    let state: RouteActivityAttributes.ContentState, symbol: String
+    var body: some View {
+        if let end = state.stepEnd, !state.paused, end > Date() {
+            Text(timerInterval: Date()...end, countsDown: true)
+                .font(.title3.bold().monospacedDigit()).foregroundStyle(orange)
+                .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.6).padding(4)
+        } else if state.line.isEmpty { Image(systemName: symbol).font(.title).foregroundStyle(accent) } else { RouteShape(line: state.line) }
     }
 }
 

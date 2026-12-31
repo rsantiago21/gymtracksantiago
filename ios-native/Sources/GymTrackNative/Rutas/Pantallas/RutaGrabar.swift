@@ -52,15 +52,19 @@ struct RutaLista: View {
     @ObservedObject private var map = RutasMapa.shared
     @State private var sport = RutasPrefs.shared.sport
     @State private var centered = false
+    @ObservedObject private var prefs = RutasPrefs.shared
+    @Environment(\.pal) private var pal
+    private var track: Bool { sport == .correr && prefs.runTrack && route.guide == nil }
 
     var body: some View {
         ZStack {
             MapaView(insets: EdgeInsets(top: 60, leading: 12, bottom: 300, trailing: 12)).ignoresSafeArea()
+            if track { pal.bg.ignoresSafeArea() }
             VStack {
                 HStack(alignment: .top) {
                     Button { route.leaveReady(); model.screen = .home } label: { MapPill(title: "Rutas", symbol: "chevron.left") }.buttonStyle(.plain)
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 10) { LayerButton(); FollowButton() }
+                    if !track { VStack(alignment: .trailing, spacing: 10) { LayerButton(); FollowButton() } }
                 }
                 .padding(.horizontal, 12).padding(.top, 6)
                 Spacer()
@@ -71,9 +75,10 @@ struct RutaLista: View {
                     }
                     if let g = route.guide { Label(g.name, systemImage: "location.north.fill").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
                     DeportePicker(sport: $sport)
-                    if route.denied || route.imprecise { SinPermiso(imprecise: route.imprecise) }
+                    if sport == .correr { CarreraOpciones(guided: route.guide != nil) }
+                    if !route.canStart(sport) { SinPermiso(imprecise: route.imprecise) }
                     Button { Haptics.thump(); route.start(sport) } label: { Label("Empezar", systemImage: "play.fill").font(.title3.bold()).frame(minHeight: 60) }
-                        .buttonStyle(.primary).disabled(route.denied || route.imprecise)
+                        .buttonStyle(.primary).disabled(!route.canStart(sport))
                 }
             }
         }
@@ -107,8 +112,48 @@ struct RutaGrabando: View {
     enum Sheet: String, Identifiable { case point, finish; var id: String { rawValue } }
 
     var body: some View {
+        Group { if route.run?.track != nil { pista } else { mapa } }
+        .alert("¿Volver a GymTrack?", isPresented: $leave) {
+            Button("Cancelar", role: .cancel) {}
+            Button("Volver") { dismiss() }
+        } message: { Text(route.paused ? "La ruta queda en pausa. La ves en la barra de abajo y con un toque volvés." : "La ruta sigue grabando. La ves en la barra de abajo y con un toque volvés.") }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .point: PuntoSheet()
+            case .finish: TerminarSheet(back: { if wasRunning { route.resume() } }) { r in model.screen = r.map { .detail($0.id) } ?? .home }
+            }
+        }
+    }
+    private var state: some View {
+        Text("\(route.sport.label) · \(route.paused ? "En pausa" : route.autoPaused ? "Auto-pausa" : "Grabando")").font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(route.paused || route.autoPaused ? pal.muted : pal.orange)
+    }
+    private var pauseButton: some View {
+        Button { Haptics.thump(); route.paused ? route.resume() : route.pause() } label: {
+            Label(route.paused ? "Seguir" : "Pausar", systemImage: route.paused ? "play.fill" : "pause.fill").font(.headline).frame(minHeight: 60)
+        }
+        .buttonStyle(.primary)
+    }
+    private var finishButton: some View { side("Terminar", "stop.fill") { wasRunning = !route.paused; route.pause(); sheet = .finish } }
+
+    // En pista no hay mapa: números grandes y el botón Vuelta.
+    private var pista: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Button { leave = true } label: { MapPill(title: "GymTrack", symbol: "chevron.left") }.buttonStyle(.plain).accessibilityLabel("Volver a GymTrack")
+                Spacer(); state
+            }
+            PistaNumeros()
+            HStack(spacing: 10) { pauseButton; finishButton }
+        }
+        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .background(pal.bg.ignoresSafeArea())
+    }
+
+    private var mapa: some View {
         ZStack {
-            MapaView(insets: EdgeInsets(top: 60, leading: 12, bottom: 280, trailing: 12)).ignoresSafeArea()
+            MapaView(insets: EdgeInsets(top: 60, leading: 12, bottom: route.run?.workout == nil ? 280 : 430, trailing: 12)).ignoresSafeArea()
             VStack {
                 HStack(alignment: .top) {
                     Button { leave = true } label: { MapPill(title: "GymTrack", symbol: "chevron.left") }.buttonStyle(.plain).accessibilityLabel("Volver a GymTrack")
@@ -118,12 +163,8 @@ struct RutaGrabando: View {
                 .padding(.horizontal, 12).padding(.top, 6)
                 Spacer()
                 Panel {
-                    HStack {
-                        GpsState()
-                        Spacer()
-                        Text("\(route.sport.label) · \(route.paused ? "En pausa" : route.autoPaused ? "Auto-pausa" : "Grabando")").font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.7)
-                            .foregroundStyle(route.paused || route.autoPaused ? pal.muted : pal.orange)
-                    }
+                    HStack { GpsState(); Spacer(); state }
+                    PasoCarrera()
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         cell("Tiempo") { RouteClockText() }
                         cell("Distancia") { Text(RouteFormat.km(route.stats.distance)) }
@@ -143,11 +184,8 @@ struct RutaGrabando: View {
                     if route.denied || route.imprecise { SinPermiso(imprecise: route.imprecise) }
                     HStack(spacing: 10) {
                         side("Punto", "mappin.and.ellipse") { sheet = .point }
-                        Button { Haptics.thump(); route.paused ? route.resume() : route.pause() } label: {
-                            Label(route.paused ? "Seguir" : "Pausar", systemImage: route.paused ? "play.fill" : "pause.fill").font(.headline).frame(minHeight: 60)
-                        }
-                        .buttonStyle(.primary)
-                        side("Terminar", "stop.fill") { wasRunning = !route.paused; route.pause(); sheet = .finish }
+                        pauseButton
+                        finishButton
                     }
                 }
             }
@@ -156,16 +194,6 @@ struct RutaGrabando: View {
         .onChange(of: route.last?.time) { _, _ in line() }
         .onChange(of: route.waypoints) { _, w in map.points(w) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in line() }
-        .alert("¿Volver a GymTrack?", isPresented: $leave) {
-            Button("Cancelar", role: .cancel) {}
-            Button("Volver") { dismiss() }
-        } message: { Text(route.paused ? "La ruta queda en pausa. La ves en la barra de abajo y con un toque volvés." : "La ruta sigue grabando. La ves en la barra de abajo y con un toque volvés.") }
-        .sheet(item: $sheet) { s in
-            switch s {
-            case .point: PuntoSheet()
-            case .finish: TerminarSheet(back: { if wasRunning { route.resume() } }) { r in model.screen = r.map { .detail($0.id) } ?? .home }
-            }
-        }
     }
     private func cell<T: View>(_ label: String, @ViewBuilder _ value: () -> T) -> some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -267,7 +295,8 @@ private struct TerminarSheet: View {
 
     var body: some View {
         SheetPage("Terminar ruta", detents: [.medium, .large]) {
-            Text("\(RouteFormat.km(route.stats.distance)) · \(RouteFormat.duration(route.stats.movingTime)) en movimiento · ↑ \(RouteFormat.meters(route.stats.gain))").font(.subheadline.monospacedDigit()).foregroundStyle(pal.muted)
+            Text(route.run?.track != nil ? "\(RouteFormat.km(route.stats.distance)) · \(RouteFormat.duration(route.elapsed()))\(route.run!.lapCount > 0 ? " · \(route.run!.lapCount) vueltas" : "")"
+                 : "\(RouteFormat.km(route.stats.distance)) · \(RouteFormat.duration(route.stats.movingTime)) en movimiento · ↑ \(RouteFormat.meters(route.stats.gain))").font(.subheadline.monospacedDigit()).foregroundStyle(pal.muted)
             TextField("Nombre", text: $name).box()
             Button {
                 guard !saving else { return }

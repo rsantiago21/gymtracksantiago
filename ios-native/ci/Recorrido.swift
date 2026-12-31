@@ -275,6 +275,21 @@ final class Recorrido: XCTestCase {
         see("Distancia")
         app.swipeUp(); sleep(1); shot("ruta-abajo")
     }
+    // Correr: crear unas series, en pista y sin mapa. Elegir no empieza nada.
+    func testCorrer() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Correr", exact: true); shot("listo")
+        see("Carrera libre"); tap("Cambiar"); shot("elegir"); tap("Crear una"); shot("crear")
+        type("Martes", "Nombre"); closeKeyboard("Crear carrera"); tap("Guardar y usar"); sleep(1); see("Martes"); shot("elegida")
+        app.switches["Pista, sin mapa"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1); shot("pista"); see("400 m")
+        tap("Empezar", exact: true); sleep(4); see("Calentar"); shot("calentar")
+        tap("Siguiente"); shot("preguntar"); tap("Pasar", exact: true); see("Rápido 1 de 6"); sleep(7); shot("rapido")
+        tap("Vuelta", exact: true); see("Descanso"); shot("descanso")
+        XCUIDevice.shared.press(.home); sleep(6); shot("isla"); app.activate(); sleep(2); see("Descanso")
+        tap("Pausar"); see("En pausa"); shot("pausa"); tap("Seguir", exact: true); sleep(2)
+        tap("Terminar", exact: true); shot("terminar"); tap("Guardar", exact: true); sleep(6)
+        see("Rápido 1"); see("Pista"); shot("guardada"); app.swipeUp(); sleep(1); shot("guardada-abajo")
+    }
     // iOS cierra la app grabando: al abrirla sigue ahí, en pausa.
     func testRutaCortada() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
