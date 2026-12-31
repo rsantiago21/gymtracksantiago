@@ -4,7 +4,7 @@ permissions: { contents: write }
 jobs:
   diag:
     runs-on: ${{ matrix.mac }}
-    strategy: { fail-fast: false, matrix: { mac: [xcode-27, macos-26] } }
+    strategy: { fail-fast: false, matrix: { mac: [xcode-27] } }
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
