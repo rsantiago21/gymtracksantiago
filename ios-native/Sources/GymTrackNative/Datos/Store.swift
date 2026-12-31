@@ -410,6 +410,15 @@ final class Store: ObservableObject {
         await reload()
         return target
     }
+    // Solo los días ("monday,friday"), sin tocar los ejercicios.
+    func setRoutineDays(_ r: Routine, _ days: String?) async throws {
+        if !Demo.on {
+            _ = try requireUser()
+            try await api.update("routines", set: RoutineWrite(userId: nil, name: r.name, scheduledDay: days), query: eq("id", r.id))
+        }
+        if let i = remote.routines.firstIndex(where: { $0.id == r.id }) { remote.routines[i].scheduledDay = days }
+        await reload()
+    }
     func deleteRoutine(_ id: Int) async throws {
         if !Demo.on { try await api.delete("routines", query: eq("id", id)) }
         stale = true

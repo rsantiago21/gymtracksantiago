@@ -107,6 +107,9 @@ private struct RoutineCard: View {
                 }
                 if info.exercises.isEmpty { Text("Sin ejercicios").font(.subheadline).foregroundStyle(pal.muted) }
             }
+            let after = RoutinePlan.active(for: routine, settings: Store.shared.settings)?.nextText ?? ""
+            if !after.isEmpty { Text(after).font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true) }
+            if let q = FinDeCiclo.question(routine) { FinDeCiclo(routine: routine, question: q).id(q) }
             HStack(spacing: 8) {
                 Button("Usar") { Haptics.tap(); RutinasState.shared.use(routine) }.buttonStyle(.primary)
                 Button("Editar") { RutinasState.shared.editing = .edit(routine) }.buttonStyle(.secondary)
@@ -124,20 +127,29 @@ private struct RoutineCard: View {
         if !routine.days.isEmpty || plan != nil {
             HStack(spacing: 6) {
                 if !routine.days.isEmpty { RutTag(routine.daysText, color: routine.isScheduled() ? pal.accent : pal.blue) }
-                if let plan { RutTag(plan.current().short, color: pal.orange) }
+                if let plan { RutTag(plan.short(), color: pal.orange) }
             }
         }
     }
 }
 
-// Fotos de prueba: "rutinas-editor", "rutinas-plan" y "rutinas-elegir".
+// Fotos de prueba: "rutinas-editor", "rutinas-plan", "rutinas-ciclo", "rutinas-fin" y "rutinas-elegir".
 @MainActor
 enum RutinasDemo {
     static func openEditor() async {
-        guard Demo.on, ["rutinas-panel", "rutinas-editor", "rutinas-plan", "rutinas-elegir"].contains(Demo.screen), RutinasState.shared.editing == nil else { return }
+        guard Demo.on, ["rutinas-panel", "rutinas-editor", "rutinas-plan", "rutinas-elegir", "rutinas-ciclo", "rutinas-fin"].contains(Demo.screen), RutinasState.shared.editing == nil else { return }
         let store = Store.shared
         guard var r = store.db.routines.first else { return }
         if Demo.screen == "rutinas-plan" { r.exerciseIds = Array(r.exerciseIds.prefix(1)) }     // para que el plan se vea en la foto
+        if Demo.screen == "rutinas-fin" { putCycle(on: r, end: true); return }
+        if Demo.screen == "rutinas-ciclo" {
+            guard var leg = store.db.routines.first(where: { $0.name == "Pierna" }) else { return }
+            leg.exerciseIds = [11, 13]
+            putCycle(on: leg, end: false)
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            RutinasState.shared.editing = .edit(leg)
+            return
+        }
         store.setSettings { s in
             s["routineSets"]["1"] = ["ex": ["1": ["sets": 4, "reps": "8-10", "n": "press de banca"], "2": ["sets": 3, "reps": "10-12", "n": "press inclinado con mancuernas"],
                                             "4": ["sets": 3, "reps": "15", "n": "elevaciones laterales"]]]
@@ -146,5 +158,17 @@ enum RutinasDemo {
         guard Demo.screen != "rutinas-panel" else { return }
         try? await Task.sleep(nanoseconds: 700_000_000)
         RutinasState.shared.editing = .edit(r)
+    }
+    // Pone un ciclo listo en una rutina: en la semana 2, o recién terminado.
+    static func putCycle(on r: Routine, end: Bool) {
+        let store = Store.shared
+        var d = RoutineDraft(r, settings: store.settings, index: store.index, catalog: store.db.exercises)
+        d.planOn = true; d.use(ReadyCycle.find("volver")!, settings: store.settings)
+        d.refs["sentadilla"] = 100; d.refs["press de banca"] = 100
+        d.planStart = Dates.iso(Dates.addDays(Date(), end ? -43 : -8))
+        store.setSettings { s in
+            d.write(to: &s, routineId: r.id, workouts: store.db.workouts, units: store.units)
+            s["routinePlans"][String(r.id)]["next"] = end ? [["smolovjr", "smolov"]] : ["sube"]
+        }
     }
 }

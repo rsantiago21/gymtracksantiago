@@ -81,13 +81,17 @@ private struct ReadyView: View {
     @State private var askReplace = false
 
     var body: some View {
-        let list = session.blocks(plan, prefill: prefill)
+        let list = session.blocks(plan, prefill: prefill), resting = session.resting(routines)
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(plan.title).font(.title.bold())
                         Text(subtitle(list)).font(.subheadline).foregroundStyle(pal.muted)
+                        ForEach(weeks, id: \.self) { Text($0).font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    ForEach(routines) { r in
+                        if let q = FinDeCiclo.question(r) { FinDeCiclo(routine: r, question: q).id(q) }
                     }
                     if !list.isEmpty {
                         VStack(spacing: 0) {
@@ -99,8 +103,11 @@ private struct ReadyView: View {
                         .padding(.horizontal, 12)
                         .background(pal.panel, in: RoundedRectangle(cornerRadius: 16))
                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(pal.line, lineWidth: 1))
-                    } else if plan != .blank {
+                    } else if plan != .blank && resting.isEmpty {
                         EmptyNote("Esa rutina no tiene ejercicios.")
+                    }
+                    if !resting.isEmpty {
+                        Text("Hoy no toca: \(resting.map { store.name($0) }.joined(separator: ", ")).").font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true)
                     }
                     if case .routines = plan, !list.isEmpty {
                         Toggle("Usar la última sesión de cada ejercicio", isOn: $prefill).font(.subheadline)
@@ -122,6 +129,17 @@ private struct ReadyView: View {
             Button("Reemplazar", role: .destructive) { session.begin(plan, prefill: prefill, replace: true) }
             Button("Cancelar", role: .cancel) {}
         } message: { Text("Se pierden las series que no guardaste.") }
+    }
+    private var routines: [Routine] { if case .routines(let r) = plan { return session.current(r) }; return [] }
+    // En qué semana va, una vez por texto (las rutinas del mismo plan van juntas).
+    private var weeks: [String] {
+        let plans = routines.compactMap { RoutinePlan.active(for: $0, settings: store.settings) }, lift = plans.filter { $0.only?.isEmpty != true }
+        var out: [String] = []
+        for p in lift.isEmpty ? plans : lift {
+            let t = p.label(units: store.units)
+            if !out.contains(t) { out.append(t) }
+        }
+        return out
     }
     private func subtitle(_ list: [DraftBlock]) -> String {
         if plan == .blank { return "Empezás sin rutina y vas agregando ejercicios. El reloj arranca al tocar Empezar." }
@@ -155,7 +173,7 @@ private struct ReadyView: View {
                     .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.name(b.exercise)).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                    if let p = b.planInfo { Text(p).font(.caption2).foregroundStyle(pal.muted).lineLimit(2).multilineTextAlignment(.leading) }
+                    if let p = b.planInfo, !weeks.contains(p) { Text(p).font(.caption2).foregroundStyle(pal.muted).lineLimit(2).multilineTextAlignment(.leading) }
                 }
                 Spacer(minLength: 6)
                 Text(goal(b)).font(.subheadline.bold().monospacedDigit()).foregroundStyle(pal.accent).multilineTextAlignment(.trailing)
@@ -166,10 +184,9 @@ private struct ReadyView: View {
     }
     // "4 × 8-10" si la rutina lo dice; si no, cuántas series y con qué.
     private func goal(_ b: DraftBlock) -> String {
-        if case .routines(let rs) = plan {
-            for r in rs where r.exerciseIds.contains(b.exercise.id) || rs.count == 1 {
-                if let p = RoutineReader.planned(b.exercise, in: r, db: store.db, settings: store.settings), !p.label.isEmpty { return p.label }
-            }
+        let rs = routines
+        for r in rs where r.exerciseIds.contains(b.exercise.id) || rs.count == 1 {
+            if let p = RoutineReader.planned(b.exercise, in: r, db: store.db, settings: store.settings), !p.label.isEmpty { return p.label }
         }
         let work = b.sets.filter { $0.kind != .warmup }, n = work.count
         let reps = work.compactMap(\.reps)
