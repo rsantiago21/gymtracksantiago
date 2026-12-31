@@ -5209,6 +5209,24 @@ body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
   padding: 16px 18px 16px 14px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
 }
+/* Relajación, avisos y preparación del récord (Santiago, 31 dic) */
+.apnea-chips{ grid-template-columns: repeat(var(--n, 5), 1fr); }
+.apnea-chips button{ font-size: 15px; white-space: nowrap; }
+.apnea-cue{ display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.apnea-cue b{ font-weight: 600; }
+.apnea-plan .apnea-check{ min-height: 40px; }
+.apnea-today .ln-ico{ flex: none; color: var(--accent); }
+button.apnea-today{ cursor: pointer; }
+.apnea-marks{ display: flex; flex-wrap: wrap; gap: 8px; }
+.apnea-marks button{
+  min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--accent); color: var(--accent-contrast); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.apnea-mark-add{ display: flex; gap: 8px; }
+.apnea-mark-add .input{ flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }
+.apnea-prep .apnea-round{ grid-template-columns: 1fr auto; }
+.apnea-prep .apnea-round span:last-child{ text-align: right; }
+.apnea-prep .is-max{ color: var(--accent); font-weight: 800; }
 /* En pantallas táctiles el "hover" se queda pegado tras un toque: las dos tablas se ven iguales */
 @media (hover: none){
   .apnea-body .apnea-tile:hover:not(:disabled){ border-color: var(--glass-edge); }

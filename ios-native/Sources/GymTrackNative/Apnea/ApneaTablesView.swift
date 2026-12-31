@@ -39,7 +39,7 @@ struct ApneaTables: View {
         } else {
             let t = plan?.type ?? store.data.nextTable
             ApneaDoButton(title: plan?.state == .today ? "Hacer la tabla de hoy" : "Hacer una tabla",
-                          note: "\(t.label) · \(ApneaTexts.meta(store.rounds(t)))") { open(t) }
+                          note: "\(t.label) · \(ApneaTexts.meta(store.rounds(t), relax: store.data.prefs.relaxSec))") { open(t) }
             if let plan, plan.state == .next {
                 Text("Tu próximo día: \(plan.when)").font(.footnote).foregroundStyle(pal.muted)
             }
@@ -77,7 +77,7 @@ private struct ApneaTile: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(ApneaTexts.purpose(type)).font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Text(rounds.isEmpty ? "Falta tu récord" : ApneaTexts.meta(rounds)).font(.footnote.weight(.semibold).monospacedDigit())
+                Text(rounds.isEmpty ? "Falta tu récord" : ApneaTexts.meta(rounds, relax: store.data.prefs.relaxSec)).font(.footnote.weight(.semibold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Text(rounds.isEmpty ? "Medir récord" : "Hacer").font(.subheadline.weight(.heavy)).foregroundStyle(pal.accent)
                     .frame(maxWidth: .infinity, minHeight: 42)
@@ -144,7 +144,6 @@ private struct ApneaPrefsCard: View {
     @State private var co2: Double?
     @State private var o2From: Double?
     @State private var o2To: Double?
-    @State private var prep: Double?
 
     var body: some View {
         Card {
@@ -154,10 +153,8 @@ private struct ApneaPrefsCard: View {
                     row("CO2: apnea fija", "% del récord", $co2)
                     row("O2: primera apnea", "% del récord", $o2From)
                     row("O2: última apnea", "% del récord (máx. 85)", $o2To)
-                    row("Respirar antes del récord", "segundos", $prep)
-                    Toggle("Avisos de voz", isOn: voice).frame(minHeight: 44)
                     HStack(spacing: 10) {
-                        Button("Valores normales") { Keyboard.close(); store.update { $0.prefs = ApneaPrefs() }; load() }.buttonStyle(.secondary)
+                        Button("Valores normales") { Keyboard.close(); normal() }.buttonStyle(.secondary)
                         Button("Guardar", action: save).buttonStyle(.primary).disabled(edited == store.data.prefs)
                     }
                 }
@@ -178,20 +175,23 @@ private struct ApneaPrefsCard: View {
             NumberField(placeholder: "", value: value, integer: true, width: 84).accessibilityLabel(title)
         }
     }
-    private var voice: Binding<Bool> {
-        Binding(get: { store.data.prefs.voice }, set: { v in store.update { $0.prefs.voice = v } })
+    // Solo los números de esta caja: la relajación y los avisos no se tocan.
+    private func normal() {
+        let d = ApneaPrefs()
+        store.update { $0.prefs.rounds = d.rounds; $0.prefs.co2Pct = d.co2Pct; $0.prefs.o2StartPct = d.o2StartPct; $0.prefs.o2MaxPct = d.o2MaxPct }
+        load()
     }
     // Un campo vacío deja lo que estaba; lo demás se ajusta a lo permitido.
     private var edited: ApneaPrefs {
         var p = store.data.prefs
         func n(_ v: Double?, _ old: Int) -> Int { v.map { Int(min(9999, max(0, $0))) } ?? old }
-        p.rounds = n(rounds, p.rounds); p.co2Pct = n(co2, p.co2Pct); p.prepSec = n(prep, p.prepSec)
+        p.rounds = n(rounds, p.rounds); p.co2Pct = n(co2, p.co2Pct)
         p.o2StartPct = n(o2From, p.o2StartPct); p.o2MaxPct = n(o2To, p.o2MaxPct)
         return p.normalized
     }
     private func load() {
         let p = store.data.prefs
-        rounds = Double(p.rounds); co2 = Double(p.co2Pct); prep = Double(p.prepSec)
+        rounds = Double(p.rounds); co2 = Double(p.co2Pct)
         o2From = Double(p.o2StartPct); o2To = Double(p.o2MaxPct)
     }
     private func save() {
@@ -209,15 +209,19 @@ struct ApneaPreview: View {
     @ObservedObject private var store = ApneaStore.shared
     let type: ApneaType
     var body: some View {
-        let rounds = store.rounds(type)
+        let rounds = store.rounds(type), relax = store.data.prefs.relaxSec
         ApneaPageFrame(title: type.label) {
             Text(ApneaTexts.trains(type) + " " + ApneaTexts.how(type, record: store.current?.sec, prefs: store.data.prefs))
                 .font(.subheadline).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(ApneaTexts.meta(rounds)).font(.headline.monospacedDigit()).frame(maxWidth: .infinity, alignment: .leading)
-            Card { ApneaRoundRows(rounds: rounds) }
+            Card {
+                Text("Relajarte antes").font(.headline)
+                ApneaChips(options: ApneaChips.relax, value: relax, label: ApneaChips.minutes) { v in store.update { $0.prefs.relaxSec = v } }
+            }
+            ApneaCuesButton()
+            Card { ApneaRoundRows(rounds: rounds, relax: relax) }
         } foot: {
-            ApneaStartBar(title: "Empezar") { ApneaRunner.shared.startTable(type) }.disabled(rounds.isEmpty)
+            ApneaStartBar(title: "Empezar · \(Apnea.time(Apnea.total(rounds, relax: relax)))") { ApneaRunner.shared.startTable(type) }.disabled(rounds.isEmpty)
         }
     }
 }
@@ -226,6 +230,7 @@ struct ApneaPreview: View {
 private struct ApneaRoundRows: View {
     @Environment(\.pal) private var pal
     let rounds: [ApneaRound]
+    let relax: Int
     var body: some View {
         let longest = max(1, rounds.map { $0.breathe + $0.hold }.max() ?? 1)
         HStack(spacing: 10) {
@@ -235,6 +240,17 @@ private struct ApneaRoundRows: View {
             head("Aguantás", pal.accent)
         }
         .font(.caption).foregroundStyle(pal.muted)
+        if relax > 0 {
+            HStack(spacing: 10) {
+                Image(systemName: "wind").frame(width: 20, alignment: .leading).foregroundStyle(pal.blue)
+                Text("Relajación").foregroundStyle(pal.muted)
+                Spacer(minLength: 4)
+                Text(Apnea.time(relax)).frame(width: 66, alignment: .trailing)
+                Color.clear.frame(width: 66, height: 1)
+            }
+            .font(.body.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 32)
+            .accessibilityElement(children: .combine)
+        }
         ForEach(Array(rounds.enumerated()), id: \.offset) { i, r in
             HStack(spacing: 10) {
                 Text("\(i + 1)").frame(width: 20, alignment: .leading).foregroundStyle(pal.muted)

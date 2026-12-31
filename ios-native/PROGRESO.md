@@ -67,6 +67,14 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
   hecho no deja la vista previa quieta, y el video hecho sigue al volver a la app.
 - **Falta ver en un iPhone:** que el pedazo que dibuja la app caiga justo encima de la línea del mapa en cerros empinados.
 
+## Apnea: relajación, avisos y preparación del récord (31 dic). Igual en la web
+- **Relajación** antes de la tabla (`relaxSec`, 2 min): es una fase `prep`, se puede saltar y se ve en la pantalla bloqueada.
+- **Avisos** (`ApneaCuesView`, `Apnea.cues`): 10 s antes de aguantar y a la mitad vienen encendidos; los demás los elige él.
+- **Los pitidos suenan también con el teléfono bloqueado**, siempre, sin pausar la música. El aviso del iPhone es el respaldo.
+- **Preparación del récord** (`Apnea.recordPhases`): respirar tranquilo, 2 apneas suaves, 4 min y la máxima.
+- `Datos/apnea.mjs` vuelve a calcular con la web los datos de las pruebas.
+- **Falta oírlo en un iPhone de verdad** con la pantalla bloqueada y música.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

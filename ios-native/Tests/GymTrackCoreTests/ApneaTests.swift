@@ -32,8 +32,13 @@ final class ApneaTests: XCTestCase {
     func testCues() {
         for c in web["cues"].array! {
             let phases = c["phases"].array!.map { ApneaPhase(.init(rawValue: $0["kind"].string!)!, $0["sec"].int!, round: $0["round"].int ?? 0) }
-            let got = Apnea.cues(phases, offset: c["offset"].number!).map { JSON.object(["at": .number($0.at), "type": .string($0.kind.rawValue)]) }
+            let got = Apnea.cues(phases, offset: c["offset"].number!, prefs: ApneaPrefs(json: c["prefs"]), record: c["pb"].number!).map { JSON.object(["at": .number($0.at), "type": .string($0.kind.rawValue)]) }
             XCTAssertEqual(.array(got), c["cues"])
+        }
+    }
+    func testRecordPhases() {
+        for c in web["record"].array! {
+            XCTAssertEqual(JSON.from(Apnea.recordPhases(c["pb"].number!, prefs: ApneaPrefs(json: c["prefs"]))), c["phases"], "\(c["pb"]) \(c["prefs"])")
         }
     }
     func testPlan() {
@@ -100,6 +105,12 @@ final class ApneaTests: XCTestCase {
     private let two = [ApneaRound(breathe: 30, hold: 20), ApneaRound(breathe: 15, hold: 20)]
     private func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
 
+    // Prueba de récord con 30 s de respiración y sin apneas suaves.
+    private func simple() -> ApneaRun {
+        var p = ApneaPrefs(); p.prepSec = 30; p.warmHolds = 0
+        return ApneaRun(recordTest: 0, prefs: p, now: t0)
+    }
+
     func testRunSleepsAndWakes() {
         var r = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)
         XCTAssertFalse(r.advance(at(29.9)))
@@ -137,7 +148,7 @@ final class ApneaTests: XCTestCase {
         XCTAssertNil(r.session)
     }
     func testRecordRun() {
-        var r = ApneaRun(prepSec: 30, now: t0)
+        var r = simple()
         XCTAssertEqual(r.cues(t0).first { $0.kind == .hold }?.at, at(30))
         r.markContraction(at(10)); XCTAssertNil(r.contraction)
         r.breathed(at(20))                                                    // saltar la preparación
@@ -146,16 +157,16 @@ final class ApneaTests: XCTestCase {
         r.breathed(at(125.4))
         XCTAssertEqual(r.newRecord?.sec, 105)
         XCTAssertEqual(r.newRecord?.contraction, 60)
-        var short = ApneaRun(prepSec: 30, now: t0)
+        var short = simple()
         short.breathed(at(1)); short.breathed(at(4))
         XCTAssertNil(short.newRecord)
-        var cut = ApneaRun(prepSec: 30, now: t0)
+        var cut = simple()
         cut.breathed(at(1)); cut.stop(at(90))
         XCTAssertNil(cut.newRecord)
     }
     // Tocar "Saltar" o "Tuve que respirar" justo cuando la fase se acabó sola.
     func testLateTap() {
-        var r = ApneaRun(prepSec: 30, now: t0)
+        var r = simple()
         XCTAssertTrue(r.breathed(at(30.05)))
         XCTAssertEqual(r.phase?.kind, .open)                                  // no termina la prueba con 0 s
         XCTAssertFalse(r.isOver)
@@ -186,7 +197,7 @@ final class ApneaTests: XCTestCase {
         r.advance(at(150)); XCTAssertNil(r.lock(at(150)))
     }
     func testLockRecord() {
-        var r = ApneaRun(prepSec: 30, now: t0)
+        var r = simple()
         var l = r.lock(t0)!
         XCTAssertEqual(l.step.title, "Respira tranquilo"); XCTAssertEqual(l.step.end, at(30)); XCTAssertNil(l.end)
         XCTAssertEqual(l.next, .init(kind: .open, round: 0, start: at(30), end: nil))
@@ -194,17 +205,63 @@ final class ApneaTests: XCTestCase {
         XCTAssertEqual(l.step.start, at(30)); XCTAssertNil(l.step.end); XCTAssertNil(l.next)
         r.breathed(at(90)); XCTAssertNil(r.lock(at(90)))
     }
+    // Relajarse antes de la tabla: se puede saltar y no cuenta como ronda.
+    func testRelax() {
+        var p = ApneaPrefs(); p.relaxSec = 60
+        var r = ApneaRun(table: .co2, record: 40, rounds: two, prefs: p, now: t0)
+        XCTAssertEqual(r.phase?.kind, .prep)
+        XCTAssertEqual(r.phrase, "Relájate")
+        XCTAssertEqual(r.roundText(.prep, round: 0), "Relajación")
+        XCTAssertEqual(r.lock(at(5))!.end, at(145))
+        XCTAssertFalse(r.cues(t0).contains { $0.kind == .before && $0.at < at(60) })      // después viene respirar, no aguantar
+        XCTAssertTrue(r.breathed(at(10)))
+        XCTAssertEqual(r.phase, ApneaPhase(.breathe, 30, round: 0))
+        r.advance(at(95))
+        XCTAssertEqual(r.session?.completed, true)
+        XCTAssertEqual(r.session?.rounds.count, 2)
+    }
+    // La preparación del récord: las apneas suaves no son el récord ni una tabla.
+    func testWarmUp() {
+        var r = ApneaRun(recordTest: 142, prefs: ApneaPrefs(), now: t0)                   // 120, 50, 180, 80, 240, máxima
+        r.advance(at(125))
+        XCTAssertEqual(r.phrase, "Aguanta suave")
+        XCTAssertEqual(r.roundText(.hold, round: 0), "Apnea suave 1 de 2")
+        XCTAssertTrue(r.breathed(at(130)))                                    // respiró antes: sigue la preparación
+        XCTAssertEqual(r.phase, ApneaPhase(.prep, 180, round: 1))
+        XCTAssertNil(r.newRecord); XCTAssertNil(r.session)
+        r.advance(at(130 + 180 + 80 + 240 + 1))
+        XCTAssertEqual(r.phase?.kind, .open)
+        XCTAssertEqual(r.phrase, "Aguanta. Tu máximo")
+        r.breathed(at(630 + 150))
+        XCTAssertEqual(r.newRecord?.sec, 150)
+        XCTAssertNil(r.session)
+    }
     func testNoticesFit() {
         for t in ApneaType.allCases {
-            var p = ApneaPrefs(); p.rounds = 12
-            let run = ApneaRun(table: t, record: 900, rounds: Apnea.table(t, record: 900, prefs: p), now: t0)
-            XCTAssertLessThanOrEqual(run.cues(t0).filter { $0.kind != .tick }.count, 60)
+            var p = ApneaPrefs(); p.rounds = 12; p.cueLeft = 10; p.cueEvery = 15; p.cueMarks = [20, 40, 80, 100, 130]
+            let run = ApneaRun(table: t, record: 900, rounds: Apnea.table(t, record: 900, prefs: p), prefs: p, now: t0)
+            let n = run.notices(t0)
+            XCTAssertEqual(n.count, 60)
+            XCTAssertEqual(n.filter { $0.kind == .hold }.count, 12)           // ninguna apnea se queda sin aviso
+            XCTAssertEqual(n.last?.kind, .end)
+            XCTAssertEqual(n.map(\.at), n.map(\.at).sorted())
         }
+        let few = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)
+        XCTAssertEqual(few.notices(t0).count, few.cues(t0).filter { $0.kind != .tick }.count - 1)      // el de ahora mismo no va
+    }
+    // Una sesión guardada por la versión anterior se puede seguir.
+    func testOldRunFile() throws {
+        let r = ApneaRun(table: .co2, record: 40, rounds: two, now: t0)
+        XCTAssertNil(r.prefs)
+        var o = JSON.from(r).object!; o["prefs"] = nil
+        let same = try JSONDecoder().decode(ApneaRun.self, from: JSONEncoder().encode(JSON.object(o)))
+        XCTAssertEqual(same.phases, r.phases)
     }
 
     // ---------- Textos ----------
     func testTexts() {
         let p = ApneaPrefs()
+        XCTAssertEqual(ApneaTexts.cues(p), "10 s antes · a la mitad")
         XCTAssertEqual(ApneaTexts.how(.co2, record: 142, prefs: p), "Aguantás siempre 1:10, el 50\u{00a0}% de tu récord de 2:22, y respirás cada vez menos: de 2:00 a 0:15.")
         XCTAssertEqual(ApneaTexts.how(.o2, record: nil, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: del 40\u{00a0}% al 80\u{00a0}% de tu récord.")
         XCTAssertEqual(ApneaTexts.how(.o2, record: 142, prefs: p), "Respirás siempre 2:00 y aguantás cada vez más: de 0:55 (40\u{00a0}%) a 1:55 (80\u{00a0}%) de tu récord de 2:22.")
