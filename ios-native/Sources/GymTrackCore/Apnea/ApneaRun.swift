@@ -9,6 +9,7 @@ public struct ApneaRun: Codable, Hashable, Sendable {
     public var record: Double              // con cuál récord se armó la tabla
     public var rounds: [ApneaRound]
     public var phases: [ApneaPhase]
+    public var prefs: ApneaPrefs?          // con qué avisos empezó (nil: sesión guardada por una versión vieja)
     public var results: [ApneaResult]
     public private(set) var index = 0
     public private(set) var phaseStart: Date
@@ -18,15 +19,17 @@ public struct ApneaRun: Codable, Hashable, Sendable {
     public private(set) var endedAt: Date?
     public private(set) var stopped = false
 
-    public init(table: ApneaType, record: Double, rounds: [ApneaRound], now: Date = Date()) {
-        id = ApneaData.newId(); self.table = table; self.record = record; self.rounds = rounds
-        phases = Apnea.phases(rounds)
+    // prefs: la relajación de antes y los avisos. Sin prefs, sin relajación.
+    public init(table: ApneaType, record: Double, rounds: [ApneaRound], prefs: ApneaPrefs? = nil, now: Date = Date()) {
+        id = ApneaData.newId(); self.table = table; self.record = record; self.rounds = rounds; self.prefs = prefs
+        phases = Apnea.phases(rounds, relax: prefs?.relaxSec ?? 0)
         results = rounds.map { ApneaResult(breathe: $0.breathe, hold: $0.hold) }
         phaseStart = now
     }
-    public init(prepSec: Int, now: Date = Date()) {
-        id = ApneaData.newId(); record = 0; rounds = []; results = []
-        phases = [ApneaPhase(.prep, prepSec), ApneaPhase(.open, 0)]
+    // Prueba de récord, con su preparación. record: el de ahora (0 = todavía no hay).
+    public init(recordTest record: Double, prefs: ApneaPrefs, now: Date = Date()) {
+        id = ApneaData.newId(); self.record = record; rounds = []; results = []; self.prefs = prefs
+        phases = Apnea.recordPhases(record, prefs: prefs)
         phaseStart = now
     }
 
@@ -35,6 +38,16 @@ public struct ApneaRun: Codable, Hashable, Sendable {
     public var isOver: Bool { endedAt != nil }
     public var phase: ApneaPhase? { phases[safe: index] }
     public var nextPhase: ApneaPhase? { phases[safe: index + 1] }
+    public var warmHolds: Int { table == nil ? phases.filter { $0.kind == .hold }.count : 0 }
+    // En qué va: "Ronda 3 de 8", "Relajación", "Apnea suave 1 de 2".
+    public func roundText(_ kind: ApneaPhase.Kind, round: Int) -> String {
+        if table != nil { return kind == .prep ? "Relajación" : "Ronda \(round + 1) de \(rounds.count)" }
+        switch kind {
+        case .open: return "Apnea máxima"
+        case .hold: return "Apnea suave \(round + 1) de \(warmHolds)"
+        default: return "Preparación"
+        }
+    }
     public func elapsed(_ now: Date = Date()) -> Double { (pausedAt ?? now).timeIntervalSince(phaseStart) }
 
     // Pasa todas las fases que ya terminaron. Devuelve true si cambió de fase o terminó.
@@ -107,21 +120,32 @@ public struct ApneaRun: Codable, Hashable, Sendable {
         return ApneaRecord(sec: s, contraction: contraction, date: endedAt, id: id)
     }
 
-    // Avisos que faltan, con su hora. La web no pita al empezar la apnea del
-    // récord; acá sí, porque con la pantalla bloqueada no habría otra señal.
+    // Avisos que faltan, con su hora.
     public func cues(_ now: Date = Date()) -> [(at: Date, kind: ApneaCue.Kind)] {
         guard !isOver, !isPaused, phase != nil else { return [] }
         let left = Array(phases[index...]), offset = elapsed(now)
-        var out = Apnea.cues(left, offset: offset).map { (at: now.addingTimeInterval($0.at), kind: $0.kind) }
-        if left.count > 1, left[1].kind == .open { out.append((at: phaseStart.addingTimeInterval(Double(left[0].sec)), kind: .hold)) }
-        return out.sorted { $0.at < $1.at }
+        return Apnea.cues(left, offset: offset, prefs: prefs ?? ApneaPrefs(), record: record)
+            .map { (at: now.addingTimeInterval($0.at), kind: $0.kind) }
+    }
+    // Los que van también como aviso del iPhone, por si iOS cierra la app. Caben
+    // 60: primero aguantar, respirar y el final; en lo que sobre, los más próximos.
+    public func notices(_ now: Date = Date(), limit: Int = 60) -> [(at: Date, kind: ApneaCue.Kind)] {
+        let all = cues(now).filter { $0.kind != .tick && $0.kind != .every && $0.at.timeIntervalSince(now) > 1 }
+        func must(_ k: ApneaCue.Kind) -> Bool { k == .hold || k == .breathe || k == .end }
+        var room = max(0, limit - all.filter { must($0.kind) }.count)
+        return all.filter { c in
+            if must(c.kind) { return true }
+            room -= 1
+            return room >= 0
+        }.prefix(limit).map { $0 }
     }
     // Frase al empezar la fase de ahora.
     public var phrase: String {
         guard let ph = phase else { return "" }
         switch ph.kind {
-        case .hold, .open: return "Aguanta"
-        case .prep: return "Respira tranquilo"
+        case .hold: return table == nil ? "Aguanta suave" : "Aguanta"
+        case .open: return warmHolds > 0 ? "Aguanta. Tu máximo" : "Aguanta"
+        case .prep: return table == nil ? "Respira tranquilo" : "Relájate"
         case .breathe: return ph.round == rounds.count - 1 ? "Respira. Última ronda" : "Respira"
         }
     }

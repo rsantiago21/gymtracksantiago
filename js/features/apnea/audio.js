@@ -10,7 +10,8 @@
 // Avisos:
 //  - Empieza a aguantar: un tono largo y grave.
 //  - Empieza a respirar: dos pitidos agudos.
-//  - Faltan 10 s de respiración: un pitido. Últimos 3 s de cada fase: tic.
+//  - Los demás los elige Santiago en Apnea › Avisos (cueTimes en tables.js):
+//    antes de aguantar, a la mitad, antes de respirar, cada tanto, los suyos…
 //  - Fin de la sesión: tres pitidos largos.
 //
 // Si en Ajustes está encendido "Sonido continuo con pantalla bloqueada"
@@ -18,35 +19,39 @@
 // con la pantalla bloqueada, pero pausa la música.
 // =========================================================
 import { unlockCues, playTones, scheduleCues, clearCues, useCueSession, speak as coreSpeak, stopSpeaking } from '../../core/cue-audio.js';
-import { schedulePush, cancelPush } from '../../core/push.js';
+import { schedulePush, cancelPush, canPush } from '../../core/push.js';
+import { cueTimes, MAX_SECONDS } from './tables.js';
 import { lockAlarmEnabled, askNotificationsOnce } from '../workout/rest-alarm.js';
 
 const RATE = 8000;
-const MAX_SECONDS = 50 * 60;
 const PUSH_GROUP = 'apnea';
 
 let audio = null;
 let audioUrl = null;
-let session = null;   // { phases, startOffset, startedAt, mode: 'mix' | 'track' }
+let session = null;   // { phases, startOffset, startedAt, prefs, record, mode: 'mix' | 'track' }
 
 const PUSH_TEXT = {
-  hold:    { title: 'Aguanta', body: 'Empieza la apnea' },
-  breathe: { title: 'Respira', body: 'Termina la apnea' },
-  ten:     { title: 'Faltan 10 segundos', body: 'Prepárate para aguantar' },
-  end:     { title: 'Terminaste', body: 'Respira normal' }
+  hold:    () => ({ title: 'Aguanta', body: 'Empieza la apnea' }),
+  breathe: () => ({ title: 'Respira', body: 'Termina la apnea' }),
+  before:  p => ({ title: `Faltan ${p.cueBefore} segundos`, body: 'Prepárate para aguantar' }),
+  half:    () => ({ title: 'Mitad', body: 'Sigue aguantando' }),
+  left:    p => ({ title: `Faltan ${p.cueLeft} segundos`, body: 'Ya casi respiras' }),
+  mark:    () => ({ title: 'Tu aviso', body: 'Sigue aguantando' }),
+  best:    () => ({ title: 'Pasaste tu récord', body: 'Respira cuando quieras' }),
+  end:     () => ({ title: 'Terminaste', body: 'Respira normal' })
 };
 
 // phases: [{ kind:'breathe'|'hold'|'prep'|'open', sec }]
 // startOffset: segundos ya transcurridos de la primera fase.
 // Llamar desde un toque (Empezar, Respiré, Seguir).
-export function startSessionAudio(phases, { startOffset = 0, title = 'Apnea' } = {}) {
+export function startSessionAudio(phases, { startOffset = 0, title = 'Apnea', prefs = {}, record = 0 } = {}) {
   stopSessionAudio();
   if (lockAlarmEnabled()) {
     session = { mode: 'track' };
-    startTrack(phases, startOffset, title);
+    startTrack(cueTimes(phases, startOffset, prefs, record), title);
     return;
   }
-  session = { mode: 'mix', phases, startOffset, startedAt: Date.now() };
+  session = { mode: 'mix', phases, startOffset, prefs, record, startedAt: Date.now() };
   unlockCues();
   askNotificationsOnce();
   document.addEventListener('visibilitychange', onVisibility);
@@ -64,13 +69,25 @@ export function stopSessionAudio() {
 
 export function speak(text) { coreSpeak(text); }
 
+// Para oír un aviso al elegirlo (desde un toque).
+export function previewCue(type) {
+  unlockCues();
+  playTones(SOUNDS[type]);
+}
+
+// Qué pasa con los avisos si bloquea la pantalla: 'track' suenan (pausan la
+// música), 'push' llegan como notificación, 'none' no suenan.
+export function lockMode() {
+  return lockAlarmEnabled() ? 'track' : canPush() ? 'push' : 'none';
+}
+
 function elapsed() {
   return session.startOffset + (Date.now() - session.startedAt) / 1000;
 }
 
 function armOnScreen() {
   if (!session || session.mode !== 'mix') return;
-  const { cues } = cueTimes(session.phases, elapsed());
+  const { cues } = cueTimes(session.phases, elapsed(), session.prefs, session.record);
   scheduleCues(cues.map(c => ({ at: c.at, run: () => playTones(SOUNDS[c.type]) })));
 }
 
@@ -78,10 +95,10 @@ function goHidden() {
   if (!session || session.mode !== 'mix') return;
   clearCues();
   const now = Date.now();
-  const { cues } = cueTimes(session.phases, elapsed());
+  const { cues } = cueTimes(session.phases, elapsed(), session.prefs, session.record);
   schedulePush(PUSH_GROUP, cues
     .filter(c => PUSH_TEXT[c.type])
-    .map(c => ({ at: now + c.at * 1000, tag: 'gymtrack-apnea', ...PUSH_TEXT[c.type] })));
+    .map(c => ({ at: now + c.at * 1000, tag: 'gymtrack-apnea', ...PUSH_TEXT[c.type](session.prefs) })));
 }
 
 function onVisibility() {
@@ -93,9 +110,9 @@ function onVisibility() {
 // ---------------------------------------------------------
 // Modo pista (opcional): suena con la pantalla bloqueada pero pausa la música
 // ---------------------------------------------------------
-function startTrack(phases, startOffset, title) {
+function startTrack(times, title) {
   try {
-    const { blob, duration } = buildTrack(phases, startOffset);
+    const { blob, duration } = buildTrack(times);
     if (!duration) return;
     if (!audio) {
       audio = new Audio();
@@ -127,40 +144,20 @@ function stopTrack() {
 // ---------------------------------------------------------
 // Pista WAV de 8 bits
 // ---------------------------------------------------------
-export function cueTimes(phases, startOffset = 0) {
-  const cues = [];
-  let t = -startOffset;
-  phases.forEach((ph, i) => {
-    const end = t + (ph.sec || 0);
-    if (i > 0 || startOffset === 0) {
-      if (ph.kind === 'hold') cues.push({ at: t, type: 'hold' });
-      if (ph.kind === 'breathe' || ph.kind === 'prep') cues.push({ at: t, type: 'breathe' });
-    }
-    if (ph.kind === 'open') {
-      // Apnea libre (prueba de récord): un tic suave cada minuto.
-      for (let m = 60; m <= MAX_SECONDS; m += 60) cues.push({ at: t + m, type: 'minute' });
-    } else {
-      if ((ph.kind === 'breathe' || ph.kind === 'prep') && ph.sec >= 20) cues.push({ at: end - 10, type: 'ten' });
-      [3, 2, 1].forEach(k => { if (ph.sec > k) cues.push({ at: end - k, type: 'tick' }); });
-    }
-    t = end;
-  });
-  const last = phases[phases.length - 1];
-  if (last && last.kind !== 'open') cues.push({ at: t, type: 'end' });
-  return { cues: cues.filter(c => c.at >= 0), end: last?.kind === 'open' ? MAX_SECONDS : t };
-}
-
 const SOUNDS = {
   hold:    [{ d: 0, f: 520, len: 0.7 }],
   breathe: [{ d: 0, f: 990, len: 0.16 }, { d: 0.25, f: 990, len: 0.16 }],
-  ten:     [{ d: 0, f: 880, len: 0.12 }],
+  before:  [{ d: 0, f: 880, len: 0.3 }],
+  half:    [{ d: 0, f: 620, len: 0.16 }, { d: 0.22, f: 780, len: 0.2 }],
+  left:    [{ d: 0, f: 780, len: 0.16 }, { d: 0.22, f: 620, len: 0.2 }],
+  mark:    [{ d: 0, f: 700, len: 0.12 }, { d: 0.18, f: 700, len: 0.12 }],
+  best:    [{ d: 0, f: 880, len: 0.14 }, { d: 0.18, f: 1100, len: 0.14 }, { d: 0.36, f: 1320, len: 0.3 }],
+  every:   [{ d: 0, f: 700, len: 0.09 }],
   tick:    [{ d: 0, f: 1250, len: 0.07 }],
-  minute:  [{ d: 0, f: 700, len: 0.09 }],
   end:     [{ d: 0, f: 880, len: 0.4 }, { d: 0.55, f: 880, len: 0.4 }, { d: 1.1, f: 1320, len: 0.6 }]
 };
 
-function buildTrack(phases, startOffset) {
-  const { cues, end } = cueTimes(phases, startOffset);
+function buildTrack({ cues, end }) {
   const seconds = Math.min(MAX_SECONDS, Math.max(0, end) + 2);
   if (seconds <= 2) return { blob: null, duration: 0 };
   const n = Math.round(seconds * RATE);
