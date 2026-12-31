@@ -300,8 +300,9 @@ final class Recorrido: XCTestCase {
         let track = app.switches["Pista, sin mapa"].firstMatch
         if track.value as? String == "1" { track.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
         tap("Empezar", exact: true); sleep(8); allowAsked(); see("Calentar"); shot("mapa")
-        lock(); allowAsked(); shot("bloqueada")
+        lock(); allowAsked()
         XCTAssertTrue(phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Calentar'")).firstMatch.waitForExistence(timeout: 8), "No está el paso en la pantalla bloqueada")
+        sleep(3); shot("bloqueada")
         app.activate(); sleep(3); tap("Terminar", exact: true); tap("Descartar ruta"); tap("Descartar", exact: true)
     }
     // iOS cierra la app grabando: al abrirla sigue ahí, en pausa.
