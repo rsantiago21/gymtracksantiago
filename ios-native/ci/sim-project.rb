@@ -13,7 +13,7 @@ pkg.relative_path = '..'
 proj.root_object.package_references << pkg
 stub = proj.new_file('stub.c')
 
-make = lambda do |type, name, product, bundle, info|
+make = lambda do |type, name, product, bundle, info, ents|
   t = proj.new_target(type, name, :ios, '17.0')
   t.source_build_phase.add_file_reference(stub)
   dep = proj.new(XCSwiftPackageProductDependency)
@@ -25,15 +25,17 @@ make = lambda do |type, name, product, bundle, info|
   t.build_configurations.each do |c|
     c.build_settings.merge!(
       'PRODUCT_BUNDLE_IDENTIFIER' => bundle, 'INFOPLIST_FILE' => File.join('..', info),
-      'GENERATE_INFOPLIST_FILE' => 'YES', 'PRODUCT_NAME' => name, 'CODE_SIGNING_ALLOWED' => 'NO',
+      'GENERATE_INFOPLIST_FILE' => 'YES', 'PRODUCT_NAME' => name,
+      # Firma de mentira: sin ella el simulador no les da la carpeta compartida a los widgets.
+      'CODE_SIGN_ENTITLEMENTS' => File.join('..', ents), 'CODE_SIGN_IDENTITY' => '-', 'CODE_SIGN_STYLE' => 'Manual',
       'TARGETED_DEVICE_FAMILY' => '1',
       'MARKETING_VERSION' => '1.0', 'CURRENT_PROJECT_VERSION' => '1', 'SWIFT_VERSION' => '5.0',
       'ASSETCATALOG_COMPILER_APPICON_NAME' => '')
   end
   t
 end
-app = make.call(:application, 'GymTrackSim', 'GymTrackNative', 'com.rsantiago21.gymtrack.nativo', 'Info.plist')
-ext = make.call(:app_extension, 'GymTrackWidgetsSim', 'GymTrackWidgets', 'com.rsantiago21.gymtrack.nativo.GymTrackWidgets', 'Widgets-Info.plist')
+app = make.call(:application, 'GymTrackSim', 'GymTrackNative', 'com.rsantiago21.gymtrack.nativo', 'Info.plist', 'GymTrack.entitlements')
+ext = make.call(:app_extension, 'GymTrackWidgetsSim', 'GymTrackWidgets', 'com.rsantiago21.gymtrack.nativo.GymTrackWidgets', 'Widgets-Info.plist', 'Widgets.entitlements')
 # Los mismos recursos que copia xtool a la raíz de la app.
 %w[ejercicios Arranque/Assets.car].each do |f|
   next unless File.exist?(File.join(root, f))
@@ -59,7 +61,7 @@ ui.source_build_phase.add_file_reference(proj.new_file('../ci/Recorrido.swift'))
 ui.add_dependency(app)
 ui.build_configurations.each do |c|
   c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => 'com.rsantiago21.gymtrack.pruebas', 'GENERATE_INFOPLIST_FILE' => 'YES',
-    'PRODUCT_NAME' => 'GymTrackUI', 'TEST_TARGET_NAME' => 'GymTrackSim', 'SWIFT_VERSION' => '5.0', 'CODE_SIGNING_ALLOWED' => 'NO', 'TARGETED_DEVICE_FAMILY' => '1')
+    'PRODUCT_NAME' => 'GymTrackUI', 'TEST_TARGET_NAME' => 'GymTrackSim', 'SWIFT_VERSION' => '5.0', 'CODE_SIGN_IDENTITY' => '-', 'CODE_SIGN_STYLE' => 'Manual', 'TARGETED_DEVICE_FAMILY' => '1')
 end
 proj.save
 scheme = Xcodeproj::XCScheme.new

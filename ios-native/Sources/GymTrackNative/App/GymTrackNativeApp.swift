@@ -14,7 +14,7 @@ struct GymTrackNativeApp: App {
             Root()
                 .environmentObject(Router.shared)
                 .themed()
-                .onOpenURL { RutasEntrada.open($0) }      // un archivo GPX, KML o FIT
+                .onOpenURL { if !WidgetSync.open($0) { RutasEntrada.open($0) } }      // un widget, o un archivo GPX, KML o FIT
                 .task { if Demo.on { DemoScreens.open(Demo.screen) } }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         WorkoutSession.shared.restore()
         ApneaRunner.shared.keepAlive = { CueAudio.shared.hold($0) }
         ApneaRunner.shared.restore()
+        WidgetSync.start()
         return true
     }
 }
@@ -40,6 +41,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 private struct Root: View {
     @ObservedObject private var store = Store.shared
     var body: some View {
-        if store.session == nil || Demo.on && Demo.screen == "login" { LoginView() } else { Shell() }
+        if Demo.on, Demo.screen.hasPrefix("widgets") { WidgetGallery() }
+        else if store.session == nil || Demo.on && Demo.screen == "login" { LoginView() } else { Shell() }
     }
 }

@@ -1,4 +1,5 @@
 // Pantalla bloqueada y Dynamic Island: la ruta que se graba, el descanso y la apnea.
+// Los widgets de la pantalla de inicio están en HomeWidgets.swift.
 import ActivityKit
 import AppIntents
 import GymTrackShared
@@ -11,6 +12,9 @@ struct GymTrackWidgetBundle: WidgetBundle {
         RouteLiveActivity()
         WorkoutLiveActivity()
         ApneaLiveActivity()
+        TodayWidget()
+        WeekWidget()
+        ShortcutsWidget()
     }
 }
 
