@@ -66,6 +66,8 @@ export function addWarmup(card) {
   // kg ↔ lb redondea: en pantalla queda el peso exacto que se propuso.
   o.sets.forEach((s, i) => { box.children[i].querySelector('.weight').value = String(s.w); });
   make.bind(card); make.renumber(card); make.changed();
+  // La primera pasa a ser la serie actual (el cuadro la sigue por el foco).
+  box.children[0].dispatchEvent(new Event('focusin', { bubbles: true }));
   if (navigator.vibrate) navigator.vibrate(8);
 }
 
@@ -93,7 +95,7 @@ export function paintWarmup(card) {
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.innerHTML = o
-    ? `<span><b>Calentamiento</b> ${esc(o.text)}</span><button type="button" class="ex-bump-btn">Agregar</button>`
+    ? `<span><b>Calentamiento</b> ${esc(o.text)}</span><button type="button" class="ex-bump-btn primary">Agregar</button>`
     : pending ? '<span>Calentamiento agregado.</span><button type="button" class="ex-bump-btn">Quitar</button>' : '';
   const b = box.querySelector('button');
   if (b) b.onclick = (e) => {
