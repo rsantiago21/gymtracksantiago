@@ -1,0 +1,284 @@
+Attributes: Application, 0x11533e1c0, pid: 22452, label: 'GymTrack'
+Element subtree:
+ →Application, 0x11533e1c0, pid: 22452, label: 'GymTrack'
+    Window (Main), 0x11533e300, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x11533e440, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x11533e580, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x11533e6c0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x11533e800, {{0.0, 0.0}, {402.0, 874.0}}
+              StaticText, 0x11533e940, {{16.0, 75.3}, {40.0, 19.3}}, label: 'GYM'
+              StaticText, 0x11533ea80, {{56.0, 75.3}, {60.3, 19.3}}, label: 'TRACK'
+              Other, 0x11533ebc0, {{52.3, 108.0}, {297.3, 558.0}}, label: 'Silueta de frente'
+              Button, 0x11533ed00, {{12.0, 113.7}, {124.0, 88.0}}, label: 'Empezar rutina'
+                Image, 0x11533ee40, {{16.3, 121.0}, {25.0, 28.0}}, identifier: 'play.fill', label: 'Reproducir'
+                StaticText, 0x11533ef80, {{12.0, 156.2}, {78.0, 40.7}}, label: 'Empezar rutina'
+              Button, 0x11533f0c0, {{12.0, 278.3}, {124.0, 88.0}}, label: 'Rutas'
+                Image, 0x11533f200, {{15.3, 295.3}, {23.3, 28.7}}, identifier: 'point.topleft.down.to.point.bottomright.curvepath', label: 'point.topleft.down.to.point.bottomright.curvepath'
+                StaticText, 0x11533f340, {{12.0, 331.0}, {49.0, 20.3}}, label: 'Rutas'
+              Button, 0x11533f480, {{12.0, 442.7}, {124.0, 88.0}}, label: 'Apnea'
+                Image, 0x11533f5c0, {{14.7, 461.3}, {36.3, 25.7}}, identifier: 'lungs', label: 'lungs'
+                StaticText, 0x11533f700, {{12.0, 493.8}, {54.3, 20.3}}, label: 'Apnea'
+              Button, 0x11533f840, {{266.0, 113.7}, {124.0, 88.0}}, label: 'Cargar rutina'
+                Image, 0x11533f980, {{360.0, 135.3}, {26.7, 19.3}}, identifier: 'list.bullet', label: 'Lista'
+                StaticText, 0x11533fac0, {{277.7, 161.7}, {112.3, 20.3}}, label: 'Cargar rutina'
+              Button, 0x11533fc00, {{266.0, 278.3}, {124.0, 88.0}}, label: 'Entreno
+libre'
+                Image, 0x11533fd40, {{364.7, 288.7}, {22.0, 22.0}}, identifier: 'plus', label: 'Agregar'
+                StaticText, 0x11533fe80, {{323.3, 317.5}, {66.7, 40.7}}, label: 'Entreno
+libre'
+              Button, 0x115340000, {{266.0, 442.7}, {124.0, 88.0}}, label: 'Historial'
+                Image, 0x115340140, {{357.7, 460.7}, {30.0, 27.0}}, identifier: 'clock.arrow.circlepath', label: 'clock.arrow.circlepath'
+                StaticText, 0x115340280, {{317.7, 494.5}, {72.3, 20.3}}, label: 'Historial'
+              StaticText, 0x1153403c0, {{88.3, 677.2}, {76.3, 15.7}}, label: 'Hoy trabajás'
+              Button, 0x115340500, {{176.7, 670.0}, {62.3, 30.0}}, label: 'Frente', Selected
+              Button, 0x115340640, {{241.0, 670.0}, {70.7, 30.0}}, label: 'Espalda'
+              Button, 0x115340780, {{0.0, 704.0}, {402.0, 66.0}}, label: 'Subir el panel'
+                Image, 0x1153408c0, {{103.3, 737.0}, {11.7, 6.7}}, identifier: 'chevron.up', label: 'Subir'
+                StaticText, 0x115340a00, {{133.2, 724.0}, {61.3, 18.0}}, label: 'Entrenar'
+                StaticText, 0x115340b40, {{133.2, 743.0}, {173.7, 13.3}}, label: 'Deslizá hacia arriba para ver más'
+              ScrollView, 0x115340c80, {{0.0, 770.0}, {402.0, 6.0}}
+                Other, 0x115340dc0, {{0.0, 770.0}, {402.0, 1185.3}}
+                  StaticText, 0x115340f00, {{30.0, 784.0}, {74.0, 14.3}}, label: 'HOY TOCA'
+                  StaticText, 0x115341040, {{30.0, 808.3}, {158.7, 24.0}}, label: 'Cuerpo completo'
+                  StaticText, 0x115341180, {{30.0, 842.3}, {317.3, 38.0}}, label: 'Press de banca · Remo con barra · Sentadilla · Press militar · Crunch en polea'
+                  Button, 0x1153412c0, {{30.0, 890.3}, {342.0, 50.0}}, label: 'Empezar rutina'
+                    Image, 0x115341400, {{131.0, 908.0}, {13.3, 15.0}}, identifier: 'play.fill', label: 'Reproducir'
+                    StaticText, 0x115341540, {{30.0, 890.3}, {342.0, 50.0}}, label: 'Empezar rutina'
+                  Button, 0x115341680, {{16.0, 968.3}, {370.0, 81.3}}, label: 'APNEA, Hoy toca: Tabla CO2, 8 rondas · 18:20'
+                    Image, 0x1153417c0, {{32.3, 998.7}, {29.7, 21.0}}, identifier: 'lungs', label: 'lungs'
+                    StaticText, 0x115341900, {{78.0, 982.3}, {42.3, 13.3}}, label: 'APNEA'
+                    StaticText, 0x115341a40, {{78.0, 997.7}, {161.7, 20.3}}, label: 'Hoy toca: Tabla CO2'
+                    StaticText, 0x115341b80, {{78.0, 1020.0}, {100.7, 15.7}}, label: '8 rondas · 18:20'
+                    Image, 0x115341cc0, {{364.7, 1003.3}, {6.7, 11.7}}, identifier: 'chevron.right', label: 'Adelante'
+                  StaticText, 0x115341e00, {{30.0, 1077.7}, {115.7, 24.0}}, label: 'Hoy trabajás'
+                  StaticText, 0x115341f40, {{30.0, 1111.7}, {216.3, 15.7}}, label: 'Según las series de tu rutina de hoy'
+                  StaticText, 0x115342080, {{51.0, 1137.3}, {62.3, 38.0}}, label: 'Hombro de frente'
+                  StaticText, 0x1153421c0, {{123.3, 1149.2}, {99.7, 14.3}}, label: 'deltoides anterior'
+                  StaticText, 0x115342300, {{301.0, 1147.3}, {71.0, 18.0}}, label: '2,5 series'
+                  StaticText, 0x115342440, {{51.0, 1183.3}, {66.3, 18.0}}, label: 'Abdomen'
+                  StaticText, 0x115342580, {{127.3, 1185.2}, {91.7, 14.3}}, label: 'recto abdominal'
+                  StaticText, 0x1153426c0, {{301.0, 1183.3}, {71.0, 18.0}}, label: '2,5 series'
+                  StaticText, 0x115342800, {{51.0, 1209.3}, {89.3, 18.0}}, label: 'Pecho medio'
+                  StaticText, 0x115342940, {{301.0, 1209.3}, {71.0, 18.0}}, label: '2,5 series'
+                  StaticText, 0x115342a80, {{51.0, 1235.3}, {78.3, 18.0}}, label: 'Cuádriceps'
+                  StaticText, 0x115342bc0, {{139.3, 1237.2}, {125.7, 14.3}}, label: 'recto femoral y vastos'
+                  StaticText, 0x115342d00, {{301.0, 1235.3}, {71.0, 18.0}}, label: '2,5 series'
+                  StaticText, 0x115342e40, {{51.0, 1261.3}, {50.3, 18.0}}, label: 'Tríceps'
+                  StaticText, 0x115342f80, {{301.0, 1261.3}, {71.0, 18.0}}, label: '1,5 series'
+                  StaticText, 0x1153430c0, {{51.0, 1287.3}, {60.0, 18.0}}, label: 'Dorsales'
+                  StaticText, 0x115343200, {{121.0, 1289.2}, {73.0, 14.3}}, label: 'dorsal ancho'
+                  StaticText, 0x115343340, {{301.0, 1287.3}, {71.0, 18.0}}, label: '1,5 series'
+                  StaticText, 0x115343480, {{30.0, 1347.3}, {116.7, 24.0}}, label: 'Esta semana'
+                  StaticText, 0x1153435c0, {{190.0, 1354.0}, {182.0, 15.7}}, label: 'contra la pasada, a esta altura'
+                  StaticText, 0x115343700, {{30.0, 1381.3}, {50.3, 14.3}}, label: 'Entrenos'
+                  StaticText, 0x115343840, {{146.7, 1381.3}, {35.3, 14.3}}, label: 'Series'
+                  StaticText, 0x115343980, {{263.3, 1381.3}, {75.0, 14.3}}, label: 'Volumen (kg)'
+                  StaticText, 0x115343ac0, {{30.0, 1397.7}, {12.7, 24.0}}, label: '2'
+                  StaticText, 0x115343c00, {{146.7, 1397.7}, {25.3, 24.0}}, label: '33'
+                  StaticText, 0x115343d40, {{263.3, 1397.7}, {67.7, 24.0}}, label: '15 033'
+                  StaticText, 0x115343e80, {{30.0, 1423.7}, {25.3, 13.3}}, label: 'igual'
+                  StaticText, 0x1063c4000, {{146.7, 1423.7}, {14.0, 13.3}}, label: '+3'
+                  StaticText, 0x1063c4140, {{263.3, 1423.7}, {38.0, 13.3}}, label: '+6 425'
+                  StaticText, 0x1063c4280, {{30.0, 1449.0}, {46.7, 14.3}}, label: 'Récords'
+                  Image, 0x1063c43c0, {{31.7, 1475.3}, {12.7, 14.0}}, identifier: 'trophy.fill', label: 'trophy.fill'
+                  StaticText, 0x1063c4500, {{54.0, 1473.3}, {83.0, 18.0}}, label: 'Curl martillo'
+                  StaticText, 0x1063c4640, {{305.0, 1473.3}, {67.0, 18.0}}, label: '15 kg × 9'
+                  Image, 0x1063c4780, {{31.7, 1503.3}, {12.7, 14.0}}, identifier: 'trophy.fill', label: 'trophy.fill'
+                  StaticText, 0x1063c48c0, {{54.0, 1501.3}, {97.7, 18.0}}, label: 'Curl con barra'
+                  StaticText, 0x1063c4a00, {{290.7, 1501.3}, {81.3, 18.0}}, label: '32,5 kg × 9'
+                  Image, 0x1063c4b40, {{31.7, 1531.3}, {12.7, 14.0}}, identifier: 'trophy.fill', label: 'trophy.fill'
+                  StaticText, 0x1063c4c80, {{54.0, 1529.3}, {84.0, 18.0}}, label: 'Curl femoral'
+                  StaticText, 0x1063c4dc0, {{281.0, 1529.3}, {91.0, 18.0}}, label: '42,5 kg × 10'
+                  Image, 0x1063c4f00, {{31.7, 1559.3}, {12.7, 14.0}}, identifier: 'trophy.fill', label: 'trophy.fill'
+                  StaticText, 0x1063c5040, {{54.0, 1557.3}, {123.0, 18.0}}, label: 'Prensa de piernas'
+                  StaticText, 0x1063c5180, {{281.0, 1557.3}, {91.0, 18.0}}, label: '167,5 kg × 9'
+                  StaticText, 0x1063c52c0, {{30.0, 1617.3}, {156.7, 24.0}}, label: 'Últimos entrenos'
+                  StaticText, 0x1063c5400, {{30.0, 1656.2}, {45.7, 18.0}}, label: 'Pierna'
+                  StaticText, 0x1063c5540, {{30.0, 1676.2}, {197.7, 14.3}}, label: 'ayer · 18 series · 73 min · 11 043 kg'
+                  Button, 0x1063c5680, {{292.0, 1651.3}, {80.0, 44.0}}, label: 'Repetir'
+                  StaticText, 0x1063c57c0, {{30.0, 1710.2}, {38.7, 18.0}}, label: 'Jalón'
+                  StaticText, 0x1063c5900, {{30.0, 1730.2}, {235.0, 14.3}}, label: 'hace 3 días · 15 series · 52 min · 3 990 kg'
+                  Button, 0x1063c5a40, {{292.0, 1705.3}, {80.0, 44.0}}, label: 'Repetir'
+                  StaticText, 0x1063c5b80, {{30.0, 1764.2}, {53.3, 18.0}}, label: 'Empuje'
+                  StaticText, 0x1063c5cc0, {{30.0, 1784.2}, {235.0, 14.3}}, label: 'hace 5 días · 15 series · 63 min · 4 245 kg'
+                  Button, 0x1063c5e00, {{292.0, 1759.3}, {80.0, 44.0}}, label: 'Repetir'
+                  Button, 0x1063c5f40, {{30.0, 1813.3}, {342.0, 44.0}}, label: 'Ver historial'
+              Button, 0x1063c6080, {{20.0, 786.0}, {72.3, 56.0}}, label: 'Inicio'
+                Image, 0x1063c61c0, {{45.0, 796.0}, {22.3, 19.7}}, identifier: 'house', label: 'Casa'
+                StaticText, 0x1063c6300, {{41.7, 819.8}, {29.0, 13.3}}, label: 'Inicio'
+              Button, 0x1063c6440, {{92.3, 786.0}, {72.3, 56.0}}, label: 'Entrenar', Selected
+                Image, 0x1063c6580, {{118.7, 796.0}, {19.7, 19.7}}, identifier: 'plus.circle', label: 'Agregar'
+                StaticText, 0x1063c66c0, {{104.4, 819.8}, {48.3, 13.3}}, label: 'Entrenar'
+              Button, 0x1063c6800, {{164.7, 786.0}, {72.7, 56.0}}, label: 'Progreso'
+                Image, 0x1063c6940, {{191.0, 797.3}, {20.0, 17.3}}, identifier: 'chart.line.uptrend.xyaxis', label: 'Gráfica De Líneas'
+                StaticText, 0x1063c6a80, {{176.7, 819.8}, {48.7, 13.3}}, label: 'Progreso'
+              Button, 0x1063c6bc0, {{237.3, 786.0}, {72.3, 56.0}}, label: 'Rutinas'
+                Image, 0x1063c6d00, {{264.7, 797.3}, {17.3, 17.3}}, identifier: 'square.grid.2x2', label: 'Visualización En Cuadrícula'
+                StaticText, 0x1063c6e40, {{253.2, 819.8}, {40.3, 13.3}}, label: 'Rutinas'
+              Button, 0x1063c6f80, {{309.7, 786.0}, {72.3, 56.0}}, label: 'Más'
+                Image, 0x1063c70c0, {{337.0, 804.0}, {17.3, 3.7}}, identifier: 'ellipsis', label: 'Más'
+                StaticText, 0x1063c7200, {{334.6, 819.8}, {22.3, 13.3}}, label: 'Más'
+              Button, 0x1063c7340, {{16.0, 712.0}, {56.0, 56.0}}, identifier: 'star', label: 'Coach'
+              Button, 0x1063c7480, {{330.0, 712.0}, {56.0, 56.0}}, identifier: 'plus.forwardslash.minus', label: 'Calculadora'
+      Other, 0x1063c75c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1063c7700, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1063c7840, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1063c7980, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1063c7ac0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1063c7c00, {{209.3, 333.3}, {42.0, 44.0}}, label: 'My Location'
+                Other, 0x1063c7d40, {{0.0, 0.0}, {402.0, 874.0}}
+                  Map, 0x1063c7e80, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1063cc000, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'AnnotationContainer'
+                    Other, 0x1063cc140, {{209.3, 333.3}, {42.0, 44.0}}, label: 'My Location'
+                Link, 0x1063cc280, {{82.2, 553.3}, {28.6, 10.7}}, label: 'Legal'
+            Button, 0x1063cc3c0, {{12.0, 68.0}, {86.7, 44.0}}, label: 'Rutas'
+              Image, 0x1063cc500, {{27.0, 83.3}, {7.7, 13.3}}, identifier: 'chevron.left', label: 'Atrás'
+              StaticText, 0x1063cc640, {{43.7, 81.0}, {41.0, 18.0}}, label: 'Rutas'
+            Button, 0x1063cc780, {{297.0, 68.0}, {93.0, 44.0}}, label: 'Ver el mapa de senderos'
+              Image, 0x1063cc8c0, {{313.0, 82.7}, {15.7, 15.0}}, identifier: 'map', label: 'Mostrar Mapa'
+              StaticText, 0x1063cca00, {{336.7, 81.0}, {39.3, 18.0}}, label: 'Mapa'
+            Button, 0x1063ccb40, {{346.0, 122.0}, {44.0, 44.0}}, identifier: 'location', label: 'Seguir mi posición'
+            StaticText, 0x1063ccc80, {{26.0, 498.0}, {175.3, 24.0}}, label: 'Listo para empezar'
+            StaticText, 0x1063ccdc0, {{283.3, 502.2}, {92.7, 15.7}}, label: 'GPS listo ±5 m'
+            Other, 0x1063ccf00, {{25.5, 535.5}, {351.0, 101.0}}
+              Button, 0x1063cd040, {{25.5, 535.5}, {172.0, 47.0}}, label: 'Caminata'
+                Image, 0x1063cd180, {{67.7, 550.0}, {11.3, 18.0}}, identifier: 'figure.walk', label: 'A Pie'
+                StaticText, 0x1063cd2c0, {{67.7, 550.0}, {89.2, 18.0}}, label: 'Caminata'
+              Button, 0x1063cd400, {{204.5, 535.5}, {172.0, 47.0}}, label: 'Senderismo'
+                Image, 0x1063cd540, {{237.7, 550.0}, {11.3, 18.0}}, identifier: 'figure.hiking', label: 'figure.hiking'
+                StaticText, 0x1063cd680, {{237.7, 550.0}, {107.0, 18.0}}, label: 'Senderismo'
+              Button, 0x1063cd7c0, {{26.0, 590.0}, {171.0, 46.0}}, label: 'Correr', Selected
+                Image, 0x1063cd900, {{78.0, 604.7}, {13.0, 16.7}}, identifier: 'figure.run', label: 'Correr'
+                StaticText, 0x1063cda40, {{78.0, 604.0}, {68.8, 18.0}}, label: 'Correr'
+              Button, 0x1063cdb80, {{204.5, 589.5}, {172.0, 47.0}}, label: 'Bici'
+                Image, 0x1063cdcc0, {{263.7, 605.7}, {19.7, 14.7}}, identifier: 'figure.outdoor.cycle', label: 'figure.outdoor.cycle'
+                StaticText, 0x1063cde00, {{263.7, 604.0}, {55.8, 18.0}}, label: 'Bici'
+            Button, 0x1063cdf40, {{26.0, 650.0}, {350.0, 50.0}}, label: '8 × 400 m, Calentar 10 min · 8 × 400 m · descanso 1:30 min · enfriar 5 min, Cambiar'
+              Image, 0x1063ce080, {{42.3, 666.3}, {17.3, 17.3}}, identifier: 'timer', label: 'Temporizador'
+              StaticText, 0x1063ce1c0, {{74.0, 659.7}, {73.7, 18.0}}, label: '8 × 400 m'
+              StaticText, 0x1063ce300, {{74.0, 678.7}, {205.0, 11.7}}, label: 'Calentar 10 min · 8 × 400 m · descanso 1:30 min · enfriar 5 min'
+              StaticText, 0x1063ce440, {{310.7, 667.2}, {53.3, 15.7}}, label: 'Cambiar'
+            Image, 0x1063ce580, {{40.0, 713.7}, {22.3, 16.7}}, identifier: 'oval', label: 'oval'
+            Switch, 0x1063ce6c0, {{74.0, 708.0}, {290.0, 28.0}}, label: 'Pista, sin mapa', value: 0
+              StaticText, 0x1063ce800, {{74.0, 713.0}, {108.3, 18.0}}, label: 'Pista, sin mapa'
+              Switch, 0x1063ce940, {{303.0, 708.0}, {63.0, 28.0}}, value: 0
+            Button, 0x1063cea80, {{26.0, 750.0}, {350.0, 60.0}}, label: 'Empezar'
+              Image, 0x1063cebc0, {{149.3, 771.0}, {16.3, 18.0}}, identifier: 'play.fill', label: 'Reproducir'
+              StaticText, 0x1063ced00, {{26.0, 750.0}, {350.0, 60.0}}, label: 'Empezar'
+      Other, 0x1063cee40, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1063cef80, {{-402.0, -874.0}, {1206.0, 2622.0}}
+        Other, 0x1063cf0c0, {{16.0, 62.0}, {370.0, 738.2}}
+          Image, 0x1063cf200, {{-122.1, -76.1}, {646.1, 1014.3}}
+          Other, 0x1063cf340, {{16.0, 62.0}, {370.0, 738.2}}
+            Other, 0x1063cf480, {{16.0, 62.0}, {370.0, 738.2}}
+              Other, 0x1063cf5c0, {{-354.0, -676.2}, {1110.0, 2214.5}}
+              Other, 0x1063cf700, {{16.0, 62.0}, {370.0, 738.2}}
+                Other, 0x1063cf840, {{16.0, 62.0}, {370.0, 738.2}}
+                  StaticText, 0x1063cf980, {{32.6, 86.7}, {142.0, 24.2}}, label: 'Tipo de carrera'
+                  Button, 0x1063cfac0, {{336.3, 82.2}, {33.1, 33.1}}, identifier: 'xmark', label: 'Cerrar'
+                  ScrollView, 0x1063cfc00, {{16.0, 124.6}, {370.0, 675.6}}
+                    Other, 0x1063cfd40, {{16.0, 124.6}, {370.0, 712.7}}
+                      Button, 0x1063cfe80, {{32.6, 124.6}, {320.3, 50.0}}, label: 'Carrera libre, Sin meta'
+                        StaticText, 0x1063d4000, {{45.5, 133.8}, {82.2, 16.6}}, label: 'Carrera libre'
+                        StaticText, 0x1063d4140, {{45.5, 152.2}, {45.4, 13.2}}, label: 'Sin meta'
+                      Button, 0x1063d4280, {{32.6, 187.5}, {336.9, 40.5}}, label: 'Crear una'
+                        Image, 0x1063d43c0, {{159.6, 201.9}, {11.7, 11.7}}, identifier: 'plus', label: 'Agregar'
+                        StaticText, 0x1063d4500, {{32.6, 187.5}, {336.9, 40.5}}, label: 'Crear una'
+                      StaticText, 0x1063d4640, {{32.6, 240.9}, {116.0, 18.7}}, label: 'Listas para usar'
+                      Button, 0x1063d4780, {{32.6, 272.5}, {289.0, 47.9}}, label: 'Suave 30 min'
+                      Button, 0x1063d48c0, {{325.3, 272.5}, {44.2, 47.9}}, identifier: 'slider.horizontal.3', label: 'Hacer una como Suave 30 min'
+                      Button, 0x1063d4a00, {{32.6, 333.2}, {289.0, 47.9}}, label: '5 km'
+                      Button, 0x1063d4b40, {{325.3, 333.2}, {44.2, 47.9}}, identifier: 'slider.horizontal.3', label: 'Hacer una como 5 km'
+                      Button, 0x1063d4c80, {{32.6, 394.0}, {289.0, 64.7}}, label: '10 × 1 min, Calentar 10 min · 10 × 1 min · descanso 1 min · enfriar 5 min'
+                        StaticText, 0x1063d4dc0, {{45.5, 403.2}, {65.7, 16.6}}, label: '10 × 1 min'
+                        StaticText, 0x1063d4f00, {{45.5, 421.6}, {241.8, 27.9}}, label: 'Calentar 10 min · 10 × 1 min · descanso 1 min · enfriar 5 min'
+                      Button, 0x1063d5040, {{325.3, 402.5}, {44.2, 47.9}}, identifier: 'slider.horizontal.3', label: 'Hacer una como 10 × 1 min'
+                      Button, 0x1063d5180, {{32.6, 471.6}, {289.0, 64.7}}, label: '8 × 400 m, Calentar 10 min · 8 × 400 m · descanso 1:30 min · enfriar 5 min', Selected
+                        StaticText, 0x1063d52c0, {{45.5, 480.8}, {67.8, 16.6}}, label: '8 × 400 m'
+                        StaticText, 0x1063d5400, {{45.5, 499.2}, {232.2, 27.9}}, label: 'Calentar 10 min · 8 × 400 m · descanso 1:30 min · enfriar 5 min'
+                        Image, 0x1063d5540, {{307.5, 498.0}, {12.3, 12.0}}, identifier: 'checkmark', label: 'Seleccionado', Selected
+                      Button, 0x1063d5680, {{325.3, 480.2}, {44.2, 47.9}}, identifier: 'slider.horizontal.3', label: 'Hacer una como 8 × 400 m'
+                      Button, 0x1063d57c0, {{32.6, 549.2}, {289.0, 64.7}}, label: '5 × 1 km, Calentar 10 min · 5 × 1 km · descanso 2 min · enfriar 5 min'
+                        StaticText, 0x1063d5900, {{45.5, 558.4}, {54.9, 16.6}}, label: '5 × 1 km'
+                        StaticText, 0x1063d5a40, {{45.5, 576.8}, {235.0, 27.9}}, label: 'Calentar 10 min · 5 × 1 km · descanso 2 min · enfriar 5 min'
+                      Button, 0x1063d5b80, {{325.3, 557.8}, {44.2, 47.9}}, identifier: 'slider.horizontal.3', label: 'Hacer una como 5 × 1 km'
+                      Button, 0x1063d5cc0, {{32.6, 626.8}, {289.0, 50.0}}, label: 'Ritmo 20 min, Calentar 10 min · 20 min · enfriar 5 min'
+                        StaticText, 0x1063d5e00, {{45.5, 636.0}, {87.1, 16.6}}, label: 'Ritmo 20 min'
+                        StaticText, 0x1063d5f40, {{45.5, 654.4}, {201.3, 13.2}}, label: 'Calentar 10 min · 20 min · enfriar 5 min'
+                      Button, 0x1063d6080, {{325.3, 627.7}, {44.2, 47.9}}, identifier: 'slider.horizontal.3', label: 'Hacer una como Ritmo 20 min'
+                      Switch, 0x1063d61c0, {{45.5, 702.6}, {311.1, 46.3}}, label: 'Voz al correr, Dice cada paso y cada vuelta. Baja la música un momento, no la pausa.', value: 1
+                        StaticText, 0x1063d6300, {{45.5, 702.6}, {83.1, 16.6}}, label: 'Voz al correr'
+                        StaticText, 0x1063d6440, {{45.5, 721.0}, {235.6, 27.9}}, label: 'Dice cada paso y cada vuelta. Baja la música un momento, no la pausa.'
+                        Switch, 0x1063d6580, {{300.4, 712.7}, {58.0, 25.8}}, value: 1
+                      Switch, 0x1063d66c0, {{45.5, 762.6}, {311.1, 31.6}}, label: 'Avisar cada kilómetro, En la carrera libre o con una sola meta', value: 1
+                        StaticText, 0x1063d6800, {{45.5, 762.6}, {141.7, 16.6}}, label: 'Avisar cada kilómetro'
+                        StaticText, 0x1063d6940, {{45.5, 781.0}, {198.8, 13.2}}, label: 'En la carrera libre o con una sola meta'
+                        Switch, 0x1063d6a80, {{300.4, 765.5}, {58.0, 25.8}}, value: 1
+                    Other, 0x1063d6bc0, {{355.6, 124.6}, {27.6, 618.5}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1063d6d00, {{380.5, 153.1}, {2.8, 538.1}}
+                    Other, 0x1063d6e40, {{355.6, 124.6}, {27.6, 618.5}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1063d6f80, {{380.5, 153.1}, {2.8, 538.1}}
+      Other, 0x1063d70c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1063d7200, {{-402.0, -874.0}, {1206.0, 2622.0}}
+        Other, 0x1063d7340, {{0.0, 72.0}, {402.0, 802.0}}
+          Button, 0x1063d7480, {{163.0, 67.0}, {76.0, 25.0}}, label: 'Sheet Grabber', value: Expanded
+          Other, 0x1063d75c0, {{0.0, 72.0}, {402.0, 802.0}}
+            Other, 0x1063d7700, {{0.0, 72.0}, {402.0, 802.0}}
+              Other, 0x1063d7840, {{0.0, 72.0}, {402.0, 802.0}}
+                Other, 0x1063d7980, {{0.0, 72.0}, {402.0, 802.0}}
+                  StaticText, 0x1063d7ac0, {{18.0, 98.8}, {136.0, 26.3}}, label: 'Crear carrera'
+                  Button, 0x1063d7c00, {{348.0, 94.0}, {36.0, 36.0}}, identifier: 'xmark', label: 'Cerrar'
+                  ScrollView, 0x1063d7d40, {{0.0, 140.0}, {402.0, 734.0}}
+                    Other, 0x1063d7e80, {{0.0, 140.0}, {402.0, 778.7}}
+                      StaticText, 0x1063e8000, {{18.0, 140.0}, {355.0, 38.0}}, label: 'Calentar 10 min · 8 × 400 m · descanso 1:30 min · enfriar 5 min'
+                      TextField, 0x1063e8140, {{30.0, 204.0}, {342.0, 22.0}}, placeholderValue: 'Nombre (8 × 400 m)'
+                      Stepper, 0x1063e8280, {{32.0, 272.0}, {338.0, 32.0}}, label: 'Repeticiones, 8', value: 8
+                        Button, 0x1063e83c0, {{276.0, 272.0}, {47.0, 32.0}}, identifier: 'Decrement', label: 'Repeticiones, 8, Decrement', value: 8
+                        Button, 0x1063e8500, {{323.0, 272.0}, {47.0, 32.0}}, identifier: 'Increment', label: 'Repeticiones, 8, Increment', value: 8
+                      Other, 0x1063e8640, {{31.5, 331.0}, {339.0, 92.5}}, label: 'Rápido'
+                        StaticText, 0x1063e8780, {{32.0, 344.0}, {50.0, 18.0}}, label: 'Rápido'
+                        Button, 0x1063e88c0, {{192.0, 331.0}, {44.0, 44.0}}, identifier: 'minus', label: 'Rápido, menos'
+                        StaticText, 0x1063e8a00, {{258.0, 344.0}, {46.0, 18.0}}, label: '400 m'
+                        Button, 0x1063e8b40, {{326.0, 331.0}, {44.0, 44.0}}, identifier: 'plus', label: 'Rápido, más'
+                        Button, 0x1063e8c80, {{35.0, 386.0}, {165.0, 34.0}}, label: 'Tiempo'
+                        Button, 0x1063e8dc0, {{202.0, 386.0}, {165.0, 34.0}}, label: 'Distancia', Selected
+                      Other, 0x1063e8f00, {{31.5, 444.0}, {339.0, 92.5}}, label: 'Descanso'
+                        StaticText, 0x1063e9040, {{32.0, 457.0}, {70.3, 18.0}}, label: 'Descanso'
+                        Button, 0x1063e9180, {{192.0, 444.0}, {44.0, 44.0}}, identifier: 'minus', label: 'Descanso, menos'
+                        StaticText, 0x1063e92c0, {{249.2, 457.0}, {63.7, 18.0}}, label: '1:30 min'
+                        Button, 0x1063e9400, {{326.0, 444.0}, {44.0, 44.0}}, identifier: 'plus', label: 'Descanso, más'
+                        Button, 0x1063e9540, {{35.0, 499.0}, {81.7, 34.0}}, label: 'Sin'
+                        Button, 0x1063e9680, {{118.7, 499.0}, {81.3, 34.0}}, label: 'Tiempo', Selected
+                        Button, 0x1063e97c0, {{202.0, 499.0}, {81.7, 34.0}}, label: 'Distancia'
+                        Button, 0x1063e9900, {{285.7, 499.0}, {81.3, 34.0}}, label: 'Libre'
+                      Other, 0x1063e9a40, {{31.5, 578.0}, {339.0, 92.5}}, label: 'Calentar'
+                        StaticText, 0x1063e9b80, {{32.0, 591.0}, {61.0, 18.0}}, label: 'Calentar'
+                        Button, 0x1063e9cc0, {{192.0, 578.0}, {44.0, 44.0}}, identifier: 'minus', label: 'Calentar, menos'
+                        StaticText, 0x1063e9e00, {{256.3, 591.0}, {49.3, 18.0}}, label: '10 min'
+                        Button, 0x1063e9f40, {{326.0, 578.0}, {44.0, 44.0}}, identifier: 'plus', label: 'Calentar, más'
+                        Button, 0x1063ea080, {{35.0, 633.0}, {81.7, 34.0}}, label: 'Sin'
+                        Button, 0x1063ea1c0, {{118.7, 633.0}, {81.3, 34.0}}, label: 'Tiempo', Selected
+                        Button, 0x1063ea300, {{202.0, 633.0}, {81.7, 34.0}}, label: 'Distancia'
+                        Button, 0x1063ea440, {{285.7, 633.0}, {81.3, 34.0}}, label: 'Libre'
+                      Other, 0x1063ea580, {{31.5, 691.0}, {339.0, 92.5}}, label: 'Enfriar'
+                        StaticText, 0x1063ea6c0, {{32.0, 704.0}, {48.0, 18.0}}, label: 'Enfriar'
+                        Button, 0x1063ea800, {{192.0, 691.0}, {44.0, 44.0}}, identifier: 'minus', label: 'Enfriar, menos'
+                        StaticText, 0x1063ea940, {{261.2, 704.0}, {39.7, 18.0}}, label: '5 min'
+                        Button, 0x1063eaa80, {{326.0, 691.0}, {44.0, 44.0}}, identifier: 'plus', label: 'Enfriar, más'
+                        Button, 0x1063eabc0, {{35.0, 746.0}, {81.7, 34.0}}, label: 'Sin'
+                        Button, 0x1063ead00, {{118.7, 746.0}, {81.3, 34.0}}, label: 'Tiempo', Selected
+                        Button, 0x1063eae40, {{202.0, 746.0}, {81.7, 34.0}}, label: 'Distancia'
+                        Button, 0x1063eaf80, {{285.7, 746.0}, {81.3, 34.0}}, label: 'Libre'
+                      StaticText, 0x1063eb0c0, {{18.0, 811.0}, {250.7, 15.7}}, label: '«Libre» dura hasta que toqués Siguiente.'
+                      Button, 0x1063eb200, {{18.0, 840.7}, {366.0, 50.0}}, label: 'Guardar y usar'
+                    Other, 0x1063eb340, {{369.0, 168.0}, {30.0, 644.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1063eb480, {{396.0, 171.0}, {3.0, 581.7}}
+                    Other, 0x1063eb5c0, {{369.0, 168.0}, {30.0, 644.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1063eb700, {{396.0, 171.0}, {3.0, 581.7}}
+Path to element:
+ →Application, 0x11533e1c0, pid: 22452, label: 'GymTrack'
+Query chain:
+ →Find: Target Application 'com.rsantiago21.gymtrack.nativo'
+  Output: {
+    Application, 0x1063eb840, pid: 22452, label: 'GymTrack'
+  }
