@@ -193,8 +193,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view instalador-windows *> $null
-          if ($LASTEXITCODE -ne 0) {
+          # gh escribe en stderr cuando no existe la página; en Windows PowerShell eso
+          # cuenta como error si se corta ante cualquier error.
+          $ErrorActionPreference = 'Continue'
+          $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if ($tags -notcontains 'instalador-windows') {
             gh release create instalador-windows --latest --title "GymTrack para iPhone: instalador de Windows" --notes "Bajá GymTrack-Setup.exe y abrilo. Windows puede mostrar 'Windows protegió tu PC': tocá 'Más información' y 'Ejecutar de todas formas' (el archivo no está firmado con un certificado pago)."
           }
           gh release upload instalador-windows salida\GymTrack-Setup.exe --clobber

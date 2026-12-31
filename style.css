@@ -5248,3 +5248,27 @@ div.plan-in-day, .plan-in-day summary{ display: grid; grid-template-columns: 92p
 .plan-in-day ul{ list-style: none; margin: 8px 0 0; padding: 0; }
 .plan-in-day li{ display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; color: var(--muted); }
 .plan-in-day li small{ flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* Ciclos listos y fin de ciclo */
+.plan-box [hidden]{ display: none; }
+.plan-ready{ border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.plan-ready summary{ min-height: 44px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; font-weight: 700; color: var(--accent); list-style: none; }
+.plan-ready summary::-webkit-details-marker{ display: none; }
+.plan-ready summary small{ color: var(--muted); font-weight: 500; }
+.plan-ready-item{ width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; text-align: left; padding: 11px 2px; background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.plan-ready-item small{ grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.plan-ready-item .plan-ready-src{ font-size: 12px; }
+#planRefs .plan-ref{ grid-template-columns: 22px 1fr 96px; min-height: 40px; }
+#planRefs .plan-ref input[type=checkbox], .plan-others input, .plan-raise label input{ width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
+#planRefs .plan-ref .input:disabled{ opacity: .4; }
+.plan-others{ display: flex; gap: 10px; align-items: center; font-size: 14px; line-height: 1.35; min-height: 44px; }
+.plan-in-ref{ grid-template-columns: 1fr 96px; min-height: 44px; }
+.plan-in-ref span{ white-space: normal; }
+.plan-raise{ display: flex; flex-direction: column; gap: 10px; margin: 10px 0; padding: 12px; border: 1px solid var(--accent); border-radius: 14px; font-size: 14px; line-height: 1.4; }
+.plan-raise label{ display: flex; gap: 10px; align-items: flex-start; }
+.plan-raise > div{ display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-raise button{ flex: 1 1 130px; min-height: 46px; }
+.plan-raise .plan-raise-max{ align-items: center; justify-content: space-between; }
+.plan-raise .plan-raise-max .input{ width: 110px; text-align: center; }
+.plan-add{ font-size: 12px; }
+.start-preview{ padding-top: 10px; }
