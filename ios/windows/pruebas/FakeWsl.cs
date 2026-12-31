@@ -88,7 +88,7 @@ public static class FakeWsl {
                 return 0;
             case "login": {
                 string pw = Console.In.ReadLine();
-                if (string.IsNullOrEmpty(pw)) { Say("ERROR: No llegó la contraseña."); return 1; }
+                if (pw != "clave-de-prueba") { Say("ERROR: la contraseña llegó distinta: " + pw.Length + " caracteres."); return 1; }
                 Say("Iniciando sesión en Apple con " + args[i + 2] + "...");
                 Console.Out.Write("Code: "); Console.Out.Flush();
                 string code = Console.In.ReadLine();

@@ -336,6 +336,7 @@ do_relogin() {
   local email="${1:-}" pw="" st
   [ -n "$email" ] || fail "Falta el correo del Apple ID."
   IFS= read -r pw || true
+  pw="${pw#$'\xEF\xBB\xBF'}"   # por si Windows mandó un BOM antes
   [ -n "$pw" ] || fail "No llegó la contraseña."
   load_swift
   say "Iniciando sesión de nuevo con $email (un solo intento)..."

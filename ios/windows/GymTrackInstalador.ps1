@@ -37,6 +37,10 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
 
 $env:WSL_UTF8 = '1'
+# Lo que se le escribe a wsl.exe por la entrada estándar tiene que ir sin BOM: .NET
+# arma esa entrada con la codificación de la consola y, si es UTF-8 con BOM, manda 3
+# bytes antes de todo (la contraseña o el "yes" llegaban cambiados).
+try { [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $Here = Split-Path -Parent $PSCommandPath
 $BashSrc = Join-Path $Here 'gymtrack.sh'
