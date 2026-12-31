@@ -26,6 +26,7 @@ import { silhouetteBody } from './js/features/body/silhouette.js';
 import { initHistory, openHistoryDrawer, syncHistoryButton } from './js/features/history.js';
 import { initExercises, renderExercises } from './js/features/exercises.js';
 import { initRoutines, renderRoutines } from './js/features/routines.js';
+import { resumePlanImport } from './js/features/plan-import.js';
 import { initCoach } from './js/features/coach.js';
 import { renderDashboard } from './js/features/dashboard.js';
 import { initProgress, renderProgress } from './js/features/progress/index.js';
@@ -284,6 +285,8 @@ function renderAll() {
           if (prevUserId !== newUserId) {
             nav('dashboard');
           }
+          // Quedó un plan a medias porque la sesión se había cerrado
+          resumePlanImport(refresh);
         } catch (e) { console.error(e); }
       } else {
         showAuthScreen();
