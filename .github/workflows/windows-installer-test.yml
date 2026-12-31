@@ -154,7 +154,6 @@ jobs:
 
       - name: iTunes quedó instalado (servicio de Apple)
         id: itunes
-        continue-on-error: true
         shell: powershell
         run: |
           if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {
@@ -187,7 +186,6 @@ jobs:
           if (Test-Path (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\GymTrack para iPhone.lnk')) { 'Quedó el ícono'; exit 1 }
           if (Get-ScheduledTask -TaskName 'GymTrack renovar iPhone' -ErrorAction SilentlyContinue) { 'Quedó la tarea automática'; exit 1 }
           'Desinstalación limpia: OK'
-          if ('${{ steps.itunes.outcome }}' -ne 'success') { '(aviso: iTunes no quedó instalado en esta PC de GitHub)' }
 
       - name: Publicar GymTrack-Setup.exe en Releases
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
