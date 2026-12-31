@@ -14,6 +14,7 @@ import { openExercisePicker } from './exercise-picker.js';
 import { $, $$, esc } from '../core/utils.js';
 import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, persistSettings, currentPhase } from './routine-plan.js';
 import { bindSetsEditor, setRoutineSets } from './routine-sets.js';
+import { openPlanImport } from './plan-import.js';
 
 let _onDataChanged = null;
 let _onUseRoutine = null;
@@ -35,6 +36,7 @@ export function initRoutines({ onDataChanged, onUseRoutine } = {}) {
   _onDataChanged = onDataChanged || null;
   _onUseRoutine = onUseRoutine || null;
   $('#newRoutine').onclick = () => openRoutineModal();
+  $('#importPlan').onclick = () => openPlanImport({ onDone: () => _onDataChanged?.() });
   initMusclePicker();
 }
 

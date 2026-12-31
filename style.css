@@ -5213,3 +5213,20 @@ body.stage-on.dock-full .gym-dock .dock-set-ok{ width: 40px; height: 40px; }
 @media (hover: none){
   .apnea-body .apnea-tile:hover:not(:disabled){ border-color: var(--glass-edge); }
 }
+
+/* Cargar un plan de la semana (Rutinas) */
+.plan-in-open{ width: 100%; min-height: 46px; margin-top: 14px; }
+.plan-in{ display: flex; flex-direction: column; gap: 10px; }
+.plan-in p{ margin: 0; font-size: 14px; line-height: 1.45; }
+.plan-in textarea{ width: 100%; min-height: 170px; font-size: 16px; line-height: 1.4; resize: vertical; }
+.plan-in > .primary, .plan-in > .secondary{ width: 100%; min-height: 50px; }
+.plan-in .plan-in-error{ color: var(--danger, #ff5a5a); }
+.plan-in-week{ display: flex; flex-direction: column; }
+.plan-in-day{ border-bottom: 1px solid var(--line); padding: 11px 2px; }
+.plan-in-day:last-child{ border-bottom: 0; }
+div.plan-in-day, .plan-in-day summary{ display: grid; grid-template-columns: 92px 1fr; gap: 8px; line-height: 1.35; }
+.plan-in-day summary{ cursor: pointer; list-style: none; }
+.plan-in-day summary::-webkit-details-marker{ display: none; }
+.plan-in-day ul{ list-style: none; margin: 8px 0 0; padding: 0; }
+.plan-in-day li{ display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; color: var(--muted); }
+.plan-in-day li small{ flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
