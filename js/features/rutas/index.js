@@ -20,6 +20,7 @@ import { timing, timesOk, fmtDate } from './route-stats.js';
 import { forecastFor } from './weather.js';
 import { DEMO_ID, PHOTO_DEMO_ID, demoRoute, photoDemoBase, photoDemoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
+import * as run from './run-ui.js';
 import { openShare, closeShare, shareOpen, shareFile, fileName } from './share.js';
 
 let root = null;
@@ -72,9 +73,10 @@ export async function openRutas() {
     return showRecord();
   }
   const draft = IS_NATIVE ? null : await loadDraft().catch(() => null);
-  if (!rec && draft && draft.segments?.flat().length) {
+  if (!rec && draft && (draft.segments?.flat().length || draft.run)) {
     rec = createRecorder({ sport: draft.sport, onUpdate: renderLive });
     rec.restore(draft);
+    run.restoreRun(rec, draft.run);
     rec.watch();
     return showRecord();
   }
@@ -131,7 +133,8 @@ function paintAway() {
   document.body.classList.add('rt-away-on');
   const setT = (sel, v) => { const el = awayEl.querySelector(sel); if (el.textContent !== v) el.textContent = v; };
   setT('b', `${sportOf(rec.sport).label} · ${paused ? 'Pausado' : 'Grabando'}`);
-  setT('.dock-away-sub', fmtKm(rec.stats.distance));
+  run.runTick(rec);
+  setT('.dock-away-sub', fmtKm(run.runDist(rec)));
   const secs = Math.floor(rec.elapsed ? rec.elapsed() : rec.stats.movingTime);
   setT('.dock-away-clock', fmtDuration(secs));
   // Con el entreno abierto a la vez: encima de su panel, o arriba si el panel ocupa la pantalla.
@@ -243,7 +246,7 @@ let homeFilter = '';
 async function showHome() {
   screen = 'home';
   detailFull = false;
-  root.classList.remove('rt-mapfull');
+  root.classList.remove('rt-mapfull', 'rt-flat');
   routes = await listRoutes().catch(() => []);
   root.innerHTML = `
     <div class="rt-home">
@@ -452,6 +455,7 @@ async function saveImported(g, fileName = '') {
     waypoints: g.waypoints,
     notes: g.notes || '',
     difficulty: g.difficulty || null,
+    ...(g.run ? { run: g.run } : {}),
     synced: false,
   };
   route.stats = routeStats(route.segments);
@@ -602,6 +606,7 @@ function bindDetailBar() {
     if (!bar?.isConnected) { root.onscroll = null; return; }
     const h = bar.firstElementChild.offsetHeight;
     bar.classList.toggle('on', name.getBoundingClientRect().bottom < h + 8);
+    if (!root.querySelector('#rtMap')) { bar.classList.toggle('over', root.scrollTop > 0); return; }   // en pista no hay mapa
     // Se vuelve sólida antes de que los botones del mapa pasen por debajo.
     const prof = root.querySelector('#rtProf')?.offsetHeight || 0;
     bar.classList.toggle('over', root.scrollTop > 0 && root.querySelector('#rtMap').getBoundingClientRect().bottom < h + prof + 140);
@@ -756,6 +761,18 @@ function setReadySport(sport) {
   rec.autoPause = sportOf(sport).autoPause;
   try { localStorage.setItem(SPORT_KEY, sport); } catch {}
   root.querySelectorAll('#rtReadySports button').forEach(b => b.classList.toggle('on', b.dataset.sport === sport));
+  paintRunOptions();
+}
+// Correr: qué carrera y si es en pista (sin mapa).
+const sheets = { sheet, closeSheet, confirmSheet };
+function paintRunOptions() {
+  const el = root?.querySelector('#rtRunOpts');
+  if (!el || !rec) return;
+  const on = rec.sport === 'correr';
+  el.hidden = !on;
+  el.innerHTML = on ? run.optionsHtml(!!guide) : '';
+  if (on) run.bindOptions(el, sheets, paintRunOptions);
+  root.classList.toggle('rt-flat', on && run.canRunWithoutGps(!!guide));
 }
 
 function leaveReady() {
@@ -775,6 +792,7 @@ async function showReady() {
         <span class="rt-acc" id="rtAcc">Buscando GPS…</span>
       </div>
       <div class="rt-filter rt-ready-sports" id="rtReadySports">${Object.entries(SPORTS).map(([k, sp]) => `<button type="button" data-sport="${k}" class="${k === rec.sport ? 'on' : ''}">${sp.label}</button>`).join('')}</div>
+      <div id="rtRunOpts" class="rt-run-opts" hidden></div>
       <button type="button" class="primary rt-big rt-ready-go" id="rtStart">${ico('play', 24)} Empezar</button>
       <p class="rt-err" id="rtErr" hidden></p>
     </div>`;
@@ -785,8 +803,10 @@ async function showReady() {
     if (!rec || rec.state !== 'idle') return;
     await rec.start();
     if (rec.state === 'idle') { renderLive(rec); return; }   // no arrancó (por ejemplo, sin permiso)
+    run.beginRun(rec, !!guide);
     showRecord();
   };
+  paintRunOptions();
   renderLive._nW = -1;
   const m = await mountMap(root.querySelector('#rtMap'), { zoom: 15, ...(rec.last ? { center: [rec.last.lon, rec.last.lat] } : {}) }, { toggleTop: true });
   if (m && screen === 'record' && rec) {
@@ -802,6 +822,8 @@ async function showReady() {
 async function showRecord() {
   if (rec && rec.state === 'idle') return showReady();
   screen = 'record';
+  root.classList.remove('rt-flat');
+  if (rec.engine?.track) return showTrack();
   root.innerHTML = `
     <div class="rt-map rt-map-full" id="rtMap"></div>
     <button type="button" class="rt-back rt-back-float" data-back="gym">${ico('back')}<span>GymTrack</span></button>
@@ -812,6 +834,7 @@ async function showRecord() {
         <span class="rt-chip">${esc(sportOf(rec.sport).label)}</span>
         <span class="rt-state" id="rtState"></span>
       </div>
+      ${rec.engine?.workout ? run.stepHtml() : ''}
       <div class="rt-live-grid">
         <div><small>Tiempo</small><b id="rtTime">0:00</b></div>
         <div><small>Distancia</small><b id="rtDist">0 m</b></div>
@@ -824,11 +847,8 @@ async function showRecord() {
     </div>`;
   bindBack();
   root.querySelector('#rtFollow').onclick = e => { follow = !follow; e.currentTarget.classList.toggle('on', follow); renderLive(rec); };
-  root.querySelector('#rtPaceBox').onclick = () => {
-    togglePace(rec.sport);
-    root.querySelector('#rtPaceLbl').textContent = usesPace(rec.sport) ? 'Ritmo' : 'Velocidad';
-    renderLive(rec);
-  };
+  bindPace();
+  run.bindRun(root, rec, sheets);
   paintButtons();
   renderLive(rec);
   renderLive._nW = -1;
@@ -844,6 +864,24 @@ async function showRecord() {
   startClock();
 }
 
+function bindPace() {
+  root.querySelector('#rtPaceBox').onclick = () => {
+    togglePace(rec.sport);
+    root.querySelector('#rtPaceLbl').textContent = usesPace(rec.sport) ? 'Ritmo' : 'Velocidad';
+    renderLive(rec);
+  };
+}
+// En pista no hay mapa: números grandes y el botón Vuelta.
+function showTrack() {
+  root.innerHTML = run.trackHtml(rec, `<button type="button" class="rt-back" data-back="gym">${ico('back')}<span>GymTrack</span></button>`);
+  bindBack();
+  bindPace();
+  run.bindRun(root, rec, sheets);
+  paintButtons();
+  renderLive(rec);
+  startClock();
+}
+
 function paintButtons() {
   const el = root.querySelector('#rtBtns');
   if (!el) return;
@@ -856,11 +894,12 @@ function paintButtons() {
   }
   const paused = rec.state === 'paused';
   el.innerHTML = `
-    <button type="button" class="secondary" id="rtPoint">${ico('pin')} Punto</button>
-    <button type="button" class="primary rt-big" id="rtPause">${paused ? ico('play') + ' Seguir' : ico('pause') + ' Pausar'}</button>
+    ${rec.engine?.track ? '' : `<button type="button" class="secondary" id="rtPoint">${ico('pin')} Punto</button>`}
+    <button type="button" class="${rec.engine?.track && !paused ? 'secondary' : 'primary'} rt-big" id="rtPause">${paused ? ico('play') + ' Seguir' : ico('pause') + ' Pausar'}</button>
     <button type="button" class="secondary" id="rtStop">${ico('stop')} Terminar</button>`;
-  el.querySelector('#rtPause').onclick = () => { paused ? rec.resume() : rec.pause(); paintButtons(); startClock(); };
-  el.querySelector('#rtPoint').onclick = () => waypointSheet();
+  el.querySelector('#rtPause').onclick = () => { run.runTick(rec); paused ? rec.resume() : rec.pause(); paintButtons(); startClock(); renderLive(rec); };
+  const point = el.querySelector('#rtPoint');
+  if (point) point.onclick = () => waypointSheet();
   el.querySelector('#rtStop').onclick = () => finishSheet();
 }
 
@@ -876,8 +915,9 @@ function startClock() {
   const tick = () => {
     if (screen !== 'record' || !rec || !root) return;
     renderClock();
+    if (rec.engine) { run.runTick(rec); run.paintRun(root, rec); }
     const ms = (rec.elapsed ? rec.elapsed() : 0) * 1000;
-    const wait = rec.state === 'recording' ? 1000 - (ms % 1000) + 20 : 500;
+    const wait = rec.state === 'recording' ? (rec.engine?.workout ? Math.min(200, 1000 - (ms % 1000) + 20) : 1000 - (ms % 1000) + 20) : 500;
     clockTimer = setTimeout(tick, wait);
   };
   tick();
@@ -902,8 +942,11 @@ function renderLive(r) {
   if (!r || screen !== 'record' || !root) return;
   const st = r.stats;
   const set = (id, v) => { const el = root.querySelector('#' + id); if (el) el.textContent = v; };
-  set('rtDist', fmtKm(st.distance));
-  set('rtPace', st.movingTime > 5 ? fmtPaceOrSpeed(st.distance, st.movingTime, r.sport) : '–');
+  if (r.engine) { run.runTick(r); run.paintRun(root, r); }
+  if (!r.engine?.track) {
+    set('rtDist', fmtKm(st.distance));
+    set('rtPace', st.movingTime > 5 ? fmtPaceOrSpeed(st.distance, st.movingTime, r.sport) : '–');
+  }
   set('rtGain', fmtM(st.gain));
   renderClock();
   const acc = root.querySelector('#rtAcc');
@@ -928,7 +971,7 @@ function renderLive(r) {
         : `Faltan ${fmtKm(f.remaining)} · a ${f.distanceToLine != null ? Math.round(f.distanceToLine) : '–'} m de la línea`;
     }
   }
-  if (map) {
+  if (map && !r.engine?.track) {
     const nW = r.waypoints.length;
     showRoute(map, { segments: r.segments.filter(s => s.length), waypoints: r.waypoints }, { color: '#ff9f4a', waypoints: nW !== renderLive._nW, slope: false });
     renderLive._nW = nW;
@@ -976,10 +1019,10 @@ function waypointSheet() {
 
 function finishSheet() {
   const wasRecording = rec.state === 'recording';
-  if (wasRecording) { rec.pause(); paintButtons(); startClock(); }
+  if (wasRecording) { run.runTick(rec); rec.pause(); paintButtons(); startClock(); }
   const def = `${sportOf(rec.sport).label} ${new Date(rec.startedAt || Date.now()).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}`;
   sheet(`<h3>Terminar ruta</h3>
-    <p class="rt-muted">${fmtKm(rec.stats.distance)} · ${fmtDuration(rec.stats.movingTime)} · ↑ ${fmtM(rec.stats.gain)}</p>
+    <p class="rt-muted">${rec.engine?.track ? `${fmtKm(run.runDist(rec))} · ${fmtDuration(rec.elapsed())} · ${rec.engine.lapCount} ${rec.engine.lapCount === 1 ? 'vuelta' : 'vueltas'}` : `${fmtKm(rec.stats.distance)} · ${fmtDuration(rec.stats.movingTime)} · ↑ ${fmtM(rec.stats.gain)}`}</p>
     <input class="input" id="rtName" maxlength="120" value="${esc(def)}" autocomplete="off">
     <div class="rt-actions">
       <button type="button" class="secondary" id="rtBackRec">Seguir grabando</button>
@@ -990,11 +1033,13 @@ function finishSheet() {
     el.querySelector('#rtSave').onclick = async e => {
       e.currentTarget.disabled = true;
       e.currentTarget.textContent = 'Guardando…';
-      const route = await rec.finish(el.querySelector('#rtName').value.trim() || def);
+      const name = el.querySelector('#rtName').value.trim() || def, total = rec.elapsed();
+      const laps = rec.engine?.finish(total);
+      const route = run.withRun(await rec.finish(name), rec, name, laps, total);
       rec = null;
       stopGuide();
       closeSheet();
-      if (!route || (!route.segments.length && !route.waypoints.length)) { showHome(); return; }
+      if (!route || (!route.segments.length && !route.waypoints.length && !route.run)) { showHome(); return; }
       route.name = route.name || def;
       route.waypoints = (route.waypoints || []).map(w => photoIds.has(w.id) ? { ...w, photo: true } : w);
       photoIds.clear();

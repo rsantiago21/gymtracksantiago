@@ -17,6 +17,7 @@ public struct RouteFile: Sendable {
     public var segments: [[GeoPoint]] = []
     public var waypoints: [Waypoint] = []
     public var photos: [RoutePhoto] = []     // solo en la copia de la cuenta
+    public var run: RunRecord?               // vueltas y series, si lo escribió GymTrack
     public init() {}
 }
 
@@ -38,6 +39,7 @@ public enum RouteFiles {
                       segments: f.segments, waypoints: f.waypoints)
         r.notes = f.notes
         r.difficulty = f.difficulty
+        r.run = f.run
         return r
     }
 
@@ -68,7 +70,7 @@ public enum RouteFiles {
             return t.isEmpty ? nil : t
         }
         o.waypoints = f.waypoints.filter { $0.lat != 0 || $0.lon != 0 }.map { w in var q = w; q.ele = real(w.ele); return q }
-        if o.segments.isEmpty && o.waypoints.isEmpty { throw RouteFileError("El archivo no tiene puntos con GPS.") }
+        if o.segments.isEmpty && o.waypoints.isEmpty && o.run == nil { throw RouteFileError("El archivo no tiene puntos con GPS.") }
         return o
     }
 
@@ -90,6 +92,7 @@ public enum RouteFiles {
     // photos: anota también las fotos de la galería (solo para la copia de la cuenta).
     public static func gpx(_ route: Route, photos: Bool = false) -> String {
         var ext = route.difficulty.map { "<gt:dificultad>\($0.rawValue)</gt:dificultad>" } ?? ""
+        if let run = route.run { ext += "<gt:carrera>\(escape(run.text))</gt:carrera>" }
         if photos {
             for p in route.photos {
                 ext += "<gt:foto id=\"\(escape(p.id))\""

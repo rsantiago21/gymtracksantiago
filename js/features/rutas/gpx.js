@@ -3,6 +3,7 @@
 // Leer y escribir archivos GPX (el formato que usan Wikiloc, Strava y Garmin).
 // =========================================================
 import { isDifficulty } from './route-stats.js';
+import { runText, parseRun } from './run.js';
 
 // Tipos de punto (checkpoint), como en Wikiloc.
 export const WPT_TYPES = {
@@ -85,9 +86,11 @@ export function parseGpx(text) {
     const type = WPT_TYPES[typeTxt] ? typeTxt : guessType(`${typeTxt} ${name}`);
     waypoints.push({ id: crypto.randomUUID(), lat: p[0], lon: p[1], ele: p[2], time: p[3], name, desc, type });
   }
-  if (!segments.length && !waypoints.length) throw new Error('El GPX no tiene ruta ni puntos.');
-
   const trk = root.getElementsByTagName('trk')[0];
+  // Vueltas y series de una carrera grabada en GymTrack.
+  const runTxt = trk && [...trk.children].find(c => c.localName === 'extensions');
+  const run = parseRun(runTxt && childText(runTxt, 'carrera'));
+  if (!segments.length && !waypoints.length && !run) throw new Error('El GPX no tiene ruta ni puntos.');
   const meta = root.getElementsByTagName('metadata')[0];
   const name = (trk && childText(trk, 'name')) || (meta && childText(meta, 'name')) || '';
   const typeTxt = (trk && childText(trk, 'type')) || '';
@@ -101,7 +104,7 @@ export function parseGpx(text) {
     const lat = num(c.getAttribute('lat')), lon = num(c.getAttribute('lon')), t = Date.parse(c.getAttribute('time') || '');
     return { id: c.getAttribute('id'), photo: true, photoSynced: true, ...(lat != null && lon != null ? { lat, lon } : {}), ...(Number.isFinite(t) ? { time: t } : {}) };
   });
-  return { name, notes, photos, difficulty: isDifficulty(diff) ? diff : null, segments, waypoints, typeHint: typeTxt };
+  return { name, notes, photos, difficulty: isDifficulty(diff) ? diff : null, segments, waypoints, typeHint: typeTxt, run };
 }
 
 const xmlEsc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
@@ -110,6 +113,7 @@ const iso = ms => new Date(ms).toISOString();
 // photos: anota también las fotos de la galería (solo para la copia de la cuenta).
 export function buildGpx(route, { photos = false } = {}) {
   const ext = (isDifficulty(route.difficulty) ? `<gt:dificultad>${route.difficulty}</gt:dificultad>` : '')
+    + (route.run ? `<gt:carrera>${xmlEsc(runText(route.run))}</gt:carrera>` : '')
     + (photos ? (route.photos || []).map(p => `<gt:foto id="${xmlEsc(p.id)}"${Number.isFinite(p.lat) ? ` lat="${p.lat}" lon="${p.lon}"` : ''}${p.time ? ` time="${iso(p.time)}"` : ''}/>`).join('') : '');
   const segs = route.segments;
   const pt = (tag, p, inner = '') =>

@@ -158,6 +158,7 @@ export async function loadFull(route) {
     if (full.notes === undefined) full.notes = parsed.notes || '';
     if (full.photos === undefined) full.photos = parsed.photos;
     if (full.difficulty === undefined) full.difficulty = parsed.difficulty;
+    if (!full.run && parsed.run) full.run = parsed.run;
     // Los números de la cuenta son los que se midieron al grabar (tiempo en
     // movimiento, subida); del archivo salen los que la cuenta no guarda.
     const kept = Object.fromEntries(Object.entries(route.stats || {}).filter(([, v]) => v != null));
