@@ -1,4 +1,4 @@
-# Prueba automática de la ventana (solo con GYMTRACK_UITEST=1, en GitHub Actions).
+﻿# Prueba automática de la ventana (solo con GYMTRACK_UITEST=1, en GitHub Actions).
 # Aprieta cada botón como lo haría una persona y anota cualquier error.
 # No hace nada en una PC normal: GymTrackInstalador.ps1 solo lo carga en modo prueba.
 
@@ -20,9 +20,21 @@ function Test-LayoutAt([int]$h) {
 }
 
 $script:TestSteps = @(
-    @{ name = 'App elegida al abrir'; act = { Write-AppLog ('PRUEBA: app al abrir = ' + (Get-AppChoice)); if ((Get-AppChoice) -ne 'nativo') { Report-Error 'No arrancó en GymTrack nativa' 'prueba' } } },
-    @{ name = 'Preparar todo'; act = { $btnPrep.PerformClick() } },
+    @{ name = 'App elegida al abrir'; act = { Write-AppLog ('PRUEBA: app al abrir = ' + (Get-AppChoice) + ', modo = ' + $Settings.modo); if ((Get-AppChoice) -ne 'nativo') { Report-Error 'No arrancó en GymTrack nativa' 'prueba' }; if (-not (Test-Lista)) { Report-Error 'No arrancó en el modo app lista' 'prueba' } } },
+    @{ name = 'Preparar todo (app lista)'; act = { $btnPrep.PerformClick() } },
+    @{ name = 'Revisar que bajó xtool'; act = { if ($log.Text -notmatch 'xtool listo') { Report-Error 'Preparar todo no bajó xtool' 'prueba' } } },
+    @{ name = 'Iniciar sesión con código de 2 pasos'; act = { $txtMail.Text = 'prueba@example.com'; $txtApplePw.Text = 'clave-de-prueba'; $chkPw.Checked = $true; $btnLogin.PerformClick(); if ($txtApplePw.Text) { Report-Error 'La contraseña quedó escrita en la ventana' 'prueba' } } },
+    @{ name = 'Revisar sesión y contraseña guardada'; act = { if ($lblAuth.Text -notmatch 'iniciada') { Report-Error 'No quedó la sesión iniciada' 'prueba' }; if ((Get-ApplePasswordPlain) -ne 'clave-de-prueba') { Report-Error 'La contraseña no se guardó o no se lee igual' 'prueba' }; if ($log.Text -match 'clave-de-prueba|\b123456\b') { Report-Error 'La contraseña o el código aparecen en el log' 'prueba' }; if ((Get-Content -Raw $SettingsFile) -match 'clave-de-prueba') { Report-Error 'La contraseña quedó en ajustes.json' 'prueba' } } },
+    @{ name = 'Olvidar contraseña'; act = { $btnPwForget.PerformClick(); if (Test-ApplePassword) { Report-Error 'No se borró la contraseña' 'prueba' } } },
     @{ name = 'Buscar iPhones'; act = { $btnDevs.PerformClick() } },
+    @{ name = 'Instalar lista por Wi-Fi (falla a propósito)'; act = { $devs.Items[1].Selected = $true; $btnInstall.PerformClick() } },
+    @{ name = 'Revisar mensaje de la falla por Wi-Fi'; act = { $t = $log.Text; if ($t -notmatch 'Operation not permitted') { Report-Error 'No muestra el error real' 'prueba' }; if ($t -notmatch 'se bajó bien; falló el envío por Wi-Fi') { Report-Error 'No dice que la app lista se bajó bien y falló el Wi-Fi' 'prueba' } } },
+    @{ name = 'Instalar lista por cable (pide cambiar el certificado)'; act = { $devs.Items[0].Selected = $true; $btnInstall.PerformClick() } },
+    @{ name = 'Revisar que quedó registrada (app lista)'; act = { $st = Load-State; if ($st.commit -ne '89abcdef0123456789abcdef0123456789abcdef') { Report-Error 'No se registró la instalación de la app lista' 'prueba' } else { Write-AppLog ('PRUEBA: registrada ' + $st.lastInstall) }; if ($log.Text -notmatch 'Successfully installed') { Report-Error 'No llegó al final de la instalación' 'prueba' } } },
+    @{ name = 'iPhone nuevo: pasos'; act = { $btnNuevo.PerformClick() } },
+    @{ name = 'Wi-Fi: primera vez'; act = { $btnWifi.PerformClick() } },
+    @{ name = 'Cambiar a compilar en esta PC'; act = { $cmbModo.SelectedIndex = 1; if (Test-Lista) { Report-Error 'No cambió al modo compilar' 'prueba' } } },
+    @{ name = 'Buscar iPhones (compilar)'; act = { $btnDevs.PerformClick() } },
     @{ name = 'Instalar por Wi-Fi (falla a propósito)'; act = { $devs.Items[1].Selected = $true; $btnInstall.PerformClick() } },
     @{ name = 'Revisar mensaje de la falla'; act = { $t = $log.Text; if ($t -match 'sesión de Apple venció') { Report-Error 'Mensaje falso de sesión vencida' 'prueba' }; if ($t -notmatch 'Operation not permitted') { Report-Error 'No muestra el error real' 'prueba' }; if ($t -notmatch 'se compiló bien; falló el envío por Wi-Fi') { Report-Error 'No dice que compiló bien y falló el Wi-Fi' 'prueba' }; if ($t -match 'no compiló') { Report-Error 'Dice que no compiló en una falla de Wi-Fi' 'prueba' } else { Write-AppLog ('PRUEBA: mensaje = ' + $lblStatus.Text) } } },
     @{ name = 'Instalar la app vieja (no compila a propósito)'; act = { $cmbApp.SelectedIndex = 0; $devs.Items[0].Selected = $true; $btnInstall.PerformClick() } },
@@ -30,12 +42,8 @@ $script:TestSteps = @(
     @{ name = 'Instalar por cable'; act = { $devs.Items[0].Selected = $true; $btnInstall.PerformClick() } },
     @{ name = 'Revisar que quedó registrada'; act = { $st = Load-State; if (-not $st.lastInstall -or $st.commit -ne '0123456789abcdef0123456789abcdef01234567') { Report-Error 'No se registró la instalación' 'prueba' } else { Write-AppLog ('PRUEBA: registrada ' + $st.lastInstall) } } },
     @{ name = 'Crear .ipa'; act = { $btnIpa.PerformClick() } },
-    @{ name = 'Wi-Fi: primera vez'; act = { $btnWifi.PerformClick() } },
     @{ name = 'Revisar otra vez'; act = { $btnCheck.PerformClick() } },
-    @{ name = 'Iniciar sesión Apple de nuevo'; act = { $btnApple.PerformClick() } },
-    @{ name = 'Copiar correo'; act = { $txtMail.Text = 'prueba@example.com'; $btnMail.PerformClick() } },
-    @{ name = 'Guardar contraseña'; act = { $chkPw.Checked = $true; $txtPw.Text = 'clave-de-prueba'; $btnPwSave.PerformClick(); if ((Get-ApplePasswordPlain) -ne 'clave-de-prueba') { Report-Error 'La contraseña no se guardó o no se lee igual' 'prueba' } } },
-    @{ name = 'Olvidar contraseña'; act = { $btnPwForget.PerformClick(); if (Test-ApplePassword) { Report-Error 'No se borró la contraseña' 'prueba' } } },
+    @{ name = 'Volver a app lista'; act = { $cmbModo.SelectedIndex = 0; if (-not (Test-Lista)) { Report-Error 'No volvió al modo app lista' 'prueba' } } },
     @{ name = 'Cambiar de app'; act = { $cmbApp.SelectedIndex = 0; $cmbApp.SelectedIndex = 1 } },
     @{ name = 'Automático prendido'; act = { $chkAuto.Checked = $true; if (-not (Test-AutoTask)) { Report-Error 'No se creó la tarea automática' 'prueba' } } },
     @{ name = 'Automático apagado'; act = { $chkAuto.Checked = $false; if (Test-AutoTask) { Report-Error 'No se borró la tarea automática' 'prueba' } } },
