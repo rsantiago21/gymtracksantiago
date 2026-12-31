@@ -682,7 +682,8 @@ function Invoke-ImportUbuntu {
     if (-not (Test-Path $OwnDistroDir)) { New-Item -ItemType Directory -Path $OwnDistroDir -Force | Out-Null }
     $file = Join-Path $OwnDistroDir $name
     Write-Output 'Revisando la imagen oficial de Ubuntu...'
-    $sums = (Invoke-WebRequest -Uri "$UbuntuBase/SHA256SUMS" -UseBasicParsing -TimeoutSec 60).Content
+    # Como texto (Invoke-WebRequest lo da como bytes en Windows PowerShell 5.1).
+    $sums = (New-Object System.Net.WebClient).DownloadString("$UbuntuBase/SHA256SUMS")
     $want = ''
     foreach ($l in ($sums -split "`n")) { $f = $l.Trim() -split '\s+'; if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq $name) { $want = $f[0].ToLower() } }
     if (-not $want) { throw "Ubuntu no publica $name." }

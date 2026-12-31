@@ -157,6 +157,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: |
+          if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {
+            # Si el setup no pudo, se corre el mismo paso a la vista para ver por qué.
+            $ps1 = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app\GymTrackInstalador.ps1'
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -Setup itunes
+          }
           Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue | Format-List Name, Status, StartType
           if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) { 'No quedó el servicio de Apple'; exit 1 }
           Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -match 'iTunes|Apple Mobile Device' } | Format-Table DisplayName, DisplayVersion -AutoSize
