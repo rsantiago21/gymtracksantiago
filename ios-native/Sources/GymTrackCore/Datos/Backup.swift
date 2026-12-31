@@ -33,7 +33,10 @@ public enum Backup {
         public func photo(_ name: String) throws -> Data { try zip.data("\(root)fotos/\(name)") }
     }
 
-    public struct Merged: Hashable, Sendable { public var foods = 0, others = 0 }
+    public struct Merged: Hashable, Sendable {
+        public var foods: Int, others: Int
+        public init(foods: Int = 0, others: Int = 0) { self.foods = foods; self.others = others }
+    }
     public static func merge(_ new: Food.Log, into log: inout Food.Log) -> Merged {
         func missing<T: Identifiable>(_ a: [T], _ b: [T]) -> [T] where T.ID == String {
             var have = Set(a.map(\.id))
