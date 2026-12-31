@@ -1,0 +1,375 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-31 19:05:18.829 Df linkd[3800:9e16] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 19:05:18.831 Df linkd[3800:9e16] [com.apple.appintents:Registry] App Intents enabled bundle(s) installed: "com.rsantiago21.gymtrack.nativo"
+2026-12-31 19:05:18.846 Df linkd[3800:a18a] [com.apple.appintents:MetadataStore] → Beginning indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:05:18.847 Df linkd[3800:a18a] [com.apple.appintents:Metadata] Processing bundle metadata for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:05:18.848 Df linkd[3800:a18a] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F87EEC11-35AD-4993-BCAE-54DDFBB321C7/GymTrackSim.app/Metadata.appintents/extract.actionsdata for App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F87EEC11-35AD-4993-BCAE-54DDFBB321C7/GymTrackSim.app/)
+2026-12-31 19:05:18.852 Df linkd[3800:a18a] [com.apple.appintents:Metadata] Processing embedded extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:05:18.852 Df linkd[3800:a18a] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F87EEC11-35AD-4993-BCAE-54DDFBB321C7/GymTrackSim.app/PlugIns/GymTrackWidgetsSim.appex/Metadata.appintents/extract.actionsdata for Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F87EEC11-35AD-4993-BCAE-54DDFBB321C7
+2026-12-31 19:05:18.854 Df linkd[3800:a18a] [com.apple.appintents:Metadata] Processing associated standalone extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:05:18.854 Df linkd[3800:a18a] [com.apple.appintents:Metadata] → No standalone extensions found for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:05:18.854 Df linkd[3800:a18a] [com.apple.appintents:Metadata] Processing associated daemon records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:05:18.854 Df linkd[3800:a18a] [com.apple.appintents:Registry] Registering "com.rsantiago21.gymtrack.nativo" in the metadata store
+2026-12-31 19:05:18.925 Df linkd[3800:a18a] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 19:05:18.932 Df linkd[3800:a18a] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 19:05:18.933 Df linkd[3800:a18a] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 19:05:18.938 Df linkd[3800:a18a] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 19:05:18.938 Df linkd[3800:a18a] [com.apple.appintents:MetadataStore] ✓ Completed indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:05:18.939 Df linkd[3800:a18a] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 19:05:23.386 Df linkd[3800:9fad] [com.apple.appintents:General] Sending notification name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("eventType"): 0, AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x1041a8eb0>(
+com.rsantiago21.gymtrack.nativo
+)
+])
+2026-12-31 19:08:19.245 Df linkd[3800:d7b3] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.pruebas.xctrunner"]
+2026-12-31 19:08:20.990 Df linkd[3800:d7b3] [com.apple.appintents:Registry] com.rsantiago21.gymtrack.pruebas.xctrunner is not link enabled
+2026-12-31 19:09:12.958 E  linkd[3800:d7b4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:12.965 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:13.597 Df linkd[3800:4623] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 19:09:13.598 E  linkd[3800:d7b4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:13.600 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:13.801 Df linkd[3800:4623] [com.apple.appintents:Registry] App Intents enabled bundle(s) installed: "com.rsantiago21.gymtrack.nativo"
+2026-12-31 19:09:13.802 E  linkd[3800:d7b4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:13.803 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:13.906 E  linkd[3800:d7b4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:13.906 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:14.050 Df linkd[3800:d7b3] [com.apple.appintents:MetadataStore] → Beginning indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:14.051 I  linkd[3800:d7b3] [com.apple.appintents:MetadataStore] com.rsantiago21.gymtrack.nativo installIdentifier changed, indexing
+2026-12-31 19:09:14.051 I  linkd[3800:d7b3] [com.apple.appintents:MetadataStore] Calling transaction block for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:14.052 I  linkd[3800:d7b3] [com.apple.appintents:ApplicationMetadataExtractor] Loading combined static metadata for bundle com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:14.052 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] Processing bundle metadata for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:09:14.065 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/Metadata.appintents/extract.actionsdata for App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/)
+2026-12-31 19:09:14.078 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] Processing embedded extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:09:14.080 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIns/GymTrackWidgetsSim.appex/Metadata.appintents/extract.actionsdata for Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20
+2026-12-31 19:09:14.676 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] Processing associated standalone extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:09:15.130 E  linkd[3800:d7b4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:15.136 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:15.249 E  linkd[3800:4623] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:15.250 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:15.525 E  linkd[3800:d7b4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:15.526 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] → No standalone extensions found for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:15.526 Df linkd[3800:d7b3] [com.apple.appintents:Metadata] Processing associated daemon records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 19:09:15.526 I  linkd[3800:d7b3] [com.apple.appintents:ApplicationMetadataExtractor] Ingesting static metadata for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:15.527 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:15.529 E  linkd[3800:4623] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:15.529 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:34.209 Df WidgetRenderer_Activities[19155:e8d2] [com.apple.chrono:activityRendererClient] Handle action: <LNAction: 0x105e8e880, identifier: AddRestIntent, mangledTypeName: 14GymTrackShared13AddRestIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x10973a6c0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1
+2026-12-31 19:09:34.226 Df chronod[3734:e54a] [com.apple.chrono:activityRendererServer] Received action <LNAction: 0x10636c000, identifier: AddRestIntent, mangledTypeName: 14GymTrackShared13AddRestIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x1061e1cc0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1 for interaction <ActivityRendererSessionKey: identifier=6FD59792-607C-4F57-A8FF-E80FFD6747F2, activityIdentifier=6E28B012-9614-4DFE-B18C-083A07D4CA6E, extensionIdentity=com.rsantiago21.gymtrack.nativo::com.rsantiago21.gymtrack.nativo.GymTrackWidgets, attributesType=Attributes type: WorkoutActivityAttributes, family=medium, host=com.apple.chronod.anonymous-activity-host, metrics=<ActivityMetricsDefinition: rawListItem=<MetricsRequest: width=Fixed<374.00>, height=Dynamic<64.00, 160.00>, cornerRadius: 23.50, clipMargin=1.00, scaleFactor=1.00, edgeI
+2026-12-31 19:09:34.248 Df chronod[3734:e54a] [com.apple.chrono:interactions] Starting to run action: <LNAction: 0x10636c000, identifier: AddRestIntent, mangledTypeName: 14GymTrackShared13AddRestIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x1061e1cc0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1
+2026-12-31 19:09:34.268 Df linkd[3800:d7b3] [com.apple.appintents:Registry] Registering "com.rsantiago21.gymtrack.nativo" in the metadata store
+2026-12-31 19:09:34.290 I  linkd[3800:d7b3] [com.apple.appintents:Interpolator] com.rsantiago21.gymtrack.nativo does not have AppShortcuts
+2026-12-31 19:09:34.294 I  chronod[3734:e54a] [com.apple.appintents:Metadata] Client requested (
+    "<LNFullyQualifiedActionIdentifier: 0x1061e31a0, bundleIdentifier: com.rsantiago21.gymtrack.nativo, actionIdentifier: AddRestIntent>"
+), got {
+    "com.rsantiago21.gymtrack.nativo" =     {
+        AddRestIntent = "<LNActionMetadata: 0x106284280, identifier: AddRestIntent, effectiveBundleIdentifiers: [App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIns/Gy
+2026-12-31 19:09:34.643 Df linkd[3800:d7b3] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 19:09:34.958 Df linkd[3800:d7b3] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 19:09:34.960 Df linkd[3800:d7b3] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 19:09:34.984 Df linkd[3800:d7b3] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 19:09:34.984 I  linkd[3800:d7b3] [com.apple.appintents:MetadataStore] Transaction succeeded for com.rsantiago21.gymtrack.nativo, resetting attemptedIndexCount
+2026-12-31 19:09:34.984 Df linkd[3800:d7b3] [com.apple.appintents:MetadataStore] ✓ Completed indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:34.991 Df linkd[3800:d7b3] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 19:09:35.683 Df linkd[3800:d7b4] [com.apple.appintents:General] Sending notification name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x1041a9be0>(
+com.rsantiago21.gymtrack.nativo
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 19:09:35.694 I  BackgroundShortcutRunner[19743:eb4c] [com.apple.appintents:Metadata] Client requested (
+    "<LNFullyQualifiedActionIdentifier: 0x102d80fe0, bundleIdentifier: com.rsantiago21.gymtrack.nativo, actionIdentifier: AddRestIntent>"
+), got {
+    "com.rsantiago21.gymtrack.nativo" =     {
+        AddRestIntent = "<LNActionMetadata: 0x102df8280, identifier: AddRestIntent, effectiveBundleIdentifiers: [App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIns/Gy
+2026-12-31 19:09:35.814 I  BackgroundShortcutRunner[19743:eb4c] [com.apple.appintents:Metadata] Client requested (
+    "<LNFullyQualifiedActionIdentifier: 0x102d834c0, bundleIdentifier: com.rsantiago21.gymtrack.nativo, actionIdentifier: AddRestIntent>"
+), got {
+    "com.rsantiago21.gymtrack.nativo" =     {
+        AddRestIntent = "<LNActionMetadata: 0x102df8780, identifier: AddRestIntent, effectiveBundleIdentifiers: [App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIns/Gy
+2026-12-31 19:09:35.842 Df BackgroundShortcutRunner[19743:eb4c] [com.apple.shortcuts:Workflow] -[WFWorkflow insertActions:atIndex:] Inserting actions: (
+    "<WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent>"
+) at index: 0 to workflow: <WFWorkflow: 0x1013ebcc0, name: (null), actions: 0>
+2026-12-31 19:09:35.891 Df BackgroundShortcutRunner[19743:eb4c] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:35.891 Df BackgroundShortcutRunner[19743:eb4c] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition doesn't require remote execution
+2026-12-31 19:09:35.906 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:Workflow] -[WFWorkflow removeActions:] Removing actions: (
+    "<WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent>"
+) to workflow: <WFWorkflow: 0x1013ebcc0, name: (null), actions: 1>
+2026-12-31 19:09:35.909 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:Workflow] -[WFWorkflow insertActions:atIndex:] Inserting actions: (
+    "<WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent>"
+) at index: 0 to workflow: <WFWorkflow: 0x102f4c240, name: 15 segundos más de descanso, actions: 0>
+2026-12-31 19:09:35.909 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:35.909 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition doesn't require remote execution
+2026-12-31 19:09:35.922 I  BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:WorkflowExecution] -[WFWorkflowController prepareToRunAction:withInput:completionHandler:] Preparing to run action: <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent>, with input: (null)
+2026-12-31 19:09:35.924 Df BackgroundShortcutRunner[19743:eb4c] [com.apple.shortcuts:RunningLifecycle] Running action <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent>
+2026-12-31 19:09:35.932 I  BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:EventTracker] -[WFEventTracker trackEvent:] Logging event to CoreAnalytics WFRunActionEvent using key com.apple.shortcuts.RunActionStart <WFPBRunActionEvent: 0x102f4c180> {
+    actionIdentifier = "com.rsantiago21.gymtrack.nativo.AddRestIntent";
+    completeFailReason = RunActionFailReasonUnknown;
+    completed = 0;
+    didRunRemotely = 0;
+    externalActionIdentifier = AddRestIntent;
+    externalBundleIdentifier = "com.rsantiago21.gymtrack.nativo";
+    inputTokenLength = 0;
+    isInvalidatedSystemAction = 0;
+    key = RunActionStart;
+    numFollowUp = 0;
+    outputTokenLength = 0;
+    regionEligibility = UseModelRegionEligibilityDefault;
+    requestType = UseModelRequestTypeTextOnly;
+    resultType = UseModelResultTypeAutomatic;
+    runErrorCode = 0;
+    runLatency = 0;
+    runSource = widgetkit;
+    shortcutsId = "A3186D21-8105-4627-9CAB-A7165F2DB7FA";
+}
+2026-12-31 19:09:35.932 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:WorkflowExecution] -[WFAction runWithInput:userInterface:runningDelegate:variableSource:workQueue:completionHandler:] Action <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> started running
+2026-12-31 19:09:35.933 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:35.933 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition doesn't require remote execution
+2026-12-31 19:09:35.933 I  BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:WorkflowExecution] -[WFAction processParameterStates:withInput:skippingHiddenParameters:askForValuesIfNecessary:workQueue:completionHandler:] Action <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> started processing parameter states: {
+}, input: (null)
+2026-12-31 19:09:35.933 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:WorkflowExecution] -[WFAction processParameterStates:withInput:skippingHiddenParameters:askForValuesIfNecessary:workQueue:completionHandler:]_block_invoke Action <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> finished processing parameter states. Values: {
+}
+2026-12-31 19:09:35.942 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:35.942 Df BackgroundShortcutRunner[19743:ec95] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> definition doesn't require remote execution
+2026-12-31 19:09:35.943 I  BackgroundShortcutRunner[19743:ec95] [com.apple.appintents:Policy] Requesting policy for intent: AddRestIntent using signals: <LNConnectionPolicySignals: 0x102f791c0, preferredBundleIdentifier: com.rsantiago21.gymtrack.nativo.GymTrackWidgets, processInstanceIdentifier: (null), shouldExecuteActionOnApplicationBasedOnMetadata: YES>
+2026-12-31 19:09:35.943 I  BackgroundShortcutRunner[19743:ec95] [com.apple.appintents:Policy] Choosing `com.rsantiago21.gymtrack.nativo` because `AddRestIntent` conforms to the `LiveActivityStartingIntent` protocol
+2026-12-31 19:09:35.943 I  BackgroundShortcutRunner[19743:ec95] [com.apple.appintents:Policy] LNAction creation context: <LNAppIntentConnectionPolicy: 0x102e49a40, appIntentIdentifier: AddRestIntent, appIntentMangledTypeName: 14GymTrackShared13AddRestIntentV, openAppWhenRun: NO, effectiveBundleIdentifier: App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), appBundleIdentifier: com.rsantiago21.gymtrack.nativo, processIns
+2026-12-31 19:09:36.016 I  BackgroundShortcutRunner[19743:ecbd] [com.apple.appintents:Connection] Performing `AddRestIntent`, operation identifier: 0FBDDFA8-1555-4A16-A067-0B829F86DECE and parameters:
+(
+)
+2026-12-31 19:09:36.123 Df GymTrackSim[18784:e08f] [com.apple.appintents:Execution] [InitializeAction <<N:7B1FF5953449>>] Found AddRestIntent matching AddRestIntent registered with AppManager
+2026-12-31 19:09:36.133 I  GymTrackSim[18784:e08f] [com.apple.appintents:Execution] [LocateActionPerformer <<N:915F1D4DA284>>] Intent type AddRestIntent is neither a system nor an active view intent. Running default perform.
+2026-12-31 19:09:36.139 Df GymTrackSim[18784:e08f] [com.apple.appintents:Execution] [PerformAction <<N:0F46F767E80C>>] Invoking AddRestIntent.perform()
+2026-12-31 19:09:36.152 Df GymTrackSim[18784:e098] [com.apple.appintents:Execution] [PerformAction <<N:0F46F767E80C>>] AddRestIntent.perform() finished
+2026-12-31 19:09:36.235 E  linkd[3800:d7b3] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:36.238 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:36.245 E  linkd[3800:d7b3] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:36.250 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:36.253 Df BackgroundShortcutRunner[19743:ecbd] [com.apple.shortcuts:AppIntents] found control descriptors for AddRestIntent: []
+2026-12-31 19:09:36.253 Df BackgroundShortcutRunner[19743:ecbd] [com.apple.appintents:Execution] Donating action AddRestIntent with executionUUID 09DD9EE6-4CFA-4D1C-9947-7403CE232C21.
+2026-12-31 19:09:36.256 Df BackgroundShortcutRunner[19743:ec88] [com.apple.shortcuts:WorkflowExecution] -[WFAction runWithInput:userInterface:runningDelegate:variableSource:workQueue:completionHandler:]_block_invoke Action <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent> finished with output of 0 items and first item: (null)
+2026-12-31 19:09:36.273 Df linkd[3800:d7b5] [com.apple.appintents:Transcript] Created StreamReference com.rsantiago21.gymtrack.nativo at /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript
+2026-12-31 19:09:36.273 Df linkd[3800:d7b5] [com.apple.appintents:Transcript] Donating actionRecord for action AddRestIntent with identifier 09DD9EE6-4CFA-4D1C-9947-7403CE232C21
+2026-12-31 19:09:36.274 Df BackgroundShortcutRunner[19743:eb4c] [com.apple.shortcuts:RunningLifecycle] Action finished running <WFLinkAction: 0x1013ebf40, identifier: com.rsantiago21.gymtrack.nativo.AddRestIntent>, error: false, output: <WFContentCollection: 0x102f7a820>: (
+).
+2026-12-31 19:09:36.275 I  BackgroundShortcutRunner[19743:ecbc] [com.apple.shortcuts:EventTracker] -[WFEventTracker trackEvent:] Logging event to CoreAnalytics WFRunActionEvent using key com.apple.shortcuts.RunActionFinish <WFPBRunActionEvent: 0x102f4c6c0> {
+    actionIdentifier = "com.rsantiago21.gymtrack.nativo.AddRestIntent";
+    completeFailReason = RunActionFailReasonUnknown;
+    completed = 1;
+    didRunRemotely = 0;
+    externalActionIdentifier = AddRestIntent;
+    externalBundleIdentifier = "com.rsantiago21.gymtrack.nativo";
+    inputTokenLength = 0;
+    isInvalidatedSystemAction = 0;
+    key = RunActionFinish;
+    numFollowUp = 0;
+    outputTokenLength = 0;
+    regionEligibility = UseModelRegionEligibilityDefault;
+    requestType = UseModelRequestTypeTextOnly;
+    resultType = UseModelResultTypeAutomatic;
+    runErrorCode = 0;
+    runLatency = 0;
+    runSource = widgetkit;
+    shortcutsId = "A3186D21-8105-4627-9CAB-A7165F2DB7FA";
+}
+2026-12-31 19:09:36.292 Df linkd[3800:d7b5] [com.apple.appintents:Transcript] Created writer for com.rsantiago21.gymtrack.nativo at /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript
+2026-12-31 19:09:36.292 Df linkd[3800:d7b5] [com.apple.Biome:BiomeStorage] -[BMStreamDatastore saveMetadata:] called for stream com.rsantiago21.gymtrack.nativo
+2026-12-31 19:09:36.293 E  linkd[3800:d7b5] [com.apple.Biome:BiomeStorage] Data type not yet set for stream com.rsantiago21.gymtrack.nativo, please switch to APIs that take eventDataClass as a parameter.
+2026-12-31 19:09:36.295 I  linkd[3800:d7b5] [com.apple.Biome:BiomeStorage] lastFrameStoreOrCreateWithTimestamp: Attempting to acquire lockfile: /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript/com.rsantiago21.gymtrack.nativo/lock
+2026-12-31 19:09:36.296 I  linkd[3800:d7b5] [com.apple.Biome:BiomeStorage] Successfully mapped file: /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript/com.rsantiago21.gymtrack.nativo/local/820436976555664 address: 0x102b58000 offset:0 size:32
+2026-12-31 19:09:36.296 I  linkd[3800:d7b5] [com.apple.Biome:BiomeStorage] Successfully mapped file: /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript/com.rsantiago21.gymtrack.nativo/local/820436976555664 address: 0x102ea4000 offset:32 size:163808
+2026-12-31 19:09:36.313 Df linkd[3800:d7b5] [com.apple.appintents:Transcript] Wrote action record to streams ["com.rsantiago21.gymtrack.nativo", "System"]
+2026-12-31 19:09:36.313 Df linkd[3800:d7b5] [com.apple.appintents:General] Sent transcript notification name = LNTranscriptChangedNotification, object = nil, userInfo = Optional([AnyHashable("streamIdentifiers"): <__NSArrayI 0x104353dc0>(
+com.rsantiago21.gymtrack.nativo,
+System
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 19:09:36.691 E  linkd[3800:d7b5] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:36.748 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:36.760 E  linkd[3800:4623] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:36.774 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:39.374 Df chronod[3734:e04a] [com.apple.chrono:interactions] Successfully ran action: <LNAction: 0x10636c000, identifier: AddRestIntent, mangledTypeName: 14GymTrackShared13AddRestIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x1061e1cc0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1
+2026-12-31 19:09:42.063 Df WidgetRenderer_Activities[19155:e8c7] [com.apple.chrono:activityRendererClient] Handle action: <LNAction: 0x105e8f060, identifier: FinishSetIntent, mangledTypeName: 14GymTrackShared15FinishSetIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x10973a120, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1
+2026-12-31 19:09:42.065 Df chronod[3734:e4bd] [com.apple.chrono:activityRendererServer] Received action <LNAction: 0x10636d6e0, identifier: FinishSetIntent, mangledTypeName: 14GymTrackShared15FinishSetIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x10626b3c0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1 for interaction <ActivityRendererSessionKey: identifier=6FD59792-607C-4F57-A8FF-E80FFD6747F2, activityIdentifier=6E28B012-9614-4DFE-B18C-083A07D4CA6E, extensionIdentity=com.rsantiago21.gymtrack.nativo::com.rsantiago21.gymtrack.nativo.GymTrackWidgets, attributesType=Attributes type: WorkoutActivityAttributes, family=medium, host=com.apple.chronod.anonymous-activity-host, metrics=<ActivityMetricsDefinition: rawListItem=<MetricsRequest: width=Fixed<374.00>, height=Dynamic<64.00, 160.00>, cornerRadius: 23.50, clipMargin=1.00, scaleFactor=1.00, edgeI
+2026-12-31 19:09:42.070 Df chronod[3734:e4bd] [com.apple.chrono:interactions] Starting to run action: <LNAction: 0x10636d6e0, identifier: FinishSetIntent, mangledTypeName: 14GymTrackShared15FinishSetIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x10626b3c0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1
+2026-12-31 19:09:42.081 I  chronod[3734:e4bd] [com.apple.appintents:Metadata] Client requested (
+    "<LNFullyQualifiedActionIdentifier: 0x10626aac0, bundleIdentifier: com.rsantiago21.gymtrack.nativo, actionIdentifier: FinishSetIntent>"
+), got {
+    "com.rsantiago21.gymtrack.nativo" =     {
+        FinishSetIntent = "<LNActionMetadata: 0x106284c80, identifier: FinishSetIntent, effectiveBundleIdentifiers: [App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIn
+2026-12-31 19:09:44.120 I  BackgroundShortcutRunner[20043:ee72] [com.apple.appintents:Metadata] Client requested (
+    "<LNFullyQualifiedActionIdentifier: 0x103181060, bundleIdentifier: com.rsantiago21.gymtrack.nativo, actionIdentifier: FinishSetIntent>"
+), got {
+    "com.rsantiago21.gymtrack.nativo" =     {
+        FinishSetIntent = "<LNActionMetadata: 0x1031f8280, identifier: FinishSetIntent, effectiveBundleIdentifiers: [App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIn
+2026-12-31 19:09:44.196 I  BackgroundShortcutRunner[20043:ee72] [com.apple.appintents:Metadata] Client requested (
+    "<LNFullyQualifiedActionIdentifier: 0x1031834c0, bundleIdentifier: com.rsantiago21.gymtrack.nativo, actionIdentifier: FinishSetIntent>"
+), got {
+    "com.rsantiago21.gymtrack.nativo" =     {
+        FinishSetIntent = "<LNActionMetadata: 0x1031f8780, identifier: FinishSetIntent, effectiveBundleIdentifiers: [App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/PlugIn
+2026-12-31 19:09:44.222 Df BackgroundShortcutRunner[20043:ee72] [com.apple.shortcuts:Workflow] -[WFWorkflow insertActions:atIndex:] Inserting actions: (
+    "<WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent>"
+) at index: 0 to workflow: <WFWorkflow: 0x101ad78d0, name: (null), actions: 0>
+2026-12-31 19:09:44.236 Df BackgroundShortcutRunner[20043:ee72] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:44.236 Df BackgroundShortcutRunner[20043:ee72] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition doesn't require remote execution
+2026-12-31 19:09:44.243 Df BackgroundShortcutRunner[20043:ef11] [com.apple.shortcuts:Workflow] -[WFWorkflow removeActions:] Removing actions: (
+    "<WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent>"
+) to workflow: <WFWorkflow: 0x101ad78d0, name: (null), actions: 1>
+2026-12-31 19:09:44.249 Df BackgroundShortcutRunner[20043:ef11] [com.apple.shortcuts:Workflow] -[WFWorkflow insertActions:atIndex:] Inserting actions: (
+    "<WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent>"
+) at index: 0 to workflow: <WFWorkflow: 0x103350240, name: Serie hecha, actions: 0>
+2026-12-31 19:09:44.249 Df BackgroundShortcutRunner[20043:ef11] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:44.249 Df BackgroundShortcutRunner[20043:ef11] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition doesn't require remote execution
+2026-12-31 19:09:44.266 I  BackgroundShortcutRunner[20043:ef11] [com.apple.shortcuts:WorkflowExecution] -[WFWorkflowController prepareToRunAction:withInput:completionHandler:] Preparing to run action: <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent>, with input: (null)
+2026-12-31 19:09:44.269 Df BackgroundShortcutRunner[20043:ee72] [com.apple.shortcuts:RunningLifecycle] Running action <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent>
+2026-12-31 19:09:44.272 I  BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:EventTracker] -[WFEventTracker trackEvent:] Logging event to CoreAnalytics WFRunActionEvent using key com.apple.shortcuts.RunActionStart <WFPBRunActionEvent: 0x103350180> {
+    actionIdentifier = "com.rsantiago21.gymtrack.nativo.FinishSetIntent";
+    completeFailReason = RunActionFailReasonUnknown;
+    completed = 0;
+    didRunRemotely = 0;
+    externalActionIdentifier = FinishSetIntent;
+    externalBundleIdentifier = "com.rsantiago21.gymtrack.nativo";
+    inputTokenLength = 0;
+    isInvalidatedSystemAction = 0;
+    key = RunActionStart;
+    numFollowUp = 0;
+    outputTokenLength = 0;
+    regionEligibility = UseModelRegionEligibilityDefault;
+    requestType = UseModelRequestTypeTextOnly;
+    resultType = UseModelResultTypeAutomatic;
+    runErrorCode = 0;
+    runLatency = 0;
+    runSource = widgetkit;
+    shortcutsId = "D1922743-3F21-4C93-8D1D-E5CAA04501D3";
+}
+2026-12-31 19:09:44.272 Df BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:WorkflowExecution] -[WFAction runWithInput:userInterface:runningDelegate:variableSource:workQueue:completionHandler:] Action <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> started running
+2026-12-31 19:09:44.272 Df BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:44.272 Df BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition doesn't require remote execution
+2026-12-31 19:09:44.273 I  BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:WorkflowExecution] -[WFAction processParameterStates:withInput:skippingHiddenParameters:askForValuesIfNecessary:workQueue:completionHandler:] Action <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> started processing parameter states: {
+}, input: (null)
+2026-12-31 19:09:44.273 Df BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:WorkflowExecution] -[WFAction processParameterStates:withInput:skippingHiddenParameters:askForValuesIfNecessary:workQueue:completionHandler:]_block_invoke Action <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> finished processing parameter states. Values: {
+}
+2026-12-31 19:09:44.284 Df BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition requires remote execution on platforms: (
+)
+2026-12-31 19:09:44.284 Df BackgroundShortcutRunner[20043:ef1c] [com.apple.shortcuts:RemoteExecution] -[WFAction(Definition) requiresRemoteExecution] <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> definition doesn't require remote execution
+2026-12-31 19:09:44.284 I  BackgroundShortcutRunner[20043:ef1c] [com.apple.appintents:Policy] Requesting policy for intent: FinishSetIntent using signals: <LNConnectionPolicySignals: 0x10337d200, preferredBundleIdentifier: com.rsantiago21.gymtrack.nativo.GymTrackWidgets, processInstanceIdentifier: (null), shouldExecuteActionOnApplicationBasedOnMetadata: YES>
+2026-12-31 19:09:44.285 I  BackgroundShortcutRunner[20043:ef1c] [com.apple.appintents:Policy] Choosing `com.rsantiago21.gymtrack.nativo` because `FinishSetIntent` conforms to the `LiveActivityStartingIntent` protocol
+2026-12-31 19:09:44.285 I  BackgroundShortcutRunner[20043:ef1c] [com.apple.appintents:Policy] LNAction creation context: <LNAppIntentConnectionPolicy: 0x10324b960, appIntentIdentifier: FinishSetIntent, appIntentMangledTypeName: 14GymTrackShared15FinishSetIntentV, openAppWhenRun: NO, effectiveBundleIdentifier: App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/68C270A6-2FE3-4663-BAC8-9B69C51CFC20/GymTrackSim.app/), appBundleIdentifier: com.rsantiago21.gymtrack.nativo, proces
+2026-12-31 19:09:44.376 I  BackgroundShortcutRunner[20043:ef12] [com.apple.appintents:Connection] Performing `FinishSetIntent`, operation identifier: 748826C4-9E6C-4DA2-AF34-3405339658AE and parameters:
+(
+)
+2026-12-31 19:09:44.532 Df GymTrackSim[18784:e098] [com.apple.appintents:Execution] [InitializeAction <<N:BC62359700FF>>] Found FinishSetIntent matching FinishSetIntent registered with AppManager
+2026-12-31 19:09:44.554 I  GymTrackSim[18784:e098] [com.apple.appintents:Execution] [LocateActionPerformer <<N:91FF9DBD1E10>>] Intent type FinishSetIntent is neither a system nor an active view intent. Running default perform.
+2026-12-31 19:09:44.561 Df GymTrackSim[18784:e098] [com.apple.appintents:Execution] [PerformAction <<N:683345DF9CCD>>] Invoking FinishSetIntent.perform()
+2026-12-31 19:09:44.686 Df GymTrackSim[18784:e097] [com.apple.appintents:Execution] [PerformAction <<N:683345DF9CCD>>] FinishSetIntent.perform() finished
+2026-12-31 19:09:44.788 Df BackgroundShortcutRunner[20043:ef12] [com.apple.shortcuts:AppIntents] found control descriptors for FinishSetIntent: []
+2026-12-31 19:09:44.789 Df BackgroundShortcutRunner[20043:ef12] [com.apple.appintents:Execution] Donating action FinishSetIntent with executionUUID FDC1D8FB-D3DF-40B0-838B-38E006808B98.
+2026-12-31 19:09:44.791 E  linkd[3800:ec97] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:44.792 Df BackgroundShortcutRunner[20043:ef24] [com.apple.shortcuts:WorkflowExecution] -[WFAction runWithInput:userInterface:runningDelegate:variableSource:workQueue:completionHandler:]_block_invoke Action <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent> finished with output of 0 items and first item: (null)
+2026-12-31 19:09:44.802 Df linkd[3800:d7b5] [com.apple.appintents:Transcript] Created StreamReference com.rsantiago21.gymtrack.nativo at /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript
+2026-12-31 19:09:44.802 Df linkd[3800:d7b5] [com.apple.appintents:Transcript] Donating actionRecord for action FinishSetIntent with identifier FDC1D8FB-D3DF-40B0-838B-38E006808B98
+2026-12-31 19:09:44.808 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:44.824 E  linkd[3800:d7b5] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:44.828 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:44.831 Df linkd[3800:d7b3] [com.apple.appintents:Transcript] Returned writer for com.rsantiago21.gymtrack.nativo at /Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Data/System/F080C55D-9816-4E57-8E93-4B4A483BCD66/ActionTranscript
+2026-12-31 19:09:44.834 Df linkd[3800:d7b3] [com.apple.appintents:Transcript] Wrote action record to streams ["com.rsantiago21.gymtrack.nativo", "System"]
+2026-12-31 19:09:44.834 Df linkd[3800:d7b3] [com.apple.appintents:General] Sent transcript notification name = LNTranscriptChangedNotification, object = nil, userInfo = Optional([AnyHashable("eventType"): 0, AnyHashable("streamIdentifiers"): <__NSArrayI 0x104352b00>(
+com.rsantiago21.gymtrack.nativo,
+System
+)
+])
+2026-12-31 19:09:44.840 Df BackgroundShortcutRunner[20043:ee72] [com.apple.shortcuts:RunningLifecycle] Action finished running <WFLinkAction: 0x101adc060, identifier: com.rsantiago21.gymtrack.nativo.FinishSetIntent>, error: false, output: <WFContentCollection: 0x10337e6a0>: (
+).
+2026-12-31 19:09:44.843 I  BackgroundShortcutRunner[20043:ef11] [com.apple.shortcuts:EventTracker] -[WFEventTracker trackEvent:] Logging event to CoreAnalytics WFRunActionEvent using key com.apple.shortcuts.RunActionFinish <WFPBRunActionEvent: 0x1033506c0> {
+    actionIdentifier = "com.rsantiago21.gymtrack.nativo.FinishSetIntent";
+    completeFailReason = RunActionFailReasonUnknown;
+    completed = 1;
+    didRunRemotely = 0;
+    externalActionIdentifier = FinishSetIntent;
+    externalBundleIdentifier = "com.rsantiago21.gymtrack.nativo";
+    inputTokenLength = 0;
+    isInvalidatedSystemAction = 0;
+    key = RunActionFinish;
+    numFollowUp = 0;
+    outputTokenLength = 0;
+    regionEligibility = UseModelRegionEligibilityDefault;
+    requestType = UseModelRequestTypeTextOnly;
+    resultType = UseModelResultTypeAutomatic;
+    runErrorCode = 0;
+    runLatency = 0;
+    runSource = widgetkit;
+    shortcutsId = "D1922743-3F21-4C93-8D1D-E5CAA04501D3";
+}
+2026-12-31 19:09:45.529 E  linkd[3800:d7b3] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:45.530 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:45.533 E  linkd[3800:d7b5] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:45.534 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:45.994 E  linkd[3800:d7b3] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:45.995 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:45.997 E  linkd[3800:d7b5] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:45.997 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:46.470 E  linkd[3800:d7b5] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:46.471 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for AddRestIntent
+2026-12-31 19:09:46.473 E  linkd[3800:d7b3] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19243]
+2026-12-31 19:09:46.475 Df GymTrackWidgetsSim[19243:e77c] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2026-12-31 19:09:47.965 Df chronod[3734:ecca] [com.apple.chrono:interactions] Successfully ran action: <LNAction: 0x10636d6e0, identifier: FinishSetIntent, mangledTypeName: 14GymTrackShared15FinishSetIntentV, openAppWhenRun: NO, outputFlags: 0, outputType: (null), systemProtocols: <LNSystemProtocol: 0x10626b3c0, typeName: SessionStartingAction>, parameters: (
+), url: (null), explicitAuthenticationPolicy: -1
+2026-12-31 19:10:07.444 I  BackgroundShortcutRunner[18059:f45f] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.ResumeRouteIntent WFLinkAction: Indexed
+2026-12-31 19:10:18.600 I  BackgroundShortcutRunner[18059:fba1] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.FinishSetIntent WFLinkAction: Indexed
+2026-12-31 19:10:19.432 I  BackgroundShortcutRunner[18059:fba1] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.PauseRouteIntent WFLinkAction: Indexed
+2026-12-31 19:10:20.325 I  BackgroundShortcutRunner[18059:fba1] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.AddRestIntent WFLinkAction: Indexed
+2026-12-31 19:10:24.279 I  BackgroundShortcutRunner[21409:fc14] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.FinishSetIntent WFLinkAction: Indexed
+2026-12-31 19:10:24.281 I  BackgroundShortcutRunner[21409:fc16] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.AddRestIntent WFLinkAction: Indexed
+2026-12-31 19:10:24.282 I  BackgroundShortcutRunner[21409:fc14] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.PauseRouteIntent WFLinkAction: Indexed
+2026-12-31 19:10:24.282 I  BackgroundShortcutRunner[21409:fc16] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.ResumeRouteIntent WFLinkAction: Indexed
+2026-12-31 19:10:52.385 Df log[22822:0] [com.apple.log:] log run noninteractively, parent: 3665 (launchd_sim), args: 'log' 'show' '--last' '12m' '--style' 'compact' '--info' '--debug' '--predicate' 'eventMessage CONTAINS "RouteIntent" OR eventMessage CONTAINS "SetIntent" OR eventMessage CONTAINS "RestIntent" OR
