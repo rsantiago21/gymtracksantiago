@@ -10,6 +10,7 @@ import { currentPage } from '../core/nav.js';
 import { saveLocal } from '../core/persistence.js';
 import { USE_SUPABASE } from '../../config.js';
 import * as SB from '../../supabase-client.js';
+import { openWorkoutFix } from './workout-fix.js';
 
 let _onRepeatWorkout = null;
 let _onDataChanged = null;
@@ -155,6 +156,7 @@ function renderHistoryList(workouts) {
           }).join('')}
           <div class="hist-actions">
             <button class="secondary" data-repeat-workout="${w.id}">Repetir</button>
+            <button class="secondary" data-fix-workout="${w.id}">Corregir</button>
             <button class="danger" data-del-workout="${w.id}">Eliminar</button>
           </div>
         </div>
@@ -232,6 +234,18 @@ function bindHistoryList(container) {
       if (!w) return;
       if (_onRepeatWorkout) _onRepeatWorkout(w);
       closeHistoryDrawer();
+    };
+  });
+  container.querySelectorAll('[data-fix-workout]').forEach(b => {
+    b.onclick = () => {
+      const w = state.db.workouts.find(x => String(x.id) === b.dataset.fixWorkout);
+      if (!w) return;
+      openWorkoutFix(w, { onSaved: async () => {
+        if (_onDataChanged) await _onDataChanged();
+        renderDrawerContent();
+        // El mismo entreno queda abierto, para ver cómo quedó.
+        document.querySelector(`.history-item[data-id="${CSS.escape(String(w.id))}"] .history-head`)?.click();
+      } });
     };
   });
   container.querySelectorAll('[data-del-workout]').forEach(b => {

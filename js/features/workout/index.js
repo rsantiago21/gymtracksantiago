@@ -31,6 +31,8 @@ import { refreshHistoryHints, paintBump } from './history-hints.js';
 import './pr-flash.js';
 import { enableExerciseInfo } from './exercise-info.js';
 import { openExercisePicker } from '../exercise-picker.js';
+import { initWarmup, paintWarmup, sharesFor } from './warmup-card.js';
+import { similarExercises } from '../../core/swap.js';
 
 let _onSaved = null;
 let _onRequestHistory = null;
@@ -61,7 +63,7 @@ export function addRoutineExercises(routine, { prefill = true } = {}) {
 // =========================================================
 // Modal reutilizable: elegir ejercicio
 // =========================================================
-function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
+function openExercisePickerModal({ onPick, title = 'Añadir ejercicio', similar = null }) {
   modal(
     title,
     `<div class="form">
@@ -70,7 +72,7 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
          <div id="exResults" class="rt-results hidden"></div>
        </div>
        <p class="muted lp-hint">Mantené presionado un ejercicio para ver qué trabaja y cómo se hace.</p>
-       <label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>
+       ${similar ? '' : '<label class="muted"><input type="checkbox" id="prefillEx" checked> Usar la última sesión como base</label>'}
      </div>`,
     () => {
       const input = $('#exSearch');
@@ -79,6 +81,10 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
 
       const renderResults = (query) => {
         const q = norm(query).trim();
+        if (!q && similar?.length) {
+          paint(similar, 'Mismos músculos');
+          return;
+        }
         if (!q) {
           results.classList.add('hidden');
           results.innerHTML = '';
@@ -98,14 +104,18 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
           return;
         }
 
-        results.innerHTML = matches.map(e => `
+        paint(matches);
+      };
+      const paint = (list, head = '') => {
+        results.innerHTML = (head ? `<div class="rt-res-head">${esc(head)}</div>` : '') + list.map(e => `
           <button class="rt-result" data-name="${esc(e.name)}" type="button">
             ${guideThumbHtml(guideFor(e), 'sm')}
             <span class="rt-result-name">
               <span>${esc(displayName(e))}</span>
               ${technicalName(e) ? `<small class="muted">${esc(e.name)}</small>` : ''}
             </span>
-            ${e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
+            ${e.match ? `<span class="tag tag-match">${Math.round(e.match * 100)} %</span>`
+              : e.muscle_group ? `<span class="tag">${esc(e.muscle_group)}</span>` : ''}
           </button>
         `).join('');
         results.classList.remove('hidden');
@@ -120,10 +130,24 @@ function openExercisePickerModal({ onPick, title = 'Añadir ejercicio' }) {
 
       input.oninput = (e) => renderResults(e.target.value);
       input.onfocus = (e) => renderResults(e.target.value);
-      input.focus();
+      // Con parecidos a la vista no se abre el teclado: taparía la lista.
+      if (similar?.length) renderResults(''); else input.focus();
     }
   );
   $('#modal').classList.add('modal-top');
+}
+
+// Ejercicios con los mismos músculos que este (la máquina está ocupada).
+function similarTo(name) {
+  const ex = findExercise(name);
+  if (!ex) return [];
+  const inLog = $$('#exerciseLog .exercise-card').map(c => c.dataset.exerciseId);
+  const uses = {};
+  (state.db.workouts || []).forEach(w => (w.ex || []).forEach(b => { uses[b.exercise_id] = (uses[b.exercise_id] || 0) + 1; }));
+  return similarExercises(
+    { id: ex.id, type: ex.type, shares: sharesFor(ex) },
+    activeExercises().map(e => ({ ...e, shares: sharesFor(e), uses: uses[e.id] || 0 })),
+    { skip: inLog });
 }
 
 // =========================================================
@@ -141,6 +165,8 @@ export function initWorkout({ onSaved, onRequestHistory } = {}) {
     updateSummary: updateWorkoutSummary,
     lastSets: (name) => SB.lastPerformanceFor(name, state.db.workouts)
   });
+
+  initWarmup({ rowHtml: setRowHtml, bind: bindSetEvents, renumber: renumberSets, changed: updateWorkoutSummary });
 
   // Home: 3 tarjetas
   $('#homeRegister').onclick = startBlankWorkout;
@@ -749,6 +775,7 @@ export function addExerciseRow(name = '', opts = {}) {
       </div>
       ${opts.planInfo ? `<div class="ex-plan">${esc(opts.planInfo)}</div>` : ''}
       <div class="ex-bump hidden" aria-live="polite"></div>
+      <div class="ex-bump ex-warm hidden"></div>
     </div>
     <div class="set-header">
       <span>SET</span>
@@ -789,61 +816,120 @@ export function addExerciseRow(name = '', opts = {}) {
   box.querySelector('.edit-exercise-btn').onclick = () => {
     openExercisePickerModal({
       title: 'Cambiar ejercicio',
+      similar: similarTo(box.dataset.exercise),
       onPick: (newName) => {
         const newEx = findExercise(newName);
-        if (!newEx) return;
-        const oldType = box.dataset.type;
+        if (!newEx || newEx.name === box.dataset.exercise) return;
+        const oldType = box.dataset.type || 'weight';
         const newType = newEx.type || 'weight';
-
-        const applyChange = () => {
-          // El plan era del ejercicio anterior: el nuevo se anota a mano.
-          if (box.dataset.targets) {
-            delete box.dataset.targets;
-            delete box.dataset.planInfo;
-            box.querySelector('.ex-plan')?.remove();
-            box.querySelector('.set-header span:nth-child(2)').textContent = 'ANTERIOR';
-            box.querySelectorAll('.set-row').forEach(r => {
-              delete r.dataset.target;
-              const lbl = r.querySelector('.set-target'); if (lbl) lbl.remove();
-              const dur = r.querySelector('.duration'); if (dur) dur.placeholder = 'seg';
-            });
-          }
-          box.dataset.exercise = newEx.name;
-          box.dataset.exerciseId = newEx.id;
-          box.dataset.type = newType;
-          paintExerciseTitle(box, newEx);
-
-          // Actualizar meta
-          const meta = box.querySelector('.ex-meta');
-          meta.innerHTML = `
-            ${newEx.muscle_group ? `<span class="tag">${esc(newEx.muscle_group)}</span>` : ''}
-            ${newType ? `<span class="tag tag-alt">${typeLabel(newType)}</span>` : ''}`;
-
-          // Si cambia el tipo, resetear series
-          if (oldType !== newType) {
-            const setsContainer = box.querySelector('.sets');
-            setsContainer.innerHTML = setRowHtml({}, newType, null);
-            bindSetEvents(box);
-          }
-          // Otro ejercicio: otra "vez anterior" y otra sugerencia.
-          renumberSets(box);
-
-          updateWorkoutSummary();
-        };
-
-        if (oldType !== newType) {
-          if (confirm('Este ejercicio se registra de forma distinta. Las series actuales se van a resetear. ¿Continuar?')) {
-            applyChange();
-          }
-        } else {
-          applyChange();
-        }
+        const done = box.querySelectorAll('.set-row.done').length;
+        const left = box.querySelectorAll('.set-row').length - done;
+        if (!done && oldType !== newType && !confirm('Este ejercicio se registra de forma distinta. Las series se van a vaciar. ¿Continuar?')) return;
+        if (!done) { swapExercise(box, newEx); return; }
+        // Con series hechas: casi siempre se ocupó la máquina a la mitad. Lo hecho
+        // se queda con su ejercicio; pasarlo todo es para cuando se eligió mal.
+        const oldName = box.querySelector('.exercise-name').textContent, n = `${done} ${done === 1 ? 'serie hecha' : 'series hechas'}`;
+        setTimeout(() => modal('Cambiar ejercicio', `
+          <div class="form">
+            <p>Ya tenés ${n} de <b>${esc(oldName)}</b>.</p>
+            <button type="button" class="primary" id="swapRest">Dejarlas ahí y seguir con ${esc(displayName(newEx))}</button>
+            ${oldType === newType ? `<button type="button" class="secondary" id="swapAll">Pasar todo a ${esc(displayName(newEx))}</button>` : ''}
+          </div>`, () => {
+          $('#swapRest').onclick = () => { closeModal(); splitExercise(box, newEx, Math.max(1, left)); };
+          if ($('#swapAll')) $('#swapAll').onclick = () => { closeModal(); swapExercise(box, newEx); };
+        }), 0);
       }
     });
   };
 
   bindSetEvents(box);
   renumberSets(box);
+  updateWorkoutSummary();
+}
+
+// Lo que se conserva al cambiar de ejercicio: cuántas series y la meta de reps
+// o segundos. El peso no: cada ejercicio usa el suyo de la vez anterior.
+function keepGoals(targets) {
+  const keep = (targets || []).map(t => {
+    const { w, ...rest } = t || {};
+    return rest;
+  });
+  return keep.some(t => t.reps || t.sec) ? keep : null;
+}
+
+// Peso con que se abre cada serie del ejercicio nuevo: el de su vez anterior.
+function lastWeights(ex) {
+  const work = (SB.lastPerformanceFor(ex.name, state.db.workouts) || []).filter(s => normKind(s.kind) !== 'warmup');
+  return i => (work[i] || work[work.length - 1])?.w || 0;
+}
+
+function swapExercise(box, newEx) {
+  const newType = newEx.type || 'weight', sameType = (box.dataset.type || 'weight') === newType;
+  const targets = sameType ? keepGoals(targetsOf(box)) : null;
+  const rows = [...box.querySelectorAll('.set-row')].map(r => ({
+    done: r.classList.contains('done'), kind: r.dataset.kind,
+    w: displayToKg(parseNum(r.querySelector('.weight')?.value)) || 0,
+    reps: r.querySelector('.reps')?.value || r.querySelector('.reps')?.getAttribute('placeholder') || '',
+    sec: r.querySelector('.duration')?.value || '',
+    min: r.querySelector('.duration-min')?.value || '', km: r.querySelector('.distance')?.value || ''
+  })).filter(r => sameType || !r.done);
+  // El calentamiento era para el peso del otro: se vuelve a proponer con el nuevo.
+  const kept = sameType ? rows.map((r, i) => ({ ...r, i })).filter(r => r.done || normKind(r.kind) !== 'warmup') : [];
+  delete box.dataset.planInfo;
+  delete box.dataset.warmed;
+  box.querySelector('.ex-plan')?.remove();
+  const goals = targets ? kept.map(r => targets[r.i] || targets[targets.length - 1]) : null;
+  if (goals) box.dataset.targets = JSON.stringify(goals); else delete box.dataset.targets;
+  box.querySelector('.set-header span:nth-child(2)').textContent = goals?.some(t => targetText(t, '')) ? 'TOCA' : 'ANTERIOR';
+
+  box.dataset.exercise = newEx.name;
+  box.dataset.exerciseId = newEx.id;
+  box.dataset.type = newType;
+  paintExerciseTitle(box, newEx);
+  box.querySelector('.ex-meta').innerHTML = `
+    ${newEx.muscle_group ? `<span class="tag">${esc(newEx.muscle_group)}</span>` : ''}
+    <span class="tag tag-alt">${typeLabel(newType)}</span>`;
+
+  const weight = lastWeights(newEx);
+  const goalReps = r => goals && !r.done;       // la meta queda en gris
+  box.querySelector('.sets').innerHTML = kept.map((r, i) => setRowHtml({
+    w: r.done ? r.w : weight(i - kept.filter(k => k.done).length),
+    reps: goalReps(r) ? '' : (/^\d+$/.test(r.reps) ? +r.reps : ''),
+    duration_sec: newType === 'cardio' ? (r.min ? +r.min * 60 : null) : goalReps(r) ? '' : (r.sec || ''),
+    distance_km: r.km ? parseNum(r.km) : null,
+    kind: r.kind
+  }, newType, null, goals ? goals[i] : null)).join('')
+    || Array.from({ length: Math.max(1, rows.length) }, () => setRowHtml({}, newType)).join('');
+  [...box.querySelectorAll('.set-row')].forEach((el, i) => { if (kept[i]?.done) el.classList.add('done'); });
+  bindSetEvents(box);
+  renumberSets(box);
+  updateWorkoutSummary();
+}
+
+// Deja lo hecho en su ejercicio y sigue con el otro las series que faltaban.
+function splitExercise(box, newEx, n) {
+  const goals = keepGoals(targetsOf(box));
+  const same = (box.dataset.type || 'weight') === (newEx.type || 'weight');
+  const rows = [...box.querySelectorAll('.set-row')];
+  const left = rows.map((r, i) => ({ r, i })).filter(x => !x.r.classList.contains('done') && normKind(x.r.dataset.kind) !== 'warmup');
+  const tg = same && goals ? (left.length ? left.map(x => goals[x.i] || goals[goals.length - 1]) : [goals[goals.length - 1]]) : null;
+  const reps = left.map(x => x.r.querySelector('.reps')?.value || '');
+  rows.filter(r => !r.classList.contains('done')).forEach(r => r.remove());
+  if (box.dataset.targets) {
+    const all = targetsOf(box) || [];
+    box.dataset.targets = JSON.stringify(rows.map((r, i) => r.classList.contains('done') ? all[i] || all[all.length - 1] : null).filter(Boolean));
+  }
+  addExerciseRow(newEx.name, { prefill: false, targets: tg });
+  const card = [...$$('#exerciseLog .exercise-card')].pop();
+  const weight = lastWeights(newEx);
+  if (!tg) {
+    const count = Math.max(1, left.length || n);
+    card.querySelector('.sets').innerHTML = Array.from({ length: count }, (_, i) =>
+      setRowHtml({ w: weight(i), reps: same && /^\d+$/.test(reps[i] || '') ? +reps[i] : '' }, newEx.type)).join('');
+    bindSetEvents(card);
+  } else card.querySelectorAll('.set-row .weight').forEach((inp, i) => { inp.value = weight(i) ? kgToDisplay(weight(i)) : ''; });
+  box.after(card);
+  renumberSets(box); renumberSets(card);
   updateWorkoutSummary();
 }
 
@@ -1082,6 +1168,7 @@ function renumberSets(box) {
 function updateWorkoutSummary() {
   let totalSets = 0, totalVol = 0, cardioMin = 0;
   $$('#exerciseLog .exercise-card').forEach(c => {
+    paintWarmup(c);
     const type = c.dataset.type;
     // El calentamiento no cuenta en series ni volumen.
     const sets = [...c.querySelectorAll('.set-row.done')].filter(r => r.dataset.kind !== 'warmup');

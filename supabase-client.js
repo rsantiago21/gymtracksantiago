@@ -150,6 +150,7 @@ for (const r of [ex, rt, rte, wk, wks, bw, bm, an, mt, au]) if (r.error) throw r
       w.ex.push(block);
     }
     block.sets.push({
+      id: s.id,
       w: +s.weight_kg || 0,
       reps: s.reps || 0,
       duration_sec: s.duration_sec ?? null,
@@ -542,6 +543,42 @@ export async function saveWorkout(name, exBlocks, allExercises, opts = {}) {
     }
   }
   return workout;
+}
+// Corregir un entreno guardado. before/after: bloques { exercise_id, sets }.
+// Toca solo las series que cambiaron: primero corrige, después agrega y al
+// final quita. Si se corta la señal, lo que faltó queda como estaba.
+export async function updateWorkoutSets(workoutId, before, after) {
+  const row = (b, s, i) => ({
+    exercise_id: b.exercise_id, set_number: i + 1,
+    weight_kg: s.w || null, reps: s.reps || null,
+    duration_sec: s.duration_sec ?? null, distance_km: s.distance_km ?? null,
+    note: encodeSetNote(s.kind, s.note)
+  });
+  const old = new Map();
+  before.forEach(b => b.sets.forEach((s, i) => old.set(s.id, JSON.stringify(row(b, s, i)))));
+  const kept = new Set(), changes = [], adds = [];
+  after.forEach(b => b.sets.forEach((s, i) => {
+    const r = row(b, s, i);
+    if (s.id == null) { adds.push({ workout_id: workoutId, ...r }); return; }
+    kept.add(s.id);
+    if (old.get(s.id) !== JSON.stringify(r)) changes.push([s.id, r]);
+  }));
+  const gone = [...old.keys()].filter(id => !kept.has(id));
+
+  for (const [id, r] of changes) {
+    const { exercise_id, ...patch } = r;       // el ejercicio no cambia
+    const { data, error } = await supabase.from('workout_sets').update(patch).eq('id', id).select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('esta serie ya no está. Cerrá y abrí el historial.');
+  }
+  if (adds.length) {
+    const { error } = await supabase.from('workout_sets').insert(adds);
+    if (error) throw error;
+  }
+  if (gone.length) {
+    const { error } = await supabase.from('workout_sets').delete().in('id', gone);
+    if (error) throw error;
+  }
 }
 export async function deleteWorkout(id) {
   const { error } = await supabase.from('workouts').delete().eq('id', id);

@@ -104,7 +104,7 @@ export function paintBump(card) {
 
 function reachedGoal(card, sets) {
   let t = null;
-  try { t = card.dataset.targets ? JSON.parse(card.dataset.targets)[0] : null; } catch {}
+  try { t = card.dataset.targets ? JSON.parse(card.dataset.targets).find(x => x?.reps) : null; } catch {}
   const top = t?.repsMax || t?.reps || 0;
   return !top || sets.filter(s => !['warmup', 'drop'].includes(normKind(s.kind))).every(s => (+s.reps || 0) >= top);
 }

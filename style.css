@@ -5277,3 +5277,46 @@ div.plan-in-day, .plan-in-day summary{ display: grid; grid-template-columns: 92p
 .plan-raise .plan-raise-max .input{ width: 110px; text-align: center; }
 .plan-add{ font-size: 12px; }
 .start-preview{ padding-top: 10px; }
+
+/* =========================================
+   Seis ideas (31 dic): contador de series por tiempo, calentamiento,
+   cambiar por los mismos músculos, corregir un entreno y copia de seguridad
+   ========================================= */
+.dock-set-go{
+  flex: none; width: 40px; height: 40px; border-radius: 99px; border: 1px solid var(--accent); cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); display: grid; place-items: center; padding: 0;
+}
+.dock-set-go + .dock-set-ok{ margin-left: 0; }
+.dock-hold-stop{ display: none; }
+.gym-dock.holding .dock-restonly{ display: none; }
+.gym-dock.holding .dock-hold-stop{ display: block; min-width: 84px; }
+.gym-dock.holding .dock-rest-time{ cursor: default; }
+.dock-warm{
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-top: 8px; padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); font: inherit; font-size: 14px; text-align: left;
+}
+.dock-warm.hidden, .gym-dock.minimized .dock-warm{ display: none; }
+.dock-warm span{ flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.dock-warm i{ font-style: normal; font-weight: 800; color: var(--accent); }
+.rt-res-head{ padding: 10px 12px 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.tag-match{ color: var(--accent); font-variant-numeric: tabular-nums; }
+.fix-form{ gap: 14px; padding-top: 10px; }
+.fix-form > p{ margin: 0; }
+.fix-block{ margin: 0; padding: 12px; }
+.set-row.fix-row{ display: flex; align-items: center; gap: 8px; }
+.fix-row .set-num{ border: 0; cursor: pointer; font: inherit; font-weight: 700; flex: none; width: 36px; height: 36px; }
+.fix-row.kind-warmup .set-num{ color: #f5a524; }
+.fix-row.kind-drop .set-num, .fix-row.kind-failure .set-num{ color: var(--danger, #e5484d); }
+.fix-f{ flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.fix-f .input{ width: 100%; min-width: 0; font-size: 16px; }
+.fix-f small{ flex: none; color: var(--muted); font-size: 12px; }
+.fix-del{
+  flex: none; width: 40px; height: 40px; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center;
+}
+.fix-add{ margin-top: 8px; min-height: 40px; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; padding: 0 4px; }
+.backup-note{ margin: 0 0 10px; font-size: 13px; }
+.backup-btns{ display: flex; gap: 10px; }
+.backup-btns button{ flex: 1; min-height: 46px; }
+.backup-msg{ margin: 10px 0 0; font-size: 13px; }
+.backup-msg.is-bad{ color: var(--danger, #e5484d); }
