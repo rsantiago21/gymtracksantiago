@@ -77,7 +77,7 @@ struct ApneaSessionView: View {
                 .buttonStyle(.secondary).disabled(run.isPaused).opacity(run.isPaused ? 0.4 : 1)
         case .prep:
             Button { runner.breathed() } label: { Text(run.table == nil ? "Saltar y aguantar ya" : "Empezar la tabla ya").frame(minHeight: 56) }.buttonStyle(.secondary)
-        default: Color.clear
+        default: Color.clear.frame(height: 64)
         }
     }
 
