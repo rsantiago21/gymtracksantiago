@@ -407,6 +407,10 @@ final class WorkoutSession: ObservableObject {
         for (i, b) in d.blocks.prefix(2).enumerated() { for s in b.sets.prefix(i == 0 ? 9 : 1) { d.toggle(s.id, prev: nil) } }
         draft = d
         turnBody()
+        // La rutina de prueba no trae ninguna serie por tiempo.
+        if Demo.screen.hasSuffix("contador") || Demo.screen.hasSuffix("plancha"), let e = store.db.exercises.first(where: { $0.type == "time" }) {
+            d.blocks.append(DraftBlock(exercise: e, sets: (0..<3).map { _ in DraftSet(target: .init(sec: 45)) }))
+        }
         if Demo.screen.hasSuffix("contador"), let b = d.blocks.first(where: { $0.type == "time" }) {
             d.select(block: b.id); draft = d
             hold.start(b.sets[0].id, seconds: 45, demo: 20)
