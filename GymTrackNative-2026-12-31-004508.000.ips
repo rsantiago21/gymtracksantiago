@@ -1,0 +1,107 @@
+{"app_name":"GymTrackNative","timestamp":"2026-12-31 00:45:08.00 +0000","app_version":"1.0","slice_uuid":"7b65d093-f05c-3325-b251-da61e95fec12","build_version":"1","platform":0,"bundleID":"com.rsantiago21.gymtrack.nativo","share_with_app_devs":0,"is_first_party":0,"bug_type":"309","os_version":"macOS 27.0.1 (26A434)","roots_installed":0,"name":"GymTrackNative","incident_id":"3BEC86AB-F976-45E3-B4AB-35D028BFFB26"}
+{
+  "uptime" : 1300,
+  "procRole" : "Foreground",
+  "version" : 2,
+  "userID" : 501,
+  "deployVersion" : 210,
+  "modelCode" : "VirtualMac2,1",
+  "coalitionID" : 1035,
+  "osVersion" : {
+    "train" : "macOS 27.0.1",
+    "build" : "26A434",
+    "releaseType" : "User"
+  },
+  "captureTime" : "2026-12-31 00:45:08.2501 +0000",
+  "codeSigningMonitor" : 0,
+  "incident" : "3BEC86AB-F976-45E3-B4AB-35D028BFFB26",
+  "pid" : 26410,
+  "translated" : false,
+  "cpuType" : "ARM-64",
+  "procLaunch" : "2026-12-31 00:45:08.1235 +0000",
+  "procStartAbsTime" : 33208250981,
+  "procExitAbsTime" : 33209209176,
+  "procName" : "GymTrackNative",
+  "procPath" : "\/Users\/USER\/Library\/Developer\/CoreSimulator\/Devices\/05C22DCA-6EC8-42A1-8643-809849D2E8EC\/data\/Containers\/Bundle\/Application\/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0\/GymTrackSim.app\/GymTrackNative",
+  "bundleInfo" : {"CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleIdentifier":"com.rsantiago21.gymtrack.nativo"},
+  "storeInfo" : {"deviceIdentifierForVendor":"29F19A80-27CB-548B-AB73-E60B21CB7B46","thirdParty":true},
+  "parentProc" : "launchd_sim",
+  "parentPid" : 3139,
+  "coalitionName" : "com.apple.CoreSimulator.SimDevice.05C22DCA-6EC8-42A1-8643-809849D2E8EC",
+  "crashReporterKey" : "D541D59D-94C5-164F-3678-B19A603B432D",
+  "developerMode" : 1,
+  "responsiblePid" : 3140,
+  "responsibleProc" : "SimulatorTrampoline",
+  "codeSigningID" : "",
+  "codeSigningTeamID" : "",
+  "codeSigningFlags" : 16777216,
+  "codeSigningValidationCategory" : 0,
+  "codeSigningTrustLevel" : 4294967295,
+  "codeSigningAuxiliaryInfo" : 0,
+  "instructionByteStream" : {"beforePC":"9\/v\/Nf17R6n0T0ap9ldFqfhfRKn6Z0Op\/G9Cqf8DApH\/D1\/WAAAAAA==","atPC":"4AMAkR\/sfJIdAIDSHgCA0hiuABQfAACRgAAf1n8jA9X0T76p\/XsBqQ=="},
+  "bootSessionUUID" : "5ECAD56B-8D47-4D0A-88C4-892382CB1662",
+  "sip" : "disabled",
+  "exception" : {"codes":"0x0000000000000000, 0x0000000000000000","rawCodes":[0,0],"type":"EXC_CRASH","signal":"SIGKILL (Code Signature Invalid)"},
+  "termination" : {"flags":66,"code":1,"namespace":"CODESIGNING","indicator":"Taskgated Invalid Signature"},
+  "extMods" : {"caller":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"system":{"thread_create":0,"thread_set_state":0,"task_for_pid":3},"targeted":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"warnings":0},
+  "faultingThread" : 0,
+  "threads" : [{"triggered":true,"id":78176,"threadState":{"x":[{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6122183688},"esr":{"value":0},"pc":{"value":4385459184},"far":{"value":0}},"frames":[]}],
+  "usedImages" : [
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4344692736,
+    "size" : 17022976,
+    "uuid" : "7b65d093-f05c-3325-b251-da61e95fec12",
+    "name" : ""
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 4385439744,
+    "size" : 786432,
+    "uuid" : "d341ddcb-7969-3a9c-8e03-0cf4751398a9",
+    "path" : "\/usr\/lib\/dyld",
+    "name" : "dyld"
+  },
+  {
+    "size" : 0,
+    "source" : "A",
+    "base" : 0,
+    "uuid" : "00000000-0000-0000-0000-000000000000"
+  }
+],
+  "vmSummary" : "ReadOnly portion of Libraries: Total=38.5M resident=0K(0%) swapped_out_or_unallocated=38.5M(100%)\nWritable regions: Total=8464K written=64K(1%) resident=64K(1%) swapped_out=0K(0%) unallocated=8400K(99%)\n\n                                VIRTUAL   REGION \nREGION TYPE                        SIZE    COUNT (non-coalesced) \n===========                     =======  ======= \nGuard                            385.0G        1 \nStack                             8176K        1 \nStack Guard                       56.0M        1 \n__AUTH_CONST                        32K        1 \n__DATA                             416K        3 \n__DATA_CONST                       192K        2 \n__DATA_DIRTY                        16K        1 \n__LINKEDIT                        21.6M        2 \n__TEXT                            17.0M        2 \n__TPRO_CONST                       144K        1 \npage table in kernel                64K        1 \n===========                     =======  ======= \nTOTAL                            385.1G       16 \n",
+  "legacyInfo" : {
+  "threadTriggered" : {
+
+  }
+},
+  "bug_type" : "309",
+  "roots_installed" : 0,
+  "trmStatus" : 2105344,
+  "trialInfo" : {
+  "rollouts" : [
+    {
+      "rolloutId" : "645197bf528fbf3c3af54105",
+      "factorPackIds" : [
+        "663e65b4a1526e1ca0e288a1"
+      ],
+      "deploymentId" : 240000002
+    },
+    {
+      "rolloutId" : "682ef9612c2ae30e2f38d3a4",
+      "factorPackIds" : [
+
+      ],
+      "deploymentId" : 240000006
+    }
+  ],
+  "experiments" : [
+
+  ]
+},
+  "reportNotes" : [
+  "dyld_process_snapshot_get_shared_cache failed"
+]
+}

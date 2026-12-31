@@ -1,0 +1,64 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-31 00:38:13.422 Df linkd[3443:a75a] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Found existing canonical bundle with matching hash, skipping
+2026-12-31 00:44:21.034 Df linkd[3443:126b5] [com.apple.appintents:IndexCoordinator] Ignoring isPlaceholder for com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:44:21.649 Df linkd[3443:110e9] [com.apple.appintents:IndexCoordinator] Ignoring isPlaceholder for com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:44:25.852 Df linkd[3443:110e9] [com.apple.appintents:IndexCoordinator] Auditing metadata, received XPC event com.apple.LaunchServices.applicationRegistered ["bundleIDs": <__NSSingleObjectArrayI 0x103a36060>(
+com.rsantiago21.gymtrack.pruebas.xctrunner
+)
+, "isPlaceholder": 0]
+2026-12-31 00:44:44.207 Df linkd[3443:110e9] [com.apple.appintents:IndexCoordinator] Starting task: Audit: Bundles: com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:44:53.512 Df linkd[3443:126b5] [com.apple.appintents:IndexCoordinator] Ignoring isPlaceholder for com.rsantiago21.gymtrack.nativo
+2026-12-31 00:44:53.515 I  linkd[3443:110e9] [com.apple.appintents:Indexing] Auditing bundles: com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:44:54.775 Df linkd[3443:12ed7] [com.apple.appintents:IndexCoordinator] Ignoring isPlaceholder for com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:27.762 Df linkd[3443:126b5] [com.apple.appintents:IndexCoordinator] Auditing metadata, received XPC event com.apple.LaunchServices.applicationRegistered ["bundleIDs": <__NSSingleObjectArrayI 0x103a36060>(
+com.rsantiago21.gymtrack.nativo
+)
+, "isPlaceholder": 0]
+2026-12-31 00:45:42.445 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Looking for bundle: com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:45:42.445 I  linkd[3443:110e9] [com.apple.appintents:Indexing] Skipping com.rsantiago21.gymtrack.pruebas.xctrunner, does not provide metadata
+2026-12-31 00:45:47.710 I  BackgroundShortcutRunner[27411:13d8c] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.FinishSetIntent WFLinkAction: Indexed
+2026-12-31 00:45:47.711 I  BackgroundShortcutRunner[27411:13d8c] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.AddRestIntent WFLinkAction: Indexed
+2026-12-31 00:45:47.711 I  BackgroundShortcutRunner[27411:13da0] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.ResumeRouteIntent WFLinkAction: Indexed
+2026-12-31 00:45:47.712 I  BackgroundShortcutRunner[27411:13da0] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.PauseRouteIntent WFLinkAction: Indexed
+2026-12-31 00:45:48.286 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Collating specified bundles: com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:45:48.927 E  linkd[3443:110e9] [com.apple.appintents:Indexing] Logging [app] audit error Bundle did not provide any metadata sources, check for previous errors for com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:45:48.943 Df linkd[3443:110e9] [com.apple.appintents:IndexCoordinator] Finished task: Audit: Bundles: com.rsantiago21.gymtrack.pruebas.xctrunner
+2026-12-31 00:45:48.944 Df linkd[3443:110e9] [com.apple.appintents:IndexCoordinator] Starting task: Audit: Bundles: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:48.967 I  linkd[3443:110e9] [com.apple.appintents:Indexing] Auditing bundles: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.757 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Looking for bundle: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.761 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Bundle relocated to a new path, re-auditing (stored=/Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/400CE9E6-E74B-4A35-9623-012BC9C0905A/GymTrackSim.app/ new=/Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/)
+2026-12-31 00:45:50.763 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Purged 2 stale metadata source(s) from previous data container /Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/400CE9E6-E74B-4A35-9623-012BC9C0905A/ after relocation: /Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/400CE9E6-E74B-4A35-9623-012BC9C0905A/GymTrackSim.app/Metadata.appintents/extract.actionsdata, /Users/runner/Library/De
+2026-12-31 00:45:50.764 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Checking com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/Metadata.appintents/extract.actionsdata
+2026-12-31 00:45:50.765 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Adding file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/Metadata.appintents/extract.actionsdata for com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.766 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Checking com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/PlugIns/GymTrackWidgets.appex/Metadata.appintents/extract.actionsdata
+2026-12-31 00:45:50.767 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Adding file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/PlugIns/GymTrackWidgets.appex/Metadata.appintents/extract.actionsdata for com.rsantiago21.gymtrack.nativo.GymTrackWidgets
+2026-12-31 00:45:50.779 I  linkd[3443:110e9] [com.apple.appintents:Indexing] Removed 1 bundles: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.783 Df linkd[3443:110e9] [com.apple.appintents:Indexing] Collating specified bundles: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.785 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] combining 2 sources
+2026-12-31 00:45:50.785 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Combining hash: 05e4b8a3601e65a4ca1498de5e77d16710170f80dd9d9ce947b7ef550bbce113: file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/Metadata.appintents/extract.actionsdata
+2026-12-31 00:45:50.785 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Combining hash: 2190d76935f54f79af8b9ea4b5f306dbf78a3bee113d5c5bf1649e5fa92f2902: file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/PlugIns/GymTrackWidgets.appex/Metadata.appintents/extract.actionsdata
+2026-12-31 00:45:50.786 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Combined hash: 9bd816c64b43eafc7b79100b0e5a226b67c2f02f5654ab86622ae096be5b2f9c
+2026-12-31 00:45:50.788 Df linkd[3443:110e9] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Inserting canonical bundle
+2026-12-31 00:45:50.796 Df linkd[3443:141dd] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: [], removed: ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 00:45:50.797 Df linkd[3443:110e9] [com.apple.appintents:LiveAppEntityCoordinatorObserver] Purging Live App Entities for uninstalled bundle: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.797 Df linkd[3443:110e9] [com.apple.appintents:IndexCoordinator] Finished task: Audit: Bundles: com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.799 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Loading metadata sources...
+2026-12-31 00:45:50.800 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Loading metadata from file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/Metadata.appintents/extract.actionsdata
+2026-12-31 00:45:50.800 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Effective bundles: <App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/)>
+2026-12-31 00:45:50.807 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Loading metadata from file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/PlugIns/GymTrackWidgets.appex/Metadata.appintents/extract.actionsdata
+2026-12-31 00:45:50.807 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Effective bundles: <Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets [com.apple.widgetkit-extension] at file:///Users/runner/Library/Developer/CoreSimulator/Devices/05C22DCA-6EC8-42A1-8643-809849D2E8EC/data/Containers/Bundle/Application/A378AD10-26B9-4F8D-BE37-8A7FA7EECEE0/GymTrackSim.app/PlugIns/GymTrackWidgets.appex/)>
+2026-12-31 00:45:50.829 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Writing combined metadata to index
+2026-12-31 00:45:50.839 I  linkd[3443:141dd] [com.apple.appintents:Indexing] com.rsantiago21.gymtrack.nativo does not have AppShortcuts, marking as processed
+2026-12-31 00:45:50.839 Df linkd[3443:141dd] [com.apple.appintents:Indexing] [com.rsantiago21.gymtrack.nativo] Completed indexing, marking as processed
+2026-12-31 00:45:50.841 Df linkd[3443:141dd] [com.apple.appintents:IndexCoordinator] Processed com.rsantiago21.gymtrack.nativo
+2026-12-31 00:45:50.841 Df linkd[3443:13b24] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 00:45:51.151 Df linkd[3443:13b24] [com.apple.appintents:General] Posting notification to Trusted Or Entitled: com.apple.linkd.registry: name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x103a37f90>(
+com.rsantiago21.gymtrack.nativo
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 00:46:00.402 E  linkd[3443:13da6] [com.apple.appintents:LiveAppEntityCoordinatorObserver] Live App Entity purge failed for com.rsantiago21.gymtrack.nativo: Underlying session was cancelled. (transportCancelled(message: "(transport cancelled)"))
+2026-12-31 00:46:09.194 I  BackgroundShortcutRunner[28125:143c4] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.AddRestIntent WFLinkAction: Indexed
+2026-12-31 00:46:09.194 I  BackgroundShortcutRunner[28125:143c4] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.ResumeRouteIntent WFLinkAction: Indexed
+2026-12-31 00:46:09.195 I  BackgroundShortcutRunner[28125:143c3] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.FinishSetIntent WFLinkAction: Indexed
+2026-12-31 00:46:09.197 I  BackgroundShortcutRunner[28125:143d4] [com.apple.shortcuts:ToolKitIndexing] com.rsantiago21.gymtrack.nativo.PauseRouteIntent WFLinkAction: Indexed
+2026-12-31 00:46:23.044 Df log[28842:0] [com.apple.log:] log run noninteractively, parent: 3139 (launchd_sim), args: 'log' 'show' '--last' '12m' '--style' 'compact' '--info' '--debug' '--predicate' 'eventMessage CONTAINS "RouteIntent" OR eventMessage CONTAINS "SetIntent" OR eventMessage CONTAINS "RestIntent" OR
