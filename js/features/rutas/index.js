@@ -21,7 +21,8 @@ import { forecastFor } from './weather.js';
 import { DEMO_ID, PHOTO_DEMO_ID, demoRoute, photoDemoBase, photoDemoRoute, demoVisible, setDemoVisible } from './demo.js';
 import { createRecorder, nativeRecordingState, MAX_ACC } from './recorder.js';
 import * as run from './run-ui.js';
-import { openShare, closeShare, shareOpen, shareFile, fileName } from './share.js';
+import { openShare, closeShare, shareOpen, fileName } from './share.js';
+import { shareFile } from '../../core/share-file.js';
 
 let root = null;
 let map = null;

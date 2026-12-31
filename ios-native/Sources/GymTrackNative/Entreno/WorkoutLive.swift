@@ -81,6 +81,10 @@ enum WorkoutLive {
             text = "Serie \(c.set + 1) de \(b.sets.count)" + (s.kind == .normal ? "" : " · \(s.kind.label)") + (next.isEmpty ? "" : " · \(next)")
         }
         let r = session.rest.state.flatMap { $0.pausedLeft == nil ? $0 : nil }
+        if let h = session.hold.state {
+            return State(exercise: name, setText: text, done: d.doneSets, total: d.totalSets, restStart: h.timer.startAt, restEnd: h.timer.endAt,
+                         clockStart: d.clockStart, holding: true)
+        }
         return State(exercise: name, setText: text, done: d.doneSets, total: d.totalSets,
                      restStart: r.map { $0.endAt.addingTimeInterval(-$0.total) }, restEnd: r?.endAt, clockStart: d.isPaused ? nil : d.clockStart)
     }

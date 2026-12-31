@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-31-correr';
+const VERSION = 'gt-2026-12-31-seis';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -48,6 +48,11 @@ const SHELL = [
   'js/charts/radar.js',
   'js/core/body-metrics.js',
   'js/core/cue-audio.js',
+  'js/core/hold.js',
+  'js/core/warmup.js',
+  'js/core/swap.js',
+  'js/core/zip.js',
+  'js/core/share-file.js',
   'js/core/push.js',
   'js/core/native.js',
   'js/core/accents.js',
@@ -95,6 +100,8 @@ const SHELL = [
   'js/features/body/zone-modal.js',
   'js/features/calculator.js',
   'js/features/coach.js',
+  'js/features/backup.js',
+  'js/features/workout-fix.js',
   'js/features/dashboard.js',
   'js/features/exercises.js',
   'js/features/food/data.js',
@@ -127,6 +134,7 @@ const SHELL = [
   'js/features/workout/index.js',
   'js/features/workout/rest-alarm.js',
   'js/features/workout/set-kind-menu.js',
+  'js/features/workout/warmup-card.js',
   'js/features/rutas/index.js',
   'js/features/rutas/geo.js',
   'js/features/rutas/detail.js',

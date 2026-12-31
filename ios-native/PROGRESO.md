@@ -122,6 +122,19 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - Las pruebas comparan cada día de enero a abril con la web (`Datos/rutinas.mjs`).
 - «Cargar un plan» (pegar un texto) queda solo en la web: lo que carga se ve acá.
 
+## Seis ideas (31 dic), también en la web
+Salieron de comparar GymTrack con openGym (AGPL: solo las ideas, no se copió código). Las cuentas están repetidas en las dos apps: si
+cambia una, cambia la otra. Pruebas en `IdeasTests`.
+- **Contador de series por tiempo** (`HoldTimer`, `HoldRunner`; web `hold.js`): ▶ en la serie que toca, 3-2-1, y al llegar a cero la marca
+  y arranca el descanso. Parar, o el ✓, anota lo que se aguantó. Mientras cuenta la app sigue despierta con un silencio mezclado.
+- **Calentamiento** (`Warmup`; `warmup.js`): el cuadro lo ofrece solo si esos músculos no trabajaron hoy; en la lista está siempre (menú …).
+- **Cambiar ejercicio** (`Swap`; `swap.js`): primero los de los mismos músculos. Quedan las series y la meta de reps; el peso es el del nuevo.
+  Con series hechas pregunta si se quedan con el anterior.
+- **Corregir** un entreno guardado (`WorkoutFix`, `Corregir.swift`; `workout-fix.js`): cambia en la cuenta solo las filas tocadas.
+- **Copia de seguridad** (`Backup`, `Zip`; `backup.js`): un .zip con fotos y comida, el mismo en las dos apps. `Datos/copia-web.zip` lo hizo la web.
+- **Entrenos en Salud** (`GymHealth`): al terminar, sin calorías inventadas. Solo los que se terminan en el teléfono, desde ahora.
+- **Falta ver en un iPhone:** los pitidos con música y con el teléfono bloqueado, el entreno en Salud, guardar la copia en Archivos.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

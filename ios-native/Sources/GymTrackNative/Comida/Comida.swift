@@ -334,6 +334,27 @@ struct HealthFoodToggle: View {
     }
 }
 
+// Lo mismo para los entrenos de gimnasio.
+struct GymHealthToggle: View {
+    @Environment(\.pal) private var pal
+    @ObservedObject private var health = GymHealth.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $health.enabled) {
+                HStack(spacing: 10) {
+                    Image(systemName: "dumbbell.fill").foregroundStyle(pal.accent).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Anotar entrenos en Salud").font(.subheadline.weight(.semibold))
+                        Text("Al terminar, con su hora y su duración. Si eliminás uno, también se quita.").font(.caption).foregroundStyle(pal.muted)
+                    }
+                }
+            }
+            .tint(pal.accent).frame(minHeight: 44)
+            if health.enabled, let n = health.note { Text(n).font(.caption).foregroundStyle(pal.danger) }
+        }
+    }
+}
+
 private struct TotalCell: View {
     @Environment(\.pal) private var pal
     let label: String, value: Double, goal: Double?, unit: String

@@ -59,6 +59,13 @@ function saveScans(arr) {
   localStorage.setItem(`${SCANS_PREFIX}:${uid()}`, JSON.stringify(arr));
 }
 
+// Copia de seguridad: agrega escaneos y pone las metas solo si no había.
+export function restoreTargets(settings, scans) {
+  const mine = loadTargetSettings();
+  if (!mine.goal && !mine.activity && settings) saveTargetSettings({ goal: settings.goal || null, activity: settings.activity || null });
+  if (scans?.length) saveScans([...loadScans(), ...scans]);
+}
+
 // ---------- Datos que usa el cálculo ----------
 function defaultGoalFromProfile(profileGoal) {
   if (profileGoal === 'lose_fat') return 'cut';

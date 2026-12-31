@@ -195,12 +195,29 @@ final class Store: ObservableObject {
                                               performedAt: Dates.isoString(performedAt), userId: userId))
         changed()
     }
+    // Corregir: el que falta subir, en la cola; el ya subido, solo las series tocadas.
+    func fixWorkout(_ w: Workout, _ fix: WorkoutFix) async throws {
+        if w.pending {
+            guard !flushing, let i = outbox.workouts.firstIndex(where: { "pending-\($0.id)" == w.id }) else {
+                throw APIError(message: "Este entreno se está subiendo. Cerralo, abrilo otra vez y corregilo ahí.")
+            }
+            outbox.workouts[i].blocks = fix.result
+            outbox.workouts[i].lastError = nil
+            changed(); return
+        }
+        if !Demo.on { try await Upload.fix(w, fix, api: api) }
+        stale = true
+        if let i = remote.workouts.firstIndex(where: { $0.id == w.id }) { remote.workouts[i].ex = fix.result }
+        await reload()
+    }
     func deleteWorkout(_ w: Workout) async throws {
         if w.pending {
             outbox.workouts.removeAll { "pending-\($0.id)" == w.id }
+            GymHealth.shared.delete(w)
             changed(); return
         }
         if !Demo.on { try await api.delete("workouts", query: [URLQueryItem(name: "id", value: "eq.\(w.id)")]) }
+        GymHealth.shared.delete(w)
         stale = true                               // una lectura que empezó antes lo traería de vuelta
         remote.workouts.removeAll { $0.id == w.id }
         persistRemote()

@@ -253,6 +253,8 @@ function renderSettingsPanel() {
       </div>
     </div>
 
+    <div id="backupSection"></div>
+
     <div class="settings-section">
       <h3>Cuenta</h3>
       <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:12px">
@@ -328,6 +330,14 @@ function renderSettingsPanel() {
       inp.checked = !!prefs[inp.dataset.wpref];
       inp.onchange = () => m.setWorkoutPref(inp.dataset.wpref, inp.checked);
     });
+  });
+
+  // Copia de seguridad de lo que vive solo en este teléfono
+  import('../features/backup.js').then(m => {
+    const box = $('#backupSection');
+    if (!box) return;
+    box.innerHTML = m.backupSectionHtml();
+    m.bindBackup();
   });
 
   // Rutas: crédito del satélite en lo que se comparte

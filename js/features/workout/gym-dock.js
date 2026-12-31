@@ -8,6 +8,8 @@
 //    la pantalla o cambies de app. Al terminar vibra, destella y da un
 //    pitido corto que se mezcla con la música (no la pausa ni corta
 //    llamadas). Sonar con la pantalla bloqueada es opcional (rest-alarm.js).
+//  - Series por tiempo: ▶ en la fila cuenta 3, 2, 1, corre los segundos y al
+//    llegar a cero marca la serie y arranca el descanso (core/hold.js).
 //  - Reloj del entreno y opción de mantener la pantalla encendida.
 //  - Fuera de Entrenar (Inicio, Progreso…), con un entreno abierto, el panel
 //    queda como una barrita "Entreno en curso" que al tocarla vuelve.
@@ -30,6 +32,7 @@ import {
 } from './rest-alarm.js';
 import { unlockCues, playTones, speak } from '../../core/cue-audio.js';
 import { schedulePush, cancelPush } from '../../core/push.js';
+import { startHold, holdAt, heldSeconds, holdTones, DEFAULT_SECONDS } from '../../core/hold.js';
 import { IS_NATIVE, nativeFire } from '../../core/native.js';
 import {
   initActiveNotice, activeNoticeEnabled, setWorkoutBadge, clearActiveNotice
@@ -38,6 +41,7 @@ import { kindInfo } from '../../core/set-kind.js';
 import { openSetKindMenu } from './set-kind-menu.js';
 import { dockBumpText, applyBump } from './history-hints.js';
 import { goalText } from '../routine-sets.js';
+import { warmupOffer, addWarmup } from './warmup-card.js';
 
 const REST_KEY = 'gymtrack_rest_v1';
 const REST_PRESETS = [30, 45, 60, 90, 120, 150, 180, 240];
@@ -48,6 +52,7 @@ let dock = null;
 let currentRow = null;
 let minimized = false;
 let rest = null;          // { endAt, total, exId, label, pausedLeft? }
+let hold = null;          // { row, seconds, startAt, endAt, tones, plan } serie por tiempo corriendo
 let tickTimer = null;
 let wakeLock = null;
 let refreshQueued = false;
@@ -116,12 +121,14 @@ export function initGymDock({ finalize, openGuide } = {}) {
   // Al guardar, descartar o empezar otro entreno, el descanso se corta.
   document.addEventListener('gymtrack:workout-cleared', () => {
     clearActiveNotice();
+    cancelHold();
     if (rest) stopRest();
     minimized = false;
     queueRefresh();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      if (hold) { pushHold(); return; }
       // Pantalla bloqueada: el aviso de fin de descanso llega como
       // notificación (no pausa la música). Si la pista opcional ya va a
       // pitar, no hace falta.
@@ -134,8 +141,9 @@ export function initGymDock({ finalize, openGuide } = {}) {
       return;
     }
     cancelPush('rest');
+    if (hold) armHoldTones();
     // Si no hay un descanso corriendo, que no quede ningún audio armado.
-    if (!rest || rest.pausedLeft != null || rest.endAt <= Date.now()) stopRestAlarm();
+    else if (!rest || rest.pausedLeft != null || rest.endAt <= Date.now()) stopRestAlarm();
     tick(); syncWakeLock();
   });
 
@@ -178,12 +186,13 @@ function buildDock() {
     <div class="dock-rest hidden" role="timer" aria-live="polite">
       <div class="dock-rest-bar"><i></i></div>
       <div class="dock-rest-row">
-        <button type="button" class="dock-chip" data-rest="-15" aria-label="Quitar 15 segundos">−15</button>
+        <button type="button" class="dock-chip dock-restonly" data-rest="-15" aria-label="Quitar 15 segundos">−15</button>
         <button type="button" class="dock-rest-time" aria-label="Cambiar tiempo de descanso">
           <small>Descanso</small><b>0:00</b>
         </button>
-        <button type="button" class="dock-chip" data-rest="15" aria-label="Sumar 15 segundos">+15</button>
-        <button type="button" class="dock-chip dock-skip" data-rest="skip">Saltar</button>
+        <button type="button" class="dock-chip dock-restonly" data-rest="15" aria-label="Sumar 15 segundos">+15</button>
+        <button type="button" class="dock-chip dock-skip dock-restonly" data-rest="skip">Saltar</button>
+        <button type="button" class="dock-chip dock-hold-stop">Parar</button>
       </div>
     </div>
 
@@ -210,6 +219,7 @@ function buildDock() {
         </div>
       </div>
 
+      <button type="button" class="dock-warm hidden"></button>
       <ol class="dock-sets" aria-label="Series del ejercicio"></ol>
 
       <button type="button" class="dock-resume hidden">${icon('play', 18)} Reanudar entreno</button>
@@ -241,7 +251,15 @@ function buildDock() {
   dock.querySelector('[data-rest="-15"]').onclick = () => adjustRest(-15);
   dock.querySelector('[data-rest="15"]').onclick = () => adjustRest(15);
   dock.querySelector('[data-rest="skip"]').onclick = () => stopRest();
-  dock.querySelector('.dock-rest-time').onclick = () => openRestPicker();
+  dock.querySelector('.dock-rest-time').onclick = () => { if (!hold) openRestPicker(); };
+  dock.querySelector('.dock-hold-stop').onclick = () => stopHold();
+  dock.querySelector('.dock-warm').onclick = () => {
+    const card = targetRow()?.closest('.exercise-card');
+    if (!card) return;
+    addWarmup(card);
+    currentRow = card.querySelector('.set-row:not(.done)');
+    queueRefresh();
+  };
 
   dock.querySelector('.dock-title').onclick = (e) => {
     // La sugerencia de subir peso se acepta tocándola (no minimiza).
@@ -329,9 +347,10 @@ function renderDockSets(card, row) {
           <button type="button" class="dock-edit-step" data-dir="1" aria-label="Más ${esc(f.label)}">+</button>
         </div>`).join('')}
       </li>` : '';
-    return `<li class="dock-set${done ? ' is-done' : ''}${r === row ? ' is-now' : ''}${plan && !done ? ' is-plan' : ''}${editRow === r ? ' is-editing' : ''}${kind}" data-i="${i}">
+    return `<li class="dock-set${done ? ' is-done' : ''}${r === row ? ' is-now' : ''}${hold?.row === r ? ' is-holding' : ''}${plan && !done ? ' is-plan' : ''}${editRow === r ? ' is-editing' : ''}${kind}" data-i="${i}">
       <button type="button" class="dock-set-n" data-i="${i}" aria-label="Tipo de la serie ${esc(num)}">${esc(num)}</button>
       <span class="dock-set-v">${main}</span>
+      ${type === 'time' && !done && r === row && hold?.row !== r ? `<button type="button" class="dock-set-go" data-i="${i}" aria-label="Contar los segundos de la serie ${esc(num)}">${icon('play', 18)}</button>` : ''}
       <button type="button" class="dock-set-ok" data-i="${i}" aria-label="${done ? 'Desmarcar' : 'Marcar'} serie ${esc(num)}">${icon('check', 18)}</button>
     </li>${editor}`;
   }).join('');
@@ -367,6 +386,9 @@ function renderDockSets(card, row) {
   list.querySelectorAll('.dock-set-ok').forEach(b => {
     b.onclick = () => completeRow(rows[+b.dataset.i]);
   });
+  list.querySelectorAll('.dock-set-go').forEach(b => {
+    b.onclick = () => beginHold(rows[+b.dataset.i]);
+  });
   // Editor de la serie abierta
   const ed = list.querySelector('.dock-set-edit');
   if (ed && editRow) {
@@ -397,6 +419,7 @@ function renderDockSets(card, row) {
 // ✓ de una fila: lo mismo que hacía "Serie hecha" para esa serie
 function completeRow(row) {
   if (!row) return;
+  if (hold) { if (hold.row === row) { stopHold(); return; } cancelHold(); }
   const btn = row.querySelector('.check-btn');
   if (!btn || btn.disabled) return;
   const wasDone = row.classList.contains('done');
@@ -513,7 +536,7 @@ function refresh() {
   const onLog = $('#workout').classList.contains('active') && !$('#workoutLog').classList.contains('hidden');
   const cards = $$('#exerciseLog .exercise-card');
   const showMain = onLog && cards.length > 0;
-  const showRest = !!rest;
+  const showRest = !!rest || !!hold;
   // Entreno abierto pero estás en otra sección: barrita para volver.
   const showAway = cards.length > 0 && !$('#workout').classList.contains('active');
 
@@ -539,6 +562,10 @@ function refresh() {
 
   const row = targetRow();
   markCurrent(row);
+  { const card = row?.closest('.exercise-card'), w = card && !hold ? warmupOffer(card, { cold: true }) : null;
+    const b = dock.querySelector('.dock-warm');
+    b.classList.toggle('hidden', !w);
+    if (w && b.dataset.text !== w.text) { b.dataset.text = w.text; b.innerHTML = `<span><b>Calentamiento</b> ${esc(w.text)}</span><i>Agregar</i>`; } }
   renderDockSets(row ? row.closest('.exercise-card') : null, row);
 
   { const pb = dock.querySelector('.dock-pause'); const pz = isPaused();
@@ -706,6 +733,7 @@ export function setWorkoutPref(key, on) {
 // ---------------------------------------------------------
 function pauseWorkout() {
   if (!getStartedAt()) startSession();
+  cancelHold();
   pauseSession();
   if (rest && rest.pausedLeft == null) {
     const left = rest.endAt - Date.now();
@@ -842,6 +870,7 @@ function restSecondsFor(exId) {
 }
 
 function startRest(card) {
+  if (hold) cancelHold();
   if (isPaused()) resumeWorkout();
   const ex = card ? findExerciseByName(card.dataset.exercise) : null;
   const total = restSecondsFor(ex?.id);
@@ -879,6 +908,101 @@ function stopRest() {
   queueRefresh();
 }
 
+// ---------------------------------------------------------
+// Serie por tiempo: 3, 2, 1, los segundos, y sola queda hecha
+// ---------------------------------------------------------
+function beginHold(row) {
+  if (!row || row.classList.contains('done')) return;
+  unlockAudio();
+  if (isPaused()) resumeWorkout();
+  if (rest) stopRest();
+  const seconds = parseNum(row.querySelector('.duration')?.value) || baseValue(row, 'duration_sec') || DEFAULT_SECONDS;
+  editRow = null; editField = null;
+  hold = { row, ...startHold(seconds) };
+  currentRow = row;
+  dock.classList.add('holding');
+  armHoldTones();
+  startRestAlarm({ endAt: hold.endAt, label: '' });   // con "Sonido continuo" prendido, suena bloqueado
+  if (navigator.vibrate) navigator.vibrate(15);
+  tick(); syncWakeLock(); queueRefresh();
+}
+
+// Los pitidos van en dos tandas: los de empezar y los de terminar.
+function armHoldTones() {
+  clearTimeout(hold.tones);
+  const now = Date.now(), all = holdTones(hold, now);
+  if (!all.length) return;
+  const lead = all.filter(t => t.at <= hold.startAt);
+  const batch = lead.length ? lead : all, first = batch[0].at;
+  hold.tones = setTimeout(() => {
+    if (!hold) return;
+    if (!document.hidden && Date.now() - first < 400) playTones(batch.map(t => ({ d: (t.at - first) / 1000, f: t.f, len: t.len })));
+    if (batch === lead) hold.tones = setTimeout(() => hold && armHoldTones(), Math.max(0, hold.startAt - Date.now()) + 400);
+  }, Math.max(0, first - now));
+}
+
+// Pantalla bloqueada a mitad de la serie: el aviso de que terminó y el del descanso.
+function pushHold() {
+  const ex = findExerciseByName(hold.row.closest('.exercise-card')?.dataset.exercise || '');
+  if (alarmCoversEnd(hold.endAt)) return;
+  schedulePush('rest', [
+    { at: hold.endAt, tag: 'gymtrack-rest', title: 'Serie terminada', body: 'Quedó hecha. A descansar.' },
+    { at: hold.endAt + restSecondsFor(ex?.id) * 1000, tag: 'gymtrack-rest', title: 'Descanso terminado', body: 'Siguiente serie' }
+  ]);
+}
+
+function cancelHold() {
+  if (!hold) return;
+  clearTimeout(hold.tones);
+  hold = null;
+  dock.classList.remove('holding');
+  stopRestAlarm();
+  syncWakeLock(); tick(); queueRefresh();
+}
+
+// "Parar": anota lo que aguantaste. Antes de empezar (o casi) no anota nada.
+function stopHold() {
+  if (!hold) return;
+  const secs = heldSeconds(hold);
+  if (secs < 2) { cancelHold(); return; }
+  finishHold(secs, Date.now());
+}
+
+function finishHold(seconds, at) {
+  const { row } = hold;
+  cancelHold();
+  if (!row.isConnected) return;
+  setRowValue(row, 'duration', String(seconds));
+  completeRow(row);
+  // Si terminó con la pantalla bloqueada, el descanso cuenta desde ahí.
+  if (rest && Date.now() - at > 1000) {
+    rest.endAt = at + rest.total * 1000;
+    persistRest(); startRestAlarm(rest); tick();
+  }
+}
+
+function tickHold(box) {
+  const s = holdAt(hold);
+  if (!hold.row.isConnected || hold.row.classList.contains('done')) { cancelHold(); return false; }
+  if (s.phase === 'done') {
+    const late = Date.now() - hold.endAt > 3000;
+    const covered = alarmCoversEnd(hold.endAt);
+    finishHold(hold.seconds, hold.endAt);
+    if (!late && !document.hidden) {
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      if (!covered) { if (voiceEnabled()) speak('Serie terminada'); else playTones(REST_TONES); }
+    }
+    return false;
+  }
+  box.classList.remove('hidden');
+  dock.classList.remove('rest-done');
+  dock.classList.toggle('rest-soon', s.phase === 'lead' || s.left <= 3);
+  box.querySelector('.dock-rest-time b').textContent = s.phase === 'lead' ? String(s.left) : fmtClock(s.left);
+  box.querySelector('.dock-rest-time small').textContent = s.phase === 'lead' ? 'Preparate' : 'Dale';
+  box.querySelector('.dock-rest-bar i').style.width = (s.part * 100).toFixed(1) + '%';
+  return true;
+}
+
 function persistRest() {
   if (rest) localStorage.setItem(REST_KEY, JSON.stringify(rest));
   else localStorage.removeItem(REST_KEY);
@@ -909,7 +1033,8 @@ function tick() {
     if (ac.textContent !== t) ac.textContent = t;
   }
 
-  if (!rest) { box.classList.add('hidden'); return; }
+  if (hold && tickHold(box)) return;
+  if (!rest) { box.classList.add('hidden'); dock.classList.remove('rest-soon'); return; }
   box.classList.remove('hidden');
 
   const left = Math.ceil((rest.endAt - Date.now()) / 1000);
@@ -1026,7 +1151,7 @@ function alertDone(soundCovered = false) {
 // ---------------------------------------------------------
 let wakePending = false;
 async function syncWakeLock() {
-  const want = !!state.settings.keepAwake && !dock.classList.contains('hidden') && !document.hidden;
+  const want = (!!state.settings.keepAwake || !!hold) && !dock.classList.contains('hidden') && !document.hidden;
   if (IS_NATIVE) { nativeFire('keepAwake', { on: want }); return; }
   if (!('wakeLock' in navigator) || wakePending) return;
   wakePending = true;

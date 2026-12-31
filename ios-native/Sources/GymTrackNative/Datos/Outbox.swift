@@ -235,6 +235,39 @@ enum Upload {
         return out
     }
 
+    private struct SFix: Encodable {
+        let set: SetRecord, number: Int
+        enum K: String, CodingKey { case setNumber, weightKg, reps, durationSec, distanceKm, note }
+        // Lo vacío va como null: si no se manda, queda lo que había.
+        func encode(to e: Encoder) throws {
+            var c = e.container(keyedBy: K.self)
+            try c.encode(number, forKey: .setNumber); try c.encode(set.w > 0 ? set.w : nil, forKey: .weightKg); try c.encode(set.reps > 0 ? set.reps : nil, forKey: .reps)
+            try c.encode(set.durationSec, forKey: .durationSec); try c.encode(set.distanceKm, forKey: .distanceKm); try c.encode(SetKind.encode(set.kind, note: set.note), forKey: .note)
+        }
+    }
+    // Corregir un entreno ya subido: primero se cambian las series tocadas, después
+    // se agregan las nuevas y al final se quitan. Si se corta, lo que faltó queda como estaba.
+    @MainActor static func fix(_ w: Workout, _ fix: WorkoutFix, api: SupabaseAPI) async throws {
+        guard let id = Int(w.id) else { throw APIError(message: "No encontré este entreno en tu cuenta.") }
+        let rows: [Fetch.SRow] = try await api.select("workout_sets", query: [URLQueryItem(name: "select", value: "*"), URLQueryItem(name: "workout_id", value: "eq.\(id)"),
+                                                                              URLQueryItem(name: "order", value: "set_number.asc,id.asc")])
+        // Las filas de cada ejercicio, en el mismo orden en que se ven.
+        let ids = w.ex.map { b in rows.filter { $0.exerciseId == b.exerciseId }.map(\.id) }
+        guard zip(ids, w.ex).allSatisfy({ $0.count == $1.sets.count }), ids.reduce(0, { $0 + $1.count }) == rows.count else {
+            throw APIError(message: "Este entreno cambió en otro aparato. Actualizá los datos en Ajustes y probá de nuevo.")
+        }
+        let p = fix.plan(ids: ids)
+        func only(_ list: String) -> [URLQueryItem] { [URLQueryItem(name: "id", value: list)] }
+        for c in p.changes { try await api.update("workout_sets", set: SFix(set: c.set, number: c.number), query: only("eq.\(c.id)")) }
+        if !p.adds.isEmpty {
+            let _: [JSON] = try await api.insert("workout_sets", rows: p.adds.map { a in
+                SNew(workoutId: id, exerciseId: a.exerciseId, setNumber: a.number, weightKg: a.set.w > 0 ? a.set.w : nil, reps: a.set.reps > 0 ? a.set.reps : nil,
+                     durationSec: a.set.durationSec, distanceKm: a.set.distanceKm, note: SetKind.encode(a.set.kind, note: a.set.note))
+            })
+        }
+        if !p.deletes.isEmpty { try await api.delete("workout_sets", query: only("in.(\(p.deletes.map(String.init).joined(separator: ",")))")) }
+    }
+
     @MainActor static func bodyweight(_ b: Outbox.Weight, userId: String, api: SupabaseAPI) async throws -> BodyweightLog {
         // La grasa va aunque sea null: si no se manda, queda la que había.
         let row: JSON = .object(["user_id": .string(userId), "weight_kg": .number(b.weight), "body_fat_pct": JSON(b.bodyFat), "measured_at": .string(b.date), "note": .string(b.note)])

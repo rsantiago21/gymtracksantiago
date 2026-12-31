@@ -214,11 +214,11 @@ private struct RestHeadline: View {
                 Text(timerInterval: start...end, countsDown: true)
                     .font(.system(size: 34, weight: .bold).monospacedDigit())
                     .frame(maxWidth: 96, alignment: .leading)
-                Text("descanso").font(.caption).foregroundStyle(accent)
+                Text(state.holding == true ? "serie" : "descanso").font(.caption).foregroundStyle(accent)
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(state.restEnd != nil ? "¡A darle!" : state.clockStart == nil ? "En pausa" : name)
+                Text(state.restEnd != nil && state.holding != true ? "¡A darle!" : state.clockStart == nil ? "En pausa" : name)
                     .font(.title3.bold()).foregroundStyle(state.clockStart == nil ? orange : accent).lineLimit(1)
                 if let c = state.clockStart {
                     Text(timerInterval: c...c.addingTimeInterval(60 * 60 * 24), countsDown: false)
@@ -235,7 +235,7 @@ private struct WorkoutButtons: View {
     let stale: Bool
     var body: some View {
         HStack(spacing: 8) {
-            if let end = state.restEnd, !stale, end > Date() {
+            if state.holding != true, let end = state.restEnd, !stale, end > Date() {
                 Button(intent: AddRestIntent()) {
                     Text("+15").font(.subheadline.bold().monospacedDigit())
                         .frame(width: 48, height: 48)

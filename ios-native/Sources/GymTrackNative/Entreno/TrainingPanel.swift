@@ -105,6 +105,10 @@ private struct BlockCard: View {
             Spacer(minLength: 0)
             Menu {
                 Button { session.open(.replace(block.id)) } label: { Label("Cambiar ejercicio", systemImage: "arrow.left.arrow.right") }
+                if !session.warmup(block).isEmpty { Button { withAnimation { session.addWarmup(block) } } label: { Label("Agregar calentamiento", systemImage: "flame") } }
+                if block.sets.contains(where: { $0.kind == .warmup && !$0.done }) {
+                    Button { withAnimation { session.change { $0.removeWarmup(from: block.id) } } } label: { Label("Quitar calentamiento", systemImage: "flame") }
+                }
                 if !first { Button { withAnimation { session.change { $0.move(block.id, by: -1) } } } label: { Label("Subir", systemImage: "arrow.up") } }
                 if !last { Button { withAnimation { session.change { $0.move(block.id, by: 1) } } } label: { Label("Bajar", systemImage: "arrow.down") } }
                 Button(role: .destructive) {

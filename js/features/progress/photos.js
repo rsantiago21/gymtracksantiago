@@ -16,7 +16,7 @@ import * as SB from '../../../supabase-client.js';
 let _onDataChanged = null;
 export function initPhotos({ onDataChanged } = {}) { _onDataChanged = onDataChanged || null; }
 
-const POSES = [
+export const POSES = [
   { id: 'frente',  label: 'Frente' },
   { id: 'lado',    label: 'Lado' },
   { id: 'espalda', label: 'Espalda' }
@@ -94,6 +94,11 @@ async function putPhoto(date, pose, blob) {
   const row = { id: photoId(date, pose), uid: uid(), date, pose, blob, created: Date.now() };
   await tx('readwrite', st => reqP(st.put(row)));
 }
+
+// Para la copia de seguridad (features/backup.js). Acá un error de lectura sí
+// se avisa: si no, la copia saldría sin fotos sin que nadie se entere.
+export const allPhotos = () => tx('readonly', st => reqP(st.index('uid').getAll(uid())));
+export const addPhoto = putPhoto;
 
 async function deletePhotosOfDate(date) {
   await tx('readwrite', st => Promise.all(POSES.map(p => reqP(st.delete(photoId(date, p.id))))));

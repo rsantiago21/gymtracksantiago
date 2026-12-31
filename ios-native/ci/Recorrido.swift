@@ -81,6 +81,48 @@ final class Recorrido: XCTestCase {
         tap("Listo", exact: true)
         tap("Más", exact: true); tap("Historial"); shot("historial")
     }
+    // Contar los segundos de una serie: hasta cero y parando antes.
+    func testContar() {
+        open("entrenar-curso-plancha")
+        type("5", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1); shot("plancha")
+        tap("Contar los segundos"); shot("preparate")
+        see("Descanso", wait: 20); shot("hecha"); see("Desmarcar serie 1")
+        // Larga, para que no llegue a cero sola mientras la prueba busca el botón.
+        open("entrenar-curso-plancha")
+        type("300", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1)
+        tap("Contar los segundos"); sleep(5); tap("Parar"); shot("parada"); see("Descanso")
+    }
+    // Calentar y cambiar de ejercicio con la máquina ocupada.
+    func testCambiar() {
+        open("entrenar-curso-calentar"); shot("calentamiento")
+        tap("Calentamiento"); see("Serie 1 de 5", wait: 20); shot("calentado")
+
+        open("entrenar-curso-cambiar"); shot("mismos-musculos")
+        tap("Prensa de piernas"); sleep(2); shot("cambiado")
+        tap("Ver entreno")
+        for _ in 0..<4 where find("Opciones de Remo con barra", wait: 1) == nil { app.swipeUp(velocity: .slow) }
+        tap("Opciones de Remo con barra"); tap("Cambiar ejercicio"); sleep(1)
+        type("jalon", "Buscar ejercicio"); tap("Jalón al pecho"); sleep(2); shot("con-series-hechas")
+        tap("Dejarlas ahí"); sleep(1); shot("partido"); see("Jalón al pecho")
+    }
+    // Corregir un entreno guardado y la copia de seguridad.
+    func testCorregir() {
+        open("historial-detalle"); sleep(2)
+        for _ in 0..<4 where find("Corregir", exact: true, wait: 1) == nil { app.swipeUp() }
+        tap("Corregir", exact: true); sleep(1); shot("corregir")
+        type("12", "Reps", clear: true); app.staticTexts["Corregir entreno"].firstMatch.tap(); sleep(1); shot("corregido")
+        for _ in 0..<5 where find("Guardar cambios", wait: 1) == nil { app.swipeUp() }
+        tap("Guardar cambios"); sleep(2); shot("guardado")
+        for _ in 0..<4 where find("50 kg × 12", wait: 1) == nil { app.swipeDown() }
+        see("50 kg × 12"); shot("quedo")
+    }
+    // La copia de seguridad: arma el archivo y abre la hoja de compartir.
+    func testCopia() {
+        open("ajustes-copia"); sleep(2); shot("copia")
+        let b = app.buttons["Guardar copia"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 30)); b.tap(); sleep(6); shot("copia-lista")
+        try? app.debugDescription.write(toFile: "\(out)/\(test)-hoja.txt", atomically: true, encoding: .utf8)
+    }
     // Abrirla cerrada del todo, desde su ícono y sin datos de prueba: tiene que pasar del logo a la entrada.
     func testAbrirDesdeElIcono() {
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -309,7 +351,7 @@ final class Recorrido: XCTestCase {
         lock(); allowAsked(); shot("descanso")
         tapLocked("15 segundos más"); shot("mas-15")
         tapLocked("Serie hecha"); shot("serie-hecha")
-        app.activate(); sleep(3); shot("en-la-app"); see("Serie 3 de 3")
+        app.activate(); sleep(3); shot("en-la-app"); see("Desmarcar serie 2") // la que se marcó con el teléfono bloqueado
     }
     // La apnea: la fase, el tiempo y la ronda, y que cambie de fase con el teléfono bloqueado.
     func testBloqueoApnea() {
@@ -365,9 +407,9 @@ final class Recorrido: XCTestCase {
     func testBloqueoCorrer() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
         tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Correr", exact: true)
-        tap("Cambiar"); tap("Crear una"); tap("Guardar y usar"); sleep(1); shot("listo")
         let track = app.switches["Pista, sin mapa"].firstMatch
         if track.value as? String == "1" { track.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
+        tap("Cambiar"); tap("Crear una"); tap("Guardar y usar"); sleep(1); shot("listo")
         tap("Empezar", exact: true); sleep(8); allowAsked(); see("Calentar"); shot("mapa")
         lock(); allowAsked()
         XCTAssertTrue(phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Calentar'")).firstMatch.waitForExistence(timeout: 8), "No está el paso en la pantalla bloqueada")

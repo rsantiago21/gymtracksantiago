@@ -86,6 +86,20 @@ export function enqueueWorkout(entry) {
   saveQueue(q);   // si esto falla (memoria llena) el error sube y el borrador se conserva
 }
 
+// Corregir un entreno que todavía no se subió.
+export function updatePendingWorkout(cid, blocks) {
+  const q = getQueue(), it = q.find(x => x.cid === cid);
+  if (!it || _inFlight.has(cid)) throw new Error('ese entreno se está subiendo. Cerrá y abrí el historial, y corregilo ahí.');
+  const next = blocks.filter(b => b.sets.length).map(b => ({
+    exercise_id: b.exercise_id, name: b.name,
+    notes: it.blocks.find(x => String(x.exercise_id) === String(b.exercise_id))?.notes || '',
+    sets: b.sets.map(({ id, ...s }) => s)
+  }));
+  it.blocks = next;
+  it.lastError = null;
+  saveQueue(q);
+}
+
 function removeFromQueue(cid) {
   saveQueue(getQueue().filter(x => x.cid !== cid));
 }

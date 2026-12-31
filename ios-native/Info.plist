@@ -25,7 +25,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>GymTrack anota en Salud lo que comés y los entrenos de tus rutas.</string>
+	<string>GymTrack anota en Salud lo que comés, tus entrenos de gimnasio y tus rutas.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>GymTrack puede leer datos de Salud para mostrar tu progreso.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

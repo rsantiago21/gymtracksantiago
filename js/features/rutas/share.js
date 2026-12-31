@@ -7,6 +7,7 @@
 // con un toque reciente, por eso los archivos se preparan antes del toque.
 // =========================================================
 import { esc } from '../../core/utils.js';
+import { shareFile } from '../../core/share-file.js';
 import { SAT_ATTRIBUTION } from './map.js';
 import { creditOn } from './geo.js';
 import { can3d, droneScene, DEM_CREDIT } from './share-3d.js';
@@ -46,25 +47,6 @@ export const shareOpen = () => !!cur;
 export function fileName(route, ext) {
   const base = (route.name || 'ruta').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'ruta';
   return `${base}.${ext}`;
-}
-
-// Abre el menú de compartir del teléfono; donde no hay, baja el archivo.
-export async function shareFile(file) {
-  if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return 'ok'; }
-    catch (e) {
-      if (e?.name === 'AbortError') return 'cancel';
-      // Falta un toque nuevo, o el menú anterior sigue abierto: que toque otra vez.
-      if (e?.name === 'NotAllowedError' || e?.name === 'InvalidStateError') return 'retry';
-    }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-  return 'download';
 }
 
 // root: la caja de Rutas. back: cerrar con el historial. gpx: exportar el archivo.

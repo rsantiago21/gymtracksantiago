@@ -14,10 +14,15 @@ struct AjustesSheet: View {
                     BodySettings()
                     TrainingSettings()
 
-                    AjustesGroup("Salud") { HealthFoodToggle() }
+                    AjustesGroup("Salud") {
+                        HealthFoodToggle()
+                        AjustesLine()
+                        GymHealthToggle()
+                    }
                     RutasSettings()
 
                     SyncSettings().id("datos")
+                    CopiaSettings().id("copia")
                     HelpSettings()
                     AccountSettings().id("cuenta")
                 }
@@ -32,6 +37,7 @@ struct AjustesSheet: View {
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         switch Demo.screen {
         case "ajustes-medio": proxy.scrollTo("datos", anchor: .bottom)
+        case "ajustes-copia": proxy.scrollTo("copia", anchor: .bottom)
         case "ajustes-abajo": proxy.scrollTo("cuenta", anchor: .bottom)
         case "ajustes-claro": ThemeChoice.set("light")
         case "ajustes-auto": ThemeChoice.set("auto")

@@ -38,6 +38,7 @@ enum EntrenoSheet: Identifiable, Equatable {
     }
 }
 
+struct SwapChoice: Equatable { var block: UUID, from: Exercise, to: Exercise, done: Int }
 struct RecordCard: Equatable, Identifiable { var id = UUID(); var title: String, name: String, detail: String, before: String }
 struct WorkoutRecap: Equatable { var name: String; var blocks: [WorkoutBlock]; var minutes: Int; var records: [RecordCard]; var offline: Bool }
 
@@ -53,6 +54,8 @@ final class WorkoutSession: ObservableObject {
     var isActive: Bool { draft != nil }
     var isPaused: Bool { draft?.isPaused ?? false }
     let rest = RestTimer.shared
+    let hold = HoldRunner.shared                           // la serie por tiempo que corre
+    @Published var askSwap: SwapChoice?                    // cambiar de ejercicio con series ya hechas
     private let store = Store.shared
     private var watching = Set<AnyCancellable>()
     private var loadedUser: String?
@@ -71,6 +74,8 @@ final class WorkoutSession: ObservableObject {
         LockScreenActions.shared.finishSet = { [weak self] in await self?.finishFromLockScreen() }
         LockScreenActions.shared.addRest = { [weak self] s in self?.rest.add(s); await WorkoutLive.flush() }
         rest.onChange = { [weak self] in self?.sync() }
+        hold.onChange = { [weak self] in self?.sync() }
+        hold.onDone = { [weak self] id, seconds in self?.held(id, seconds) }
         if Demo.on { loadDemo(); return }
         load(store.session?.userId)
         store.$session.map { $0?.userId }.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
@@ -83,6 +88,7 @@ final class WorkoutSession: ObservableObject {
     // Sin sesión (user nil) no se ve ninguno: el archivo queda para cuando vuelva a entrar.
     private func load(_ user: String?) {
         loadedUser = user
+        hold.cancel()
         hintCache = [:]; face = nil
         closeCelebration()
         rest.onChange = {}
@@ -210,7 +216,7 @@ final class WorkoutSession: ObservableObject {
     private var hintCache: [UUID: (key: Int, hints: BlockHints)] = [:]
     func hints(_ b: DraftBlock) -> BlockHints {
         var h = Hasher()
-        h.combine(store.version); h.combine(b.exercise.id); h.combine(b.sets.map(\.kind)); h.combine(b.sets.first?.target); h.combine(b.planInfo)
+        h.combine(store.version); h.combine(b.exercise.id); h.combine(b.sets.map(\.kind)); h.combine(b.sets.lazy.compactMap(\.target).first); h.combine(b.planInfo)
         let key = h.finalize()
         if let c = hintCache[b.id], c.key == key { return c.hints }
         let v = BlockHints.make(b, workouts: store.db.workouts, units: store.units)
@@ -226,6 +232,8 @@ final class WorkoutSession: ObservableObject {
     // El ✓ de una serie: la marca, arranca el descanso y pasa a la siguiente.
     @discardableResult
     func toggle(_ id: UUID) -> Bool {
+        // El ✓ de la serie que está contando es "ya está": anota lo que se aguantó.
+        if let h = hold.state { if h.setId == id { hold.stop(); return true } else { hold.cancel() } }
         guard let d = draft, let at = d.find(id) else { return false }
         let p = prev(id), block = d.blocks[at.block]
         var result = WorkoutDraft.Toggle.missing
@@ -244,6 +252,61 @@ final class WorkoutSession: ObservableObject {
         }
         return true
     }
+    // ---------- Serie por tiempo ----------
+    func startHold(_ id: UUID) {
+        guard let d = draft, let at = d.find(id), !d.blocks[at.block].sets[at.set].done else { return }
+        Keyboard.close()
+        if d.isPaused { togglePause() }
+        rest.stop()
+        change { $0.currentId = id }
+        let s = d.blocks[at.block].sets[at.set]
+        hold.start(id, seconds: WorkoutDraft.filled(s, type: "time", prev: prev(id))?.sec)
+        Haptics.thump()
+    }
+    private func held(_ id: UUID, _ seconds: Int) {
+        change { $0.update(id) { $0.sec = seconds } }
+        toggle(id)
+    }
+
+    // ---------- Calentamiento ----------
+    func warmup(_ b: DraftBlock) -> [Warmup.Step] {
+        guard let d = draft else { return [] }
+        let h = hints(b), gear = store.db.meta.first { $0.exerciseId == b.exercise.id }?.equipment ?? ""
+        return d.warmup(for: b.id, prev: h.prev, equipment: gear, units: store.units)
+    }
+    // Para el cuadro: solo si esos músculos todavía no trabajaron hoy.
+    func coldWarmup(_ b: DraftBlock) -> [Warmup.Step] {
+        let steps = warmup(b)
+        guard !steps.isEmpty, let d = draft else { return [] }
+        let heat = BodyData.shared.heat
+        let done = d.blocks.filter { $0.id != b.id && $0.doneCount > 0 }.map { heat.shares($0.exercise) }
+        return Warmup.alreadyWarm(heat.shares(b.exercise), done: done) ? [] : steps
+    }
+    func addWarmup(_ b: DraftBlock) {
+        let steps = warmup(b)
+        change { $0.addWarmup(steps, to: b.id, units: store.units) }
+        Haptics.tap()
+    }
+
+    // ---------- Cambiar ejercicio ----------
+    func similar(_ ex: Exercise) -> [Swap.Match] {
+        var uses: [Int: Int] = [:]
+        for w in store.db.workouts { for b in w.ex { if let id = b.exerciseId { uses[id, default: 0] += 1 } } }
+        let heat = BodyData.shared.heat
+        return Swap.similar(to: ex, in: store.db.exercises.filter { !store.index.isArchived($0.id) }, skip: Set(draft?.blocks.map(\.exercise.id) ?? []), uses: uses) { heat.shares($0) }
+    }
+    func swap(_ id: UUID, to ex: Exercise) {
+        guard let b = draft?.blocks.first(where: { $0.id == id }), b.exercise.id != ex.id else { return }
+        guard b.doneCount > 0 else { hold.cancel(); change { $0.replace(id, with: ex, last: last(ex)) }; return }
+        // Con series hechas se pregunta, cuando la lista termine de cerrarse.
+        Task { try? await Task.sleep(nanoseconds: 300_000_000); await Self.waitClosed(); askSwap = SwapChoice(block: id, from: b.exercise, to: ex, done: b.doneCount) }
+    }
+    func answerSwap(_ c: SwapChoice, all: Bool) {
+        hold.cancel()
+        change { if all { $0.replace(c.block, with: c.to, last: last(c.to)) } else { $0.split(c.block, with: c.to, last: last(c.to)) } }
+        Haptics.tap()
+    }
+
     private var lockTap = Date.distantPast
     private func finishFromLockScreen() async {
         // Dos toques seguidos en la pantalla bloqueada no marcan dos series.
@@ -283,6 +346,7 @@ final class WorkoutSession: ObservableObject {
 
     // ---------- Pausar, terminar, descartar ----------
     func togglePause() {
+        hold.cancel()
         if isPaused { change { $0.resume() }; rest.resume() } else { change { $0.pause() }; rest.pause() }
         Haptics.tap()
     }
@@ -302,6 +366,7 @@ final class WorkoutSession: ObservableObject {
         d.finishedAt = now
         draft = d
         persist()
+        GymHealth.shared.save(name: name.isEmpty ? "Entrenamiento" : name, blocks: blocks, end: now, seconds: d.elapsed(now))
         store.saveWorkout(name: name.isEmpty ? "Entrenamiento" : name, blocks: blocks, durationMinutes: minutes > 0 ? minutes : nil, performedAt: now)
         let recap = WorkoutRecap(name: name.isEmpty ? "Entrenamiento" : name, blocks: blocks, minutes: minutes, records: records, offline: !store.online)
         close()
@@ -314,6 +379,7 @@ final class WorkoutSession: ObservableObject {
         Router.shared.say("Entreno descartado")
     }
     private func close() {
+        hold.cancel()
         draft = nil
         hintCache = [:]; face = nil
         closeCelebration()
@@ -341,6 +407,16 @@ final class WorkoutSession: ObservableObject {
         for (i, b) in d.blocks.prefix(2).enumerated() { for s in b.sets.prefix(i == 0 ? 9 : 1) { d.toggle(s.id, prev: nil) } }
         draft = d
         turnBody()
+        // La rutina de prueba no trae ninguna serie por tiempo.
+        if Demo.screen.hasSuffix("contador") || Demo.screen.hasSuffix("plancha"), let e = store.db.exercises.first(where: { $0.type == "time" }) {
+            d.blocks.append(DraftBlock(exercise: e, sets: (0..<3).map { _ in DraftSet(target: .init(sec: 45)) }))
+        }
+        if Demo.screen.hasSuffix("contador"), let b = d.blocks.first(where: { $0.type == "time" }) {
+            d.select(block: b.id); draft = d
+            hold.start(b.sets[0].id, seconds: 45, demo: 20)
+            return
+        }
+        if let name = ["calentar": "Press militar", "plancha": "Plancha"].first(where: { Demo.screen.hasSuffix($0.key) })?.value, let b = d.blocks.first(where: { $0.exercise.name == name }) { d.select(block: b.id); draft = d; return }
         rest.start(seconds: 90, label: d.current.map { store.name(d.blocks[$0.block].exercise) } ?? "")
     }
 }

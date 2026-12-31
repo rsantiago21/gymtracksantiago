@@ -245,8 +245,8 @@ final class EntrenoTests: XCTestCase {
         d.addSet(to: ids[1]); XCTAssertEqual(d.current, .init(block: 0, set: 1))
         d.removeSet(d.blocks[0].sets[1].id); d.removeSet(d.blocks[0].sets[0].id)
         XCTAssertEqual(d.blocks[0].sets.count, 1)                                         // siempre queda una
-        d.replace(ids[0], with: Exercise(id: 9, name: "Otro")); XCTAssertEqual(d.blocks[1].sets.count, 3)
-        d.replace(ids[0], with: Exercise(id: 3, name: "Plancha", type: "time")); XCTAssertEqual(d.blocks[1].sets.count, 1)
+        d.replace(ids[0], with: Exercise(id: 9, name: "Otro")); XCTAssertEqual(d.blocks[1].sets.count, 2)     // sin el calentamiento, que era para el otro peso
+        d.replace(ids[0], with: Exercise(id: 3, name: "Plancha", type: "time")); XCTAssertEqual(d.blocks[1].sets, d.blocks[1].sets.map { var s = DraftSet(); s.id = $0.id; return s }); XCTAssertEqual(d.blocks[1].sets.count, 2)
         d.removeBlock(ids[0]); XCTAssertEqual(d.blocks.count, 2)
     }
     func testBump() {

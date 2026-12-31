@@ -3,7 +3,7 @@
 // Autosave del entreno activo. Sin banners, sin prompts.
 // Se carga automáticamente al arrancar o al entrar a Entrenar.
 // =========================================================
-import { $, $$, fmtDate, findExerciseByName } from '../../core/utils.js';
+import { $, $$, fmtDate, findExerciseByName, displayToKg } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 
 const DRAFT_KEY = 'gymtrack_draft_v2';
@@ -176,7 +176,8 @@ export function restoreDraft(draft) {
     setsContainer.innerHTML = Array.from({ length: n }, (_, i) => {
       const s = block.sets[i] || { w: '', reps: '', durSec: '', durMin: '', dist: '' };
       return _setRowHtml({
-        w: s.w !== '' ? +String(s.w).replace(',', '.') : 0,
+        // El borrador guarda lo escrito (kg o lb); la fila espera kg.
+        w: s.w !== '' ? displayToKg(+String(s.w).replace(',', '.')) : 0,
         reps: s.reps !== '' ? +s.reps : '',
         duration_sec: s.durMin ? (+s.durMin) * 60 : (s.durSec ? +s.durSec : null),
         distance_km: s.dist !== '' ? +s.dist : null,
