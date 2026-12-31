@@ -366,6 +366,21 @@ export async function addRoutine(name, exerciseNames, allExercises, scheduledDay
   return routine;
 }
 
+// Igual que addRoutine, con los ids de los ejercicios. Avisa el id apenas
+// existe la rutina, para poder quitarla si falla lo que sigue.
+export async function addRoutineByIds(name, exerciseIds, scheduledDay, onCreated = () => {}) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: routine, error: e1 } = await supabase.from('routines')
+    .insert({ user_id: user.id, name, scheduled_day: scheduledDay })
+    .select('id').single();
+  if (e1) throw e1;
+  onCreated(routine.id);
+  const { error: e2 } = await supabase.from('routine_exercises')
+    .insert(exerciseIds.map((id, i) => ({ routine_id: routine.id, exercise_id: id, position: i + 1 })));
+  if (e2) throw e2;
+  return routine.id;
+}
+
 export async function updateRoutine(id, name, exerciseNames, allExercises, scheduledDay = null) {
   const { error: e1 } = await supabase.from('routines')
     .update({ name, scheduled_day: scheduledDay })
