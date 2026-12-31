@@ -1,0 +1,8 @@
+2026-12-31 07:58:28 +0000 permitido true fase 0 hay [] mía no cerrada false
+2026-12-31 07:58:29 +0000 permitido true fase 0 hay ["active"] mía active cerrada false
+2026-12-31 08:00:11 +0000 permitido true fase 1 hay ["active"] mía active cerrada false
+2026-12-31 08:00:15 +0000 permitido true fase 2 hay ["active"] mía active cerrada false
+2026-12-31 08:00:26 +0000 permitido true fase 1 hay ["active"] mía active cerrada false
+2026-12-31 08:00:27 +0000 permitido true fase 0 hay ["active"] mía active cerrada false
+2026-12-31 08:00:36 +0000 permitido true fase 1 hay ["active"] mía active cerrada false
+2026-12-31 08:00:40 +0000 permitido true fase 0 hay ["active"] mía active cerrada false
