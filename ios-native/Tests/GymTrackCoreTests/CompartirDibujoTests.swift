@@ -137,6 +137,61 @@ final class CompartirDibujoTests: XCTestCase {
         XCTAssertEqual(ShareMoment.plan(DemoRoutes.colors, total: s.total, intro: 2, end: 27).count, 5)
     }
 
+    // ---------- Datos elegidos para el video ----------
+    func testVideoData() throws {
+        let all = Set(VideoDatum.allCases), r = try routes(), s = scene(r["demo"]!), flat = scene(r["plana"]!)
+        XCTAssertEqual(s.available(places: true), VideoDatum.allCases)
+        XCTAssertEqual(s.title(.sub), "Deporte")                       // la de prueba no lleva fecha
+        XCTAssertEqual(scene(r["dos"]!).title(.sub), "Deporte y fecha")
+        // Sin alturas ni horas quedan solo los que de verdad tiene.
+        XCTAssertEqual(flat.available(places: false), [.dist, .name, .sub])
+        XCTAssertEqual(flat.cells(1, all).map(\.label), ["Distancia"])
+        for (k, x) in r {
+            let q = scene(x), has = q.available(places: false).filter(VideoDatum.numbers.contains)
+            for p in [0, 0.001, 0.37, 0.8, 1.0] {
+                let c = q.cells(p, all)
+                XCTAssertEqual(c.count, has.count, "\(k) \(p)"); XCTAssert(c.allSatisfy { !$0.value.isEmpty })
+                XCTAssertEqual(q.cells(p, []), [])
+            }
+            // Al final son los totales de la ruta.
+            XCTAssertEqual(q.cells(1, [.dist, .up, .time, .speed, .top]), [q.dist, q.up, q.time, q.pace, q.top].compactMap { $0 }, k)
+            // Los que ya salían siguen dando lo mismo.
+            XCTAssertEqual(q.cells(0.5, [.dist, .up, .time]), q.counters(0.5, q.at(q.total * 0.5)), k)
+        }
+        let tops = stride(from: 0, through: 1, by: 0.05).map { Int(s.cells($0, [.top])[0].value.dropLast(2))! }
+        XCTAssertEqual(tops, tops.sorted())
+        XCTAssertEqual(VideoDatum.parse(VideoDatum.text([.up, .places])), [.up, .places])
+        XCTAssertEqual(VideoDatum.parse(VideoDatum.text([])), [])
+        XCTAssertEqual((0...6).map { VideoDatum.rows($0) }, [[], [1], [2], [3], [2, 2], [3, 2], [3, 3]])
+    }
+
+    // El pedazo de línea que se dibuja junto con el punto.
+    func testTrail() throws {
+        for (k, r) in try shapes() {
+            let s = scene(r)
+            for i in 0..<60 {
+                let b = s.total * Double(i + 1) / 60, a = max(0, b - s.total * 0.04)
+                let runs = s.trail(a, b)
+                XCTAssertFalse(runs.isEmpty, "\(k) \(i)")
+                XCTAssert(runs.allSatisfy { $0.count > 1 }, k)
+                let all = runs.flatMap { $0 }
+                XCTAssert(zip(all, all.dropFirst()).allSatisfy { $0.d <= $1.d + 1e-9 }, k)
+                // Empieza y termina justo donde va la línea.
+                let e = s.at(b), l = all.last!
+                XCTAssertLessThan(Geo.dist(l.lat, l.lon, atan(sinh(.pi * (1 - 2 * e.y))) * 180 / .pi, e.x * 360 - 180), 0.01, "\(k) \(i)")
+                // Sin saltos: lo que mide es lo que avanza.
+                for run in runs { for (p, q) in zip(run, run.dropFirst()) { XCTAssertLessThan(Geo.dist(p.lat, p.lon, q.lat, q.lon), q.d - p.d + 1, k) } }
+            }
+            XCTAssertEqual(s.trail(5, 5), [])
+        }
+        let two = scene(try routes()["dos"]!), cut = two.path.first { $0.gap && $0.d > 0 }!.d
+        XCTAssertEqual(two.trail(cut - 200, cut + 200).count, 2)
+        let known = [(d: 0.0, x: 0.0, y: 10.0), (d: 10, x: 4, y: 20)]
+        XCTAssertEqual(ShareScene.blend(known, at: 5)!.x, 2); XCTAssertEqual(ShareScene.blend(known, at: 5)!.y, 15)
+        XCTAssertEqual(ShareScene.blend(known, at: -3)!.x, 0); XCTAssertEqual(ShareScene.blend(known, at: 99)!.x, 4)
+        XCTAssertNil(ShareScene.blend([], at: 1))
+    }
+
     func testSpeed() {
         let s = scene(DemoRoutes.colors)
         for d in stride(from: 0, through: s.total, by: 500) { XCTAssert((0.4...1.8).contains(s.speed(at: d) ?? 0)) }

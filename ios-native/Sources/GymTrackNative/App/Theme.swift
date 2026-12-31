@@ -92,4 +92,9 @@ struct Themed: ViewModifier {
             .onAppear { look.watch() }
     }
 }
+extension Themed {
+    // El color que eligió, para dibujar sobre los videos: siempre van sobre fondo
+    // oscuro, aunque la app esté en claro.
+    @MainActor static func videoAccent() -> String { ThemeColors.readable(Store.shared.settings.accent, theme: "dark") }
+}
 extension View { func themed() -> some View { modifier(Themed()) } }

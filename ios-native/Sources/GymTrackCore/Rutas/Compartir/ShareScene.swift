@@ -46,6 +46,8 @@ public struct ShareScene: Sendable {
     public let name: String, sport: String, date: String
     public let dist: ShareCell
     public let up: ShareCell?, time: ShareCell?, pace: ShareCell?, top: ShareCell?
+    let usesPace: Bool
+    let highest: [Double?]                      // lo más alto hasta cada punto de la línea
 
     public static func mercX(_ lon: Double) -> Double { (lon + 180) / 360 }
     public static func mercY(_ lat: Double) -> Double {
@@ -90,6 +92,9 @@ public struct ShareScene: Sendable {
             if p.gap || q.gap || q.color != p.color || hypot(p.x - k.x, p.y - k.y) >= eps { thin.append(p) }
         }
         path = thin
+        self.usesPace = usesPace
+        var most: Double?
+        highest = thin.map { q in if let e = q.ele { most = max(most ?? e, e) }; return most }
         total = d > 0 ? d : 1
         worldM = 40075016.7 * cos(first.lat * .pi / 180)
         stats = route.stats

@@ -108,6 +108,12 @@ enum Lienzo {
 }
 
 // ---------- La ruta ----------
+// Cómo sale el video: un solo color para la ruta, el de la app, y los datos
+// que él marcó (Santiago, 30 dic). La imagen y el sticker no lo usan.
+struct VideoLook: Equatable, Sendable {
+    var color: String
+    var data: Set<VideoDatum>
+}
 struct ShareCard {                       // una foto o un nombre que pasa en el video
     let moment: ShareMoment
     let image: CGImage
@@ -183,26 +189,35 @@ final class ShareArt: @unchecked Sendable {
     // ---------- Marco común de la imagen y los videos ----------
     // Instagram pone sus botones en los ~250 px de arriba y los ~220 de abajo:
     // ahí no va nada que haya que leer.
-    private func shade(_ c: CGContext, light: Bool) {
+    private func shade(_ c: CGContext, light: Bool, look: VideoLook? = nil) {
         func d(_ a: Double) -> CGColor { CGColor(red: 8 / 255, green: 10 / 255, blue: 13 / 255, alpha: a) }
-        L.fade(c, 0, 620, [(0, d(0.86)), (0.7, d(0.6)), (1, d(0))])
+        // Con pocos datos marcados se oscurece menos mapa.
+        let names = look.map { $0.data.contains(.name) || $0.data.contains(.sub) } ?? true
+        L.fade(c, 0, names ? 620 : 400, [(0, d(0.86)), (0.7, d(0.6)), (1, d(0))])
+        if let look, !shows(look, .profile), !VideoDatum.numbers.contains(where: { shows(look, $0) }) {
+            L.fade(c, 1700, L.H, [(0, d(0)), (0.6, d(0.45)), (1, d(light ? 0.3 : 0.6))])
+            return
+        }
         // light: abajo del todo queda claro para que se lea la marca del mapa de Apple.
         L.fade(c, 1080, L.H, light ? [(0, d(0)), (0.22, d(0.6)), (0.4, d(0.84)), (0.72, d(0.84)), (0.93, d(0.3)), (1, d(0.3))]
             : [(0, d(0)), (0.22, d(0.6)), (0.4, d(0.88)), (1, d(0.95))])
     }
-    private func header(_ c: CGContext) {
+    private func shows(_ look: VideoLook, _ k: VideoDatum) -> Bool { look.data.contains(k) && scene.available(places: true).contains(k) }
+    private func header(_ c: CGContext, look: VideoLook? = nil) {
         L.brand(c, L.W / 2, 296, 40)
-        let lh = titleSize + 10
-        for (i, l) in title.enumerated() { L.text(c, l, L.W / 2, 328 + titleSize + Double(i) * lh, .init(size: titleSize, align: .center)) }
+        let lh = titleSize + 10, named = look?.data.contains(.name) ?? true
+        if named { for (i, l) in title.enumerated() { L.text(c, l, L.W / 2, 328 + titleSize + Double(i) * lh, .init(size: titleSize, align: .center)) } }
+        guard look?.data.contains(.sub) ?? true else { return }
         let sub = [scene.sport, scene.date].filter { !$0.isEmpty }.joined(separator: " · ")
-        L.text(c, sub, L.W / 2, 328 + titleSize + Double(max(0, title.count - 1)) * lh + 58, .init(size: 36, weight: .semibold, align: .center, color: L.white(0.78)))
+        L.text(c, sub, L.W / 2, named ? 328 + titleSize + Double(max(0, title.count - 1)) * lh + 58 : 372, .init(size: 36, weight: .semibold, align: .center, color: L.white(0.78)))
     }
     // Una sola línea, chica y abajo del todo.
     private func credit(_ c: CGContext, _ text: String) {
         L.text(c, text, L.W / 2, L.H - 26, .init(size: 22, weight: .medium, align: .center, color: L.white(0.62), max: L.W - 80))
     }
 
-    private func profile(_ c: CGContext, faint: Bool) {
+    // color: todo de uno (el video). Sin él, los colores por pendiente (la imagen).
+    private func profile(_ c: CGContext, faint: Bool, color one: String? = nil) {
         guard let a = profLine.first, let z = profLine.last else { return }
         let base = Self.prof.maxY + 14
         c.saveGState()
@@ -213,8 +228,8 @@ final class ShareArt: @unchecked Sendable {
         c.addLine(to: CGPoint(x: z.p.x, y: base)); c.closePath()
         c.setFillColor(L.white(faint ? 0.1 : 0.2)); c.fillPath()
         c.setLineWidth(6)
-        if faint {
-            c.setStrokeColor(L.white(0.4)); c.beginPath(); c.addLines(between: profLine.map(\.p)); c.strokePath()
+        if faint || one != nil {
+            c.setStrokeColor(faint ? L.white(0.4) : L.color(one!)); c.beginPath(); c.addLines(between: profLine.map(\.p)); c.strokePath()
         } else {
             // El color de cada pedazo sale de la línea, a la misma distancia.
             var run = [a.p], color: Int?, j = 1, prev = a
@@ -233,12 +248,18 @@ final class ShareArt: @unchecked Sendable {
         }
         c.restoreGState()
     }
-    private func cells(_ c: CGContext, _ list: [ShareCell]) {
-        let colW = (L.W - Self.pad * 2) / Double(max(1, list.count)), y = profLine.isEmpty ? 1360.0 : 1452
-        for (i, cell) in list.enumerated() {
-            let x = Self.pad + Double(i) * colW
-            L.text(c, cell.label, x, y, .init(size: 34, weight: .semibold, color: Self.muted))
-            L.text(c, cell.value, x, y + 74, .init(size: 68, max: colW - 24))
+    // Los números del video: hasta tres por fila y dos filas, alineadas.
+    private func cells(_ c: CGContext, _ list: [ShareCell], under: Bool) {
+        let rows = VideoDatum.rows(list.count), colW = (L.W - Self.pad * 2) / Double(max(1, rows.first ?? 1))
+        var i = 0
+        for (n, count) in rows.enumerated() {
+            let y = (under ? 1452.0 : 1360) + Double(n) * 134
+            for k in 0..<count {
+                let x = Self.pad + Double(k) * colW, cell = list[i]
+                L.text(c, cell.label, x, y, .init(size: 34, weight: .semibold, color: Self.muted, max: colW - 24))
+                L.text(c, cell.value, x, y + 74, .init(size: 68, max: colW - 24))
+                i += 1
+            }
         }
     }
 
@@ -275,15 +296,16 @@ final class ShareArt: @unchecked Sendable {
 
     // ---------- Lo que va encima de los videos ----------
     // Lo que no cambia se dibuja una sola vez.
-    func frameOverlay(credit text: String?, light: Bool) -> CGImage? {
+    func frameOverlay(credit text: String?, light: Bool, look: VideoLook) -> CGImage? {
         guard let c = L.make(L.W, L.H, opaque: false) else { return nil }
-        shade(c, light: light); header(c); profile(c, faint: true)
+        shade(c, light: light, look: look); header(c, look: look)
+        if look.data.contains(.profile) { profile(c, faint: true) }
         if let text { credit(c, text) }
         return c.makeImage()
     }
-    func profileImage() -> CGImage? {
-        guard !profLine.isEmpty, let c = L.make(L.W, L.H, opaque: false) else { return nil }
-        profile(c, faint: false)
+    func profileImage(_ look: VideoLook) -> CGImage? {
+        guard !profLine.isEmpty, look.data.contains(.profile), let c = L.make(L.W, L.H, opaque: false) else { return nil }
+        profile(c, faint: false, color: look.color)
         return c.makeImage()
     }
     // El perfil pintado hasta donde va el punto, y los números.
@@ -300,19 +322,8 @@ final class ShareArt: @unchecked Sendable {
             let a = profLine[j - 1], b = profLine[j], u = b.d > a.d ? max(0, min(1, (d - a.d) / (b.d - a.d))) : 1
             L.dot(c, CGPoint(x: x, y: a.p.y + (b.p.y - a.p.y) * u), 12, L.white(1), ring: L.dark(1))
         }
-        cells(c, list)
+        cells(c, list, under: img != nil)
     }
-    // Mientras sigue la ruta: distancia, altura y velocidad de ese lugar. Al
-    // final, los totales.
-    func liveCells(_ p: Double) -> [ShareCell] {
-        let d = scene.total * p, all = scene.counters(p, scene.at(d))
-        if p >= 1 { return all }
-        var out = [all[0]]
-        if let e = scene.elevation(at: d) { out.append(ShareCell("Altura", RouteFormat.meters(e))) }
-        if let v = scene.speed(at: d) { out.append(ShareCell("Velocidad", RouteFormat.kmh(v))) }
-        return out
-    }
-
     // ---------- Fotos y nombres ----------
     static func cardImage(_ m: ShareMoment, photo: UIImage?) -> ShareCard? {
         let icon = UIImage(systemName: m.type.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .bold))?
@@ -360,13 +371,12 @@ final class ShareArt: @unchecked Sendable {
 // ---------- Video plano ----------
 // El mapa visto desde arriba, como el de la web.
 final class FlatArt: @unchecked Sendable {
-    let art: ShareArt, flight: FlatFlight, bg: CGImage?
-    private let over: CGImage?, prof: CGImage?
-    private var plans: [Double: [ShareCard]] = [:]        // qué foto o nombre pasa y cuándo, por duración
+    let art: ShareArt, flight: FlatFlight, bg: CGImage?, look: VideoLook
+    private let over: CGImage?, prof: CGImage?, credit: String?
+    private let plans: [Double: [ShareCard]]              // qué foto o nombre pasa y cuándo, por duración
 
-    init(_ art: ShareArt, _ route: Route, bg: SatImage?, photos: [String: UIImage], lengths: [Int], credit: Bool) {
-        self.art = art; self.bg = bg?.image
-        var made: [String: ShareCard] = [:]
+    convenience init(_ art: ShareArt, _ route: Route, bg: SatImage?, photos: [String: UIImage], lengths: [Int], credit: Bool, look: VideoLook) {
+        var made: [String: ShareCard] = [:], plans: [Double: [ShareCard]] = [:]
         for n in lengths {
             let s = Double(n)
             plans[s] = ShareMoment.plan(route, total: art.scene.total, intro: FlatFlight.intro, end: s - FlatFlight.outro).compactMap { m in
@@ -374,10 +384,15 @@ final class FlatArt: @unchecked Sendable {
                 return made[m.id].map { ShareCard(moment: m, image: $0.image, size: $0.size) }
             }
         }
-        flight = FlatFlight(art.scene, mapTop: art.mapTop)
-        over = art.frameOverlay(credit: credit ? bg?.credit : nil, light: false)
-        prof = art.profileImage()
+        self.init(art, FlatFlight(art.scene, mapTop: art.mapTop), bg?.image, credit ? bg?.credit : nil, plans, look)
     }
+    private init(_ art: ShareArt, _ flight: FlatFlight, _ bg: CGImage?, _ credit: String?, _ plans: [Double: [ShareCard]], _ look: VideoLook) {
+        self.art = art; self.flight = flight; self.bg = bg; self.credit = credit; self.plans = plans; self.look = look
+        over = art.frameOverlay(credit: credit, light: false, look: look)
+        prof = art.profileImage(look)
+    }
+    // El mismo video con otros datos marcados.
+    func with(_ look: VideoLook) -> FlatArt { FlatArt(art, flight, bg, credit, plans, look) }
     func draw(_ c: CGContext, _ t: Double, seconds: Double) {
         let W = Lienzo.W, H = Lienzo.H, s = art.scene, f = flight.frame(t, seconds: seconds), v = f.view
         c.interpolationQuality = .medium
@@ -389,13 +404,13 @@ final class FlatArt: @unchecked Sendable {
         }
         let w = 12 + 3 * f.near
         art.line(c, v, width: w * 0.55, casing: 0, color: Lienzo.white(0.42))
-        if f.p > 0 { art.line(c, v, width: w, casing: 6, to: f.p < 1 ? f.head : nil) }
+        if f.p > 0 { art.line(c, v, width: w, casing: 6, color: Lienzo.color(look.color), to: f.p < 1 ? f.head : nil) }
         Lienzo.dot(c, v.point(s.path[0]), 13, Lienzo.color("#4ade80"))
         let head = v.point(f.head.x, f.head.y)
         c.setFillColor(Lienzo.white(0.28)); c.fillEllipse(in: CGRect(x: head.x - 34, y: head.y - 34, width: 68, height: 68))
-        Lienzo.dot(c, head, 17, f.p < 1 ? Lienzo.color(ShareScene.hex(f.head.color)) : Lienzo.color("#ff6464"), width: 7)
+        Lienzo.dot(c, head, 17, Lienzo.color(look.color), width: 7)
         if let over { Lienzo.image(c, over, CGRect(x: 0, y: 0, width: W, height: H)) }
-        ShareArt.draw(c, plans[seconds] ?? [], at: t)
-        art.progress(c, f.p, profile: prof, cells: s.counters(f.p, f.head))
+        if look.data.contains(.places) { ShareArt.draw(c, plans[seconds] ?? [], at: t) }
+        art.progress(c, f.p, profile: prof, cells: s.cells(f.p, look.data))
     }
 }
