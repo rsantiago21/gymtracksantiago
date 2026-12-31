@@ -38,6 +38,11 @@ export function togglePace(key) {
   try { localStorage.setItem(UNITS_KEY, JSON.stringify(prefs)); } catch {}
 }
 
+// Crédito del satélite escrito en el video y la imagen (Ajustes > Rutas).
+const CREDIT_KEY = 'gymtrack_rutas_credito';
+export function creditOn() { try { return localStorage.getItem(CREDIT_KEY) !== '0'; } catch { return true; } }
+export function setCreditOn(on) { try { localStorage.setItem(CREDIT_KEY, on ? '1' : '0'); } catch {} }
+
 // Subida y bajada con un umbral para no sumar el ruido de la altura.
 export function climb(points, threshold = 3) {
   let gain = 0, loss = 0, ref = null;

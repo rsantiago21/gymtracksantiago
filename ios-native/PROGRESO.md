@@ -1,0 +1,57 @@
+# Progreso de la app nativa completa
+
+Rama: `nativa-completa`. Se entrega **una sola versión**, cuando está todo.
+
+## Listo (compila y tiene pruebas donde se puede)
+- Base, entrada, logo nuevo, Inicio con la silueta, Entrenar y el entreno, Rutinas y su editor, ejercicios, Historial.
+- Comida, Metas, Apnea, Progreso, medidas, Coach, Perfil, Ajustes con colores, Admin, tutorial.
+- Compartir de Rutas: sticker, imagen, video plano y vuelo 3D.
+- Rutas: grabación (GPS + barómetro, copia cada 5 s), seguir con avisos, ruta guardada, importar GPX/KML/KMZ/FIT/GZ/ZIP,
+  mapa de senderos propio con curvas de nivel, zonas sin señal, copia a la cuenta, entrenamiento en Salud.
+- Pantalla bloqueada: ruta, descanso y apnea.
+
+## Probado
+- 108 pruebas de `GymTrackCore` (Linux) y la app entera compila para iPhone y la empaqueta xtool, como en la PC.
+- En el iPhone simulado, tocando como una persona (`ci/Recorrido.swift`): entreno completo, crear rutina, anotar comida,
+  tabla de apnea, temas y colores, todos los menús, grabar una ruta con GPS que se mueve, pausar, guardar, cerrar la app
+  a la fuerza y recuperarla, ruta guardada, seguir una ruta, y **Pausar / Seguir con el teléfono bloqueado**.
+- Fotos en claro, oscuro, negro y con letra gigante.
+
+## Para después (no está en la web tampoco)
+- Compartir la ubicación en vivo (decisión 28 del plan): necesita una tabla y una página en la web.
+- Contar las rutas como cardio en "Tu semana".
+
+## Solo se puede confirmar en un iPhone real
+- GPS de verdad con la pantalla apagada, botones de la pantalla bloqueada con Face ID, música y voces, cámara, Salud, avisos.
+- Subir y bajar datos de la cuenta real (en las pruebas son datos de mentira y un Supabase de mentira).
+
+## Revisión a fondo (30 dic)
+Se leyó todo el código por partes y se arreglaron unos 50 errores: cola sin señal con dueño por cuenta, borrar lo que se
+estaba subiendo, descanso con el teléfono bloqueado, doble toque, Salud, disco lleno grabando, límite de 8 h del cuadro
+de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
+
+## Primera prueba en el iPhone de verdad (30 dic): seis arreglos
+- **Pantalla bloqueada:** en la PC (Linux) la extensión quedaba vacía. Se arregla en `Package.swift` (`-u _main`) y lo
+  revisa `ci/enlace.sh`. Armada en una Mac nunca se ve: no vale como prueba.
+- **Distancia en cero adentro de la casa:** el filtro no distingue vueltas cortas de estar quieto. Ahora cuentan los pasos
+  (`RouteTrack.step`), sin sumar dos veces.
+- **Apnea:** encabezado propio en vez de `NavigationStack`, y el vidrio adentro del botón (no por fuera).
+- **Ubicación:** se pide al abrir, después de la animación. **Coach y Calculadora:** botones redondos otra vez.
+- **Animación al abrir:** `App/Intro.swift`.
+
+## Segunda vuelta en el iPhone (30 dic)
+- La pantalla bloqueada ya funciona en el entreno y en las rutas, confirmado en su iPhone.
+- **Coach y Calculadora:** fijos encima de la barra (56 pt, borde del color de la app); antes subían con el panel y parecían
+  parte de él. Solo se esconden con la lista del entreno abierta, donde taparían los ✓.
+- **Apnea en la pantalla bloqueada** (`ApneaLive`, `ApneaLock`): sin botones, para no cambiar la lista de App Intents. Durante
+  la sesión la app sigue despierta con un silencio mezclado; si iOS igual la duerme, el cuadro pasa solo a la fase que sigue y
+  después hay que abrir la app. El sonido no cambia: lo decide "Sonido continuo con pantalla bloqueada".
+- **Coach:** con los datos del usuario va la fecha y la hora de su primer mensaje de hoy (`CoachText.today`, igual que
+  `coachToday` en la web). No se ve en el chat; `ai-chat` no cambia.
+- **Calculadora:** máximo 500 kg o 1100 lb, 15 discos por lado (30 en máquina), y el dibujo se acomoda al ancho. Igual en la web.
+
+## Se sabe y queda así
+- Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
+- Cerrar sesión la cierra en todos los aparatos, igual que la web.
+- «Repetir» un entreno abre las series sin marcar (la web las marca).
+- La comida y las fotos de progreso viven en cada aparato, igual que en la web.

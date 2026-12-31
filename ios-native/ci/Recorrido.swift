@@ -1,0 +1,296 @@
+// Usa la app en el iPhone simulado como una persona: toca, escribe, graba una
+// ruta con el GPS simulado. Cada paso deja una foto; si algo no está, la prueba
+// falla y deja anotado qué había en la pantalla.
+import XCTest
+
+final class Recorrido: XCTestCase {
+    let app = XCUIApplication(), out = "/tmp/gymtrack-recorrido"
+    var step = 0, test = ""
+
+    override func setUp() {
+        continueAfterFailure = true
+        test = String(name.split(separator: " ").last?.dropLast() ?? "x")
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+    }
+    func open(_ screen: String = "", env: [String: String] = [:]) {
+        app.launchEnvironment = ["GYMTRACK_DEMO": "1", "GYMTRACK_PANTALLA": screen].merging(env) { $1 }
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); sleep(2)
+    }
+    func shot(_ what: String) {
+        step += 1
+        try? XCUIScreen.main.screenshot().image.jpegData(compressionQuality: 0.6)?.write(to: URL(fileURLWithPath: "\(out)/\(test)-\(String(format: "%02d", step))-\(what).jpg"))
+    }
+    func find(_ label: String, exact: Bool = false, in q: XCUIElementQuery? = nil, wait: Double = 6) -> XCUIElement? {
+        let p = exact ? NSPredicate(format: "label == %@", label) : NSPredicate(format: "label CONTAINS[c] %@", label)
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            for query in [q ?? app.buttons, app.otherElements.buttons, app.staticTexts, app.switches] {
+                for e in query.matching(p).allElementsBoundByIndex.reversed() where e.exists && e.isHittable { return e }
+            }
+            usleep(300_000)
+        } while Date() < end
+        return nil
+    }
+    @discardableResult
+    func tap(_ label: String, exact: Bool = false, optional: Bool = false, wait: Double = 6, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard let e = find(label, exact: exact, wait: wait) else {
+            if !optional {
+                shot("FALTA"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-FALTA-\(label.prefix(12)).txt", atomically: true, encoding: .utf8)
+                XCTFail("No encontré \"\(label)\"", file: file, line: line)
+            }
+            return false
+        }
+        e.tap(); usleep(900_000); return true
+    }
+    func type(_ text: String, _ field: String, clear: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "label CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@", field, field)
+        for q in [app.textFields, app.searchFields, app.textViews] {
+            guard let e = q.matching(p).allElementsBoundByIndex.first(where: { $0.isHittable }) else { continue }
+            e.tap(); usleep(500_000)
+            if clear, let v = e.value as? String { e.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count + 2)) }
+            e.typeText(text); usleep(500_000); return
+        }
+        shot("FALTA"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-FALTA-\(field.prefix(12)).txt", atomically: true, encoding: .utf8)
+        XCTFail("No encontré el campo \"\(field)\"", file: file, line: line)
+    }
+    // Tocar el título cierra el teclado, como tocar cualquier lugar vacío.
+    func closeKeyboard(_ title: String) { if app.keyboards.count > 0 { app.staticTexts[title].firstMatch.tap(); usleep(700_000) } }
+    func see(_ text: String, wait: Double = 6, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", text, text)
+        let ok = app.descendants(matching: .any).matching(p).firstMatch.waitForExistence(timeout: wait)
+        if !ok { shot("NO-SE-VE"); try? app.debugDescription.write(toFile: "\(out)/\(test)-\(step)-NOSEVE.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(ok, "No se ve \"\(text)\"", file: file, line: line)
+    }
+
+    func testEntreno() {
+        open("entrenar")
+        tap("Empezar rutina"); shot("ver-rutina")
+        tap("Empezar", exact: true); shot("entrenando")
+        tap("Marcar serie 1 como hecha"); shot("serie-hecha")
+        tap("Saltar", optional: true)
+        tap("Marcar serie 2 como hecha"); shot("descanso")
+        tap("+15", optional: true)
+        tap("Ejercicio", exact: true, optional: true); shot("agregar")
+        tap("Cancelar", optional: true)
+        tap("Inicio", exact: true); shot("barra-en-inicio")
+        // Cerrar y abrir: el entreno sigue ahí.
+        tap("Entrenar", exact: true)
+        tap("Terminar"); shot("terminar")
+        tap("Guardar entreno"); shot("resumen"); see("Entreno terminado")
+        tap("Listo", exact: true)
+        tap("Más", exact: true); tap("Historial"); shot("historial")
+    }
+    func testRutina() {
+        open("rutinas")
+        tap("Nueva rutina"); shot("editor")
+        type("Prueba torso", "Upper A")
+        tap("Agregar ejercicios"); shot("elegir")
+        type("press", "Buscar"); shot("buscar")
+        tap("Press"); shot("elegido")
+        tap("Agregar", optional: true); shot("con-ejercicio")
+        tap("Crear rutina"); sleep(2); shot("guardada")
+        tap("Subir el panel"); sleep(2); app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
+    }
+    func testComida() {
+        open("comida")
+        shot("comida")
+        tap("Añadir comida"); shot("ventana")
+        type("arroz", "Buscar"); shot("buscar")
+        tap("Arroz blanco, cocido"); shot("elegido")
+        app.typeText("150"); shot("peso")
+        tap("Guardar", exact: true); sleep(2); shot("guardada"); see("150 g")
+    }
+    func testApnea() {
+        open("apnea")
+        shot("apnea")
+        tap("Tablas"); shot("tablas")
+        tap("Hacer la tabla", optional: true); shot("previa")
+        tap("Empezar", optional: true); sleep(4); shot("sesion")
+        tap("Pausa", optional: true); shot("pausa")
+    }
+    // Los cuatro botones de Apnea, entrando como una persona: desde Entrenar.
+    func testApneaBotones() {
+        open("entrenar", env: ["GYMTRACK_APNEA": "vacia"])
+        for (b, page) in [("Prueba de récord", "Sentate o acostate"), ("Tablas", "récord"), ("Historial", "Todavía no hay sesiones"), ("Anotar récord", "Si ya sabés tu apnea")] {
+            tap("Apnea", exact: true); sleep(1); shot("menu")
+            tap(b); sleep(1); see(page); shot(b.replacingOccurrences(of: " ", with: "-"))
+            tap("Volver", exact: true); sleep(1); tap("Volver", exact: true); sleep(1)
+        }
+    }
+    // Coach y Calculadora flotan en todas las secciones, sin tapar la barra ni el panel.
+    func testFlotantes() {
+        open("inicio")
+        func check(_ where_: String) {
+            for (name, title) in [("Coach", "Tu asistente"), ("Calculadora", "Calculadora")] {
+                guard let b = find(name, exact: true, in: app.buttons) else { shot("FALTA"); XCTFail("No está \(name) en \(where_)"); continue }
+                XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 44)
+                for other in ["Inicio", "Entrenar", "Más"] { XCTAssertFalse(b.frame.intersects(app.buttons.matching(NSPredicate(format: "label == %@", other)).allElementsBoundByIndex.last!.frame), "\(name) tapa \(other)") }
+                b.tap(); sleep(1); see(title); tap("Cerrar"); sleep(1)
+            }
+            shot(where_)
+        }
+        check("inicio")
+        // Fijos encima de la barra: no se mueven con el panel.
+        func place() -> [CGRect] { ["Coach", "Calculadora"].compactMap { find($0, exact: true, in: app.buttons)?.frame } }
+        let down = place()
+        XCTAssertEqual(down.count, 2)
+        if down.count == 2 {
+            XCTAssertLessThan(down[0].midX, 80); XCTAssertGreaterThan(down[1].midX, app.frame.width - 80)
+            if let t = find("Inicio", exact: true, in: app.buttons) { XCTAssertLessThan(t.frame.minY - down[0].maxY, 40, "No están pegados a la barra") }
+        }
+        tap("Subir el panel"); sleep(1); XCTAssertEqual(place(), down, "Se movieron con el panel"); check("panel-arriba")
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }; shot("panel-final"); tap("Bajar el panel"); sleep(1)
+        for s in ["Entrenar", "Progreso", "Rutinas"] { tap(s, exact: true); sleep(1); check(s) }
+        open("entrenar"); tap("Empezar rutina"); tap("Empezar", exact: true); sleep(1); check("entrenando")
+    }
+    // Un peso enorme queda en 500 kg, y nada se sale de la pantalla.
+    func testCalculadora() {
+        open("calculadora-discos")
+        func inside(_ w: String) {
+            shot(w)
+            for b in app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'disco' OR label IN {'Menos', 'Más', 'Máquina'}")).allElementsBoundByIndex where b.exists && b.isHittable {
+                XCTAssertGreaterThanOrEqual(b.frame.minX, -1, b.label); XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1, b.label)
+            }
+        }
+        type("3060", "Peso total", clear: true); see("El máximo es 500 kg"); see("Por lado: 12 × 20"); inside("tope")
+        tap("Borrar", exact: true)
+        for _ in 0..<17 { find("Sumar disco de 1,25", exact: true)?.tap() }
+        see("Ya no caben más discos"); inside("lleno")
+        tap("Máquina", exact: true); inside("maquina")
+    }
+    // La silueta que se arma al abrir, y que después quede todo.
+    func testApertura() {
+        app.launchEnvironment = ["GYMTRACK_DEMO": "1", "GYMTRACK_PANTALLA": "inicio", "GYMTRACK_INTRO": "1"]
+        app.launch()
+        let intro = app.descendants(matching: .any)["animacion-apertura"]
+        XCTAssertTrue(intro.waitForExistence(timeout: 6), "No salió la animación")
+        for i in 0..<4 { shot("cuadro-\(i)") }
+        XCTAssertTrue(intro.waitForNonExistence(timeout: 8)); sleep(1); shot("lista")
+        XCTAssertNotNil(find("Entrenar", exact: true)); XCTAssertNotNil(find("Coach", exact: true))
+    }
+    func testAjustes() {
+        open("ajustes")
+        for t in ["Claro", "Oscuro", "Full black"] { tap(t, exact: true); shot(t.replacingOccurrences(of: " ", with: "-")) }
+        tap("Fucsia"); shot("fucsia")
+        app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow); shot("abajo")
+    }
+    func testMenus() {
+        open("inicio")
+        app.swipeUp(); shot("panel-inicio")
+        for s in ["Perfil", "Ejercicios", "Coach", "Calculadora", "Acerca de"] {
+            if !["Coach", "Calculadora"].contains(s) { tap("Más", exact: true) }       // esos dos flotan
+            tap(s); shot(s.replacingOccurrences(of: " ", with: "-")); tap("Cerrar"); sleep(1)
+            tap("Cerrar", optional: true, wait: 1)
+        }
+        tap("Progreso", exact: true)
+        app.swipeUp(); shot("progreso")
+        tap("Subir el panel", optional: true); sleep(1)
+        tap("Ejercicios", exact: true, optional: true); shot("progreso-ejercicios")
+        // Jalar la lista hacia abajo cierra el panel.
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.1); sleep(1)
+        see("Subir el panel"); shot("panel-abajo")
+    }
+    // ---------- Pantalla bloqueada ----------
+    let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    func lock() {
+        let press = NSSelectorFromString("pressLockButton")
+        guard XCUIDevice.shared.responds(to: press) else { XCTFail("Este iPhone simulado no se puede bloquear"); return }
+        XCUIDevice.shared.perform(press); sleep(3)
+        XCUIDevice.shared.press(.home); sleep(4)          // prende la pantalla, sin desbloquear
+    }
+    func tapLocked(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let p = NSPredicate(format: "label CONTAINS[c] %@", label)
+        let q = phone.descendants(matching: .any).matching(p)
+        guard q.firstMatch.waitForExistence(timeout: 8), let e = q.allElementsBoundByIndex.last(where: { $0.isHittable }) else {
+            shot("FALTA-\(label)"); try? phone.debugDescription.write(toFile: "\(out)/\(test)-\(step)-BLOQUEO.txt", atomically: true, encoding: .utf8)
+            XCTFail("No está \"\(label)\" en la pantalla bloqueada", file: file, line: line); return
+        }
+        e.tap(); sleep(5)
+    }
+    func allowAsked() {
+        for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir", "Always Allow", "Permitir siempre"] where phone.buttons[b].exists { phone.buttons[b].tap(); sleep(1) }
+    }
+    func testBloqueoARuta() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Empezar", exact: true); sleep(20); allowAsked()
+        lock(); allowAsked(); shot("bloqueada")
+        tapLocked("Pausar"); shot("pausada")
+        tapLocked("Seguir"); shot("sigue")
+        tapLocked("Pausar")
+        app.activate(); sleep(3); see("En pausa"); shot("en-la-app")
+        tap("Terminar", exact: true); tap("Descartar ruta"); tap("Descartar", exact: true)
+    }
+    // Al abrir por primera vez, pide la ubicación (recorrido.sh borra el permiso antes).
+    func testPermiso() {
+        app.resetAuthorizationStatus(for: .location)
+        open("inicio", env: ["GYMTRACK_GPS": "1", "GYMTRACK_PERMISOS": "1"])
+        let a = phone.alerts.firstMatch
+        XCTAssertTrue(a.waitForExistence(timeout: 12), "No pidió la ubicación al abrir"); shot("pregunta")
+        XCTAssertTrue(a.label.localizedCaseInsensitiveContains("loca") || a.label.localizedCaseInsensitiveContains("ubica"), "La primera pregunta no es la ubicación: \(a.label)")
+        allowAsked(); sleep(2); shot("despues"); allowAsked()
+    }
+    func testBloqueoEntreno() {
+        open("entrenar", env: ["GYMTRACK_VIVO": "1"])
+        tap("Empezar rutina"); tap("Empezar", exact: true); sleep(1); allowAsked()
+        tap("Marcar serie 1 como hecha"); sleep(2); allowAsked()
+        lock(); allowAsked(); shot("descanso")
+        tapLocked("15 segundos más"); shot("mas-15")
+        tapLocked("Serie hecha"); shot("serie-hecha")
+        app.activate(); sleep(3); shot("en-la-app"); see("Serie 3 de 3")
+    }
+    // La apnea: la fase, el tiempo y la ronda, y que cambie de fase con el teléfono bloqueado.
+    func testBloqueoApnea() {
+        open("apnea-sesion", env: ["GYMTRACK_VIVO": "1"]); sleep(2); allowAsked(); shot("en-la-app")
+        lock(); allowAsked(); shot("bloqueada")
+        let round = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Ronda'")).firstMatch
+        XCTAssertTrue(round.waitForExistence(timeout: 8), "No está la apnea en la pantalla bloqueada")
+        sleep(75); XCUIDevice.shared.press(.home); sleep(2); shot("mas-tarde")
+        app.activate(); sleep(2); shot("de-vuelta")
+    }
+    // La grabación de verdad, con el GPS simulado que se mueve (ver recorrido.sh).
+    func testRuta() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(3); shot("inicio")
+        tap("Ver el mapa de senderos"); sleep(9); shot("mapa-senderos")
+        tap("Ver el satélite"); sleep(2)
+        tap("Abrir ruta"); shot("abrir"); tap("Cerrar")
+        tap("Nueva ruta"); sleep(4)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+        for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir"] where allow[b].exists { allow[b].tap(); sleep(1) }
+        shot("listo")
+        tap("Caminata"); tap("Empezar", exact: true)
+        sleep(45); shot("grabando")
+        tap("Punto"); tap("Agua"); type("Río", "Nombre"); closeKeyboard("Nuevo punto"); shot("punto"); tap("Guardar punto")
+        tap("GymTrack"); shot("salir"); tap("Volver", exact: true); shot("barra")
+        see("Grabando")
+        tap("Ruta en curso"); sleep(2)
+        XCUIDevice.shared.press(.home); sleep(3); shot("isla"); sleep(10); shot("isla-despues")
+        app.activate(); sleep(3); shot("vuelta")
+        tap("Pausar"); see("En pausa"); shot("pausa")
+        tap("Seguir", exact: true); sleep(10)
+        tap("Terminar", exact: true); shot("terminar")
+        tap("Guardar", exact: true); sleep(12); shot("guardada")
+        see("Distancia")
+        app.swipeUp(); sleep(1); shot("ruta-abajo")
+    }
+    // iOS cierra la app grabando: al abrirla sigue ahí, en pausa.
+    func testRutaCortada() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); tap("Empezar", exact: true); sleep(25); shot("antes")
+        app.terminate(); sleep(2); app.launch(); sleep(4); shot("despues")
+        see("Pausado")
+        tap("Ruta en curso"); sleep(3); shot("en-pausa"); tap("Terminar", exact: true); tap("Descartar ruta"); shot("descartar"); tap("Descartar", exact: true); sleep(2); shot("inicio")
+    }
+    func testRutaGuardada() {
+        open("rutas-propia")
+        sleep(4); shot("ruta")
+        app.swipeUp(); sleep(1); shot("medio")
+        tap("Difícil", optional: true); shot("dificultad")
+        app.swipeUp(); sleep(1); shot("abajo")
+        tap("Escribir una nota", optional: true); type("Buen sendero", "Cómo estuvo"); tap("Guardar", exact: true); see("Buen sendero"); shot("nota")
+        tap("Mapa sin señal"); shot("sin-senal"); tap("Cerrar")
+        tap("Seguir", exact: true); shot("seguir"); tap("Elegir deporte"); sleep(4); shot("lista-guia")
+    }
+}

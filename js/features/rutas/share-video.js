@@ -55,6 +55,7 @@ async function encode(vs, seconds, config, { Muxer, ArrayBufferTarget, onProgres
   const total = Math.round(seconds * FPS);
   try {
     enc.configure(config);
+    vs.drone?.size(width, height);                       // la vista previa lo usa más chico
     for (let i = 0; i < total; i++) {
       if (signal?.aborted) return null;
       if (failed) throw failed;
@@ -76,6 +77,7 @@ async function encode(vs, seconds, config, { Muxer, ArrayBufferTarget, onProgres
     return new Blob([target.buffer], { type: 'video/mp4' });
   } finally {
     try { if (enc.state !== 'closed') enc.close(); } catch {}
+    vs.drone?.size(540, 960);
     c.width = c.height = 0;
   }
 }

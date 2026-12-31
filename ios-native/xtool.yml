@@ -2,6 +2,20 @@ version: 1
 # Otro ID que la app con la web adentro (ios/), así se pueden tener las dos.
 # Si sale que está ocupado, cambialo por otro único.
 bundleID: com.rsantiago21.gymtrack.nativo
+product: GymTrackNative
 infoPath: Info.plist
-# Lo crea scripts/copy-icon.sh (copia del ícono de la web).
+entitlementsPath: GymTrack.entitlements
+# Lo crea scripts/copy-icon.sh (copia de Icono.png).
 iconPath: AppIcon.png
+# Lo que iOS lee para encontrar los botones de la pantalla bloqueada. Xcode lo
+# arma solo, xtool no: por eso va guardado acá (ver AppIntents/LEEME.md).
+resources:
+  - AppIntents/Metadata.appintents
+  - ejercicios
+  # Fondo negro y logo mientras abre (ver Arranque/LEEME.md).
+  - Arranque/Assets.car
+extensions:
+  - product: GymTrackWidgets
+    infoPath: Widgets-Info.plist
+    resources:
+      - AppIntents/Metadata.appintents
