@@ -75,6 +75,12 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - `Datos/apnea.mjs` vuelve a calcular con la web los datos de las pruebas.
 - **Falta oírlo en un iPhone de verdad** con la pantalla bloqueada y música.
 
+## Ciclos listos (31 dic), igual que la web
+- `ReadyCycle` (5×5, Texas, ruso, Smolov), `RoutinePlan` con semanas de varios días, quién sigue el ciclo, series de los demás y
+  minutos de cardio. `CycleQuestion` pregunta al terminar o al pedir el máximo nuevo: nada empieza solo.
+- Las pruebas comparan cada día de enero a abril con la web (`Datos/rutinas.mjs`).
+- «Cargar un plan» (pegar un texto) queda solo en la web: lo que carga se ve acá.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

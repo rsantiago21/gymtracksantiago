@@ -12,12 +12,13 @@ fs.cpSync(path.join(repo, 'js'), path.join(tmp, 'js'), { recursive: true });
 fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"module"}');
 fs.writeFileSync(path.join(tmp, 'config.js'), 'export const USE_SUPABASE = false;');
 fs.writeFileSync(path.join(tmp, 'supabase-client.js'), 'export const upsertUserSettings = () => {};');
-fs.writeFileSync(path.join(tmp, 'js/core/theme.js'), 'export const saveLocalSettings = () => {};');
+fs.writeFileSync(path.join(tmp, 'js/core/theme.js'), 'export const saveLocalSettings = () => {}; export const saveSettings = () => {};');
 globalThis.document = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
 const load = f => import(pathToFileURL(path.join(tmp, 'js', f)));
 const { state } = await load('core/state.js');
 const plan = await load('features/routine-plan.js');
 const sets = await load('features/routine-sets.js');
+const cyc = await load('features/plan-cycles.js');
 
 const exercises = [
   { id: 1, user_id: null, name: 'Press de banca', type: 'weight' }, { id: 2, user_id: 'yo', name: 'press de banca', type: 'weight' },
@@ -61,5 +62,32 @@ for (const id of [1, 2, 10, 11, 12]) for (const n of names) {
 }
 for (const v of ['10/8/6', '82,5', '70/75,5/80.25', 'a/ -5/0/12x', '', '1,2,3', '3.5.1/ 9 ', '.5', '-']) out.lists.push({ v, list: plan.parseList(v) });
 for (const v of ['8-10', '10-8', '8-', '8,', '8.10', '-9', '1234-5678', '8 10 12', '', '0-5', '0', 'abc', '12 ', '20', '21', ' 4']) out.ranges.push({ v, typed: sets.typeRange(v), text: sets.rangeText(v), sets: sets.cleanSets(v) });
+
+// ---------- Ciclos listos, días de la semana, los demás ejercicios y cardio ----------
+const base = { enabled: true, startDate: '2027-01-11', cycleDays: 7, refs: { sentadilla: 100 }, only: ['sentadilla'] };
+const ready = id => { const c = cyc.cycleById(id); return { ...base, phases: cyc.cyclePhases(c), name: c.name, ...(c.once ? { once: true } : {}) }; };
+out.cycles = { list: cyc.READY_CYCLES.map(c => ({ ...c, weeks: undefined, phases: cyc.cyclePhases(c) })), others: [1, 2, 3, 4, 6, 13].map(n => ({ n, list: cyc.othersFor(n) })), rows: [] };
+const cases = [
+  { days: 'tuesday,thursday', plan: { ...ready('volver'), others: [0, 0, 0, 1, 1, -1], min: { bicicleta: [25, 25, 28, 30, 30, 20, 30, 32] }, next: ['sube', ['smolovjr', 'smolov']] } },
+  { days: '', plan: ready('texas') },
+  { days: 'monday,wednesday,friday', plan: { ...ready('ruso'), next: ['volver'] } },
+  { days: 'monday,wednesday,friday,saturday', plan: { ...ready('smolovjr'), asked: '1.0', next: ['volver'] } },
+  { days: 'monday,wednesday,friday,saturday', plan: { ...ready('smolov'), asked: '1.0', next: ['volver'] } },
+  { days: 'monday', plan: { ...base, only: [], phases: [{ sets: 3, reps: '10', pct: '' }, { sets: 3, reps: '10', pct: '' }, { sets: 3, reps: '10', pct: '' }], others: [0, 1, -1] } }
+];
+const ex2 = { ex: { 1: { sets: 3, reps: '8-10', n: 'press de banca' }, 4: { sets: 3, sec: '30', n: 'plancha' } } };
+for (const units of ['kg', 'lb']) cases.forEach((c, i) => {
+  const id = 100 + i;
+  const r = { id, name: 'R', scheduled_day: c.days || null, ex: names };
+  state.settings = { units, routinePlans: { [id]: c.plan }, routineSets: { [id]: ex2 } };
+  for (let d = new Date(2027, 0, 9, 12); d < new Date(2027, 3, 20); d.setDate(d.getDate() + 1)) {
+    if (units === 'lb' && d.getDate() % 5) continue;
+    const when = new Date(d), p = plan.activePlan(r), t = plan.targetsFor(p, 'Sentadilla', when), ask = plan.pendingRaise(r, when);
+    out.cycles.rows.push({ units, id, days: c.days, plan: i, day: [when.getFullYear(), String(when.getMonth() + 1).padStart(2, '0'), String(when.getDate()).padStart(2, '0')].join('-'),
+      label: plan.planLabel(p, when), done: !!plan.currentPhase(p, when).done, other: plan.othersDelta(p, when), min: plan.minutesFor(p, 'Bicicleta', when),
+      sets: t ? t.targets.map(x => [x.reps, x.w]) : null, ask: ask ? { kind: ask.kind, round: ask.round, mark: ask.mark || null, items: ask.items.map(x => [x.key, x.from, x.to ?? null]), next: ask.next.map(x => x.id) } : null });
+  }
+});
+out.cycles.plans = cases.map(c => c.plan); out.cycles.sets = ex2;
 fs.writeFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'rutinas-web.json'), JSON.stringify(out));
 fs.rmSync(tmp, { recursive: true });
