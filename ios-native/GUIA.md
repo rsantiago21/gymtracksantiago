@@ -19,7 +19,8 @@ señal. **No se toca nada fuera de `ios-native/`** (y del flujo `.github/workflo
   - `Cuerpo/BodyView.swift` y `BodyData.shared` (mapa de calor ya calculado).
   - Una carpeta por sección.
 - `Sources/GymTrackShared/`: lo que comparten la app y la pantalla bloqueada.
-- `Sources/GymTrackWidgets/`: pantalla bloqueada y Dynamic Island.
+- `Sources/GymTrackWidgets/`: pantalla bloqueada, Dynamic Island y widgets (`HomeWidgets.swift`). Si agregás un campo a
+  `WidgetSnapshot`, que sea opcional: la app nueva puede encontrarse un archivo viejo.
 - `Tests/GymTrackCoreTests/`: pruebas. Lo ideal: correr la misma entrada en el
   JS de la web con node, guardar el resultado en `Datos/*.json` y compararlo.
 

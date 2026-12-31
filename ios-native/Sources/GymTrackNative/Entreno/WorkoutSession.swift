@@ -131,9 +131,13 @@ final class WorkoutSession: ObservableObject {
         if case .info = s {} else if s != .rest, router.section != .entrenar { router.go(.entrenar, panel: false) }
         Task {
             sheet = nil
-            for _ in 0..<40 where Self.presenting { try? await Task.sleep(nanoseconds: 60_000_000) }
+            await Self.waitClosed()
             sheet = s
         }
+    }
+    // Espera a que termine de cerrarse la ventana que había (2,4 s como mucho).
+    static func waitClosed() async {
+        for _ in 0..<40 where presenting { try? await Task.sleep(nanoseconds: 60_000_000) }
     }
     private static var presenting: Bool {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.contains { $0.presentedViewController != nil }

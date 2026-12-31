@@ -17,5 +17,6 @@ resources:
 extensions:
   - product: GymTrackWidgets
     infoPath: Widgets-Info.plist
+    entitlementsPath: Widgets.entitlements
     resources:
       - AppIntents/Metadata.appintents

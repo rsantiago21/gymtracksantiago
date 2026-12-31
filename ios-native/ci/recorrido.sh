@@ -11,7 +11,7 @@ xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShow
 p="9.9340,-84.0780 9.9352,-84.0772 9.9366,-84.0775 9.9378,-84.0760 9.9390,-84.0748 9.9402,-84.0752"
 xcrun simctl location "$udid" start --speed=2 --interval=1 $p $(echo $p | tr ' ' '\n' | tail -r | tr '\n' ' ')
 only=(); for t in "$@"; do only+=("-only-testing:GymTrackUI/Recorrido/$t"); done
-args=(-project sim/Sim.xcodeproj -scheme GymTrackSim -destination "id=$udid" -derivedDataPath build-sim ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO)
+args=(-project sim/Sim.xcodeproj -scheme GymTrackSim -destination "id=$udid" -derivedDataPath build-sim ARCHS="$(uname -m)" CODE_SIGN_IDENTITY=-)
 xcodebuild build-for-testing "${args[@]}" > recorrido-armar.log 2>&1 || { grep -E "error:" recorrido-armar.log | sort -u | head -40; tail -5 recorrido-armar.log; exit 1; }
 if [ -n "${PAQUETE:-}" ]; then
   # La app tal como la arma xtool (como en la PC), no la de Xcode.

@@ -104,7 +104,7 @@ jobs:
       - name: Revisar Info.plist
         run: |
           xcodebuild -version
-          plutil -lint Info.plist Widgets-Info.plist
+          plutil -lint Info.plist Widgets-Info.plist GymTrack.entitlements Widgets.entitlements
           ./scripts/copy-icon.sh
       - name: Pantalla de arranque
         run: ./ci/arranque.sh
@@ -145,7 +145,7 @@ jobs:
           gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
           ruby ci/sim-project.rb
           xcodebuild build -project sim/Sim.xcodeproj -scheme GymTrackSim -destination 'generic/platform=iOS Simulator' \
-            ARCHS="$(uname -m)" -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO > build-sim.log 2>&1 \
+            ARCHS="$(uname -m)" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- > build-sim.log 2>&1 \
             || { grep -E "error:|rror " build-sim.log | sort -u | head -80; tail -30 build-sim.log; exit 1; }
       - name: Abrir cada pantalla en el iPhone simulado
         timeout-minutes: 40
@@ -175,7 +175,7 @@ jobs:
           cp ../vercel.json capturas/ 2>/dev/null || true      # sin vista previa de Vercel
           cd capturas && git init -q -b fotos . && git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Fotos de ${GITHUB_REF_NAME} ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}${PRUEBAS:+-${PRUEBAS%% *}}${ETIQUETA}"
+          for i in 1 2 3 4; do [ $i = 1 ] || sleep 30; git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/${GITHUB_REF_NAME}${PRUEBAS:+-${PRUEBAS%% *}}${ETIQUETA}" && break; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

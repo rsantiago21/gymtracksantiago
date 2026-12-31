@@ -81,6 +81,75 @@ final class Recorrido: XCTestCase {
         tap("Listo", exact: true)
         tap("Más", exact: true); tap("Historial"); shot("historial")
     }
+    // Abrirla cerrada del todo, desde su ícono y sin datos de prueba: tiene que pasar del logo a la entrada.
+    func testAbrirDesdeElIcono() {
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for vez in 1...3 {
+            app.terminate(); sleep(1); XCUIDevice.shared.press(.home); sleep(2)
+            let icon = home.icons.matching(NSPredicate(format: "label == 'GymTrack'")).allElementsBoundByIndex.first { $0.isHittable }
+            if let icon { icon.tap() } else { home.swipeLeft(); sleep(1); home.icons["GymTrack"].firstMatch.tap() }
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); see("Iniciar sesión", wait: 20); shot("vez-\(vez)")
+        }
+    }
+    // Los widgets en cada estado (toca entrenar, hecho, descanso, sin datos), en oscuro y en claro.
+    func testDibujosWidgets() {
+        for tema in ["black", "light"] {
+            open("widgets", env: ["GYMTRACK_TEMA": tema]); shot("\(tema)-arriba")
+            for n in 1...3 { app.swipeUp(velocity: .slow); sleep(1); shot("\(tema)-\(n)") }
+        }
+    }
+    // Pone los widgets en la pantalla de inicio como una persona y mira que traigan los datos de la app.
+    func testWidgets() {
+        open("inicio"); sleep(4)                         // la app les deja los datos
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func dump(_ n: String) { try? home.debugDescription.write(toFile: "\(out)/\(test)-\(n).txt", atomically: true, encoding: .utf8) }
+        func press(_ labels: [String], wait: Double = 5) -> Bool {
+            let p = NSPredicate(format: labels.map { _ in "label ==[c] %@" }.joined(separator: " OR "), argumentArray: labels), end = Date().addingTimeInterval(wait)
+            repeat {
+                for q in [home.buttons, home.staticTexts, home.cells, home.otherElements] {
+                    if let e = q.matching(p).allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable }) { e.tap(); usleep(1_200_000); return true }
+                }
+                usleep(300_000)
+            } while Date() < end
+            return false
+        }
+        XCUIDevice.shared.press(.home); sleep(1); XCUIDevice.shared.press(.home); sleep(2)
+        for page in 0..<3 {                              // un widget de cada uno
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.2); sleep(1)
+            if page == 0 { shot("editar"); dump("editar") }
+            if press(["Edit", "Editar"]) { _ = press(["Add Widget", "Agregar widget", "Añadir widget"]) }
+            sleep(2); if page == 0 { shot("galeria"); dump("galeria") }
+            let search = home.searchFields.firstMatch
+            guard search.waitForExistence(timeout: 6) else { shot("SIN-GALERIA"); dump("SIN-GALERIA"); XCTFail("No se abrió la galería de widgets"); return }
+            search.tap(); sleep(1); search.typeText("GymTrack"); sleep(2)
+            if page == 0 { shot("buscar"); dump("buscar") }
+            let hit = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'GymTrack'")).allElementsBoundByIndex.filter { $0.isHittable && $0.elementType != .searchField && $0.frame.minY > 120 }
+            guard let app = hit.first else { shot("SIN-APP"); dump("SIN-APP"); XCTFail("GymTrack no sale en la galería"); return }
+            app.tap(); sleep(3)
+            // Hoy chico, Hoy mediano, Semana chico, Semana mediano, Accesos.
+            for _ in 0..<[1, 2, 4][page] { home.swipeLeft(); sleep(1) }
+            shot("elegir-\(page)"); if page == 0 { dump("elegir") }
+            let add = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget' OR label CONTAINS[c] 'Agregar widget'")).allElementsBoundByIndex.last { $0.isHittable }
+            guard let add else { shot("SIN-BOTON"); dump("SIN-BOTON"); XCTFail("No está el botón de agregar"); return }
+            add.tap(); sleep(2)
+            _ = press(["Done", "OK", "Listo"], wait: 4)
+            XCUIDevice.shared.press(.home); sleep(2)
+        }
+        sleep(3); shot("inicio-con-widgets"); dump("inicio-con-widgets")
+        let all = home.descendants(matching: .any)
+        XCTAssertTrue(all.matching(NSPredicate(format: "label CONTAINS 'Cuerpo completo'")).firstMatch.waitForExistence(timeout: 10), "El widget Hoy no trae la rutina de la app")
+        // Tocar Rutas en Accesos abre Rutas.
+        let rutas = all.matching(NSPredicate(format: "label == 'Abrir Rutas'")).firstMatch
+        XCTAssertTrue(rutas.waitForExistence(timeout: 5), "No está el acceso a Rutas")
+        rutas.tap(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15)); sleep(4); shot("rutas-desde-widget"); see("Nueva ruta")
+        // Y tocar Hoy muestra la rutina sin empezarla.
+        XCUIDevice.shared.press(.home); sleep(2)
+        all.matching(NSPredicate(format: "label CONTAINS 'Cuerpo completo'")).firstMatch.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15)); sleep(4); shot("hoy-desde-widget"); see("Usar la última sesión")
+        // Con la app cerrada del todo (y ahí sin datos de prueba): abre igual.
+        app.terminate(); sleep(1); XCUIDevice.shared.press(.home); sleep(2)
+        rutas.tap(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); see("Iniciar sesión", wait: 20); shot("abrir-cerrada")
+    }
     func testRutina() {
         open("rutinas")
         tap("Nueva rutina"); shot("editor")
