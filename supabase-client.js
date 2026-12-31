@@ -24,6 +24,24 @@ export async function getSession() {
   const { data } = await supabase.auth.getSession();
   return data.session;
 }
+// Quién está escribiendo. Antes se le preguntaba a la red (getUser) y, si la sesión
+// se había cerrado en otro aparato o vencido, daba "Cannot read properties of null".
+// getSession usa la guardada y la renueva si hace falta. Si no hay, lo dice claro:
+// code 'NO_SESSION' = hay que entrar otra vez.
+export async function needUser() {
+  let session = null;
+  try { ({ data: { session } } = await supabase.auth.getSession()); } catch {}
+  if (session?.user) return session.user;
+  // Sigue guardada pero no se pudo renovar: es la conexión, no la sesión.
+  if (getStoredUser()) throw new Error('No pude conectar con tu cuenta. Revisá la señal y probá otra vez.');
+  throw noSession();
+}
+function noSession() {
+  return Object.assign(new Error('Tu sesión se cerró en este navegador. Iniciá sesión otra vez.'), { code: 'NO_SESSION' });
+}
+// Errores de la base que en realidad son una sesión vencida.
+function dbError(e) { return ['PGRST301', 'PGRST303'].includes(e?.code) || /jwt expired/i.test(e?.message || '') ? noSession() : e; }
+
 // Usuario guardado en el teléfono por Supabase, sin pedir nada a la red.
 // Sirve para abrir la app sin señal aunque el token haya vencido: Supabase
 // lo renueva solo cuando vuelve la conexión. Si cerraste sesión, ya no está.
@@ -209,7 +227,7 @@ function numOrNull(v) { return v != null ? +v : null; }
 
 // ---------- User Settings ----------
 export async function upsertUserSettings(settings) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const { error } = await supabase.from('user_settings').upsert({
     user_id: user.id,
     settings,
@@ -220,7 +238,7 @@ export async function upsertUserSettings(settings) {
 
 // ---------- User Profile ----------
 export async function upsertUserProfile(profile) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const { error } = await supabase.from('user_profile').upsert({
     user_id: user.id,
     sex: profile.sex,
@@ -235,7 +253,7 @@ export async function upsertUserProfile(profile) {
 
 // ---------- Exercises ----------
 export async function addExercise({ name, muscle_group, radar_group, type, notes }) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const { data, error } = await supabase.from('exercises')
     .insert({ user_id: user.id, name, muscle_group, radar_group, type, notes })
     .select().single();
@@ -289,7 +307,7 @@ export async function setExerciseMeta(exerciseId, meta) {
 
 // ---------- Clonar ejercicio global ----------
 export async function cloneExerciseFromGlobal(globalExerciseId, patch = {}) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
 
   const { data: src, error: e1 } = await supabase
     .from('exercises')
@@ -348,7 +366,7 @@ export async function cloneExerciseFromGlobal(globalExerciseId, patch = {}) {
 
 // ---------- Routines ----------
 export async function addRoutine(name, exerciseNames, allExercises, scheduledDay = null) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const { data: routine, error: e1 } = await supabase.from('routines')
     .insert({ user_id: user.id, name, scheduled_day: scheduledDay })
     .select().single();
@@ -366,19 +384,31 @@ export async function addRoutine(name, exerciseNames, allExercises, scheduledDay
   return routine;
 }
 
-// Igual que addRoutine, con los ids de los ejercicios. Avisa el id apenas
-// existe la rutina, para poder quitarla si falla lo que sigue.
-export async function addRoutineByIds(name, exerciseIds, scheduledDay, onCreated = () => {}) {
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: routine, error: e1 } = await supabase.from('routines')
-    .insert({ user_id: user.id, name, scheduled_day: scheduledDay })
-    .select('id').single();
-  if (e1) throw e1;
-  onCreated(routine.id);
-  const { error: e2 } = await supabase.from('routine_exercises')
-    .insert(exerciseIds.map((id, i) => ({ routine_id: routine.id, exercise_id: id, position: i + 1 })));
-  if (e2) throw e2;
-  return routine.id;
+// ---------- Cargar un plan: todo de una vez ----------
+// Cada llamada agrega todas sus filas o ninguna. Devuelven { nombre: id }.
+export async function addExercises(rows) {
+  const user = await needUser();
+  const { data, error } = await supabase.from('exercises')
+    .insert(rows.map(r => ({ user_id: user.id, ...r }))).select('id,name');
+  if (error) throw dbError(error);
+  return Object.fromEntries(data.map(e => [e.name, e.id]));
+}
+export async function addRoutines(rows) {
+  const user = await needUser();
+  const { data, error } = await supabase.from('routines')
+    .insert(rows.map(r => ({ user_id: user.id, ...r }))).select('id,name');
+  if (error) throw dbError(error);
+  return Object.fromEntries(data.map(r => [r.name, r.id]));
+}
+// links: [{ routine_id, exercise_id, position }]
+export async function addRoutineLinks(links) {
+  const { error } = await supabase.from('routine_exercises').insert(links);
+  if (error) throw dbError(error);
+}
+export async function deleteRows(table, ids) {
+  if (!ids.length) return;
+  const { error } = await supabase.from(table).delete().in('id', ids);
+  if (error) throw error;
 }
 
 export async function updateRoutine(id, name, exerciseNames, allExercises, scheduledDay = null) {
@@ -520,7 +550,7 @@ export async function deleteWorkout(id) {
 
 // ---------- Bodyweight ----------
 export async function upsertBodyweight(weight, date, bodyFatPct = null, note = '') {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const { data, error } = await supabase
     .from('bodyweight_logs')
     .upsert(
@@ -538,7 +568,7 @@ export async function deleteBodyweight(id) {
 
 // ---------- Body measurements ----------
 export async function upsertMeasurement(date, patch) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const row = {
     user_id: user.id,
     measured_at: date,
@@ -565,7 +595,7 @@ export async function deleteMeasurement(id) {
 
 // ---------- Goals ----------
 export async function upsertGoals(targetWeight, targetBodyFat) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await needUser();
   const { error } = await supabase.from('user_goals').upsert({
     user_id: user.id,
     target_weight_kg: targetWeight,

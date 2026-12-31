@@ -8,13 +8,13 @@ import { esc, fmtDate } from '../../core/utils.js';
 import { state, DAY_LABELS } from '../../core/state.js';
 import { drawLineChart } from '../../charts/line.js';
 import {
-  DEFAULT_PREFS, buildTable, tablePhases, tableTotal, fmtTime, parseTime
+  DEFAULT_PREFS, MAX_MARKS, buildTable, tablePhases, tableTotal, recordPhases, cueTimes, spokenTime, fmtTime, parseTime
 } from './tables.js';
 import {
   getApnea, addRecord, addSession, deleteItem, savePrefs, savePlanDays, currentRecord, bestRecord
 } from './data.js';
 import { WEEK_DAYS, spreadDays, planStatus, nextTable } from './plan.js';
-import { startSessionAudio, stopSessionAudio, speak } from './audio.js';
+import { startSessionAudio, stopSessionAudio, speak, previewCue, lockMode } from './audio.js';
 
 const TYPE_LABEL = { co2: 'Tabla CO2', o2: 'Tabla O2', record: 'Prueba de récord' };
 
@@ -31,6 +31,10 @@ const SAFETY_HTML = `
     ni solo cerca del agua: el desmayo por falta de aire llega sin aviso.
     Si te mareas o sientes hormigueo, para y respira normal.
   </div>`;
+
+const WARM_HOW = `Las apneas suaves no llenan el cuerpo de oxígeno: respirando normal ya está casi lleno.
+  Te acostumbran al CO2 y te ayudan a relajarte. Nunca respires rápido ni profundo antes: quita las ganas
+  de respirar y puedes desmayarte sin aviso. Una prueba por semana como máximo.`;
 
 const INFO_SVG = `<svg class="ln-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>`;
 
@@ -100,7 +104,7 @@ function planText(data, rec) {
   }
   const type = st.today || st.next.type;
   const rounds = buildTable(type, rec.sec, data.prefs);
-  const meta = `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}`;
+  const meta = `${rounds.length} rondas · ${fmtTime(tableTotal(rounds, data.prefs.relaxSec))}`;
   if (st.today) return { state: 'today', type, title: `Hoy toca: ${TYPE_LABEL[type]}`, sub: meta };
   return { state: 'next', type, title: `Próxima: ${TYPE_LABEL[type]}`, sub: `${when} · ${meta}`, when };
 }
@@ -185,6 +189,7 @@ function openInfo() {
       ${SAFETY_HTML}
       ${['co2', 'o2'].map(t => `
         <div class="apnea-info-item"><b>${TYPE_LABEL[t]}</b><p>${TRAINS[t]} ${tableHow(t, rec, data.prefs)}</p></div>`).join('')}
+      <div class="apnea-info-item"><b>Preparación del récord</b><p>${WARM_HOW}</p></div>
       <button type="button" class="primary" id="apneaInfoOk">Entendido</button>
     </div>`;
   const close = () => { el.remove(); document.removeEventListener('keydown', onKey); back?.focus?.({ preventScroll: true }); };
@@ -340,8 +345,6 @@ function renderTables() {
         ${prefInput('co2Pct', 'CO2: apnea fija', p.co2Pct, '% del récord')}
         ${prefInput('o2StartPct', 'O2: primera apnea', p.o2StartPct, '% del récord')}
         ${prefInput('o2MaxPct', 'O2: última apnea', p.o2MaxPct, '% del récord (máx. 85)')}
-        ${prefInput('prepSec', 'Respirar antes del récord', p.prepSec, 'segundos')}
-        <label class="apnea-check"><input type="checkbox" data-pref="voice" ${p.voice ? 'checked' : ''}> Avisos de voz</label>
       </div>
       <div class="apnea-prefs-actions">
         <button type="button" class="secondary" data-a="reset-prefs">Valores normales</button>
@@ -366,14 +369,13 @@ function renderTables() {
       const days = getApnea().plan.days, d = btn.dataset.day;
       setPlanDays(days.includes(d) ? days.filter(x => x !== d) : [...days, d]);
     } else if (a === 'save-prefs' || a === 'reset-prefs') {
+      // Solo los números de esta caja: la relajación y los avisos no se tocan.
       const next = {};
-      if (a === 'reset-prefs') Object.assign(next, DEFAULT_PREFS);
-      else {
-        body().querySelectorAll('[data-pref]').forEach(inp => {
-          next[inp.dataset.pref] = inp.type === 'checkbox' ? inp.checked : inp.value;
-        });
-      }
-      await savePrefs(next);
+      body().querySelectorAll('[data-pref]').forEach(inp => {
+        const k = inp.dataset.pref;
+        next[k] = a === 'reset-prefs' ? DEFAULT_PREFS[k] : inp.value;
+      });
+      savePrefs(next);   // sin esperar a la nube: si no, al volver taparía lo que haya abierto
       onChange();
       renderTables();
     }
@@ -408,7 +410,7 @@ function paintToday() {
   }
   const type = plan?.type || nextTable(data);
   const rounds = buildTable(type, rec.sec, data.prefs);
-  const sub = `${TYPE_LABEL[type]} · ${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}`;
+  const sub = `${TYPE_LABEL[type]} · ${rounds.length} rondas · ${fmtTime(tableTotal(rounds, data.prefs.relaxSec))}`;
   box.innerHTML = doButton(`data-a="table" data-type="${type}"`,
     plan?.state === 'today' ? 'Hacer la tabla de hoy' : 'Hacer una tabla', sub)
     + (plan?.state === 'next' ? `<small class="muted apnea-next-day">Tu próximo día: ${plan.when}</small>` : '');
@@ -453,7 +455,7 @@ function tableTile(type, rec, prefs) {
       <span class="apnea-tile-name">${TYPE_LABEL[type]}</span>
       <span class="apnea-tile-diff">${tableDiff(type, rec, prefs)}</span>
       <span class="apnea-tile-desc muted">${type === 'co2' ? 'Para las ganas de respirar.' : 'Para aguantar con menos oxígeno.'}</span>
-      <span class="apnea-tile-meta">${rec ? `${rounds.length} rondas · ${fmtTime(tableTotal(rounds))}` : 'Falta tu récord'}</span>
+      <span class="apnea-tile-meta">${rec ? `${rounds.length} rondas · ${fmtTime(tableTotal(rounds, prefs.relaxSec))}` : 'Falta tu récord'}</span>
       <span class="apnea-tile-go">${rec ? 'Hacer' : 'Medir récord'}</span>
     </button>`;
 }
@@ -498,35 +500,192 @@ function renderTablePreview(type) {
   if (!rec) return renderTables();
   const rounds = buildTable(type, rec.sec, data.prefs);
   setHead(TYPE_LABEL[type], renderTables);
+  const relax = data.prefs.relaxSec;
   body().innerHTML = `
     <p class="muted apnea-lead">${TRAINS[type]} ${tableHow(type, rec, data.prefs)}</p>
+    <div class="glass apnea-plan">
+      <div class="apnea-plan-head"><b>Relajarte antes</b></div>
+      ${chips('relaxSec', RELAX, relax, relaxLabel)}
+    </div>
+    ${cuesButton(data.prefs)}
     <div class="apnea-round-list">
       <div class="apnea-round head"><span>Ronda</span><span>Respira</span><span>Aguanta</span></div>
+      ${relax ? `<div class="apnea-round"><span>${lungsSvg(16)}</span><span>${fmtTime(relax)}</span><span class="muted">relájate</span></div>` : ''}
       ${rounds.map((r, i) => `
         <div class="apnea-round"><span>${i + 1}</span><span>${fmtTime(r.breathe)}</span><span><b>${fmtTime(r.hold)}</b></span></div>`).join('')}
     </div>
-    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar</button></div>`;
-  body().onclick = null;
-  body().querySelector('#apneaStart').onclick = () => startTable(type, rec.sec, rounds);
+    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar · ${fmtTime(tableTotal(rounds, relax))}</button></div>`;
+  body().onclick = (e) => {
+    if (e.target.closest('#apneaStart')) startTable(type, rec.sec, rounds);
+    else if (e.target.closest('#apneaCues')) showCues(() => renderTablePreview(type));
+    else if (tapChip(e)) keepScroll(() => renderTablePreview(type));
+  };
 }
 
 // ---------------------------------------------------------
-// Prueba de récord: intro
+// Botones para elegir un valor: se guarda al tocar, sin botón Guardar.
+// ---------------------------------------------------------
+const RELAX = [0, 60, 120, 180, 300];
+const relaxLabel = s => (s ? minLabel(s) : 'No');
+const secLabel = s => (s ? `${s} s` : 'No');
+
+// Un valor guardado en otra parte que no está en la lista también se muestra.
+function chips(key, options, value, label) {
+  const list = options.includes(value) ? options : [...options, value].sort((a, b) => a - b);
+  return `<div class="apnea-seven apnea-chips" style="--n:${list.length}">
+    ${list.map(v => `<button type="button" data-chip="${key}" data-v="${v}" class="${v === value ? 'on' : ''}" aria-pressed="${v === value}">${label(v)}</button>`).join('')}
+  </div>`;
+}
+
+function tapChip(e) {
+  const b = e.target.closest('[data-chip]');
+  if (!b) return false;
+  // Se ve al instante; la nube se guarda por detrás.
+  savePrefs({ [b.dataset.chip]: +b.dataset.v });
+  onChange();
+  return true;
+}
+
+function keepScroll(paint) {
+  const y = body().scrollTop;
+  paint();
+  body().scrollTop = y;
+}
+
+// ---------------------------------------------------------
+// Avisos: qué suena y cuándo
+// ---------------------------------------------------------
+function cuesButton(p) {
+  const on = [];
+  if (p.cueBefore) on.push(`${p.cueBefore} s antes`);
+  if (p.cueHalf) on.push('a la mitad');
+  if (p.cueLeft) on.push(`${p.cueLeft} s al final`);
+  if (p.cueMarks.length) on.push(p.cueMarks.map(fmtTime).join(', '));
+  return `
+    <button type="button" class="glass apnea-today" id="apneaCues">
+      ${icon('bell', 24)}
+      <span class="apnea-home-text"><b class="apnea-home-title">Avisos</b><span class="apnea-home-sub muted">${on.length ? on.join(' · ') : 'Solo al cambiar de fase'}</span></span>
+      <span class="apnea-home-chev" aria-hidden="true">›</span>
+    </button>`;
+}
+
+const LOCK_NOTE = {
+  track: 'Con la pantalla bloqueada también suenan, pero tu música se pausa.',
+  push: 'Con la pantalla bloqueada llegan como notificación.',
+  none: 'Suenan con la pantalla encendida. Bloqueada, la web no puede sonar.'
+};
+
+function showCues(back) {
+  openCues(back);
+  body().scrollTop = 0;
+}
+
+function openCues(back) {
+  const p = getApnea().prefs;
+  const row = (title, key, options, label = secLabel) => `
+    <div class="apnea-cue"><b>${title}</b>${chips(key, options, p[key], label)}</div>`;
+  const toggle = (key, title) => `
+    <label class="apnea-check"><input type="checkbox" data-cue="${key}" ${p[key] ? 'checked' : ''}> ${title}</label>`;
+  setHead('Avisos', back);
+  body().innerHTML = `
+    <div class="glass apnea-plan">
+      ${row('Antes de aguantar', 'cueBefore', [0, 5, 10, 15, 30])}
+      ${toggle('cueHalf', 'A la mitad de la apnea')}
+      ${row('Antes de respirar', 'cueLeft', [0, 10, 15, 30])}
+      ${row('En las tablas, cada', 'cueEvery', [0, 15, 30, 60])}
+      ${toggle('cueTicks', 'Últimos 3 segundos')}
+    </div>
+    <div class="glass apnea-plan">
+      <div class="apnea-plan-head"><b>Prueba de récord</b></div>
+      ${toggle('cueMinute', 'Cada minuto')}
+      ${toggle('cueBest', 'Al pasar tu récord')}
+    </div>
+    <div class="glass apnea-plan">
+      <div class="apnea-plan-head"><b>Tus avisos</b><small class="muted">desde que aguantas</small></div>
+      ${p.cueMarks.length ? `<div class="apnea-marks">${p.cueMarks.map(m => `<button type="button" data-mark="${m}" aria-label="Quitar el aviso de ${fmtTime(m)}">${fmtTime(m)} <span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}
+      ${p.cueMarks.length < MAX_MARKS ? `
+      <div class="apnea-mark-add">
+        <input class="input" id="apneaMark" inputmode="text" placeholder="0:45" autocomplete="off" aria-label="Minutos y segundos">
+        <button type="button" class="secondary" id="apneaMarkAdd">Agregar</button>
+      </div>
+      <small class="muted" id="apneaMarkMsg"></small>` : ''}
+    </div>
+    <div class="glass apnea-plan">${toggle('voice', 'Avisos de voz')}</div>
+    <p class="muted apnea-run-tip">${LOCK_NOTE[lockMode()]}</p>`;
+  const again = () => keepScroll(() => openCues(back));
+  // Al encender un aviso se oye cómo suena.
+  const SOUND = { cueBefore: 'before', cueHalf: 'half', cueLeft: 'left', cueEvery: 'every', cueTicks: 'tick', cueMinute: 'every', cueBest: 'best' };
+  const addMark = () => {
+    const sec = parseTime(body().querySelector('#apneaMark').value);
+    if (!sec || sec < 5 || sec > 900) {
+      body().querySelector('#apneaMarkMsg').textContent = 'Escribe un tiempo entre 0:05 y 15:00.';
+      return;
+    }
+    savePrefs({ cueMarks: [...getApnea().prefs.cueMarks, sec] });
+    previewCue('mark');
+    again();
+  };
+  body().onclick = (e) => {
+    const chip = e.target.closest('[data-chip]');
+    const mark = e.target.closest('[data-mark]');
+    if (chip) {
+      if (+chip.dataset.v) previewCue(SOUND[chip.dataset.chip]);
+      tapChip(e);
+      again();
+    } else if (mark) {
+      savePrefs({ cueMarks: getApnea().prefs.cueMarks.filter(m => m !== +mark.dataset.mark) });
+      again();
+    } else if (e.target.closest('#apneaMarkAdd')) addMark();
+  };
+  body().querySelectorAll('[data-cue]').forEach(inp => {
+    inp.onchange = () => {
+      if (inp.checked && SOUND[inp.dataset.cue]) previewCue(SOUND[inp.dataset.cue]);
+      savePrefs({ [inp.dataset.cue]: inp.checked });
+    };
+  });
+  const input = body().querySelector('#apneaMark');
+  if (input) input.onkeydown = (e) => { if (e.key === 'Enter') addMark(); };
+}
+
+// ---------------------------------------------------------
+// Prueba de récord: la preparación, paso por paso, y Empezar
 // ---------------------------------------------------------
 function renderRecordIntro(back = renderMenu) {
-  const p = getApnea().prefs;
+  const data = getApnea();
+  const p = data.prefs;
+  const rec = currentRecord(data);
+  const phases = recordPhases(rec?.sec, p);
+  const before = phases.reduce((a, ph) => a + ph.sec, 0);
+  const again = () => keepScroll(() => renderRecordIntro(back));
+  // Nada de una prueba máxima todos los días.
+  const last = [...data.records].reverse().find(r => !r.manual);
+  const recent = last && Date.now() - new Date(last.date).getTime() < 5 * 86400000;
   setHead('Prueba de récord', back);
   body().innerHTML = `
-    <ol class="apnea-steps">
-      <li>Siéntate o acuéstate cómodo. Nada de agua.</li>
-      <li>Respira tranquilo ${fmtTime(p.prepSec)} (puedes saltarlo).</li>
-      <li>Toma aire y aguanta. Marca la primera contracción si quieres.</li>
-      <li>Toca <b>Respiré</b> en cuanto respires.</li>
-    </ol>
-    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar</button></div>`;
-  body().onclick = null;
-  body().querySelector('#apneaStart').onclick = () => startRecord(p.prepSec);
+    <div class="apnea-safety"><b>En seco, acostado y con alguien cerca.</b> Respira normal, nunca rápido ni profundo.</div>
+    ${recent ? `<p class="muted apnea-lead">Tu última prueba fue ${agoText(last.date)}. Es mejor una por semana.</p>` : ''}
+    <div class="apnea-round-list apnea-prep">
+      ${phases.map(ph => `
+        <div class="apnea-round ${ph.kind === 'open' ? 'is-max' : ''}"><span>${ph.kind === 'prep' ? 'Respira tranquilo' : ph.kind === 'hold' ? 'Apnea suave' : 'Apnea máxima'}</span>
+          <span>${ph.kind === 'open' ? 'a tu ritmo' : ph.kind === 'hold' ? `<b>${fmtTime(ph.sec)}</b>` : fmtTime(ph.sec)}</span></div>`).join('')}
+    </div>
+    <div class="glass apnea-plan">
+      <div class="apnea-plan-head"><b>Apneas suaves</b></div>
+      ${chips('warmHolds', [0, 1, 2, 3], p.warmHolds, n => (n ? n : 'No'))}
+      <div class="apnea-plan-head"><b>Relajarte primero</b></div>
+      ${chips('prepSec', RELAX.slice(1), p.prepSec, minLabel)}
+      ${p.warmHolds ? `<div class="apnea-plan-head"><b>Descanso final</b></div>
+      ${chips('finalSec', [120, 180, 240, 300], p.finalSec, minLabel)}` : ''}
+    </div>
+    ${cuesButton(p)}
+    <div class="apnea-foot"><button type="button" class="primary apnea-start" id="apneaStart">Empezar · ${fmtTime(before)} de preparación</button></div>`;
+  body().onclick = (e) => {
+    if (e.target.closest('#apneaStart')) startRecord(rec?.sec || 0, phases);
+    else if (e.target.closest('#apneaCues')) showCues(() => renderRecordIntro(back));
+    else if (tapChip(e)) again();
+  };
 }
+const minLabel = s => (s % 60 ? fmtTime(s) : `${s / 60} min`);
 
 // =========================================================
 // Motor de la sesión (tabla o récord)
@@ -534,7 +693,7 @@ function renderRecordIntro(back = renderMenu) {
 // bloquea y vuelve, la sesión sigue en la fase que toca.
 // =========================================================
 function startTable(type, pb, rounds) {
-  const phases = tablePhases(rounds);
+  const phases = tablePhases(rounds, getApnea().prefs.relaxSec);
   beginRunner({
     type, pb, rounds, phases,
     title: TYPE_LABEL[type],
@@ -542,10 +701,11 @@ function startTable(type, pb, rounds) {
   });
 }
 
-function startRecord(prepSec) {
+function startRecord(pb, phases) {
   beginRunner({
     type: 'record',
-    phases: [{ kind: 'prep', sec: prepSec }, { kind: 'open', sec: 0 }],
+    pb, phases,
+    warm: phases.filter(ph => ph.kind === 'hold').length,
     title: TYPE_LABEL.record,
     contraction: null
   });
@@ -559,8 +719,9 @@ function beginRunner(cfg) {
     phaseStart: Date.now(),
     pausedAt: null,
     done: false,
+    prefs: getApnea().prefs,
     voice: getApnea().prefs.voice,
-    spokenTen: false,
+    say: [],
     timer: null,
     wake: null
   };
@@ -569,7 +730,7 @@ function beginRunner(cfg) {
   runner.timer = setInterval(tick, 200);
   document.addEventListener('visibilitychange', onVisible);
   requestWake();
-  startSessionAudio(remainingPhases(), { title: `Apnea · ${cfg.title}` });
+  armCues();
   announcePhase();
   tick();
 }
@@ -583,8 +744,28 @@ function stopRunner() {
   runner = null;
 }
 
-function remainingPhases() {
-  return runner.phases.slice(runner.idx);
+// Pitidos y frases desde este momento. startOffset: lo que ya pasó de la fase.
+function armCues(startOffset = 0) {
+  const left = runner.phases.slice(runner.idx);
+  startSessionAudio(left, { startOffset, title: `Apnea · ${runner.title}`, prefs: runner.prefs, record: runner.pb });
+  const now = Date.now();
+  runner.say = cueTimes(left, startOffset, runner.prefs, runner.pb).cues
+    .filter(c => ['before', 'half', 'left', 'mark', 'best'].includes(c.type))
+    .map(c => ({ at: now + c.at * 1000, type: c.type }));
+}
+
+// La frase de cada aviso, si la voz está encendida.
+function sayCues() {
+  while (runner.say.length && runner.say[0].at <= Date.now()) {
+    const c = runner.say.shift();
+    if (!runner.voice || Date.now() - c.at > 1500) continue;
+    const ph = runner.phases[runner.idx], p = runner.prefs;
+    speak(c.type === 'before' ? `${p.cueBefore} segundos${ph?.kind === 'prep' ? '. Prepárate' : ''}`
+      : c.type === 'half' ? (ph?.kind === 'open' ? 'Mitad de tu récord' : 'Mitad')
+      : c.type === 'left' ? `Faltan ${p.cueLeft} segundos`
+      : c.type === 'best' ? 'Pasaste tu récord'
+      : spokenTime(phaseElapsed()));
+  }
 }
 
 function phaseElapsed() {
@@ -605,14 +786,10 @@ function tick() {
     runner.phaseStart += ph.sec * 1000;
     runner.idx++;
     ph = runner.phases[runner.idx];
-    runner.spokenTen = false;
     if (!ph) { finishRunner(false); return; }
     announcePhase();
   }
-  if (ph && (ph.kind === 'breathe' || ph.kind === 'prep') && !runner.spokenTen && ph.sec - phaseElapsed() <= 10 && ph.sec >= 20) {
-    runner.spokenTen = true;
-    if (runner.voice) speak(ph.kind === 'prep' ? 'Diez segundos. Prepárate' : 'Diez segundos');
-  }
+  sayCues();
   updateRunnerView();
 }
 
@@ -629,8 +806,9 @@ function announcePhase() {
   if (!ph) return;
   if (navigator.vibrate) try { navigator.vibrate(ph.kind === 'hold' || ph.kind === 'open' ? [300] : [120, 80, 120]); } catch {}
   if (!runner.voice) return;
-  if (ph.kind === 'hold' || ph.kind === 'open') speak('Aguanta');
-  else if (ph.kind === 'prep') speak('Respira tranquilo');
+  if (ph.kind === 'open') speak(runner.warm ? 'Aguanta. Tu máximo' : 'Aguanta');
+  else if (ph.kind === 'hold') speak(runner.type === 'record' ? 'Aguanta suave' : 'Aguanta');
+  else if (ph.kind === 'prep') speak(runner.type === 'record' ? 'Respira tranquilo' : 'Relájate');
   else if (runner.type !== 'record' && ph.round === runner.rounds.length - 1) speak('Respira. Última ronda');
   else speak('Respira');
 }
@@ -651,9 +829,8 @@ function breathedNow() {
   // Siguiente fase desde ahora; rearmar el audio para que cuadre.
   runner.idx++;
   runner.phaseStart = Date.now();
-  runner.spokenTen = false;
   if (!runner.phases[runner.idx]) { finishRunner(false); return; }
-  startSessionAudio(remainingPhases(), { title: `Apnea · ${runner.title}` });
+  armCues();
   announcePhase();
   tick();
 }
@@ -663,7 +840,7 @@ function togglePause() {
   if (runner.pausedAt) {
     runner.phaseStart += Date.now() - runner.pausedAt;
     runner.pausedAt = null;
-    startSessionAudio(remainingPhases(), { startOffset: phaseElapsed(), title: `Apnea · ${runner.title}` });
+    armCues(phaseElapsed());
     tick();
   } else {
     runner.pausedAt = Date.now();
@@ -693,7 +870,7 @@ async function finishRunner(stopped) {
     if (stopped || !(sec >= 5)) { renderMenu(); return; }
     const prevBest = bestRecord();
     const rec = await addRecord({ sec, contraction: r.contraction });
-    if (r.voice) speak(`${Math.floor(sec / 60)} minutos ${Math.round(sec % 60)} segundos`);
+    if (r.voice) speak(spokenTime(sec));
     renderRecordResult(rec, prevBest);
   } else {
     const ph = r.phases[r.idx];
@@ -737,7 +914,7 @@ function renderRunner() {
         </div>
       </div>
       <div class="apnea-run-actions" id="arActions"></div>
-      <p class="apnea-run-tip muted">Puedes bloquear la pantalla: los pitidos siguen sonando.</p>
+      <p class="apnea-run-tip muted">${RUN_TIP[lockMode()]}</p>
     </div>`;
   body().querySelector('#arActions').onclick = (e) => {
     const b = e.target.closest('[data-r]');
@@ -753,6 +930,17 @@ function renderRunner() {
   };
 }
 
+const RUN_TIP = {
+  track: 'Puedes bloquear la pantalla: los pitidos siguen sonando.',
+  push: 'Puedes bloquear la pantalla: te llega una notificación en cada aviso.',
+  none: 'Deja la pantalla encendida: bloqueada no suena.'
+};
+
+// Relajación: inhalar 4 s y soltar en 6, sin forzar. Solo una guía en pantalla.
+function breathGuide(sec) {
+  return sec % 10 < 4 ? 'Inhala suave' : 'Suelta despacio';
+}
+
 function updateRunnerView() {
   if (!runner || runner.done) return;
   const b = body();
@@ -766,20 +954,24 @@ function updateRunnerView() {
   b.querySelector('.apnea-run').dataset.kind = isHold ? 'hold' : 'breathe';
   b.querySelector('.apnea-run').classList.toggle('paused', !!runner.pausedAt);
   b.querySelector('#arPhase').textContent = runner.pausedAt ? 'En pausa'
-    : ph.kind === 'prep' ? 'Respira tranquilo'
+    : ph.kind === 'prep' ? breathGuide(el)
     : isHold ? 'Aguanta' : 'Respira';
   b.querySelector('#arClock').textContent = fmtTime(ph.kind === 'open' ? Math.floor(left) : Math.ceil(left));
   b.querySelector('#arRing').setAttribute('stroke-dashoffset', (339.3 * frac).toFixed(1));
 
   let round = '', next = '';
+  const nx = runner.phases[runner.idx + 1];
+  const relaxing = ph.kind === 'prep' && runner.type !== 'record';
   if (runner.type === 'record') {
-    round = ph.kind === 'prep' ? 'Preparación' : 'Apnea máxima';
-    next = ph.kind === 'prep' ? 'Luego: aguantar al máximo'
-      : runner.contraction != null ? `1.ª contracción: ${fmtTime(runner.contraction)}` : 'Toca Respiré cuando respires';
+    round = ph.kind === 'open' ? 'Apnea máxima'
+      : ph.kind === 'hold' ? `Apnea suave ${ph.round + 1} de ${runner.warm}` : 'Preparación';
+    next = ph.kind === 'open'
+      ? (runner.contraction != null ? `1.ª contracción: ${fmtTime(runner.contraction)}` : 'Toca Respiré cuando respires')
+      : nx.kind === 'open' ? 'Luego: aguantar al máximo'
+      : nx.kind === 'hold' ? `Luego: apnea suave ${fmtTime(nx.sec)}` : `Luego: respirar ${fmtTime(nx.sec)}`;
   } else {
-    round = `Ronda ${ph.round + 1} de ${runner.rounds.length}`;
-    const nx = runner.phases[runner.idx + 1];
-    next = nx ? `Luego: ${nx.kind === 'hold' ? 'aguantar' : 'respirar'} ${fmtTime(nx.sec)}` : 'Última apnea';
+    round = relaxing ? 'Relajación' : `Ronda ${ph.round + 1} de ${runner.rounds.length}`;
+    next = relaxing ? 'Luego: la tabla' : nx ? `Luego: ${nx.kind === 'hold' ? 'aguantar' : 'respirar'} ${fmtTime(nx.sec)}` : 'Última apnea';
   }
   b.querySelector('#arRound').textContent = round;
   b.querySelector('#arNext').textContent = next;
@@ -793,8 +985,8 @@ function updateRunnerView() {
   let main = '';
   if (ph.kind === 'open') main = `<button type="button" class="primary apnea-big" data-r="breathed">Respiré</button>
       ${runner.contraction == null ? '<button type="button" class="secondary" data-r="contraction">Contracción</button>' : ''}`;
-  else if (ph.kind === 'hold') main = `<button type="button" class="secondary apnea-big" data-r="breathed" ${runner.pausedAt ? 'disabled' : ''}>Tuve que respirar</button>`;
-  else if (ph.kind === 'prep') main = `<button type="button" class="secondary" data-r="skip">Saltar y aguantar ya</button>`;
+  else if (ph.kind === 'hold') main = `<button type="button" class="secondary apnea-big" data-r="breathed" ${runner.pausedAt ? 'disabled' : ''}>${runner.type === 'record' ? 'Respirar ya' : 'Tuve que respirar'}</button>`;
+  else if (ph.kind === 'prep') main = `<button type="button" class="secondary" data-r="skip">${relaxing ? 'Empezar la tabla ya' : 'Saltar y aguantar ya'}</button>`;
   actions.innerHTML = `${main}
     <div class="apnea-run-row">${pauseBtn}<button type="button" class="danger" data-r="stop">Terminar</button></div>`;
 }

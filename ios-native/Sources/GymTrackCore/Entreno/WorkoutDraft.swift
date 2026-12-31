@@ -47,6 +47,8 @@ public struct DraftBlock: Codable, Hashable, Identifiable, Sendable {
         if let info = planned?.planInfo, let t = planned?.targets, !t.isEmpty {
             return DraftBlock(exercise: ex, sets: t.map { DraftSet(target: $0) }, planInfo: info)
         }
+        // Cardio con minutos por semana: una fila vacía y arriba lo que toca.
+        if let info = planned?.planInfo { return DraftBlock(exercise: ex, planInfo: info) }
         let base = prefill ? last ?? [] : []
         if let planned {
             let work = base.filter { !$0.isWarmup }, target = planned.targets?.first ?? DraftTarget()

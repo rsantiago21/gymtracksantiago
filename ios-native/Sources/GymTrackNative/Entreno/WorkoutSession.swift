@@ -148,8 +148,10 @@ final class WorkoutSession: ObservableObject {
         switch plan {
         case .blank: return []
         case .routines(let list):
-            return list.flatMap { r in exercises(r).map { ex in
-                DraftBlock.make(ex, last: last(ex), planned: RoutineReader.planned(ex, in: r, db: store.db, settings: store.settings), prefill: prefill)
+            return current(list).flatMap { r in exercises(r).compactMap { ex -> DraftBlock? in
+                let planned = RoutineReader.planned(ex, in: r, db: store.db, settings: store.settings)
+                if planned?.isRest == true { return nil }       // el ciclo dice que hoy no toca
+                return DraftBlock.make(ex, last: last(ex), planned: planned, prefill: prefill)
             } }
         case .workout(let w):
             // Las mismas series con sus pesos y reps, sin marcar.
@@ -158,6 +160,12 @@ final class WorkoutSession: ObservableObject {
                 return DraftBlock(exercise: ex, sets: b.sets.isEmpty ? [DraftSet()] : b.sets.map { DraftSet($0) })
             }
         }
+    }
+    // Las rutinas como están ahora: al empezar un ciclo pueden cambiar de días.
+    func current(_ list: [Routine]) -> [Routine] { list.map { r in store.db.routines.first { $0.id == r.id } ?? r } }
+    // Los ejercicios de esas rutinas que hoy no tocan.
+    func resting(_ list: [Routine]) -> [Exercise] {
+        current(list).flatMap { r in exercises(r).filter { RoutineReader.planned($0, in: r, db: store.db, settings: store.settings)?.isRest == true } }
     }
     func exercises(_ r: Routine) -> [Exercise] { r.exerciseIds.compactMap { store.index.byId[$0] }.map { store.index.find($0.name) ?? $0 } }
     func last(_ ex: Exercise) -> [SetRecord]? {

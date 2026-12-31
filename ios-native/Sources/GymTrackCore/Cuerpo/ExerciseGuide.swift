@@ -48,7 +48,8 @@ public struct ExerciseGuide: Sendable, Identifiable {
         lock.lock(); defer { lock.unlock() }
         if let c = cache[n] { return c }
         var best: ExerciseGuide?, top = 0
-        for g in all { let s = g.score(n); if s > top { best = g; top = s } }
+        // Un estiramiento no es el ejercicio de ese músculo, y no tiene dibujo.
+        if !n.hasPrefix(" estir"), !n.hasPrefix(" stretch") { for g in all { let s = g.score(n); if s > top { best = g; top = s } } }
         cache[n] = .some(best)
         return best
     }

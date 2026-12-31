@@ -142,7 +142,7 @@ private struct RoutineEditorBody: View {
         }
         .padding(.top, 8).editorRow()
         ForEach(draft.exercises) { e in
-            RoutineExerciseRow(number: (draft.exercises.firstIndex(of: e) ?? 0) + 1, name: store.name(e), type: e.type, byPlan: draft.planOn && e.type != "time",
+            RoutineExerciseRow(number: (draft.exercises.firstIndex(of: e) ?? 0) + 1, name: store.name(e), type: e.type, byPlan: draft.planOn && e.type != "time" && draft.follows(e),
                                goal: Binding(get: { draft.goal(e) }, set: { draft.setGoal(e, $0) }),
                                open: { Keyboard.close(); info = e },
                                remove: { withAnimation { draft.exercises.removeAll { $0.id == e.id } } })
@@ -282,9 +282,11 @@ private struct PlanEditor: View {
     let maxes: [String: Double]
     let units: Units
     let names: [Int: String]
+    @State private var showCycles = false
 
     var body: some View {
         Card {
+            cycles
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     small("Empieza")
@@ -296,9 +298,12 @@ private struct PlanEditor: View {
                     PlanBox(text: $draft.planDays, spoken: "Días por ciclo", integer: true).frame(width: 96)
                 }
             }
-            phases
-            Button { add() } label: { Label("Ciclo", systemImage: "plus") }.buttonStyle(.secondary)
-            small("Podés poner 10/8/6 en reps o 70/75/80 en % para que cambie en cada serie. Al terminar el último ciclo vuelve al primero.")
+            // Si ningún ejercicio sigue los ciclos, el plan solo mueve las series o los minutos.
+            if draft.only == nil || draft.exercises.contains(where: draft.follows) {
+                phases
+                Button { add() } label: { Label("Ciclo", systemImage: "plus") }.buttonStyle(.secondary)
+                small("Podés poner 10/8/6 en reps o 70/75/80 en % para que cambie en cada serie. Al terminar el último ciclo vuelve al primero.")
+            }
             refs
             if let now { Text(now).font(.footnote.weight(.semibold)).foregroundStyle(pal.accent).fixedSize(horizontal: false, vertical: true) }
         }
@@ -309,11 +314,51 @@ private struct PlanEditor: View {
     }
     private var now: String? {
         let p = draft.plan(workouts: [], units: units)
-        return p.phases.isEmpty ? nil : "Hoy: " + p.label()
+        return p.phases.isEmpty ? nil : "Hoy: " + p.label(units: units)
     }
     private func add() {
-        let last = draft.phases.last
-        withAnimation { draft.phases.append(.init(sets: last?.sets ?? "3", reps: last?.reps ?? "12", pct: last?.pct ?? "65")) }
+        withAnimation { draft.phases.append(draft.phases.last?.copy ?? .init(sets: "3", reps: "12", pct: "65")) }
+    }
+
+    // ---------- Ciclos listos ----------
+    @ViewBuilder private var cycles: some View {
+        Button { Keyboard.close(); withAnimation { showCycles.toggle() } } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Elegir un ciclo listo").font(.subheadline.weight(.semibold))
+                    if !draft.cycleName.isEmpty { Text(draft.cycleName).font(.caption).foregroundStyle(pal.accent) }
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(pal.muted).rotationEffect(.degrees(showCycles ? 180 : 0))
+            }
+            .padding(.horizontal, 12).frame(minHeight: 48)
+            .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityHint(showCycles ? "Cerrar la lista" : "Abrir la lista")
+        if showCycles { ForEach(ReadyCycle.all) { cycleRow($0) } }
+    }
+    private func cycleRow(_ c: ReadyCycle) -> some View {
+        Button {
+            withAnimation { draft.use(c, settings: Store.shared.settings); showCycles = false }
+            Haptics.tap()
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(c.name).font(.subheadline.weight(.semibold))
+                    RutTag(c.level, color: pal.orange)
+                }
+                small(c.length); small(c.fullText)
+                Text("Fuente: \(c.source)").font(.caption2).foregroundStyle(pal.muted)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(c.name == draft.cycleName ? pal.accent : pal.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var phases: some View {
@@ -322,40 +367,79 @@ private struct PlanEditor: View {
                 head("Ciclo").frame(width: 38); head("Series").frame(width: 56); head("Reps").frame(maxWidth: .infinity); head("% peso").frame(maxWidth: .infinity)
                 Color.clear.frame(width: 34, height: 1)
             }
-            ForEach(Array(draft.phases.enumerated()), id: \.element.id) { i, p in phaseRow(i, p) }
+            ForEach(Array(draft.phases.enumerated()), id: \.element.id) { i, p in
+                phaseRow(i, p)
+                // Los otros días de esa semana: 1·2, 1·3
+                ForEach(Array(p.more.enumerated()), id: \.element.id) { d, m in phaseRow(i, m, day: d + 1) }
+                if p.add != 0 { small("Ciclo \(i + 1): \(units.full(p.add)) más en cada serie.").frame(maxWidth: .infinity, alignment: .leading) }
+            }
         }
     }
     private func head(_ t: String) -> some View { Text(t).font(.caption2.weight(.semibold)).foregroundStyle(pal.muted).lineLimit(1).minimumScaleFactor(0.7) }
     private func field(_ p: RoutineDraft.PhaseText, _ k: WritableKeyPath<RoutineDraft.PhaseText, String>) -> Binding<String> {
-        Binding(get: { draft.phases.first { $0.id == p.id }?[keyPath: k] ?? "" },
-                set: { v in if let i = draft.phases.firstIndex(where: { $0.id == p.id }) { draft.phases[i][keyPath: k] = v } })
-    }
-    private func phaseRow(_ i: Int, _ p: RoutineDraft.PhaseText) -> some View {
-        HStack(spacing: 6) {
-            Text("\(i + 1)").font(.subheadline.bold()).foregroundStyle(pal.muted).frame(width: 38)
-            PlanBox(text: field(p, \.sets), spoken: "Series del ciclo \(i + 1)", integer: true).frame(width: 56)
-            PlanBox(text: field(p, \.reps), spoken: "Reps del ciclo \(i + 1)", integer: false)
-            PlanBox(text: field(p, \.pct), spoken: "Porcentaje del ciclo \(i + 1)", integer: false)
-            Button { withAnimation { draft.phases.removeAll { $0.id == p.id } } } label: {
-                Image(systemName: "xmark").font(.footnote.bold()).foregroundStyle(draft.phases.count < 2 ? pal.line : pal.danger)
-                    .frame(width: 34, height: 44).contentShape(Rectangle())
+        Binding(get: {
+            for q in draft.phases {
+                if q.id == p.id { return q[keyPath: k] }
+                if let m = q.more.first(where: { $0.id == p.id }) { return m[keyPath: k] }
             }
-            .buttonStyle(.plain).disabled(draft.phases.count < 2).accessibilityLabel("Quitar ciclo \(i + 1)")
+            return ""
+        }, set: { v in
+            for i in draft.phases.indices {
+                if draft.phases[i].id == p.id { draft.phases[i][keyPath: k] = v; return }
+                if let j = draft.phases[i].more.firstIndex(where: { $0.id == p.id }) { draft.phases[i].more[j][keyPath: k] = v; return }
+            }
+        })
+    }
+    // day: 0 es el primer día de la semana.
+    private func phaseRow(_ i: Int, _ p: RoutineDraft.PhaseText, day: Int = 0) -> some View {
+        let which = "ciclo \(i + 1)" + (day > 0 ? ", día \(day + 1)" : "")
+        return HStack(spacing: 6) {
+            Text(day > 0 || !p.more.isEmpty ? "\(i + 1)·\(day + 1)" : "\(i + 1)").font(.subheadline.bold()).foregroundStyle(pal.muted).frame(width: 38)
+            PlanBox(text: field(p, \.sets), spoken: "Series del \(which)", integer: true).frame(width: 56)
+            PlanBox(text: field(p, \.reps), spoken: "Reps del \(which)", integer: false)
+            PlanBox(text: field(p, \.pct), spoken: "Porcentaje del \(which)", integer: false)
+            if day > 0 { Color.clear.frame(width: 34, height: 1) } else { remove(i, p) }
         }
+    }
+    private func remove(_ i: Int, _ p: RoutineDraft.PhaseText) -> some View {
+        Button { withAnimation { draft.phases.removeAll { $0.id == p.id } } } label: {
+            Image(systemName: "xmark").font(.footnote.bold()).foregroundStyle(draft.phases.count < 2 ? pal.line : pal.danger)
+                .frame(width: 34, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(draft.phases.count < 2).accessibilityLabel("Quitar ciclo \(i + 1)")
     }
 
     @ViewBuilder private var refs: some View {
-        let list = draft.exercises.filter { $0.type == "weight" }
-        Text("Peso de referencia").font(.headline).padding(.top, 4)
-        small("El 100% de cada ejercicio, normalmente tu máximo de 1 repetición (\(units.label)). Si está vacío uso el que se ve en gris, con tu historial.")
+        let list = draft.canFollow
+        Text("Qué ejercicios siguen el ciclo").font(.headline).padding(.top, 4)
+        small("Al lado va su peso de referencia: el 100% de cada ejercicio, normalmente tu máximo de 1 repetición (\(units.label)). Si está vacío uso el que se ve en gris, con tu historial.")
         if list.isEmpty { small("Agregá ejercicios con peso para ponerles referencia.") }
-        ForEach(list) { e in
-            let k = RoutinePlan.key(e.name)
-            HStack(spacing: 8) {
-                Text(names[e.id] ?? e.name).font(.subheadline).lineLimit(2)
-                Spacer(minLength: 8)
-                NumberField(placeholder: maxes[k].map { units.text(RoutinePlan.roundToPlates($0, units)) } ?? units.label, value: ref(k), width: 92)
-                    .accessibilityLabel("Peso de referencia de \(names[e.id] ?? e.name)")
+        ForEach(list) { refRow($0) }
+        if draft.only != nil {
+            Toggle(isOn: Binding(get: { draft.others != nil }, set: { draft.setOthers($0) })) {
+                small("Los demás: una serie más antes del final y una menos la última semana")
+            }
+            .frame(minHeight: 44)
+        }
+    }
+    private func refRow(_ e: Exercise) -> some View {
+        let k = RoutinePlan.key(e.name), on = draft.follows(e), name = names[e.id] ?? e.name
+        return HStack(spacing: 8) {
+            Button { withAnimation { draft.setFollows(e, !on) }; Haptics.tap() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: on ? "checkmark.square.fill" : "square").font(.title3).foregroundStyle(on ? pal.accent : pal.muted)
+                    Text(name).font(.subheadline).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("\(name) sigue el ciclo").accessibilityAddTraits(on ? .isSelected : [])
+            Spacer(minLength: 8)
+            if e.type == "reps" {
+                Text("solo reps").font(.caption).foregroundStyle(pal.muted)
+            } else {
+                NumberField(placeholder: !on ? "–" : maxes[k].map { units.text(RoutinePlan.roundToPlates($0, units)) } ?? units.label, value: ref(k), width: 92)
+                    .disabled(!on).opacity(on ? 1 : 0.4)
+                    .accessibilityLabel("Peso de referencia de \(name)")
             }
         }
     }

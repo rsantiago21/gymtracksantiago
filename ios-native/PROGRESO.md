@@ -86,6 +86,20 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
 - **Haría falta:** el reloj emparejado con el iPhone, Modo desarrollador en el reloj, el iPhone por cable la primera vez y los archivos de
   watchOS de Xcode (los relojes viejos usan arm64_32 y los nuevos arm64). Que se renueve sola por Wi-Fi no está probado por nadie que sepamos.
 
+## Apnea: relajación, avisos y preparación del récord (31 dic). Igual en la web
+- **Relajación** antes de la tabla (`relaxSec`, 2 min): es una fase `prep`, se puede saltar y se ve en la pantalla bloqueada.
+- **Avisos** (`ApneaCuesView`, `Apnea.cues`): 10 s antes de aguantar y a la mitad vienen encendidos; los demás los elige él.
+- **Los pitidos suenan también con el teléfono bloqueado**, siempre, sin pausar la música. El aviso del iPhone es el respaldo.
+- **Preparación del récord** (`Apnea.recordPhases`): respirar tranquilo, 2 apneas suaves, 4 min y la máxima.
+- `Datos/apnea.mjs` vuelve a calcular con la web los datos de las pruebas.
+- **Falta oírlo en un iPhone de verdad** con la pantalla bloqueada y música.
+
+## Ciclos listos (31 dic), igual que la web
+- `ReadyCycle` (5×5, Texas, ruso, Smolov), `RoutinePlan` con semanas de varios días, quién sigue el ciclo, series de los demás y
+  minutos de cardio. `CycleQuestion` pregunta al terminar o al pedir el máximo nuevo: nada empieza solo.
+- Las pruebas comparan cada día de enero a abril con la web (`Datos/rutinas.mjs`).
+- «Cargar un plan» (pegar un texto) queda solo en la web: lo que carga se ve acá.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.
