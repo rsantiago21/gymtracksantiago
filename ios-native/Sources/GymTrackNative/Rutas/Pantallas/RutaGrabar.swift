@@ -128,11 +128,12 @@ struct RutaGrabando: View {
         Text("\(route.sport.label) · \(route.paused ? "En pausa" : route.autoPaused ? "Auto-pausa" : "Grabando")").font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(route.paused || route.autoPaused ? pal.muted : pal.orange)
     }
-    private var pauseButton: some View {
-        Button { Haptics.thump(); route.paused ? route.resume() : route.pause() } label: {
+    // En pista el botón de color es Vuelta: Pausar queda aparte, para no confundirlos corriendo.
+    @ViewBuilder private var pauseButton: some View {
+        let b = Button { Haptics.thump(); route.paused ? route.resume() : route.pause() } label: {
             Label(route.paused ? "Seguir" : "Pausar", systemImage: route.paused ? "play.fill" : "pause.fill").font(.headline).frame(minHeight: 60)
         }
-        .buttonStyle(.primary)
+        if route.run?.track != nil, !route.paused { b.buttonStyle(.secondary) } else { b.buttonStyle(.primary) }
     }
     private var finishButton: some View { side("Terminar", "stop.fill") { wasRunning = !route.paused; route.pause(); sheet = .finish } }
 
@@ -153,7 +154,7 @@ struct RutaGrabando: View {
 
     private var mapa: some View {
         ZStack {
-            MapaView(insets: EdgeInsets(top: 60, leading: 12, bottom: route.run?.workout == nil ? 280 : 430, trailing: 12)).ignoresSafeArea()
+            MapaView(insets: EdgeInsets(top: 60, leading: 12, bottom: route.run?.workout == nil ? 280 : 470, trailing: 12)).ignoresSafeArea()
             VStack {
                 HStack(alignment: .top) {
                     Button { leave = true } label: { MapPill(title: "GymTrack", symbol: "chevron.left") }.buttonStyle(.plain).accessibilityLabel("Volver a GymTrack")
@@ -295,7 +296,7 @@ private struct TerminarSheet: View {
 
     var body: some View {
         SheetPage("Terminar ruta", detents: [.medium, .large]) {
-            Text(route.run?.track != nil ? "\(RouteFormat.km(route.stats.distance)) · \(RouteFormat.duration(route.elapsed()))\(route.run!.lapCount > 0 ? " · \(route.run!.lapCount) vueltas" : "")"
+            Text(route.run?.track != nil ? "\(RouteFormat.km(route.stats.distance)) · \(RouteFormat.duration(route.elapsed()))\(route.run!.lapCount > 0 ? " · \(route.run!.lapCount) \(route.run!.lapCount == 1 ? "vuelta" : "vueltas")" : "")"
                  : "\(RouteFormat.km(route.stats.distance)) · \(RouteFormat.duration(route.stats.movingTime)) en movimiento · ↑ \(RouteFormat.meters(route.stats.gain))").font(.subheadline.monospacedDigit()).foregroundStyle(pal.muted)
             TextField("Nombre", text: $name).box()
             Button {

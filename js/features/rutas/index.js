@@ -895,7 +895,7 @@ function paintButtons() {
   const paused = rec.state === 'paused';
   el.innerHTML = `
     ${rec.engine?.track ? '' : `<button type="button" class="secondary" id="rtPoint">${ico('pin')} Punto</button>`}
-    <button type="button" class="primary rt-big" id="rtPause">${paused ? ico('play') + ' Seguir' : ico('pause') + ' Pausar'}</button>
+    <button type="button" class="${rec.engine?.track && !paused ? 'secondary' : 'primary'} rt-big" id="rtPause">${paused ? ico('play') + ' Seguir' : ico('pause') + ' Pausar'}</button>
     <button type="button" class="secondary" id="rtStop">${ico('stop')} Terminar</button>`;
   el.querySelector('#rtPause').onclick = () => { run.runTick(rec); paused ? rec.resume() : rec.pause(); paintButtons(); startClock(); renderLive(rec); };
   const point = el.querySelector('#rtPoint');
@@ -1022,7 +1022,7 @@ function finishSheet() {
   if (wasRecording) { run.runTick(rec); rec.pause(); paintButtons(); startClock(); }
   const def = `${sportOf(rec.sport).label} ${new Date(rec.startedAt || Date.now()).toLocaleDateString('es-CR', { day: 'numeric', month: 'short' })}`;
   sheet(`<h3>Terminar ruta</h3>
-    <p class="rt-muted">${rec.engine?.track ? `${fmtKm(run.runDist(rec))} · ${fmtDuration(rec.elapsed())} · ${rec.engine.lapCount} vueltas` : `${fmtKm(rec.stats.distance)} · ${fmtDuration(rec.stats.movingTime)} · ↑ ${fmtM(rec.stats.gain)}`}</p>
+    <p class="rt-muted">${rec.engine?.track ? `${fmtKm(run.runDist(rec))} · ${fmtDuration(rec.elapsed())} · ${rec.engine.lapCount} ${rec.engine.lapCount === 1 ? 'vuelta' : 'vueltas'}` : `${fmtKm(rec.stats.distance)} · ${fmtDuration(rec.stats.movingTime)} · ↑ ${fmtM(rec.stats.gain)}`}</p>
     <input class="input" id="rtName" maxlength="120" value="${esc(def)}" autocomplete="off">
     <div class="rt-actions">
       <button type="button" class="secondary" id="rtBackRec">Seguir grabando</button>

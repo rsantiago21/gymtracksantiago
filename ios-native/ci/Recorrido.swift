@@ -279,7 +279,7 @@ final class Recorrido: XCTestCase {
     func testCorrer() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
         tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Correr", exact: true); shot("listo")
-        see("Carrera libre"); tap("Cambiar"); shot("elegir"); tap("Crear una"); shot("crear")
+        tap("Cambiar"); see("Carrera libre"); shot("elegir"); tap("Crear una"); shot("crear")
         type("Martes", "Nombre"); closeKeyboard("Crear carrera"); tap("Guardar y usar"); sleep(1); see("Martes"); shot("elegida")
         app.switches["Pista, sin mapa"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1); shot("pista"); see("400 m")
         tap("Empezar", exact: true); sleep(4); see("Calentar"); shot("calentar")
@@ -289,6 +289,18 @@ final class Recorrido: XCTestCase {
         tap("Pausar"); see("En pausa"); shot("pausa"); tap("Seguir", exact: true); sleep(2)
         tap("Terminar", exact: true); shot("terminar"); tap("Guardar", exact: true); sleep(6)
         see("Rápido 1"); see("Pista"); shot("guardada"); app.swipeUp(); sleep(1); shot("guardada-abajo")
+    }
+    // Las mismas series afuera: con mapa, y en la pantalla bloqueada.
+    func testBloqueoCorrer() {
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Correr", exact: true)
+        tap("Cambiar"); tap("8 × 400 m"); shot("listo")
+        let track = app.switches["Pista, sin mapa"].firstMatch
+        if track.value as? String == "1" { track.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
+        tap("Empezar", exact: true); sleep(8); allowAsked(); see("Calentar"); shot("mapa")
+        lock(); allowAsked(); shot("bloqueada")
+        XCTAssertTrue(phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Calentar'")).firstMatch.waitForExistence(timeout: 8), "No está el paso en la pantalla bloqueada")
+        app.activate(); sleep(3); tap("Terminar", exact: true); tap("Descartar ruta"); tap("Descartar", exact: true)
     }
     // iOS cierra la app grabando: al abrirla sigue ahí, en pausa.
     func testRutaCortada() {

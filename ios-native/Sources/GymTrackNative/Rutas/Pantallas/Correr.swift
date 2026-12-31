@@ -112,7 +112,7 @@ private struct ElegirCarrera: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(w?.name ?? "Carrera libre").font(.subheadline.bold()).multilineTextAlignment(.leading)
-                        Text(w?.detail ?? "Sin meta").font(.caption).foregroundStyle(pal.muted).multilineTextAlignment(.leading)
+                        if w == nil || !w!.name.hasSuffix(w!.detail) { Text(w?.detail ?? "Sin meta").font(.caption).foregroundStyle(pal.muted).multilineTextAlignment(.leading) }
                     }
                     Spacer(minLength: 6)
                     if on { Image(systemName: "checkmark").font(.subheadline.bold()).foregroundStyle(pal.accent) }

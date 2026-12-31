@@ -63,7 +63,7 @@ function lapSheet({ sheet, closeSheet }, done) {
 function pickSheet(sheets, done) {
   const { sheet, closeSheet } = sheets, p = prefs(), own = ownRuns(state.settings);
   const row = (w, mine) => `<div class="rt-run-row${(w?.id || '') === p.id ? ' on' : ''}">
-    <button type="button" data-run="${esc(w?.id || '')}"><b>${esc(w ? w.name : 'Carrera libre')}</b><small>${esc(w ? runDetail(w) : 'Sin meta')}</small></button>
+    <button type="button" data-run="${esc(w?.id || '')}"><b>${esc(w ? w.name : 'Carrera libre')}</b>${w && w.name.endsWith(runDetail(w)) ? '' : `<small>${esc(w ? runDetail(w) : 'Sin meta')}</small>`}</button>
     ${w ? `<button type="button" class="textbtn" data-edit="${esc(w.id)}" aria-label="${mine ? 'Cambiar' : 'Hacer una como'} ${esc(w.name)}">${mine ? 'Cambiar' : 'Copiar'}</button>` : ''}</div>`;
   sheet(`<h3>Tipo de carrera</h3>
     ${row(null)}
