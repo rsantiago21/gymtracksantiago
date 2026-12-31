@@ -1,10 +1,16 @@
 # Prueba la ventana del instalador de Windows (ios/windows) en un Windows real de
 # GitHub, con un wsl.exe de mentira (no hay Ubuntu ni iPhone). Aprieta todos los
-# botones y falla si aparece cualquier error.
+# botones y falla si aparece cualquier error. Después arma GymTrack-Setup.exe, lo
+# instala y desinstala en esa misma PC y, en main, lo publica en Releases.
 name: Instalador de Windows (prueba)
 
 on:
   pull_request:
+    paths:
+      - 'ios/windows/**'
+      - '.github/workflows/windows-installer-test.yml'
+  push:
+    branches: [main]
     paths:
       - 'ios/windows/**'
       - '.github/workflows/windows-installer-test.yml'
@@ -43,6 +49,8 @@ jobs:
           $env:GYMTRACK_UITEST_ERRORS = "$PWD\errores.log"
           Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File ios\windows\GymTrackInstalador.ps1' -Wait -NoNewWindow
           if (Test-Path prueba.log) { Get-Content prueba.log }
+          '--- wsl.exe de mentira (lo que recibió) ---'; Get-Content "$env:TEMP\fake-wsl.log" -Tail 40 -ErrorAction SilentlyContinue
+          '--- última instalación ---'; Get-Content "$env:LOCALAPPDATA\GymTrackInstalador\ultima-instalacion.log" -ErrorAction SilentlyContinue
           if (Test-Path errores.log) { '--- ERRORES ---'; Get-Content errores.log; exit 1 }
           if (-not (Select-String -Path prueba.log -Pattern 'PRUEBA: fin' -Quiet)) { 'La prueba no llegó al final'; exit 1 }
 
@@ -83,6 +91,8 @@ jobs:
           if ((Get-FileHash "$d\GymTrackInstalador.ps1").Hash -ne $antes) { 'Cambió archivos aunque falló'; exit 1 }
           if (Get-ChildItem $d -Filter *.bak) { 'Quedaron copias .bak'; exit 1 }
           'Descarga fallida: dejó la versión que andaba. OK'
+          # La última descarga falló a propósito: su código de salida no es el de la prueba.
+          exit 0
 
       - name: Fotos de la ventana
         if: always()
@@ -93,3 +103,112 @@ jobs:
             ventana-*.png
             prueba.log
           if-no-files-found: ignore
+
+  setup:
+    needs: ventana
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # solo para publicar GymTrack-Setup.exe (en main)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: wsl.exe de mentira
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path fake | Out-Null
+          Add-Type -OutputAssembly fake\wsl.exe -OutputType ConsoleApplication -TypeDefinition (Get-Content -Raw ios\windows\pruebas\FakeWsl.cs)
+          "$PWD\fake" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Armar GymTrack-Setup.exe (Inno Setup)
+        shell: powershell
+        run: |
+          # La versión del instalador = el último commit que cambió ios/windows (igual que la autoactualización).
+          $ref = (git log -1 --format=%H -- ios/windows).Trim()
+          Set-Content -Path ios\windows\setup\version.txt -Value $ref -Encoding ASCII
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $ver = (Get-Date -Format 'yyyy.MM.dd') + '.' + $env:GITHUB_RUN_NUMBER
+          & $iscc "/DMyVersion=$ver" "/O$PWD\salida" ios\windows\setup\GymTrack.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item salida\GymTrack-Setup.exe | Format-List Name, Length
+          (Get-FileHash salida\GymTrack-Setup.exe).Hash
+
+      - name: Instalar en silencio, con iTunes (como en una PC nueva)
+        shell: powershell
+        run: |
+          $before = [bool](Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)
+          "Servicio de Apple antes: $before"
+          $t0 = Get-Date
+          $p = Start-Process salida\GymTrack-Setup.exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="itunes" /LOG=setup.log' -Wait -PassThru
+          "Setup terminó con $($p.ExitCode) en $([int]((Get-Date) - $t0).TotalSeconds) s"
+          Get-Content setup.log -Tail 40
+          if ($p.ExitCode -ne 0) { exit 1 }
+          $app = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app'
+          foreach ($f in 'GymTrackInstalador.ps1', 'gymtrack.sh', 'version.txt', 'gymtrack.ico', 'unins000.exe') { if (-not (Test-Path (Join-Path $app $f))) { "Falta $f"; exit 1 } }
+          $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\GymTrack para iPhone.lnk'
+          if (-not (Test-Path $lnk)) { 'Falta el ícono del menú Inicio'; exit 1 }
+          'Archivos e ícono del menú Inicio: OK'
+
+      - name: iTunes quedó instalado (servicio de Apple)
+        id: itunes
+        shell: powershell
+        run: |
+          if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {
+            # Si el setup no pudo, se corre el mismo paso a la vista para ver por qué.
+            $ps1 = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app\GymTrackInstalador.ps1'
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -Setup itunes
+          }
+          Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue | Format-List Name, Status, StartType
+          if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) { 'No quedó el servicio de Apple'; exit 1 }
+          Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -match 'iTunes|Apple Mobile Device' } | Format-Table DisplayName, DisplayVersion -AutoSize
+
+      - name: Ubuntu propio (baja la imagen oficial de verdad; WSL de mentira)
+        shell: powershell
+        run: |
+          $ps1 = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app\GymTrackInstalador.ps1'
+          $out = powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -Setup ubuntu
+          $out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ($out -match 'SHA256 igual')) { 'No revisó la imagen'; exit 1 }
+          Get-Content "$env:TEMP\fake-wsl.log" -Tail 3
+
+      - name: Desinstalar
+        shell: powershell
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app'
+          $p = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          "Desinstalador terminó con $($p.ExitCode)"
+          Start-Sleep -Seconds 5
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'GymTrackInstalador')) { 'Quedó la carpeta'; Get-ChildItem -Recurse (Join-Path $env:LOCALAPPDATA 'GymTrackInstalador') | Select-Object -First 20 FullName; exit 1 }
+          if (Test-Path (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\GymTrack para iPhone.lnk')) { 'Quedó el ícono'; exit 1 }
+          if (Get-ScheduledTask -TaskName 'GymTrack renovar iPhone' -ErrorAction SilentlyContinue) { 'Quedó la tarea automática'; exit 1 }
+          'Desinstalación limpia: OK'
+
+      - name: Publicar GymTrack-Setup.exe en Releases
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh escribe en stderr cuando no existe la página; en Windows PowerShell eso
+          # cuenta como error si se corta ante cualquier error.
+          $ErrorActionPreference = 'Continue'
+          $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if ($tags -notcontains 'instalador-windows') {
+            gh release create instalador-windows --latest --title "GymTrack para iPhone: instalador de Windows" --notes "Bajá GymTrack-Setup.exe y abrilo. Windows puede mostrar 'Windows protegió tu PC': tocá 'Más información' y 'Ejecutar de todas formas' (el archivo no está firmado con un certificado pago)."
+          }
+          gh release upload instalador-windows salida\GymTrack-Setup.exe --clobber
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: GymTrack-Setup
+          path: |
+            salida/GymTrack-Setup.exe
+            setup.log
+          if-no-files-found: ignore
+          retention-days: 7

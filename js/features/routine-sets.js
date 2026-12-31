@@ -18,7 +18,7 @@
 // =========================================================
 import { state } from '../core/state.js';
 import { esc, findExerciseByName } from '../core/utils.js';
-import { activePlan, targetsFor } from './routine-plan.js';
+import { activePlan, targetsFor, othersDelta, minutesFor } from './routine-plan.js';
 
 export const MAX_SETS = 20;
 
@@ -100,7 +100,9 @@ export function goalFor(routine, name) {
   const e = entryFor(getRoutineSets(routine?.id), name);
   const type = typeOf(name);
   if (!e || type === 'cardio') return null;
-  const sets = cleanSets(e.sets);
+  // Con plan, los que no siguen los ciclos suman o restan alguna serie según la semana
+  const delta = type === 'time' ? 0 : othersDelta(activePlan(routine));
+  const sets = cleanSets(e.sets) && Math.max(1, cleanSets(e.sets) + delta);
   const r = parseRange(type === 'time' ? e.sec : e.reps);
   if (!sets && !r) return null;
   const target = !r ? {} : type === 'time' ? { sec: r.lo } : { w: null, reps: r.lo };
@@ -111,18 +113,22 @@ export function goalFor(routine, name) {
 // Cuántas series abre la rutina en ese ejercicio (null = como siempre).
 export function plannedSets(routine, name) {
   const plan = activePlan(routine);
-  return (plan && targetsFor(plan, name)?.targets.length) || goalFor(routine, name)?.sets || null;
+  const t = plan ? targetsFor(plan, name)?.targets : null;
+  return t ? t.length : goalFor(routine, name)?.sets || null;
 }
 
 // Texto corto para la vista previa: "4 × 8-10", "3 × 30 s", "4 series".
 export function goalLabel(routine, name) {
   const plan = activePlan(routine);
   const t = plan ? targetsFor(plan, name)?.targets : null;
+  if (t && !t.length) return 'hoy no toca';
   if (t) {
     const reps = t.map(x => x.reps).filter(Boolean);
-    const list = new Set(reps).size > 1 ? reps.join('/') : reps[0];
+    const list = new Set(reps).size > 1 ? (reps.length > 4 ? `${Math.min(...reps)}-${Math.max(...reps)}` : reps.join('/')) : reps[0];
     return list ? `${t.length} × ${list}` : `${t.length} series`;
   }
+  const min = plan ? minutesFor(plan, name) : null;
+  if (min) return `${min} min`;
   const g = goalFor(routine, name);
   if (!g) return '';
   const goal = goalText(g.target);
@@ -150,7 +156,7 @@ export function goalValue(lo, hi, prev) {
 // ---------------------------------------------------------
 // Guarda lo escrito por nombre mientras el modal está abierto y lo pasa a
 // ids al leerlo. names() devuelve los ejercicios de la rutina en orden.
-export function bindSetsEditor({ routineId, list, names, planOn }) {
+export function bindSetsEditor({ routineId, list, names, planOn, follows = () => true }) {
   const saved = getRoutineSets(routineId);
   const vals = new Map();   // nombre → { sets, reps, sec } (texto de los cuadros)
 
@@ -164,13 +170,13 @@ export function bindSetsEditor({ routineId, list, names, planOn }) {
   };
 
   // Con el plan por ciclos encendido, los de peso o reps los decide el plan.
-  const byPlan = type => planOn() && type !== 'time';
+  const byPlan = (type, name) => planOn() && type !== 'time' && follows(name);
 
   // Celdas de la fila de un ejercicio (series × reps)
   const cellsHtml = (name) => {
     const type = typeOf(name);
     if (type === 'cardio') return '<span class="rt-goal"></span>';
-    if (byPlan(type)) return '<span class="rt-goal rt-goal-plan">Por ciclo</span>';
+    if (byPlan(type, name)) return '<span class="rt-goal rt-goal-plan">Por ciclo</span>';
     const v = valOf(name);
     const f = type === 'time' ? 'sec' : 'reps';
     const box = (key, label, long) => `<label><small>${label}</small><input class="input rt-in" data-f="${key}" type="text"

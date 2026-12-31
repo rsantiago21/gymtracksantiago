@@ -21,6 +21,46 @@ The web app on Vercel does not change. Vercel ignores this folder (see
 
 ---
 
+## One file for any Windows PC: GymTrack-Setup.exe (no Xcode)
+
+Download **GymTrack-Setup.exe** from
+https://github.com/rsantiago21/gymtracksantiago/releases/tag/instalador-windows and open it.
+
+- Windows may show "Windows protected your PC" (the file is not signed with a paid
+  certificate): tap **More info** and **Run anyway**. Then Windows asks for administrator
+  permission once.
+- The setup puts "GymTrack para iPhone" in the Start menu, with an uninstaller in
+  Settings > Apps. If the PC has no iTunes or Apple Devices, it downloads iTunes from
+  apple.com and installs it (installing it means accepting Apple's license).
+- In the window, **Preparar todo** gets the rest by itself: WSL (Windows may ask to
+  restart once; open GymTrack again after), its own Ubuntu (Ubuntu's official WSL image,
+  checked with Ubuntu's SHA256), xtool and the USB bridge. No Ubuntu password, no Xcode.
+- **Iniciar sesión**: type the Apple ID and password in the window. If Apple asks for the
+  two-step code, a small box asks for it (never saved). "Recordarla" saves the password
+  encrypted for that Windows user only (DPAPI), so the automatic renewal can sign in again.
+- **The app comes ready from GitHub**: `.github/workflows/iphone-app-lista.yml` builds both
+  apps unsigned on a GitHub Mac and publishes them under the `app-iphone` release. The PC
+  only signs them with its Apple ID (`xtool install`) and installs them. The window's
+  "Compilar en esta PC" option keeps the old way (Xcode + Swift in Ubuntu).
+- After the first install the window offers the automatic renewal (every 5 days, PC on,
+  iPhone on the same Wi-Fi or on the cable).
+- A previous install (the .bat) keeps its settings, saved login and automatic mode: the
+  setup installs into the same folder (`%LOCALAPPDATA%\GymTrackInstalador\app`).
+
+### Two PCs, two iPhones, two Apple IDs
+
+- The Apple ID in the window doesn't have to be the iPhone's iCloud account.
+- Use a **different Apple ID on each PC** (for example the owner of that iPhone). A free
+  Apple ID has one development certificate; when another PC signs with the same Apple ID,
+  xtool has to revoke the other PC's certificate (the window asks first), and the apps that
+  PC installed can stop opening until it installs again, which revokes this one in turn.
+- With a different Apple ID the app gets its own identifier (`XTL-<team>.com.rsantiago21...`
+  for the app and the widgets), so it works the same. Each Apple ID: up to 3 such apps per
+  iPhone and 10 app IDs per week.
+- A new iPhone needs: Trust this computer, **Developer Mode** (Settings > Privacy &
+  Security, appears after the first install try), and trusting the developer in Settings >
+  General > VPN & Device Management. The window's "iPhone nuevo: pasos" button shows this.
+
 ## Easiest way on Windows: the installer window (`ios/windows`)
 
 `ios/windows/GymTrack-Instalar.bat` opens a small window that does the
