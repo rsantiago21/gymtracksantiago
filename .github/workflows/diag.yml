@@ -1,0 +1,27 @@
+name: diag apertura
+on: { push: { branches: [nativa-widgets-diag] } }
+permissions: { contents: write }
+jobs:
+  diag:
+    runs-on: ${{ matrix.mac }}
+    strategy: { fail-fast: false, matrix: { mac: [xcode-27, macos-26] } }
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: base }
+      - name: Armar las dos
+        run: |
+          case "$(xcodebuild -version)" in *"Xcode 27"*) ;; *) x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x";; esac
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          for d in ios-native base/ios-native; do ( cd $d; ./scripts/copy-icon.sh; ruby ci/sim-project.rb
+            f="CODE_SIGN_IDENTITY=-"; [ $d = ios-native ] || f="CODE_SIGNING_ALLOWED=NO"
+            xcodebuild build -project sim/Sim.xcodeproj -scheme GymTrackSim -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" -derivedDataPath build-sim $f > b.log 2>&1 || { grep error: b.log | sort -u | head; exit 1; } ); done
+      - name: Abrir
+        timeout-minutes: 30
+        run: bash .github/diag.sh "${{ matrix.mac }}"
+      - name: Guardar
+        if: always()
+        run: |
+          cd out && git init -q -b fotos . && git add -A && git -c user.name=ci -c user.email=actions@github.com commit -qm diag
+          for i in 1 2 3; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "fotos:capturas-nativa/diag-${{ matrix.mac }}" && break; sleep 20; done
