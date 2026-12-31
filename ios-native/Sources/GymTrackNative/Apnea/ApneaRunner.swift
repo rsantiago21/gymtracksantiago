@@ -28,9 +28,9 @@ final class ApneaRunner: ObservableObject {
     // silencio mezclado con la música, que no la pausa: CueAudio.shared.hold), para
     // cambiar de fase en la pantalla bloqueada. En pausa y al terminar, se suelta.
     var keepAlive: ((Bool) -> Void)?
-    // "Sonido continuo con pantalla bloqueada" de Ajustes: con eso suena ella
-    // misma; apagado, suenan los avisos del iPhone.
-    private var lockSound: Bool { keepAlive != nil && Store.shared.settings["lockAlarmOn"].bool == true }
+    // Como sigue despierta, los pitidos suenan igual con la pantalla bloqueada
+    // (Santiago, 31 dic). El aviso del iPhone queda de respaldo si iOS la cierra.
+    private var lockSound: Bool { keepAlive != nil }
     private var audible: Bool { visible || lockSound }
     private var watching: NSObjectProtocol?
 
@@ -39,9 +39,9 @@ final class ApneaRunner: ObservableObject {
     func startTable(_ type: ApneaType) {
         let store = ApneaStore.shared
         guard let rec = store.current else { return }
-        start(ApneaRun(table: type, record: rec.sec, rounds: store.rounds(type)))
+        start(ApneaRun(table: type, record: rec.sec, rounds: store.rounds(type), prefs: store.data.prefs))
     }
-    func startRecord() { start(ApneaRun(prepSec: ApneaStore.shared.data.prefs.prepSec)) }
+    func startRecord() { start(ApneaRun(recordTest: ApneaStore.shared.current?.sec ?? 0, prefs: ApneaStore.shared.data.prefs)) }
 
     private func start(_ r: ApneaRun) {
         guard run == nil else { return }
@@ -107,7 +107,7 @@ final class ApneaRunner: ObservableObject {
             cues.removeFirst()
             guard now.timeIntervalSince(c.at) < 0.8 else { continue }   // lo viejo ya lo avisó el iPhone
             play(c.kind, r)
-            if lockSound && !visible && Self.notice(c.kind) != nil { schedule(now) }   // ya sonó: quitar su aviso
+            if lockSound && !visible && Self.notice(c.kind, r) != nil { schedule(now) }   // ya sonó: quitar su aviso
         }
         guard r.advance(now) else { return }
         run = r
@@ -194,19 +194,25 @@ final class ApneaRunner: ObservableObject {
     private func schedule(_ now: Date) {
         // Si la app misma suena, el aviso va un poquito después: solo se oye si iOS la cerró.
         let late = lockSound ? 1.5 : 0
-        let items = cues.compactMap { c -> Notices.Item? in
-            guard c.at.timeIntervalSince(now) > 1, let t = Self.notice(c.kind) else { return nil }
+        guard let r = run else { return }
+        let items = r.notices(now).compactMap { c -> Notices.Item? in
+            guard let t = Self.notice(c.kind, r) else { return nil }
             return Notices.Item(at: c.at.addingTimeInterval(late), title: t.0, body: t.1)
         }
         if items.isEmpty { Notices.shared.cancel(group: Self.group) } else { Notices.shared.schedule(group: Self.group, items) }
     }
-    private static func notice(_ k: ApneaCue.Kind) -> (String, String)? {
+    private static func notice(_ k: ApneaCue.Kind, _ r: ApneaRun) -> (String, String)? {
+        let p = r.prefs ?? ApneaPrefs()
         switch k {
         case .hold: return ("Aguanta", "Empieza la apnea")
         case .breathe: return ("Respira", "Termina la apnea")
-        case .ten: return ("Faltan 10 segundos", "Preparate para aguantar")
+        case .before: return ("Faltan \(p.cueBefore) segundos", "Preparate para aguantar")
+        case .half: return ("Mitad", "Seguí aguantando")
+        case .left: return ("Faltan \(p.cueLeft) segundos", "Ya casi respirás")
+        case .mark: return ("Tu aviso", "Seguí aguantando")
+        case .best: return ("Pasaste tu récord", "Respirá cuando querás")
         case .end: return ("Terminaste", "Respira normal")
-        case .tick, .minute: return nil
+        case .tick, .every: return nil
         }
     }
 
@@ -222,16 +228,31 @@ final class ApneaRunner: ObservableObject {
     private func play(_ kind: ApneaCue.Kind, _ r: ApneaRun) {
         guard audible else { return }
         CueAudio.shared.playTones(Self.tones(kind), volume: 0.35)
-        if kind == .ten && voice { speak(r.phase?.kind == .prep ? "Diez segundos. Preparate" : "Diez segundos") }
+        guard voice, let ph = r.phase else { return }
+        let p = r.prefs ?? ApneaPrefs()
+        switch kind {
+        case .before: speak("\(p.cueBefore) segundos" + (ph.kind == .prep ? ". Prepárate" : ""))
+        case .half: speak(ph.kind == .open ? "Mitad de tu récord" : "Mitad")
+        case .left: speak("Faltan \(p.cueLeft) segundos")
+        case .best: speak("Pasaste tu récord")
+        case .mark: speak(Apnea.spoken(r.elapsed()))
+        default: break
+        }
     }
+    // Para oír un aviso al elegirlo.
+    static func preview(_ kind: ApneaCue.Kind) { CueAudio.shared.playTones(tones(kind), volume: 0.35) }
     private static func tones(_ k: ApneaCue.Kind) -> [CueAudio.Tone] {
         func t(_ d: Double, _ f: Double, _ l: Double) -> CueAudio.Tone { CueAudio.Tone(delay: d, frequency: f, length: l) }
         switch k {
         case .hold: return [t(0, 520, 0.7)]
         case .breathe: return [t(0, 990, 0.16), t(0.25, 990, 0.16)]
-        case .ten: return [t(0, 880, 0.12)]
+        case .before: return [t(0, 880, 0.3)]
+        case .half: return [t(0, 620, 0.16), t(0.22, 780, 0.2)]
+        case .left: return [t(0, 780, 0.16), t(0.22, 620, 0.2)]
+        case .mark: return [t(0, 700, 0.12), t(0.18, 700, 0.12)]
+        case .best: return [t(0, 880, 0.14), t(0.18, 1100, 0.14), t(0.36, 1320, 0.3)]
         case .tick: return [t(0, 1250, 0.07)]
-        case .minute: return [t(0, 700, 0.09)]
+        case .every: return [t(0, 700, 0.09)]
         case .end: return [t(0, 880, 0.4), t(0.55, 880, 0.4), t(1.1, 1320, 0.6)]
         }
     }
@@ -240,7 +261,8 @@ final class ApneaRunner: ObservableObject {
     func demoSession() {
         let store = ApneaStore.shared
         guard Demo.on, let rec = store.current else { return }
-        var r = ApneaRun(table: .co2, record: rec.sec, rounds: store.rounds(.co2), now: Date().addingTimeInterval(-470))
+        let p = store.data.prefs
+        var r = ApneaRun(table: .co2, record: rec.sec, rounds: store.rounds(.co2), prefs: p, now: Date().addingTimeInterval(-470 - Double(p.relaxSec)))
         r.advance()
         run = r
         begin(at: Date())

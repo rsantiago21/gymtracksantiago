@@ -47,9 +47,7 @@ struct ApneaSessionView: View {
     }
 
     private var roundText: String {
-        guard let ph = run.phase else { return "" }
-        if run.table == nil { return ph.kind == .prep ? "Preparación" : "Apnea máxima" }
-        return "Ronda \(ph.round + 1) de \(run.rounds.count)"
+        run.phase.map { run.roundText($0.kind, round: $0.round) } ?? ""
     }
 
     private var actions: some View {
@@ -75,11 +73,11 @@ struct ApneaSessionView: View {
                 Button("Contracción") { runner.markContraction() }.buttonStyle(.secondary).opacity(run.contraction == nil ? 1 : 0).disabled(run.contraction != nil)
             }
         case .hold:
-            Button { runner.breathed() } label: { Text("Tuve que respirar").font(.headline).frame(minHeight: 64) }
+            Button { runner.breathed() } label: { Text(run.table == nil ? "Respirar ya" : "Tuve que respirar").font(.headline).frame(minHeight: 64) }
                 .buttonStyle(.secondary).disabled(run.isPaused).opacity(run.isPaused ? 0.4 : 1)
         case .prep:
-            Button { runner.breathed() } label: { Text("Saltar y aguantar ya").frame(minHeight: 56) }.buttonStyle(.secondary)
-        default: Color.clear
+            Button { runner.breathed() } label: { Text(run.table == nil ? "Saltar y aguantar ya" : "Empezar la tabla ya").frame(minHeight: 56) }.buttonStyle(.secondary)
+        default: Color.clear.frame(height: 64)
         }
     }
 
@@ -88,12 +86,12 @@ struct ApneaSessionView: View {
             Button {
                 if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
             } label: {
-                Text("Los avisos están apagados: con la pantalla bloqueada no va a sonar. Tocá para activarlos en Ajustes.")
+                Text("Los avisos del iPhone están apagados: si iOS cierra la app, no va a sonar. Tocá para activarlos en Ajustes.")
                     .font(.caption).foregroundStyle(pal.orange).multilineTextAlignment(.center).frame(minHeight: 44)
             }
             .buttonStyle(.plain)
         } else {
-            Text(run.table == nil ? "La pantalla queda encendida durante la prueba." : "Podés bloquear la pantalla: ahí ves la fase y el tiempo.")
+            Text("Podés bloquear la pantalla: ahí ves el tiempo y los avisos siguen sonando.")
                 .font(.caption).foregroundStyle(pal.muted).multilineTextAlignment(.center).frame(minHeight: 44)
         }
     }
@@ -112,7 +110,7 @@ private struct ApneaRoundDots: View {
         .padding(.horizontal, 24).accessibilityHidden(true)
     }
     private func color(_ i: Int, _ r: ApneaResult) -> Color {
-        let now = run.phase?.round ?? run.rounds.count
+        let now = run.phase.map { $0.kind == .prep ? -1 : $0.round } ?? run.rounds.count
         if i < now { return r.full ? pal.accent : pal.orange }
         return i == now ? pal.text.opacity(0.65) : pal.text.opacity(0.15)
     }
@@ -153,14 +151,17 @@ private struct ApneaRing: View {
     }
     private var name: String {
         if run.isPaused { return "En pausa" }
-        return phase.kind == .prep ? "Respira tranquilo" : phase.isHold ? "Aguanta" : "Respira"
+        return phase.kind == .prep ? ApneaTexts.breathGuide(elapsed) : phase.isHold ? "Aguanta" : "Respira"
     }
     private var time: String {
         phase.kind == .open ? Apnea.time(elapsed.rounded(.down)) : Apnea.time(max(0, Double(phase.sec) - elapsed).rounded(.up))
     }
     private var next: String {
         switch phase.kind {
-        case .prep: return "Luego: aguantar al máximo"
+        case .prep:
+            guard let n = run.nextPhase else { return "" }
+            if run.table != nil { return "Luego: la tabla" }
+            return n.kind == .open ? "Luego: aguantar al máximo" : "Luego: apnea suave \(Apnea.time(n.sec))"
         case .open: return run.contraction.map { "1.ª contracción: \(Apnea.time($0))" } ?? "Tocá Respiré cuando respirés"
         default:
             guard let n = run.nextPhase else { return "Última apnea" }

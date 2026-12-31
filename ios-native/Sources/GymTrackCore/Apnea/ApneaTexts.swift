@@ -5,6 +5,24 @@ public enum ApneaTexts {
     public static let safetyTitle = "Solo en seco."
     public static let safety = "Sentado o acostado, en un lugar seguro. Nunca en el agua ni solo cerca del agua: el desmayo por falta de aire llega sin aviso. Si te mareas o sientes hormigueo, para y respira normal."
 
+    public static let warmUp = "Las apneas suaves no llenan el cuerpo de oxígeno: respirando normal ya está casi lleno. Te acostumbran al CO2 y te ayudan a relajarte. Nunca respirés rápido ni profundo antes: quita las ganas de respirar y podés desmayarte sin aviso. Una prueba por semana como máximo."
+    public static let recordTitle = "En seco, acostado y con alguien cerca."
+    public static let recordSafety = "Respirá normal, nunca rápido ni profundo."
+
+    // Lo encendido, en una línea: "10 s antes · a la mitad".
+    public static func cues(_ p: ApneaPrefs) -> String {
+        var on: [String] = []
+        if p.cueBefore > 0 { on.append("\(p.cueBefore) s antes") }
+        if p.cueHalf { on.append("a la mitad") }
+        if p.cueLeft > 0 { on.append("\(p.cueLeft) s al final") }
+        if !p.cueMarks.isEmpty { on.append(p.cueMarks.map { Apnea.time($0) }.joined(separator: ", ")) }
+        return on.isEmpty ? "Solo al cambiar de fase" : on.joined(separator: " · ")
+    }
+    // Relajación: inhalar 4 s y soltar en 6, sin forzar.
+    public static func breathGuide(_ sec: Double) -> String {
+        sec.truncatingRemainder(dividingBy: 10) < 4 ? "Inhalá suave" : "Soltá despacio"
+    }
+
     public static func trains(_ t: ApneaType) -> String {
         t == .co2 ? "Entrena aguantar las ganas de respirar." : "Entrena aguantar con menos oxígeno."
     }
@@ -39,7 +57,7 @@ public enum ApneaTexts {
         return "Aguantás y descansás igual."
     }
     // "8 rondas · 21:00"
-    public static func meta(_ rounds: [ApneaRound]) -> String { "\(rounds.count) rondas · \(Apnea.time(Apnea.total(rounds)))" }
+    public static func meta(_ rounds: [ApneaRound], relax: Int) -> String { "\(rounds.count) rondas · \(Apnea.time(Apnea.total(rounds, relax: relax)))" }
 }
 
 // Lo que toca según los días elegidos: hoy, ya hecha, o la próxima.
@@ -59,7 +77,7 @@ public struct ApneaToday: Hashable, Sendable {
             return
         }
         type = st.today ?? st.next.type
-        let meta = ApneaTexts.meta(Apnea.table(type, record: rec.sec, prefs: data.prefs))
+        let meta = ApneaTexts.meta(Apnea.table(type, record: rec.sec, prefs: data.prefs), relax: data.prefs.relaxSec)
         state = st.today != nil ? .today : .next
         title = state == .today ? "Hoy toca: \(type.label)" : "Próxima: \(type.label)"
         sub = state == .today ? meta : "\(when) · \(meta)"
