@@ -296,9 +296,9 @@ final class Recorrido: XCTestCase {
     func testBloqueoCorrer() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
         tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Correr", exact: true)
-        tap("Cambiar"); tap("Crear una"); tap("Guardar y usar"); sleep(1); shot("listo")
         let track = app.switches["Pista, sin mapa"].firstMatch
         if track.value as? String == "1" { track.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
+        tap("Cambiar"); tap("Crear una"); tap("Guardar y usar"); sleep(1); shot("listo")
         tap("Empezar", exact: true); sleep(8); allowAsked(); see("Calentar"); shot("mapa")
         lock(); allowAsked()
         XCTAssertTrue(phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Calentar'")).firstMatch.waitForExistence(timeout: 8), "No está el paso en la pantalla bloqueada")
