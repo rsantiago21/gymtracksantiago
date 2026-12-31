@@ -28,7 +28,7 @@ for s in "$@"; do
   env SIMCTL_CHILD_GYMTRACK_DEMO=1 SIMCTL_CHILD_GYMTRACK_PANTALLA="$base" ${tema:+SIMCTL_CHILD_GYMTRACK_TEMA=$tema} \
     xcrun simctl launch --stdout="$PWD/$out/$s.log" --stderr="$PWD/$out/$s.err" "$udid" "$id" || { fail=1; continue; }
   # Las que hacen un video necesitan más tiempo.
-  case "$s" in *-video) sleep 200;; rutas*) sleep $((14*lento));; *) sleep $((${ESPERA:-6}*lento));; esac
+  case "$s" in *-video) sleep 200;; widgets*) sleep 30;; rutas*) sleep $((14*lento));; *) sleep $((${ESPERA:-6}*lento));; esac
   vivas=$(xcrun simctl spawn "$udid" launchctl list)
   if [[ "$vivas" != *"$id"* ]]; then echo "SE CERRÓ en $s"; tail -20 "$out/$s.err"; fail=1; fi
   xcrun simctl io "$udid" screenshot --type=jpeg "$out/$s.jpg" >/dev/null 2>&1

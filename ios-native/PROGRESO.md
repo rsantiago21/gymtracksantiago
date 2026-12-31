@@ -74,8 +74,17 @@ de la pantalla bloqueada. Pruebas nuevas: `DatosTests`, `RutasRevisionTests`.
   rutinas de cada día, no "lo de hoy": así cambian solos a medianoche. Lo que se anota en la web se ve al abrir la app.
 - Con el Apple ID gratis se puede un solo grupo, y hace falta xtool 1.25 o más nuevo (con uno más viejo la app anda igual y los widgets
   quedan pidiendo abrir la app). xtool le cambia el nombre al grupo al firmar: `WidgetFile` lo busca en el permiso.
-- **Apple Watch:** todavía no. Los cambios de xtool para el reloj (PR 350 y 498) no están publicados.
-- **Falta ver en un iPhone:** que lleguen los datos con la firma gratis, y los widgets con los íconos en modo transparente.
+- **Probado en el iPhone simulado** (`testWidgets`): se agregan desde la galería, traen los datos de la app y abren la pantalla que toca.
+- **Falta ver en un iPhone:** que lleguen los datos con la firma gratis, los de la pantalla bloqueada y los íconos en modo transparente.
+
+## Apple Watch: para después (31 dic, todavía no tiene reloj)
+- **Se puede, en teoría, con el Apple ID gratis:** Apple deja usar App Groups y Salud en el reloj sin pagar. También dura 7 días, gasta un
+  App ID más (de 10 por semana) y el reloj cuenta como uno de los 3 aparatos.
+- **Falta en xtool:** la versión publicada (1.27) no arma ni instala apps de reloj. Hay dos cambios abiertos: el PR 498 (app del reloj adentro
+  de la del iPhone, el que serviría acá; su autor la instaló desde Linux con una cuenta gratis) y el PR 350 (reloj solo, probado desde Windows
+  en un Ultra 2 con watchOS 27.0.1). Antes de empezar, ver si ya se publicaron.
+- **Haría falta:** el reloj emparejado con el iPhone, Modo desarrollador en el reloj, el iPhone por cable la primera vez y los archivos de
+  watchOS de Xcode (los relojes viejos usan arm64_32 y los nuevos arm64). Que se renueve sola por Wi-Fi no está probado por nadie que sepamos.
 
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
