@@ -32,6 +32,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
     private let track = RouteTrack()
     private var follow: RouteFollow?
     private let gps = CLLocationManager(), altimeter = CMAltimeter(), pedometer = CMPedometer()
+    var known: CLLocation? { gps.location }          // la última que guardó el iPhone, sin prender el GPS
     private var stepRun = 0                                    // cada Empezar o Seguir cuenta desde cero
     private var baro: Double?, background: CLBackgroundActivitySession?
     private var saver: Timer?, savedAt = Date.distantPast, savedRevision = -1

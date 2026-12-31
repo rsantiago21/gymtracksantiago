@@ -5,16 +5,13 @@ import XCTest
 
 final class ComidaTests: XCTestCase {
     private var web: JSON!
+    override func tearDown() { NSTimeZone.resetSystemTimeZone() }
     override func setUpWithError() throws {
+        NSTimeZone.default = TimeZone(identifier: "UTC")!                // las horas de los datos de la web están en UTC
         let url = try XCTUnwrap(Bundle.module.url(forResource: "comida-web", withExtension: "json", subdirectory: "Datos"))
         web = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: url))
     }
-    private func ms(_ e: JSON) -> JSON {                     // la hora de la prueba es local, no UTC
-        var e = e
-        if let v = e["created_at"].number { e["created_at"] = .number(v - Double(TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: v / 1000))) * 1000) }
-        return e
-    }
-    private var entries: [Food.Entry] { (web["day"]["entries"].array ?? []).compactMap { ms($0).decode(Food.Entry.self) } }
+    private var entries: [Food.Entry] { (web["day"]["entries"].array ?? []).compactMap { $0.decode(Food.Entry.self) } }
 
     func testFoodsMacrosAndUnits() {
         let list = web["foods"].array!

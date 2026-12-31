@@ -4,7 +4,13 @@ import XCTest
 
 final class CompartirDibujoTests: XCTestCase {
     private func routes() throws -> [String: Route] {
-        let demo = DemoRoutes.colors, p = demo.segments[0]
+        // La ruta de prueba sale siempre hoy; los datos de la web son del 30 de diciembre de 2026.
+        var demo = DemoRoutes.colors
+        let start = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 7))!.timeIntervalSince1970 * 1000
+        let shift = start - demo.startedAt!
+        demo.startedAt = start
+        demo.segments = demo.segments.map { $0.map { var q = $0; q.time = q.time.map { $0 + shift }; return q } }
+        let p = demo.segments[0]
         var two = Route(name: demo.name, sport: .senderismo, source: .recorded, startedAt: demo.startedAt, segments: [Array(p[..<100]), Array(p[140..<200])])
         two.waypoints = demo.waypoints
         let flat = Route(name: demo.name, sport: .senderismo, source: .demo, startedAt: demo.startedAt, segments: [p.map { GeoPoint($0.lat, $0.lon) }])

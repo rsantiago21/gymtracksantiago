@@ -13,7 +13,7 @@ import { buildGpx, WPT_TYPES, wptType, NOTES_MAX } from './gpx.js';
 import { parseRouteFile, parseRouteBuffer, ACCEPT } from './import.js';
 import { listRoutes, getRoute, saveRoute, deleteRoute, loadDraft, savePhoto, getPhoto, deletePhoto, shrinkPhoto } from './store.js';
 import { pushRoute, pullRoutes, deleteRemote, deleteRemotePhoto, loadFull, loadPhoto, syncState } from './sync.js';
-import { createMap, showRoutes, showRoute, showGuide, setMe, setProbe, setWaypoints, collapseCredits, fit, addLayerToggle, SLOPE_CLASSES, clearScreen } from './map.js';
+import { createMap, showRoute, showGuide, setMe, setProbe, setWaypoints, collapseCredits, fit, addLayerToggle, SLOPE_CLASSES, clearScreen } from './map.js';
 import { describe, detailHtml, statsHtml, badgeHtml, notesHtml, weatherHtml, photosHtml, bindProfile } from './detail.js';
 import { photoEntry } from './photos.js';
 import { timing, timesOk, fmtDate } from './route-stats.js';
@@ -270,10 +270,9 @@ async function showHome() {
   paintSavedCount();
   paintSync();
 
-  const m = await mountMap(root.querySelector('#rtMap'), {}, { toggleTop: true });
-  if (m && screen === 'home') {
-    paintHomeMap(homeFilter);
-  }
+  // Limpio y donde estoy: las rutas guardadas solo se ven al abrirlas (Santiago, 30 dic).
+  const m = await mountMap(root.querySelector('#rtMap'), hereAt ? hereView() : COUNTRY, { toggleTop: true });
+  if (m && screen === 'home') goHere(m);
   // Rutas grabadas en el iPhone que la web todavía no guardó
   const fromNative = await takeNativeRoutes();
   if (fromNative && screen === 'home') { routes = await listRoutes().catch(() => routes); paintList(homeFilter); paintSavedCount(); }
@@ -286,7 +285,27 @@ async function showHome() {
   paintList(homeFilter);
   paintSavedCount();
   paintSync();
-  if (map) paintHomeMap(homeFilter);
+}
+
+// ---------- Dónde estoy (el inicio de Rutas) ----------
+const COUNTRY = { center: [-84.1, 9.9], zoom: 7 };      // sin posición: todo Costa Rica
+let hereAt = null;                                      // última posición: { lat, lon, acc, t }
+let hereNo = false;                                     // dijo que no: no se vuelve a pedir en esta visita
+const hereView = () => ({ center: [hereAt.lon, hereAt.lat], zoom: hereAt.acc > 1500 ? 11 : 13.5 });
+const paintMe = m => { try { setMe(m, hereAt); } catch {} };   // si el estilo no cargó, queda sin el punto
+function goHere(m) {
+  if (hereAt) paintMe(m);
+  if (hereNo || !navigator.geolocation || (hereAt && Date.now() - hereAt.t < 120000)) return;
+  let moved = false;
+  screenOn(m, 'movestart', e => { if (e.originalEvent) moved = true; });
+  const mine = root.querySelector('#rtMap');
+  navigator.geolocation.getCurrentPosition(p => {
+    hereAt = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0, t: Date.now() };
+    // Solo si sigue en esta misma pantalla de inicio.
+    if (m !== map || screen !== 'home' || !mine?.isConnected) return;
+    paintMe(m);
+    if (!moved) m.jumpTo(hereView());
+  }, e => { if (e.code === 1) hereNo = true; }, { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 });
 }
 
 function paintSavedCount() {
@@ -311,7 +330,6 @@ function savedSheet() {
       homeFilter = b.dataset.sport;
       mark();
       paintList(homeFilter);
-      paintHomeMap(homeFilter);
     });
     mark();
     paintList(homeFilter);
@@ -330,19 +348,6 @@ function infoSheet() {
     const d = el.querySelector('#rtShowDemo');
     if (d) d.onclick = () => { setDemoVisible(true); setDemoVisible(true, PHOTO_DEMO_ID); closeSheet(); savedSheet(); };
   });
-}
-
-function paintHomeMap(filter) {
-  if (!map) return;
-  const shown = routes.filter(r => !filter || r.sport === filter);
-  showRoutes(map, shown, id => openDetail(id));
-  let bb = null;
-  shown.forEach(r => {
-    const b = bounds(r.segments, r.waypoints);
-    if (!b) return;
-    bb = bb ? [[Math.min(bb[0][0], b[0][0]), Math.min(bb[0][1], b[0][1])], [Math.max(bb[1][0], b[1][0]), Math.max(bb[1][1], b[1][1])]] : b;
-  });
-  if (bb) fit(map, bb, { padding: { top: 120, bottom: 140, left: 90, right: 40 }, maxZoom: 14 });
 }
 
 function paintSync() {
