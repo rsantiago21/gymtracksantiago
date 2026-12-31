@@ -4,20 +4,20 @@
 //  - Sticker: PNG con fondo transparente, la línea y tres números, para
 //    ponerlo sobre una foto propia (como el de Strava).
 //  - Imagen: 1080×1920 con el satélite, para una historia de Instagram.
-//  - Video: los cuadros del recorrido (el archivo lo arma share-video.js).
-// Todo en canvas 2D: no usa otro mapa de MapLibre (memoria del iPhone).
+//  - Video: los cuadros del recorrido, plano o con la vista de dron de
+//    share-3d.js (el archivo lo arma share-video.js).
+// No usa otro mapa de MapLibre (memoria del iPhone).
 // La línea va con los mismos colores por pendiente que el mapa.
 // =========================================================
 import { IS_NATIVE } from '../../core/native.js';
 import { distM, sportOf, fmtKm, fmtM, fmtDuration, fmtPaceOrSpeed, usesPace } from './geo.js';
-import { hasElevation, slopeRuns, SLOPE_CLASSES, SAT_ATTRIBUTION, SAT_URL, SAT_URL_APP } from './map.js';
+import { hasElevation, slopeRuns, SLOPE_CLASSES, SAT_URL, SAT_URL_APP } from './map.js';
 import { thinProfile, fmtDate } from './route-stats.js';
 
 export const W = 1080, H = 1920;
 const FONT = '-apple-system, system-ui, Inter, "Segoe UI", Roboto, sans-serif';
 const PLAIN = '#ff9f4a';          // rutas sin alturas: un solo color, igual que en el mapa
 const DARK = '#0b0d10';
-const TEAL = '#0ee8e1';
 const PAD = 76;
 
 // ---------- La ruta lista para dibujar ----------
@@ -190,28 +190,40 @@ function wrap(ctx, str, size, max, lines = 2) {
   return out;
 }
 
-// El logo de GymTrack (los mismos trazos de assets/icons/logo.svg) y el nombre.
+// El logo de GymTrack, la mancuerna con picos que eligió Santiago (30 dic), sin
+// fondo, y el nombre. Es el único lugar donde se dibuja: si cambia, se cambia acá.
+const LOGO = {
+  x: 106, y: 312, w: 812, h: 420,                        // lo que ocupa el dibujo en su cuadro de 1024
+  discs: [[106, 412, 64, 200, 28], [194, 318, 88, 388, 34], [854, 412, 64, 200, 28], [742, 318, 88, 388, 34]],
+  peaks: 'M322 486 L430 320 Q452 288 474 320 L540 420 L580 362 Q600 334 620 362 L702 486 Z',
+  water: 'M322 538 L430 704 Q452 736 474 704 L540 604 L580 662 Q600 690 620 662 L702 538 Z',
+};
 function brand(ctx, cx, y, h, halo = 0) {
   ctx.save();
   ctx.font = `800 ${h}px ${FONT}`;
-  const lw = h * 1.72, gap = h * .36, tw = ctx.measureText('GymTrack').width;
+  const lw = h * 1.95, k = lw / LOGO.w, gap = h * .4, tw = ctx.measureText('GymTrack').width;
   const x = cx - (lw + gap + tw) / 2;
-  const logo = () => {
-    ctx.beginPath();
-    for (const [a, b, w, hh, r] of [[70, 186, 34, 140, 12], [114, 150, 40, 212, 14], [358, 150, 40, 212, 14], [408, 186, 34, 140, 12]]) {
-      ctx.moveTo(a + r, b); ctx.arcTo(a + w, b, a + w, b + hh, r); ctx.arcTo(a + w, b + hh, a, b + hh, r); ctx.arcTo(a, b + hh, a, b, r); ctx.arcTo(a, b, a + w, b, r); ctx.closePath();
-    }
-  };
-  const pulse = () => { ctx.beginPath(); [[154, 256], [200, 256], [226, 206], [262, 310], [290, 230], [308, 256], [358, 256]].forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); };
-  ctx.save();
-  ctx.translate(x, y - h * .87); ctx.scale(lw / 384, lw / 384); ctx.translate(-64, -144);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  if (halo) {
-    ctx.strokeStyle = 'rgba(11,13,16,.62)'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8;
-    ctx.lineWidth = 34; logo(); ctx.stroke(); ctx.lineWidth = 58; pulse(); ctx.stroke(); ctx.shadowBlur = 0;
+  const discs = new Path2D(), peaks = new Path2D(LOGO.peaks), water = new Path2D(LOGO.water);
+  for (const [a, b, w, hh, r] of LOGO.discs) {
+    discs.moveTo(a + r, b); discs.arcTo(a + w, b, a + w, b + hh, r); discs.arcTo(a + w, b + hh, a, b + hh, r); discs.arcTo(a, b + hh, a, b, r); discs.arcTo(a, b, a + w, b, r); discs.closePath();
   }
-  ctx.fillStyle = ctx.strokeStyle = TEAL;
-  logo(); ctx.fill(); ctx.lineWidth = 24; pulse(); ctx.stroke();
+  ctx.save();
+  ctx.translate(x, y - h * .36 - LOGO.h * k / 2); ctx.scale(k, k); ctx.translate(-LOGO.x, -LOGO.y);
+  ctx.lineJoin = 'round';
+  if (halo) {
+    ctx.strokeStyle = 'rgba(11,13,16,.62)'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.lineWidth = 4.5 / k;
+    ctx.stroke(discs); ctx.stroke(peaks); ctx.stroke(water); ctx.shadowBlur = 0;
+  }
+  const paint = (path, y0, c0, y1, c1, line) => {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, c0); g.addColorStop(1, c1);
+    ctx.fillStyle = ctx.strokeStyle = g;
+    ctx.fill(path);
+    if (line) { ctx.lineWidth = line; ctx.stroke(path); }
+  };
+  paint(discs, 318, '#ffffff', 706, '#c9d4ff');
+  paint(peaks, 300, '#ffd766', 490, '#ff5f7a', 16);
+  paint(water, 530, '#5b8cff', 728, '#3a4fd6', 16);
   ctx.restore();
   text(ctx, 'GymTrack', x + lw + gap, y, { size: h, halo });
   ctx.restore();
@@ -239,36 +251,37 @@ export function drawSticker(scene) {
     text(ctx, label, x, y + 40, { size: 38, weight: 700, align: 'center', halo: 1, max: colW - 40 });
     text(ctx, value, x, y + 118, { size: 76, align: 'center', halo: 1, max: colW - 40 });
   });
-  brand(ctx, W / 2, c.height - M - 14, 44, 1);
+  brand(ctx, W / 2, c.height - M - 14, 34, 1);
   return c;
 }
 
 // ---------- Satélite de fondo ----------
 // Los mismos pedazos que el mapa, dibujados en un lienzo. Si falta alguno, no
 // se usa ninguno (mejor un fondo liso que uno con huecos) y no va el crédito.
-export const SAT_CREDIT = [SAT_ATTRIBUTION.replace(/\s*\(.*$/, ''), `${SAT_ATTRIBUTION.match(/\((.*)\)/)?.[1] || ''} · CC BY-NC-SA 4.0`.replace(/^ · /, '')];
-const MAX_TILES = 60;
 async function tile(url, signal) {
   const res = await fetch(url, { mode: 'cors', signal });
   if (!res.ok) throw new Error('mapa ' + res.status);
   return createImageBitmap(await res.blob());
 }
-export async function satBackground(scene, view, scaleUp = 1) {
-  const k = view.k * scaleUp;
-  const left = view.cx - view.ox / view.k, top = view.cy - view.oy / view.k;     // mundo en la esquina
-  const right = left + W / view.k, bottom = top + H / view.k;
+export function satBackground(scene, view, scaleUp = 1) {
+  const x0 = view.cx - view.ox / view.k, y0 = view.cy - view.oy / view.k;     // mundo en la esquina
+  return satCanvas({ x0, y0, x1: x0 + W / view.k, y1: y0 + H / view.k }, W * scaleUp, H * scaleUp, 60);
+}
+// rect: pedazo del mundo (Web Mercator, de 0 a 1). Devuelve el lienzo o null.
+export async function satCanvas({ x0, y0, x1, y1 }, w, h, maxTiles) {
+  const k = w / (x1 - x0);
   let z = Math.max(0, Math.min(14, Math.ceil(Math.log2(k / 256) - .35))), list;
   for (; ; z--) {
     const n = 2 ** z;
     list = [];
-    for (let ty = Math.max(0, Math.floor(top * n)); ty <= Math.min(n - 1, Math.floor(bottom * n)); ty++) {
-      for (let tx = Math.floor(left * n); tx <= Math.floor(right * n); tx++) list.push([tx, ty]);
+    for (let ty = Math.max(0, Math.floor(y0 * n)); ty <= Math.min(n - 1, Math.floor(y1 * n)); ty++) {
+      for (let tx = Math.floor(x0 * n); tx <= Math.floor(x1 * n); tx++) list.push([tx, ty]);
     }
-    if (list.length <= MAX_TILES || z === 0) break;
+    if (list.length <= maxTiles || z === 0) break;
   }
   const n = 2 ** z, ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 15000);
-  const c = newCanvas(W * scaleUp, H * scaleUp);
+  const c = newCanvas(w, h);
   const ctx = c.getContext('2d', { alpha: false });
   ctx.fillStyle = '#0e1116';
   ctx.fillRect(0, 0, c.width, c.height);
@@ -280,7 +293,7 @@ export async function satBackground(scene, view, scaleUp = 1) {
         const [tx, ty] = queue.shift();
         const url = (IS_NATIVE ? SAT_URL_APP : SAT_URL).replace('{z}', z).replace('{y}', ty).replace('{x}', ((tx % n) + n) % n);
         const img = await tile(url, ctl.signal).catch(() => tile(url, ctl.signal));   // un segundo intento
-        const X = t => Math.round((t / n - left) * k), Y = t => Math.round((t / n - top) * k);
+        const X = t => Math.round((t / n - x0) * k), Y = t => Math.round((t / n - y0) * k);
         ctx.drawImage(img, X(tx), Y(ty), X(tx + 1) - X(tx), Y(ty + 1) - Y(ty));
         img.close?.();
       }
@@ -316,13 +329,16 @@ function shade(ctx) {
   ctx.fillStyle = bot; ctx.fillRect(0, 1080, W, H - 1080);
 }
 function header(ctx, scene) {
-  brand(ctx, W / 2, 296, 40);
+  brand(ctx, W / 2, 292, 30);
   const { size, lines } = scene.title, lh = size + 10;
   lines.forEach((l, i) => text(ctx, l, W / 2, 328 + size + i * lh, { size, align: 'center' }));
   text(ctx, [scene.sport, scene.date].filter(Boolean).join(' · '), W / 2, 328 + size + (lines.length - 1) * lh + 58, { size: 36, weight: 600, align: 'center', color: 'rgba(255,255,255,.78)' });
 }
-function credit(ctx) {
-  SAT_CREDIT.forEach((l, i) => text(ctx, l, W / 2, 1712 + i * 30, { size: 23, weight: 500, align: 'center', color: 'rgba(255,255,255,.72)', max: W - PAD * 2 }));
+// El crédito que piden los dueños de las fotos y del relieve: completo, chico y
+// en el borde de abajo (Santiago, 30 dic). Se puede quitar en Ajustes; en ese
+// caso Compartir lo copia para ponerlo en el texto de la publicación.
+function credit(ctx, lines) {
+  lines.forEach((l, i) => text(ctx, l, W / 2, H - 16 - (lines.length - 1 - i) * 25, { size: 19, weight: 500, align: 'center', color: 'rgba(255,255,255,.72)', max: W - 64 }));
 }
 
 // Perfil de altura: la silueta y la línea con los colores por pendiente.
@@ -366,7 +382,7 @@ function drawProfile(ctx, scene, pts, { faint = false } = {}) {
 }
 
 // ---------- Imagen para la historia ----------
-export function drawCard(scene, bg) {
+export function drawCard(scene, bg, { credits = [] } = {}) {
   const c = newCanvas(W, H);
   const ctx = c.getContext('2d', { alpha: false });
   if (bg) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bg, 0, 0, W, H); ctx.fillStyle = 'rgba(8,10,13,.16)'; ctx.fillRect(0, 0, W, H); }
@@ -386,17 +402,18 @@ export function drawCard(scene, bg) {
     text(ctx, label, x, y, { size: 34, weight: 600, color: 'rgba(255,255,255,.72)' });
     text(ctx, value, x, y + 72, { size: 74, max: colW - 30 });
   });
-  if (bg) credit(ctx);
+  if (bg) credit(ctx, credits);
   return c;
 }
 
 // ---------- Video ----------
 // La cámara arranca viendo toda la ruta, se acerca al inicio, sigue el punto
 // mientras los números suben, y al final se aleja con los totales.
+// Con `drone` (share-3d.js) es la vista de dron; sin él, el mapa plano.
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const INTRO = .8, OUTRO = 2.4;
 
-export function videoScene(scene, bg) {
+export function videoScene(scene, { bg = null, drone = null, credits = [] } = {}) {
   const base = storyView(scene);
   const mpp = scene.worldM / base.k;                     // metros por píxel viendo toda la ruta
   const zoom = Math.max(1, Math.min(1.9, mpp / 1.6));    // en rutas cortas el satélite ya no da más
@@ -404,7 +421,7 @@ export function videoScene(scene, bg) {
   // Lo que no cambia se dibuja una sola vez.
   const over = newCanvas(W, H), o = over.getContext('2d');
   shade(o); header(o, scene); drawProfile(o, scene, pts, { faint: true });
-  if (bg) credit(o);
+  if (bg || drone) credit(o, credits);
   const prof = newCanvas(W, H), p = prof.getContext('2d');
   drawProfile(p, scene, pts);
   // Camino de la cámara: el punto, suavizado para que no tiemble en las curvas.
@@ -415,10 +432,11 @@ export function videoScene(scene, bg) {
     for (let j = i - R; j <= i + R; j++) { const q = raw[Math.max(0, Math.min(N, j))]; x += q.x; y += q.y; n++; }
     return { x: x / n, y: y / n };
   });
-  return { scene, bg, base, zoom, over, prof, pts, cam, free() { freeCanvas(over); freeCanvas(prof); } };
+  return { scene, bg, drone, base, zoom, over, prof, pts, cam, free() { freeCanvas(over); freeCanvas(prof); } };
 }
 
-export function drawVideoFrame(ctx, vs, t, seconds) {
+// Mapa plano: dibuja la ruta hasta el segundo t y devuelve cuánto va (0 a 1).
+function flatFrame(ctx, vs, t, seconds) {
   const { scene, bg, base, cam } = vs;
   const t1 = seconds - OUTRO;
   const run = Math.max(0, Math.min(1, (t - INTRO) / (t1 - INTRO)));
@@ -432,7 +450,6 @@ export function drawVideoFrame(ctx, vs, t, seconds) {
   const midY = (mapTop(scene) + MAP_BOTTOM) / 2;
   const lim = (v, a, b) => Math.max(a, Math.min(b, v));
   const ox = lim(W / 2 - cx0 * z, W - W * z, 0), oy = lim(midY - cy0 * z, H - H * z, 0);
-  ctx.setTransform(ctx.canvas.width / W, 0, 0, ctx.canvas.height / H, 0, 0);
   if (bg) {
     ctx.drawImage(bg, ox, oy, W * z, H * z);
     ctx.fillStyle = 'rgba(8,10,13,.16)'; ctx.fillRect(0, 0, W, H);
@@ -442,8 +459,28 @@ export function drawVideoFrame(ctx, vs, t, seconds) {
   drawLine(ctx, scene, v, { width: w * .55, casing: 0, color: 'rgba(255,255,255,.42)' });
   if (p > 0) drawLine(ctx, scene, v, { width: w, casing: 6, end: p < 1 ? head : null });
   dot(ctx, px(v, scene.path[0]), py(v, scene.path[0]), 13, '#4ade80');
-  ctx.beginPath(); ctx.arc(px(v, head), py(v, head), 34, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fill();
-  dot(ctx, px(v, head), py(v, head), 17, p < 1 ? head.c : '#ff6464', '#fff', 7);
+  headDot(ctx, px(v, head), py(v, head), p < 1 ? head.c : '#ff6464');
+  return p;
+}
+function headDot(ctx, x, y, color) {
+  ctx.beginPath(); ctx.arc(x, y, 34, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fill();
+  dot(ctx, x, y, 17, color, '#fff', 7);
+}
+// Vista de dron: el relieve y la línea salen de WebGL; los puntos van encima.
+function droneFrame(ctx, vs, t, seconds) {
+  const { scene, drone } = vs, r = drone.draw(t, seconds);
+  ctx.drawImage(drone.canvas, 0, 0, W, H);
+  const put = (q, fn) => { if (q) fn(q[0] * W, q[1] * H); };
+  put(r.start, (x, y) => dot(ctx, x, y, 13, '#4ade80'));
+  put(r.head, (x, y) => headDot(ctx, x, y, r.p < 1 ? at(scene, scene.total * r.p).c : '#ff6464'));
+  return r.p;
+}
+
+export function drawVideoFrame(ctx, vs, t, seconds) {
+  const { scene } = vs;
+  ctx.setTransform(ctx.canvas.width / W, 0, 0, ctx.canvas.height / H, 0, 0);
+  const p = (vs.drone ? droneFrame : flatFrame)(ctx, vs, t, seconds);
+  const head = at(scene, scene.total * p);
   ctx.drawImage(vs.over, 0, 0);
   if (vs.pts) {
     const x = PROF.x + PROF.w * p;

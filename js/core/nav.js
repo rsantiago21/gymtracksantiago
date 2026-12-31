@@ -235,6 +235,11 @@ function renderSettingsPanel() {
     </div>
 
     <div class="settings-section">
+      <h3>Rutas</h3>
+      <label class="settings-switch"><span><b>Crédito en el video</b><small>También en la imagen. Apagado: al compartir se copia, para pegarlo en el texto de tu publicación</small></span><input type="checkbox" role="switch" id="routeCredit"></label>
+    </div>
+
+    <div class="settings-section">
       <h3>Unidades</h3>
       <div class="settings-row">
         <div>
@@ -323,6 +328,14 @@ function renderSettingsPanel() {
       inp.checked = !!prefs[inp.dataset.wpref];
       inp.onchange = () => m.setWorkoutPref(inp.dataset.wpref, inp.checked);
     });
+  });
+
+  // Rutas: crédito del satélite en lo que se comparte
+  import('../features/rutas/geo.js').then(m => {
+    const inp = $('#routeCredit');
+    if (!inp) return;
+    inp.checked = m.creditOn();
+    inp.onchange = () => m.setCreditOn(inp.checked);
   });
 
   // Cambiar contraseña

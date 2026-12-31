@@ -7,7 +7,10 @@
 // con un toque reciente, por eso los archivos se preparan antes del toque.
 // =========================================================
 import { esc } from '../../core/utils.js';
-import { sceneOf, storyView, satBackground, drawSticker, drawCard, videoScene, drawVideoFrame, toBlob, freeCanvas } from './share-draw.js';
+import { SAT_ATTRIBUTION } from './map.js';
+import { creditOn } from './geo.js';
+import { can3d, droneScene, DEM_CREDIT } from './share-3d.js';
+import { sceneOf, storyView, satBackground, satCanvas, drawSticker, drawCard, videoScene, drawVideoFrame, toBlob, freeCanvas } from './share-draw.js';
 import { canMakeVideo, makeVideo } from './share-video.js';
 
 if (!document.querySelector('link[data-rutas-share]')) {
@@ -23,6 +26,7 @@ const LABEL = { sticker: 'Sticker', video: 'Video', image: 'Imagen' };
 const SECONDS = [10, 15, 30, 60];
 const HINT = { sticker: 'Sin fondo, para poner sobre tu foto.', image: 'Para una historia de Instagram.' };
 const SEC_KEY = 'gymtrack_rutas_video_seg';
+const VIEW_KEY = 'gymtrack_rutas_video_vista';           // '3d' (por defecto) o 'plano'
 const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
   back: svg('<path d="M15 18l-6-6 6-6"/>'),
@@ -73,7 +77,9 @@ export function openShare(root, route, info, { back, gpx }) {
     <div class="rt-glass rts-tabs" role="tablist">${KINDS.map((k, i) => `<button type="button" role="tab" data-kind="${k}" aria-selected="${!i}">${LABEL[k]}</button>`).join('')}<i aria-hidden="true"></i></div>
     <div class="rts-row">
       <div class="rts-slide" data-slide="sticker"><div class="rts-box rts-checker"><img alt="Sticker de ${esc(route.name || 'la ruta')}: la línea y los números, sin fondo"></div></div>
-      <div class="rts-slide" data-slide="video"><div class="rts-box rts-story"><canvas width="540" height="960" aria-label="Así se ve el video"></canvas></div></div>
+      <div class="rts-slide" data-slide="video"><div class="rts-box rts-story"><canvas width="540" height="960" aria-label="Así se ve el video"></canvas>
+        <div class="rt-glass rts-view" role="group" aria-label="Vista del video"${can3d() ? '' : ' hidden'}><button type="button" data-view="3d">3D</button><button type="button" data-view="plano">Plano</button></div>
+        <p class="rts-msg" role="status" hidden></p></div></div>
       <div class="rts-slide" data-slide="image"><div class="rts-box rts-story"><img alt="Imagen de ${esc(route.name || 'la ruta')} para una historia"></div></div>
     </div>
     <div class="rts-foot">
@@ -84,14 +90,14 @@ export function openShare(root, route, info, { back, gpx }) {
         <button type="button" class="rt-glass rt-pill" data-act="copy">${ICON.copy}<span>Copiar</span></button>
         <button type="button" class="rt-glass rt-pill rts-go" data-act="go" disabled>${ICON.share}<span>Compartir</span></button>
       </div>
-      <p class="rts-msg" role="status" hidden></p>
       <button type="button" class="textbtn rts-gpx" data-act="gpx">Exportar GPX</button>
     </div>`;
   root.appendChild(el);
 
   const $ = s => el.querySelector(s);
   const S = cur = {
-    el, kind: 'sticker', files: {}, urls: new Set(), bg: undefined, vs: null, vs0: null, job: null, raf: 0, dead: false,
+    el, kind: 'sticker', files: {}, urls: new Set(), bg: undefined, vs: null, drone: null, job: null, raf: 0, t0: 0, dead: false,
+    view: can3d() && read(VIEW_KEY) !== 'plano' ? '3d' : 'plano', credit: creditOn(), ctl: new AbortController(),
     seconds: SECONDS.includes(+read(SEC_KEY)) ? +read(SEC_KEY) : 15,
     onHide: null,
   };
@@ -100,10 +106,21 @@ export function openShare(root, route, info, { back, gpx }) {
   const url = blob => { const u = URL.createObjectURL(blob); S.urls.add(u); return u; };
   const keep = (kind, blob, ext) => { S.files[kind] = new File([blob], fileName(route, ext), { type: blob.type }); };
   // El aviso va en el lugar del texto de la opción, para que nada se mueva; en
-  // Video ese lugar es de la duración y va debajo del botón.
-  const say = (t = '') => {
-    for (const k of ['sticker', 'image']) $(`[data-for="${k}"] p`).textContent = (k === S.kind && t) || HINT[k];
-    msg.textContent = t; msg.hidden = !t || S.kind !== 'video';
+  // Video ese lugar es de la duración y va encima de la vista previa, abajo.
+  const say = (t = '', button = '') => {
+    for (const k of ['sticker', 'image']) put($(`[data-for="${k}"] p`), (k === S.kind && t) || HINT[k], k === S.kind && button);
+    if (S.kind === 'video') put(msg, t, button);
+    msg.hidden = !t || S.kind !== 'video';
+  };
+  const put = (p, t, button) => { p.textContent = t; if (button) p.insertAdjacentHTML('beforeend', ` ${button}`); };
+  // El crédito que piden las fotos y el relieve de cada opción. Con el interruptor
+  // de Ajustes apagado no se escribe en el archivo y Compartir lo copia.
+  const creditsOf = (sat, terrain) => [sat && SAT_ATTRIBUTION, terrain && DEM_CREDIT].filter(Boolean);
+  const written = list => S.credit ? list : [];
+  const copyCredit = list => {
+    const fail = () => say('No se pudo copiar el crédito.', '<button type="button" class="textbtn" data-act="credit">Copiar crédito</button>');
+    try { return navigator.clipboard.writeText(list.join('\n')).then(() => say('Crédito copiado. Pegalo en el texto de tu publicación.'), fail); }
+    catch { fail(); }
   };
 
   // ----- Preparar cada opción -----
@@ -120,42 +137,81 @@ export function openShare(root, route, info, { back, gpx }) {
   const background = () => S.bgJob ||= satBackground(scene, storyView(scene), 1.5).then(c => {
     if (S.dead) { freeCanvas(c); return null; }
     S.bg = c;
+    // Mientras carga el 3D se ve el plano: ya con su foto.
+    if (c && S.vs && !S.vs.drone && !S.vs.bg && !S.job) use(c, null);
     return c;
   });
   const makeImage = async () => {
-    const c = drawCard(scene, await background());
+    const bg = await background(), list = creditsOf(bg);
+    const c = drawCard(scene, bg, { credits: written(list) });
     if (S.dead) { freeCanvas(c); return; }
     const blob = await toBlob(c, 'image/jpeg');
     freeCanvas(c);
     if (S.dead) return;
     keep('image', blob, 'jpg');
+    S.files.image.credits = list;
     $('[data-slide="image"] img').src = url(blob);
     paint();
   };
-  // Vista previa del video. Empieza ya, sin satélite, y lo pone cuando llega.
+  // Lo que se ve en la vista previa y se graba en el archivo.
+  const use = (bg, drone) => {
+    const old = S.vs;
+    S.vs = videoScene(scene, { bg, drone, credits: written(creditsOf(bg || drone, drone)) });
+    old?.free();
+  };
+  const dropDrone = () => {
+    if (S.vs?.drone) use(S.bg || null, null);
+    S.drone?.free();
+    S.drone = S.droneJob = null;
+  };
+  // Vista de dron: se carga al abrir Video y queda lista mientras esté la pantalla.
+  const drone = () => S.droneJob ||= droneScene(scene, satCanvas, S.ctl.signal).then(d => {
+    if (S.dead) { d.free(); return null; }
+    return S.drone = d;
+  });
+  const flatInstead = t => { dropDrone(); if (S.view === '3d') { S.view = 'plano'; S.note = t; } };
+  // Deja S.vs con la vista elegida: 3D, o plana con el satélite.
+  const videoReady = async () => {
+    const view = S.view;
+    if (view === '3d') {
+      const d = await drone().catch(() => null);
+      if (S.dead || S.view !== view) return;
+      if (!d) { flatInstead('El 3D no cargó. Tocá 3D para reintentar.'); return videoReady(); }
+      if (S.vs?.drone !== d) { use(null, d); S.t0 = performance.now(); }
+    } else {
+      const bg = await background();
+      if (S.dead || S.view !== view) return;
+      if (!S.vs || S.vs.drone || S.vs.bg !== bg) use(bg, null);
+    }
+  };
+  // Vista previa del video. Empieza ya con el mapa plano y cambia a 3D cuando carga.
   const startPreview = async () => {
     cancelAnimationFrame(S.raf);
     const cv = $('[data-slide="video"] canvas'), done = $('[data-slide="video"] video');
     if (done && !done.paused) return;                   // se está viendo el video de verdad
     const ctx = cv.getContext('2d', { alpha: false });
-    const t0 = performance.now();
+    S.t0 = performance.now();
     let lastT = -1;
-    if (!S.vs) S.vs0 ||= videoScene(scene, null);
+    if (!S.vs || (S.view !== '3d' && S.vs.drone)) use(S.bg || null, null);
     const tick = now => {
       if (S.dead || S.kind !== 'video' || S.job) return;
-      const t = Math.max(0, (now - t0) / 1000) % (S.seconds + .6);
-      if (Math.abs(t - lastT) >= 1 / 31) { lastT = t; drawVideoFrame(ctx, S.vs || S.vs0, Math.min(t, S.seconds), S.seconds); }
+      const t = Math.max(0, (now - S.t0) / 1000) % (S.seconds + .6);
+      if (Math.abs(t - lastT) >= 1 / 31) {
+        lastT = t;
+        try { drawVideoFrame(ctx, S.vs, Math.min(t, S.seconds), S.seconds); }
+        catch (e) {                                      // el teléfono soltó la vista 3D (al salir de la app): se carga otra vez
+          if (!S.vs.drone) throw e;
+          if (S.again && now - S.again < 20000) flatInstead('El 3D se cerró. Tocá 3D para reintentar.');
+          else { S.again = now; dropDrone(); }
+          paint();
+          startPreview().then(paint, () => {});
+          return;
+        }
+      }
       S.raf = requestAnimationFrame(tick);
     };
     S.raf = requestAnimationFrame(tick);
     await videoReady();
-  };
-  const videoReady = async () => {
-    const bg = await background();
-    if (S.dead) return;
-    S.vs ||= videoScene(scene, bg);
-    S.vs0?.free();
-    S.vs0 = null;
   };
 
   // ----- Botones según la opción -----
@@ -166,6 +222,8 @@ export function openShare(root, route, info, { back, gpx }) {
     el.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-selected', b.dataset.kind === k));
     el.querySelectorAll('.rts-opts').forEach(o => { o.hidden = o.dataset.for !== k; });
     el.querySelectorAll('[data-sec]').forEach(b => { b.classList.toggle('on', +b.dataset.sec === S.seconds); b.disabled = !!S.job; });
+    el.querySelectorAll('[data-view]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.view === S.view); b.disabled = !!S.job; });
+    const loading3d = k === 'video' && S.view === '3d' && !S.drone && !file;
     copy.hidden = !(k === 'sticker' || (k === 'video' && S.job)) || (k === 'sticker' && !canCopy());
     copy.innerHTML = k === 'video' ? '<span>Cancelar</span>' : `${ICON.copy}<span>Copiar</span>`;
     copy.disabled = k === 'sticker' && !file;
@@ -173,9 +231,11 @@ export function openShare(root, route, info, { back, gpx }) {
     go.classList.toggle('busy', !!making);
     go.innerHTML = making ? '<i></i><span>Creando… 0 %</span>'
       : k === 'video' && !file ? `${ICON.film}<span>Crear video</span>` : `${ICON.share}<span>Compartir</span>`;
-    go.disabled = !!making || (k === 'video' ? !file && !canMakeVideo() : !file);
+    go.disabled = !!making || loading3d || (k === 'video' ? !file && !canMakeVideo() : !file);
     if (k === 'video' && !canMakeVideo()) say('Este navegador no puede crear el video. Hace falta iOS 16.4 o más nuevo.');
-    else if (k !== 'sticker' && S.bg === null) say('El satélite no cargó, por eso sale sin él.');
+    else if (loading3d) say('Cargando la vista 3D…');
+    else if (k === 'video' && S.note) say(S.note);
+    else if (S.bg === null && (k === 'image' || (k === 'video' && !S.vs?.drone))) say('El satélite no cargó, por eso sale sin él.');
     else say(k === 'image' && !file ? 'Cargando el satélite…' : '');
   };
   const show = k => {
@@ -189,29 +249,31 @@ export function openShare(root, route, info, { back, gpx }) {
     if (S.job) return;
     const ctl = new AbortController();
     S.job = ctl;
+    S.note = '';
     paint();
     let lock = null;
     try { lock = await navigator.wakeLock?.request('screen'); } catch {}
     try {
       await videoReady();
       if (S.dead) return;
+      const list = creditsOf(S.vs.bg || S.vs.drone, S.vs.drone);
       const blob = await makeVideo(S.vs, S.seconds, {
         signal: ctl.signal,
         onProgress: p => { if (S.job !== ctl || S.kind !== 'video') return; go.style.setProperty('--p', p); const t = go.querySelector('span'); if (t) t.textContent = `Creando… ${Math.floor(p * 100)} %`; },
       });
       if (S.dead || !blob) return;
       S.files.video = new File([blob], fileName(route, 'mp4'), { type: 'video/mp4' });
+      S.files.video.credits = list;
       showVideo(url(blob));
     } catch (e) {
-      S.failMsg = document.hidden || S.wasHidden ? 'Se cortó al salir de GymTrack. Tocá Crear video otra vez.' : 'No se pudo crear el video. Probá otra vez o con uno más corto.';
+      S.note = document.hidden || S.wasHidden ? 'Se cortó al salir de GymTrack. Tocá Crear video otra vez.' : `No se pudo crear el video. Probá otra vez o ${S.view === '3d' ? 'con Plano' : 'con uno más corto'}.`;
     } finally {
       S.wasHidden = false;
       lock?.release?.().catch?.(() => {});
       if (S.job === ctl) S.job = null;
       if (!S.dead) {
         paint();
-        if (S.failMsg) { say(S.failMsg); S.failMsg = ''; }
-        if (S.kind === 'video') startPreview().catch(() => {});
+        if (S.kind === 'video') startPreview().then(() => { if (S.note) paint(); }, () => {});
       }
     }
   };
@@ -251,8 +313,17 @@ export function openShare(root, route, info, { back, gpx }) {
     if (b.dataset.kind) { show(b.dataset.kind); S.byTab = Date.now(); goTo(b.dataset.kind); return; }
     if (b.dataset.sec) {
       S.seconds = +b.dataset.sec;
+      S.note = '';
       try { localStorage.setItem(SEC_KEY, S.seconds); } catch {}
       dropVideo(); paint(); startPreview().catch(() => {});
+      return;
+    }
+    if (b.dataset.view) {
+      if (b.dataset.view === S.view) return;
+      S.view = b.dataset.view;
+      S.note = ''; S.again = 0;
+      try { localStorage.setItem(VIEW_KEY, S.view); } catch {}
+      dropVideo(); paint(); startPreview().then(paint, () => {});
       return;
     }
     const act = b.dataset.act;
@@ -266,9 +337,12 @@ export function openShare(root, route, info, { back, gpx }) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': f })]);
         say('Copiado. Pegalo en tu historia, sobre la foto.');
       } catch { say('No se pudo copiar. Usá Compartir.'); }
-    } else if (act === 'go') {
+    } else if (act === 'credit') copyCredit(S.files[S.kind]?.credits || []);
+    else if (act === 'go') {
       const f = S.files[S.kind];
       if (!f) { if (S.kind === 'video') createVideo(); return; }
+      // Las dos cosas en el mismo toque: copiar no gasta el toque que pide el menú.
+      if (!S.credit && f.credits?.length) copyCredit(f.credits);
       const r = await shareFile(f);
       if (!S.dead && r === 'retry') say('Tocá Compartir otra vez.');
     }
@@ -297,10 +371,13 @@ export function closeShare() {
   cur = null;
   S.dead = true;
   S.job?.abort();
+  S.ctl.abort();
   cancelAnimationFrame(S.raf);
   document.removeEventListener('visibilitychange', S.onHide);
   S.vs?.free();
-  S.vs0?.free();
+  // Si se estaba grabando, que ese cuadro termine antes de soltar el 3D.
+  const d = S.drone;
+  if (d) S.job ? setTimeout(d.free, 300) : d.free();
   freeCanvas(S.bg);
   S.urls.forEach(u => URL.revokeObjectURL(u));
   S.el.remove();
