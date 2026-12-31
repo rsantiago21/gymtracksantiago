@@ -13,6 +13,7 @@ public static class FakeWsl {
 
         if (args.Contains("-l")) { Say("Ubuntu"); return 0; }
         if (args.Contains("--install")) { return 0; }
+        if (args.Contains("--status") || args.Contains("--import") || args.Contains("--unregister")) { Say("(prueba) " + all); return 0; }
         if (all.Contains("cat >")) { Console.In.ReadToEnd(); return 0; }
         if (all.Contains("ip route")) { Say("172.20.0.1"); return 0; }
         // Red NAT normal: esta prueba no imprime NADA (es lo que rompía "Preparar todo").
@@ -78,6 +79,58 @@ public static class FakeWsl {
                 Say("AUTH|si"); return 0;
             case "relogin":
                 Console.In.ReadToEnd(); Say("RELOGIN|ok"); return 0;
+            // Modo "app lista": GitHub arma la app y acá solo se firma e instala.
+            case "lcheck":
+                Say("CHECK|xtool|ok|"); Say("CHECK|auth|falta|"); Say("CHECK|relay|ok|172.20.0.1"); Say("CHECK|user|ok|root");
+                return 0;
+            case "lsetup":
+                Say("== Bajando xtool (firma e instala la app; no hace falta Xcode) =="); Say("xtool listo."); Say("LISTO");
+                return 0;
+            case "login": {
+                string pw = Console.In.ReadLine();
+                if (string.IsNullOrEmpty(pw)) { Say("ERROR: No llegó la contraseña."); return 1; }
+                Say("Iniciando sesión en Apple con " + args[i + 2] + "...");
+                Console.Out.Write("Code: "); Console.Out.Flush();
+                string code = Console.In.ReadLine();
+                if (code != "123456") { Say("Error: código incorrecto"); Say("AUTH|no"); return 1; }
+                Say("Logged in."); Say("AUTH|si"); Say("LOGIN|ok");
+                return 0;
+            }
+            case "ldevices":
+                Say("DEVICE|00008120-000A1B2C3D4E5F|iPhone de Santiago|||USB");
+                Say("DEVICE|00008101-001122334455AA|iPhone de Sofi|||WiFi");
+                return 0;
+            case "llatest":
+                Say("LATEST|89abcdef0123456789abcdef0123456789abcdef|2026-12-31T06:00:00Z");
+                return 0;
+            case "linstall":
+                Say("Servicio de Apple: 172.20.0.1:27015");
+                Say("Bajando GymTrack nativa ya armada (versión 89abcde)...");
+                Say("Firmando con tu Apple ID e instalando GymTrack nativa...");
+                Say("Waiting for device to be connected...");
+                if (all.Contains("network")) {
+                    Say("Error: Operation not permitted");
+                    Say("STAGE|enviar"); Say("ERRORLINE|Error: Operation not permitted"); Say("AUTH|si");
+                    Say("ERROR: La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó.");
+                    return 1;
+                }
+                Say("Installing to device: iPhone de Santiago (udid: 00008120-000A1B2C3D4E5F)");
+                // La primera vez en esta PC, Apple pide cambiar el certificado de la otra PC.
+                string mark = Path.Combine(Path.GetTempPath(), "fake-wsl-certificado-aca");
+                if (!File.Exists(mark)) {
+                    Say("The following certificates must be revoked:");
+                    Say("- Apple Development: otra PC (expires 6 Jan 2027)");
+                    Console.Out.Write("Continue? (yes/no): "); Console.Out.Flush();
+                    string ans = Console.In.ReadLine();
+                    if (ans != "yes") { Say("Error: CancellationError()"); Say("STAGE|enviar"); Say("AUTH|si"); return 1; }
+                    File.WriteAllText(mark, "");
+                }
+                Console.Out.Write("[Installing]  40%\r[Installing] 100%\n");
+                Console.Out.Write("[Verifying]  50%\r[Verifying] 100%\n");
+                Say("Successfully installed!");
+                Say("COMMIT|89abcdef0123456789abcdef0123456789abcdef");
+                Say("LISTO: GymTrack nativa quedó instalado.");
+                return 0;
             case "setup":
             case "appleid":
                 Say("(prueba) ventana de Ubuntu"); return 0;

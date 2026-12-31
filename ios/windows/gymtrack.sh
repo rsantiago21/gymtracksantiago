@@ -16,6 +16,16 @@
 #                    entrada estándar (nunca como argumento) y no se muestra ni se guarda acá
 #   ipa [carpeta] [app]    crea el .ipa (SideStore) y lo copia a esa carpeta de Windows
 #
+# Modo "app lista" (sin Xcode, sin Swift): GitHub arma la app en una Mac y esta PC
+# solo la firma con el Apple ID y la instala.
+#   lcheck           revisa xtool, la sesión de Apple y el puente
+#   lsetup           baja xtool (sin sudo, en ~/.gymtrack-instalador/xtool)
+#   login <correo>   inicia sesión: la contraseña llega por la entrada estándar y, si
+#                    Apple pide el código de 2 pasos, también (la ventana lo pregunta)
+#   ldevices         lista los iPhones (con xtool, sin paquetes de Ubuntu)
+#   linstall [udid] [app] [usb|network]   baja la app lista de GitHub, la firma e instala
+#   llatest          ¿qué versión lista hay en GitHub? (LATEST|commit|fecha)
+#
 # [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto) o
 #        "nativo" (GymTrack nativa, todo nativo, carpeta ios-native/).
 set -uo pipefail
@@ -24,6 +34,10 @@ REPO_URL="https://github.com/rsantiago21/gymtracksantiago"
 REPO_DIR="$HOME/gymtracksantiago"
 MIN_SWIFT="6.4"
 export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+
+# Apps ya armadas por GitHub (.github/workflows/iphone-app-lista.yml).
+LISTO_URL="https://github.com/rsantiago21/gymtracksantiago/releases/download/app-iphone"
+XT_DIR="$HOME/.gymtrack-instalador/xtool"
 
 say()  { printf '%s\n' "$*"; }
 fail() { say "ERROR: $*"; exit 1; }
@@ -52,6 +66,17 @@ usbmux_env() {
   if [ -n "$h" ] && port_open "$h"; then export USBMUXD_SOCKET_ADDRESS="$h:27015"; return 0; fi
   return 1
 }
+
+# xtool: el de Ubuntu si ya está (instalación con Xcode), si no el que baja "lsetup"
+# (desarmado, así no necesita libfuse ni sudo).
+xt() {
+  if command -v xtool >/dev/null 2>&1; then xtool "$@"
+  elif [ -x "$XT_DIR/squashfs-root/AppRun" ]; then "$XT_DIR/squashfs-root/AppRun" "$@"
+  else say "ERROR: Falta xtool. Tocá Preparar todo."; return 127; fi
+}
+xt_ok() { command -v xtool >/dev/null 2>&1 || [ -x "$XT_DIR/squashfs-root/AppRun" ]; }
+xt_bin() { if command -v xtool >/dev/null 2>&1; then command -v xtool; else echo "$XT_DIR/squashfs-root/AppRun"; fi; }
+auth_line() { if xt auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi; }
 
 get_repo() {
   cd "$HOME" || return 1
@@ -257,7 +282,7 @@ do_install() {
       errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]|: error: ' | tail -1)"
       [ -n "$errline" ] || errline="$(tr '\r' '\n' < "$logf" | grep -v '^[[:space:]]*$' | tail -1)"
       say "ERRORLINE|$errline"
-      if xtool auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi
+      auth_line
       fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
     fi
   fi
@@ -304,7 +329,7 @@ do_changed() {
 
 do_authstatus() {
   load_swift
-  if xtool auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi
+  auth_line
 }
 
 do_relogin() {
@@ -316,11 +341,134 @@ do_relogin() {
   say "Iniciando sesión de nuevo con $email (un solo intento)..."
   # La contraseña va por la entrada estándar de xtool, no como argumento.
   # Si Apple pide el código de 2 pasos, xtool no recibe nada más y se detiene.
-  printf '%s\n' "$pw" | xtool auth login --username "$email" --mode password 2>&1 | grep -v -i '^password'
+  printf '%s\n' "$pw" | xt auth login --username "$email" --mode password 2>&1 | grep -v -i '^password'
   st="${PIPESTATUS[1]}"
   pw=""
   [ "$st" = 0 ] || fail "No se pudo iniciar sesión (¿Apple pidió el código de 2 pasos?)."
   say "RELOGIN|ok"
+}
+
+
+# ---------- Modo "app lista" ------------------------------------------------------
+do_lcheck() {
+  if xt_ok; then say "CHECK|xtool|ok|"; else say "CHECK|xtool|falta|"; fi
+  if xt_ok && xt auth status 2>/dev/null | grep -q '^Logged in'; then say "CHECK|auth|ok|"; else say "CHECK|auth|falta|"; fi
+  if port_open 127.0.0.1; then say "CHECK|relay|ok|127.0.0.1 (mirrored)"
+  else
+    local h; h="$(win_host)"
+    if [ -n "$h" ] && port_open "$h"; then say "CHECK|relay|ok|$h"; else say "CHECK|relay|falta|$h"; fi
+  fi
+  say "CHECK|user|ok|$(id -un)"
+}
+
+do_lsetup() {
+  say "== Bajando xtool (firma e instala la app; no hace falta Xcode) =="
+  if ! command -v curl >/dev/null 2>&1; then
+    if [ "$(id -u)" = 0 ]; then apt-get update -qq && apt-get install -y -qq curl ca-certificates || fail "No pude instalar curl."
+    else fail "Falta curl en Ubuntu."; fi
+  fi
+  mkdir -p "$XT_DIR" || fail "No pude crear $XT_DIR"
+  local arch; arch="$(uname -m)"
+  if [ ! -x "$XT_DIR/squashfs-root/AppRun" ] || [ "${1:-}" = "nuevo" ]; then
+    curl -fL --retry 3 --progress-bar "https://github.com/xtool-org/xtool/releases/latest/download/xtool-$arch.AppImage" \
+      -o "$XT_DIR/xtool.AppImage.part" || fail "No pude bajar xtool (¿hay internet?)."
+    mv "$XT_DIR/xtool.AppImage.part" "$XT_DIR/xtool.AppImage" && chmod +x "$XT_DIR/xtool.AppImage"
+    rm -rf "$XT_DIR/squashfs-root"
+    ( cd "$XT_DIR" && ./xtool.AppImage --appimage-extract >/dev/null ) || fail "No pude desarmar xtool."
+    rm -f "$XT_DIR/xtool.AppImage"
+  fi
+  xt --help >/dev/null 2>&1 || fail "xtool no arranca."
+  say "xtool listo."
+  say "LISTO"
+}
+
+do_login() {
+  local email="${1:-}"
+  [ -n "$email" ] || fail "Falta el correo del Apple ID."
+  xt_ok || fail "Falta xtool. Tocá Preparar todo."
+  say "Iniciando sesión en Apple con $email..."
+  # xtool lee de la entrada estándar: primero la contraseña y, si Apple la pide,
+  # después el código de 2 pasos (lo escribe la ventana). Nada de esto se guarda acá.
+  # Sin filtros en el medio: el aviso "Code: " no termina en salto de línea y un
+  # filtro lo retendría, y la ventana no sabría que tiene que preguntar el código.
+  xt auth login --username "$email" --mode password 2>&1
+  auth_line
+  xt auth status 2>/dev/null | grep -q '^Logged in' || fail "No se pudo iniciar sesión."
+  say "LOGIN|ok"
+}
+
+# DEVICE|udid|nombre|||USB o WiFi, con xtool (no necesita libimobiledevice).
+do_ldevices() {
+  usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí iTunes o Apple Devices y conectá el iPhone."
+  xt_ok || fail "Falta xtool. Tocá Preparar todo."
+  local out found=0 line name conn udid
+  out="$(timeout 10 "$(xt_bin)" devices 2>/dev/null | tr '\r' '\n')"
+  while IFS= read -r line; do
+    case "$line" in *" ["*"]: "*) ;; *) continue ;; esac
+    name="${line%% \[*}"; udid="${line##*]: }"; conn="${line#* \[}"; conn="${conn%%]*}"
+    case "$conn" in *etwork*|*ifi*) conn=WiFi ;; *) conn=USB ;; esac
+    say "DEVICE|$udid|$name|||$conn"; found=1
+  done <<< "$out"
+  [ "$found" = 1 ] || say "NINGUNO"
+}
+
+latest_info() {   # baja version.txt de GitHub a $1
+  curl -fsSL --retry 2 "$LISTO_URL/version.txt" -o "$1" 2>/dev/null
+}
+
+do_llatest() {
+  local d="$HOME/.gymtrack-instalador/listo"; mkdir -p "$d"
+  latest_info "$d/version.txt" || fail "No pude ver la versión lista en GitHub (¿hay internet?)."
+  say "LATEST|$(sed -n 's/^commit=//p' "$d/version.txt")|$(sed -n 's/^fecha=//p' "$d/version.txt")"
+}
+
+do_linstall() {
+  local udid="${1:-}" app="${2:-nativo}" conn="${3:-}" name ipa d commit sum got
+  name="$(app_name "$app")"; ipa="$(app_ipa "$app")"
+  d="$HOME/.gymtrack-instalador/listo"; mkdir -p "$d"
+  usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí iTunes o Apple Devices, conectá el iPhone y tocá Preparar todo."
+  say "Servicio de Apple: $USBMUXD_SOCKET_ADDRESS"
+  xt_ok || fail "Falta xtool. Tocá Preparar todo."
+  latest_info "$d/version.txt" || fail "No pude bajar la versión lista de GitHub (¿hay internet?)."
+  commit="$(sed -n 's/^commit=//p' "$d/version.txt")"
+  sum="$(sed -n "s/^sha256_$ipa=//p" "$d/version.txt")"
+  [ -n "$commit" ] && [ -n "$sum" ] || fail "La versión lista de GitHub viene incompleta."
+  if [ ! -s "$d/$ipa" ] || [ "$(sha256sum "$d/$ipa" | cut -d' ' -f1)" != "$sum" ]; then
+    say "Bajando $name ya armada (versión ${commit:0:7})..."
+    curl -fL --retry 3 --progress-bar "$LISTO_URL/$ipa" -o "$d/$ipa.part" || fail "No pude bajar $ipa de GitHub."
+    got="$(sha256sum "$d/$ipa.part" | cut -d' ' -f1)"
+    [ "$got" = "$sum" ] || { rm -f "$d/$ipa.part"; fail "El archivo bajado no coincide con el de GitHub (se cortó la descarga). Probá otra vez."; }
+    mv "$d/$ipa.part" "$d/$ipa"
+  else
+    say "$name versión ${commit:0:7} ya estaba bajada."
+  fi
+  local args=()
+  [ -n "$udid" ] && args+=(-u "$udid")
+  case "$conn" in usb) args+=(--usb) ;; network) args+=(--network) ;; esac
+  [ "$conn" = "network" ] && say "Instalando por Wi-Fi (el iPhone en la misma red, con iTunes o Apple Devices abierto en Windows)."
+  say "Firmando con tu Apple ID e instalando $name..."
+  local logf="$HOME/.gymtrack-instalador/ultima-instalacion.log" st errline
+  # La entrada estándar sigue abierta: si Apple pide cambiar el certificado de otra
+  # PC, xtool pregunta "Continue? (yes/no)" y la ventana te lo pregunta a vos.
+  # Con tope de 15 minutos: si el iPhone no aparece, xtool esperaría para siempre.
+  timeout --foreground 900 stdbuf -oL -eL "$(xt_bin)" install "${args[@]}" "$d/$ipa" 2>&1 | tee "$logf"
+  st="${PIPESTATUS[0]}"
+  if [ "$st" != 0 ] && ! tr '\r' '\n' < "$logf" | grep -q 'Successfully installed'; then
+    say ""
+    if tr '\r' '\n' < "$logf" | grep -qE '^\[Verifying\] *100%'; then
+      say "INSTALADO_CON_AVISO"
+      say "La app quedó instalada, pero xtool terminó con un error al final."
+    else
+      if tr '\r' '\n' < "$logf" | grep -q 'Installing to device'; then say "STAGE|instalar"; else say "STAGE|enviar"; fi
+      errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]' | tail -1)"
+      [ -n "$errline" ] || errline="$(tr '\r' '\n' < "$logf" | grep -v '^[[:space:]]*$' | tail -1)"
+      say "ERRORLINE|$errline"
+      auth_line
+      fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
+    fi
+  fi
+  say "COMMIT|$commit"
+  say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
 
 export NO_COLOR=1
@@ -335,6 +483,12 @@ case "$action" in
   changed) do_changed "$@" ;;
   authstatus) do_authstatus ;;
   relogin) do_relogin "$@" ;;
+  lcheck)  do_lcheck ;;
+  lsetup)  do_lsetup "$@" ;;
+  login)   do_login "$@" ;;
+  ldevices) do_ldevices ;;
+  llatest) do_llatest ;;
+  linstall) do_linstall "$@" ;;
   *)       fail "Acción desconocida: $action" ;;
 esac
 # Salir acá mismo: si al copiar se colara algo después (un \r de Windows), no se ejecuta.
