@@ -28,16 +28,22 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- Logo: mancuerna con pulso (se usa con <use href="#gt-logo">) -->
+<!-- Logo: mancuerna con montañas y su reflejo (se usa con <use href="#gt-logo">).
+     Los discos toman el color del texto (blancos en oscuro, negros en claro). -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="gt-logo" viewBox="64 144 384 224">
+  <defs>
+    <linearGradient id="gt-sun" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="490"><stop offset="0" stop-color="#ffd766"/><stop offset="1" stop-color="#ff5f7a"/></linearGradient>
+    <linearGradient id="gt-water" gradientUnits="userSpaceOnUse" x1="0" y1="530" x2="0" y2="728"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#3a4fd6"/></linearGradient>
+  </defs>
+  <symbol id="gt-logo" viewBox="98 274 828 476">
     <g fill="currentColor">
-      <rect x="70" y="186" width="34" height="140" rx="12"/>
-      <rect x="114" y="150" width="40" height="212" rx="14"/>
-      <rect x="358" y="150" width="40" height="212" rx="14"/>
-      <rect x="408" y="186" width="34" height="140" rx="12"/>
+      <rect x="106" y="412" width="64" height="200" rx="28"/>
+      <rect x="194" y="318" width="88" height="388" rx="34"/>
+      <rect x="742" y="318" width="88" height="388" rx="34"/>
+      <rect x="854" y="412" width="64" height="200" rx="28"/>
     </g>
-    <path d="M154 256 H200 L226 206 L262 310 L290 230 L308 256 H358" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M322 486 L430 320 Q452 288 474 320 L540 420 L580 362 Q600 334 620 362 L702 486 Z" fill="url(#gt-sun)" stroke="url(#gt-sun)" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M322 538 L430 704 Q452 736 474 704 L540 604 L580 662 Q600 690 620 662 L702 538 Z" fill="url(#gt-water)" stroke="url(#gt-water)" stroke-width="16" stroke-linejoin="round"/>
   </symbol>
 </svg>
 
