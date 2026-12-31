@@ -81,6 +81,13 @@ final class Recorrido: XCTestCase {
         tap("Listo", exact: true)
         tap("Más", exact: true); tap("Historial"); shot("historial")
     }
+    // Los widgets en cada estado (toca entrenar, hecho, descanso, sin datos), en oscuro y en claro.
+    func testDibujosWidgets() {
+        for tema in ["black", "light"] {
+            open("widgets", env: ["GYMTRACK_TEMA": tema]); shot("\(tema)-arriba")
+            for n in 1...3 { app.swipeUp(velocity: .slow); sleep(1); shot("\(tema)-\(n)") }
+        }
+    }
     // Pone los widgets en la pantalla de inicio como una persona y mira que traigan los datos de la app.
     func testWidgets() {
         open("inicio"); sleep(4)                         // la app les deja los datos
