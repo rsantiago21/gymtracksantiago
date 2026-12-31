@@ -81,6 +81,16 @@ final class Recorrido: XCTestCase {
         tap("Listo", exact: true)
         tap("Más", exact: true); tap("Historial"); shot("historial")
     }
+    // Abrirla cerrada del todo, desde su ícono y sin datos de prueba: tiene que pasar del logo a la entrada.
+    func testAbrirDesdeElIcono() {
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for vez in 1...3 {
+            app.terminate(); sleep(1); XCUIDevice.shared.press(.home); sleep(2)
+            let icon = home.icons.matching(NSPredicate(format: "label == 'GymTrack'")).allElementsBoundByIndex.first { $0.isHittable }
+            if let icon { icon.tap() } else { home.swipeLeft(); sleep(1); home.icons["GymTrack"].firstMatch.tap() }
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); see("Iniciar sesión", wait: 20); shot("vez-\(vez)")
+        }
+    }
     // Los widgets en cada estado (toca entrenar, hecho, descanso, sin datos), en oscuro y en claro.
     func testDibujosWidgets() {
         for tema in ["black", "light"] {
@@ -136,6 +146,9 @@ final class Recorrido: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(2)
         all.matching(NSPredicate(format: "label CONTAINS 'Cuerpo completo'")).firstMatch.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15)); sleep(4); shot("hoy-desde-widget"); see("Usar la última sesión")
+        // Con la app cerrada del todo (y ahí sin datos de prueba): abre igual.
+        app.terminate(); sleep(1); XCUIDevice.shared.press(.home); sleep(2)
+        rutas.tap(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20)); see("Iniciar sesión", wait: 20); shot("abrir-cerrada")
     }
     func testRutina() {
         open("rutinas")
