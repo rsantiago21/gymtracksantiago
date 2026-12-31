@@ -1,0 +1,46 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-31 07:16:46.999 Df linkd[3401:87cf] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 07:17:04.518 Df linkd[3401:87cf] [com.apple.appintents:Registry] App Intents enabled bundle(s) installed: "com.rsantiago21.gymtrack.nativo"
+2026-12-31 07:17:04.542 Df linkd[3401:87cf] [com.apple.appintents:MetadataStore] → Beginning indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:17:06.035 Df linkd[3401:87cf] [com.apple.appintents:Metadata] Processing bundle metadata for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:17:06.037 Df linkd[3401:87cf] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F622E2AC-DBA7-4148-A355-230FA17D2ACB/GymTrackSim.app/Metadata.appintents/extract.actionsdata for App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F622E2AC-DBA7-4148-A355-230FA17D2ACB/GymTrackSim.app/)
+2026-12-31 07:17:06.046 Df linkd[3401:87cf] [com.apple.appintents:Metadata] Processing embedded extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:17:06.049 Df linkd[3401:87cf] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F622E2AC-DBA7-4148-A355-230FA17D2ACB/GymTrackSim.app/PlugIns/GymTrackWidgetsSim.appex/Metadata.appintents/extract.actionsdata for Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/F622E2AC-DBA7-4148-A355-230FA17D2ACB
+2026-12-31 07:17:06.051 Df linkd[3401:87cf] [com.apple.appintents:Metadata] Processing associated standalone extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:17:06.054 Df linkd[3401:87cf] [com.apple.appintents:Metadata] → No standalone extensions found for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:17:06.054 Df linkd[3401:87cf] [com.apple.appintents:Metadata] Processing associated daemon records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:17:06.058 Df linkd[3401:87cf] [com.apple.appintents:Registry] Registering "com.rsantiago21.gymtrack.nativo" in the metadata store
+2026-12-31 07:17:06.376 Df linkd[3401:87cf] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:17:06.494 Df linkd[3401:87cf] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:17:06.495 Df linkd[3401:87cf] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:17:07.317 Df linkd[3401:87cf] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:17:07.319 Df linkd[3401:87cf] [com.apple.appintents:MetadataStore] ✓ Completed indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:17:07.322 Df linkd[3401:87cf] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 07:17:08.357 Df linkd[3401:5344] [com.apple.appintents:General] Sending notification name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x103dba400>(
+com.rsantiago21.gymtrack.nativo
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 07:20:08.858 Df linkd[3401:d697] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.pruebas.xctrunner"]
+2026-12-31 07:20:12.193 Df linkd[3401:d697] [com.apple.appintents:Registry] com.rsantiago21.gymtrack.pruebas.xctrunner is not link enabled
+2026-12-31 07:20:17.692 Df linkd[3401:d697] [com.apple.appintents:Registry] com.apple.LaunchServices.applicationRegistered => ["com.rsantiago21.gymtrack.nativo"]
+2026-12-31 07:20:53.577 Df linkd[3401:d697] [com.apple.appintents:Registry] App Intents enabled bundle(s) installed: "com.rsantiago21.gymtrack.nativo"
+2026-12-31 07:20:54.019 Df linkd[3401:d697] [com.apple.appintents:MetadataStore] → Beginning indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:20:54.025 Df linkd[3401:d697] [com.apple.appintents:Metadata] Processing bundle metadata for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:20:54.234 Df linkd[3401:d697] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/BDD9DAC9-D05F-4F86-B9F7-C7A6CFE418F9/GymTrackSim.app/Metadata.appintents/extract.actionsdata for App (com.rsantiago21.gymtrack.nativo at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/BDD9DAC9-D05F-4F86-B9F7-C7A6CFE418F9/GymTrackSim.app/)
+2026-12-31 07:20:54.302 Df linkd[3401:d697] [com.apple.appintents:Metadata] Processing embedded extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:20:54.305 Df linkd[3401:d697] [com.apple.appintents:Metadata] Found static metadata file at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/BDD9DAC9-D05F-4F86-B9F7-C7A6CFE418F9/GymTrackSim.app/PlugIns/GymTrackWidgetsSim.appex/Metadata.appintents/extract.actionsdata for Extension (com.rsantiago21.gymtrack.nativo.GymTrackWidgets at file:///Users/runner/Library/Developer/CoreSimulator/Devices/2842ADE0-EA39-4B18-B79F-3874B9EB5ECE/data/Containers/Bundle/Application/BDD9DAC9-D05F-4F86-B9F7-C7A6CFE418F9
+2026-12-31 07:20:54.332 Df linkd[3401:d697] [com.apple.appintents:Metadata] Processing associated standalone extension records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:20:54.333 Df linkd[3401:d697] [com.apple.appintents:Metadata] → No standalone extensions found for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:20:54.333 Df linkd[3401:d697] [com.apple.appintents:Metadata] Processing associated daemon records for com.rsantiago21.gymtrack.nativo...
+2026-12-31 07:20:59.235 Df linkd[3401:d697] [com.apple.appintents:Registry] Registering "com.rsantiago21.gymtrack.nativo" in the metadata store
+2026-12-31 07:21:24.997 Df linkd[3401:d697] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:21:27.504 Df linkd[3401:d697] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutPhrase:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:21:27.589 Df linkd[3401:d697] [com.apple.Biome:BiomeCascade] Requesting new set donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]>
+2026-12-31 07:21:27.619 Df linkd[3401:d697] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <AppShortcutEntity:sourceIdentifier=com.rsantiago21.gymtrack.nativo:[FullSet|NoSetCreation]> with Canceled
+2026-12-31 07:21:27.649 Df linkd[3401:d697] [com.apple.appintents:MetadataStore] ✓ Completed indexing transaction for com.rsantiago21.gymtrack.nativo
+2026-12-31 07:21:29.441 Df linkd[3401:d697] [com.apple.appintents:General] Queuing notification for LNMetadataChangedNotification added: ["com.rsantiago21.gymtrack.nativo"], removed: []
+2026-12-31 07:21:30.480 Df linkd[3401:d697] [com.apple.appintents:General] Sending notification name = LNMetadataChangedNotification, object = nil, userInfo = Optional([AnyHashable("modifiedBundles"): <__NSSingleObjectArrayI 0x103dba400>(
+com.rsantiago21.gymtrack.nativo
+)
+, AnyHashable("eventType"): 0])
+2026-12-31 07:24:11.055 Df log[24132:0] [com.apple.log:] log run noninteractively, parent: 3111 (launchd_sim), args: 'log' 'show' '--last' '12m' '--style' 'compact' '--info' '--debug' '--predicate' 'eventMessage CONTAINS "RouteIntent" OR eventMessage CONTAINS "SetIntent" OR eventMessage CONTAINS "RestIntent" OR
