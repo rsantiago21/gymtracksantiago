@@ -343,7 +343,7 @@ final class Recorrido: XCTestCase {
         lock(); allowAsked(); shot("descanso")
         tapLocked("15 segundos más"); shot("mas-15")
         tapLocked("Serie hecha"); shot("serie-hecha")
-        app.activate(); sleep(3); shot("en-la-app"); see("Serie 3 de 3")
+        app.activate(); sleep(3); shot("en-la-app"); see("Desmarcar serie 2") // la que se marcó con el teléfono bloqueado
     }
     // La apnea: la fase, el tiempo y la ronda, y que cambie de fase con el teléfono bloqueado.
     func testBloqueoApnea() {
