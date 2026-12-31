@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-30-plan-reemplazar';
+const VERSION = 'gt-2026-12-31-ciclos-listos';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -111,6 +111,7 @@ const SHELL = [
   'js/features/progress/measurements.js',
   'js/features/progress/photos.js',
   'js/features/progress/profile.js',
+  'js/features/plan-cycles.js',
   'js/features/plan-import.js',
   'js/features/routine-plan.js',
   'js/features/routine-sets.js',

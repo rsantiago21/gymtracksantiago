@@ -12,7 +12,7 @@ import * as SB from '../../supabase-client.js';
 import { initMusclePicker } from './body/muscle-sheet.js';
 import { openExercisePicker } from './exercise-picker.js';
 import { $, $$, esc } from '../core/utils.js';
-import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, persistSettings, currentPhase } from './routine-plan.js';
+import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, persistSettings, currentPhase, phaseWord, raiseHtml, bindRaise, nextText } from './routine-plan.js';
 import { bindSetsEditor, setRoutineSets } from './routine-sets.js';
 import { openPlanImport } from './plan-import.js';
 
@@ -47,12 +47,14 @@ export function renderRoutines() {
       : '';
     const plan = activePlan(r);
     const planTag = plan
-      ? (() => { const c = currentPhase(plan); return `<span class="tag">Ciclo ${c.index + 1}/${c.total}</span>`; })()
+      ? (() => { const c = currentPhase(plan); return `<span class="tag">${c.done ? 'Terminado' : `${phaseWord(plan)} ${c.index + 1}/${c.total}`}</span>`; })()
       : '';
     return `<div class="row">
        <div>
          <b>${esc(r.name)}</b> ${dayLabelStr} ${planTag}
          <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
+         ${nextText(plan) ? `<div class="routine-ex">${esc(nextText(plan))}</div>` : ''}
+         ${raiseHtml(r)}
        </div>
        <div class="routine-actions">
          <button class="secondary" data-use-routine="${i}">Usar</button>
@@ -61,6 +63,8 @@ export function renderRoutines() {
        </div>
      </div>`;
   }).join('') || '<div class="empty">No hay rutinas.</div>';
+
+  bindRaise($('#routineList'), renderRoutines);
 
   $$('#routineList [data-use-routine]').forEach(b => {
     b.onclick = () => {
@@ -147,7 +151,8 @@ export function openRoutineModal(existing = null, index = -1) {
         routineId: isEdit ? existing.id : null,
         list: $('#rtList'),
         names: () => localState,
-        planOn: () => $('#planEnabled').checked
+        planOn: () => $('#planEnabled').checked,
+        follows: name => !planEditor || planEditor.follows(name)
       });
 
       const renderBuilder = () => {
@@ -227,7 +232,11 @@ export function openRoutineModal(existing = null, index = -1) {
         });
       };
 
-      planEditor = bindPlanEditor($('#rtPlan'), planDraft, () => localState);
+      planEditor = bindPlanEditor($('#rtPlan'), planDraft, () => localState, {
+        getDays: () => $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day).join(','),
+        setDays: days => $$('#rtDays input[data-day]').forEach(cb => { cb.checked = days.split(',').includes(cb.dataset.day); }),
+        onFollow: renderBuilder
+      });
       $('#planEnabled').addEventListener('change', renderBuilder);
       renderBuilder();   // al editar, mostrar ya los ejercicios de la rutina (con su orden)
 
