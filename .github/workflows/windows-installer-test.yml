@@ -49,6 +49,8 @@ jobs:
           $env:GYMTRACK_UITEST_ERRORS = "$PWD\errores.log"
           Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File ios\windows\GymTrackInstalador.ps1' -Wait -NoNewWindow
           if (Test-Path prueba.log) { Get-Content prueba.log }
+          '--- wsl.exe de mentira (lo que recibió) ---'; Get-Content "$env:TEMP\fake-wsl.log" -Tail 40 -ErrorAction SilentlyContinue
+          '--- última instalación ---'; Get-Content "$env:LOCALAPPDATA\GymTrackInstalador\ultima-instalacion.log" -ErrorAction SilentlyContinue
           if (Test-Path errores.log) { '--- ERRORES ---'; Get-Content errores.log; exit 1 }
           if (-not (Select-String -Path prueba.log -Pattern 'PRUEBA: fin' -Quiet)) { 'La prueba no llegó al final'; exit 1 }
 

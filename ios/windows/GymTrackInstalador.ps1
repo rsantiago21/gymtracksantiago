@@ -209,7 +209,7 @@ function Send-JobInput([string]$line) {
         $j.Proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $j.Proc.StandardInput.BaseStream.Flush()
         [Array]::Clear($bytes, 0, $bytes.Length)
-    } catch {}
+    } catch { if ($TestMode) { Write-AppLog ('PRUEBA: no pude escribir la respuesta: ' + $_.Exception.Message) } }
 }
 
 # Un cuadro chico para escribir el código de 2 pasos. Nunca se guarda.
@@ -1246,7 +1246,8 @@ function Update-AutoLabels {
     $lblAuto.Text = $t
     $script:Loading = $true
     $chkAuto.Checked = (Test-AutoTask)
-    $chkPw.Checked = (Test-ApplePassword)
+    # Marcada si hay una guardada; si no, queda como la dejaste (se guarda al iniciar sesión).
+    if (Test-ApplePassword) { $chkPw.Checked = $true }
     $btnPwForget.Enabled = (Test-ApplePassword)
     # Con la contraseña guardada no hace falta escribirla (para cambiarla: Olvidar la contraseña).
     $txtApplePw.Enabled = -not (Test-ApplePassword)
@@ -1284,10 +1285,15 @@ $chkPw.Add_CheckedChanged({
     if (-not $chkPw.Checked -and (Test-ApplePassword)) {
         $ans = 'Yes'; if (-not $TestMode) { $ans = [System.Windows.Forms.MessageBox]::Show('¿Olvidar la contraseña guardada?', 'GymTrack', 'YesNo', 'Question') }
         if ($ans -eq 'Yes') { Forget-ApplePassword; Say 'Contraseña olvidada (archivo borrado).' }
+        else { $script:Loading = $true; $chkPw.Checked = $true; $script:Loading = $false }
+        Update-AutoLabels
     }
-    Update-AutoLabels
 })
-$btnPwForget.Add_Click({ Forget-ApplePassword; $txtApplePw.Text = ''; Say 'Contraseña olvidada (archivo borrado).'; Update-AutoLabels })
+$btnPwForget.Add_Click({
+    Forget-ApplePassword; $txtApplePw.Text = ''
+    $script:Loading = $true; $chkPw.Checked = $false; $script:Loading = $false
+    Say 'Contraseña olvidada (archivo borrado).'; Update-AutoLabels
+})
 $txtMail.Add_Leave({ $Settings.appleIdEmail = $txtMail.Text.Trim(); Save-Settings })
 
 # Iniciar sesión en Apple desde la ventana: la contraseña va directo a xtool por la

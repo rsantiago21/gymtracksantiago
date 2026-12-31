@@ -122,6 +122,7 @@ public static class FakeWsl {
                     Say("- Apple Development: otra PC (expires 6 Jan 2027)");
                     Console.Out.Write("Continue? (yes/no): "); Console.Out.Flush();
                     string ans = Console.In.ReadLine();
+                    File.AppendAllText(Path.Combine(Path.GetTempPath(), "fake-wsl.log"), "linstall leyó: [" + (ans ?? "(nada)") + "]" + Environment.NewLine);
                     if (ans != "yes") { Say("Error: CancellationError()"); Say("STAGE|enviar"); Say("AUTH|si"); return 1; }
                     File.WriteAllText(mark, "");
                 }
