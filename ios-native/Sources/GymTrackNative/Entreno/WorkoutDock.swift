@@ -14,6 +14,7 @@ struct WorkoutDock: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HoldStrip()
             RestStrip()
             if let d = session.draft {
                 if router.section == .entrenar { DockMain(draft: d) } else { DockAway(draft: d) }
@@ -85,6 +86,40 @@ struct RestStrip: View {
     }
 }
 
+// ---------- Serie por tiempo ----------
+struct HoldStrip: View {
+    @Environment(\.pal) private var pal
+    @ObservedObject private var hold = HoldRunner.shared
+    var body: some View {
+        if let s = hold.state {
+            TimelineView(.periodic(from: s.timer.startAt, by: 0.1)) { t in row(s.timer.at(t.date)) }
+        }
+    }
+    private func row(_ n: (phase: HoldTimer.Phase, left: Int, part: Double)) -> some View {
+        let lead = n.phase == .lead
+        return VStack(spacing: 0) {
+            GeometryReader { g in Rectangle().fill(pal.accent).frame(width: g.size.width * n.part) }.frame(height: 4).background(pal.line)
+            HStack(spacing: 8) {
+                Color.clear.frame(width: 72, height: 1)
+                VStack(spacing: 0) {
+                    Text(lead ? "Preparate" : "Dale").font(.caption2.weight(.semibold)).foregroundStyle(pal.muted)
+                    Text(lead ? "\(n.left)" : SetText.clock(Double(n.left))).font(.system(size: 28, weight: .heavy)).monospacedDigit()
+                        .foregroundStyle(lead || n.left <= 3 ? pal.orange : pal.text)
+                }
+                .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+                Button { HoldRunner.shared.stop() } label: {
+                    Text("Parar").font(.subheadline.bold()).frame(width: 72, height: 44)
+                        .background(pal.panel, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain).accessibilityHint("Anota los segundos que llevás")
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+        }
+        .background(pal.panel2)
+    }
+}
+
 // Reloj del entreno. Corre solo, sin contar las pausas.
 struct WorkoutClock: View {
     @Environment(\.pal) private var pal
@@ -146,6 +181,7 @@ private struct DockMain: View {
             }
             if let b = block {
                 if draft.current == nil { finished }
+                warmup(b)
                 DockSets(block: b, draft: draft)
                 bottom(b)
             } else {
@@ -189,6 +225,26 @@ private struct DockMain: View {
             Text("Todas las series están marcadas.").font(.subheadline)
             Spacer(minLength: 0)
             Button("Terminar") { session.askFinish() }.buttonStyle(PrimaryButton(wide: false))
+        }
+    }
+    // Un toque pone las series livianas antes de las de trabajo.
+    @ViewBuilder private func warmup(_ b: DraftBlock) -> some View {
+        let steps = draft.current == nil ? [] : session.coldWarmup(b)
+        if !steps.isEmpty {
+            Button { withAnimation { session.addWarmup(b) } } label: {
+                HStack(spacing: 8) {
+                    Text("Calentamiento").fontWeight(.bold)
+                    Text(steps.map { Num.text($0.w, max: 2) }.joined(separator: " · ") + " \(Store.shared.units.label)").monospacedDigit().foregroundStyle(pal.muted)
+                    Spacer(minLength: 4)
+                    Text("Agregar").fontWeight(.bold).foregroundStyle(pal.accent)
+                }
+                .font(.footnote).lineLimit(1).minimumScaleFactor(0.75)
+                .padding(.horizontal, 12).frame(minHeight: 40)
+                .background(pal.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.accent.opacity(0.35), lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
     private func bottom(_ b: DraftBlock) -> some View {

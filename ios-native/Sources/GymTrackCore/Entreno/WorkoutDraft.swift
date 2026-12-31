@@ -79,7 +79,7 @@ public struct BlockHints: Hashable, Sendable {
     public static func make(_ b: DraftBlock, workouts: [Workout], units: Units) -> BlockHints {
         guard let p = Progression.previous(b.exercise.name, workouts) else { return .none }
         // Sin sugerencia si manda el plan, o si la vez anterior no llegaste arriba del rango.
-        let top = b.sets.first?.target.flatMap { $0.repsMax ?? $0.reps } ?? 0
+        let top = b.sets.lazy.compactMap(\.target).first.flatMap { $0.repsMax ?? $0.reps } ?? 0
         let reached = top == 0 || p.sets.filter { $0.kind != .warmup && $0.kind != .drop }.allSatisfy { $0.reps >= top }
         let bump = b.planInfo == nil && reached ? Progression.bump(p.sets, name: b.exercise.name, workouts: workouts, units: units, type: b.type) : nil
         return BlockHints(prev: Progression.match(p.sets, kinds: b.sets.map(\.kind)), date: p.date, bump: bump)
@@ -160,14 +160,7 @@ public struct WorkoutDraft: Codable, Hashable, Sendable {
         if currentId == nil, let c = current { currentId = blocks[c.block].sets[c.set].id }
         blocks.swapAt(i, i + d)
     }
-    // Otro ejercicio en el mismo lugar. Si se anota distinto, las series empiezan de cero.
-    public mutating func replace(_ id: UUID, with ex: Exercise) {
-        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
-        let same = blocks[i].type == ex.type
-        blocks[i].exercise = ex
-        blocks[i].planInfo = nil
-        if same { for j in blocks[i].sets.indices { blocks[i].sets[j].target = nil } } else { blocks[i].sets = [DraftSet()] }
-    }
+    // Cambiar de ejercicio está en Swap.swift.
 
     // ---------- Marcar ----------
     // Completa lo que falta con la meta o con la vez anterior. nil si no hay con qué.

@@ -9,6 +9,7 @@ struct AddExerciseSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = Store.shared
     var single = false
+    var like: Exercise?                                             // el que se cambia: sus parecidos van primero
     let onDone: ([Exercise]) -> Void
     @State private var query = ""
     @State private var picked: [Exercise] = []
@@ -21,6 +22,14 @@ struct AddExerciseSheet: View {
         VStack(spacing: 0) {
             SheetPage(single ? "Cambiar ejercicio" : "Agregar ejercicios") {
                 TextField("Buscar ejercicio", text: $query).autocorrectionDisabled().box()
+                if query.isEmpty, let like {
+                    let same = WorkoutSession.shared.similar(like)
+                    if !same.isEmpty {
+                        Text("Mismos músculos").font(.headline)
+                        LazyVStack(spacing: 0) { ForEach(same) { row($0.exercise, percent: $0.percent) } }
+                        Text("Todos").font(.headline).padding(.top, 10)
+                    }
+                }
                 LazyVStack(spacing: 0) { ForEach(list) { row($0) } }
                 if list.isEmpty { EmptyNote("Sin resultados") }
             }
@@ -33,9 +42,9 @@ struct AddExerciseSheet: View {
         .themed()
         .sheet(item: $info) { ExerciseInfoSheet(exercise: $0) }
     }
-    private func row(_ e: Exercise) -> some View {
+    private func row(_ e: Exercise, percent: Int? = nil) -> some View {
         let n = picked.firstIndex(of: e)
-        return ExerciseRow(exercise: e, mark: single ? nil : n.map { "\($0 + 1)" }, info: { info = e }) {
+        return ExerciseRow(exercise: e, mark: single ? nil : n.map { "\($0 + 1)" }, percent: percent, info: { info = e }) {
             Haptics.tap()
             if single { onDone([e]); dismiss() } else if let n { picked.remove(at: n) } else { picked.append(e) }
         }
@@ -47,6 +56,7 @@ struct ExerciseRow: View {
     @Environment(\.pal) private var pal
     let exercise: Exercise
     var mark: String?
+    var percent: Int?                                               // cuánto se parece al que se cambia
     let info: () -> Void
     let tap: () -> Void
     var body: some View {
@@ -60,6 +70,7 @@ struct ExerciseRow: View {
                         Text(tech.isEmpty ? exercise.muscleGroup : tech).font(.caption).foregroundStyle(pal.muted).lineLimit(1)
                     }
                     Spacer(minLength: 4)
+                    if let percent { Text("\(percent) %").font(.footnote.bold().monospacedDigit()).foregroundStyle(pal.accent).accessibilityLabel("\(percent) por ciento igual") }
                     if let mark { Text(mark).font(.footnote.bold()).foregroundStyle(pal.onAccent).frame(width: 26, height: 26).background(pal.accent, in: Circle()) }
                 }
                 .contentShape(Rectangle())

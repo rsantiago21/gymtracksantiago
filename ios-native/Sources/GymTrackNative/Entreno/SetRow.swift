@@ -7,6 +7,7 @@ import UIKit
 struct SetRow: View {
     @Environment(\.pal) private var pal
     @ObservedObject private var session = WorkoutSession.shared
+    @ObservedObject private var hold = HoldRunner.shared
     let block: DraftBlock
     let index: Int
     let label: String
@@ -23,6 +24,7 @@ struct SetRow: View {
             kindMenu
             if showPrev { prevText.frame(maxWidth: .infinity, alignment: .leading) }
             fields
+            if block.type == "time", isCurrent, !row.done, !showPrev, hold.state?.setId != row.id { play }
             check
         }
         .frame(minHeight: 48)
@@ -102,6 +104,18 @@ struct SetRow: View {
     private var weightHint: String {
         let w = (row.target?.w).flatMap { $0 > 0 ? $0 : nil } ?? prev.flatMap { $0.w > 0 ? $0.w : nil }
         return w.map(units.fine) ?? ""
+    }
+
+    // ---------- ▶ Contar los segundos ----------
+    private var play: some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { session.startHold(row.id) } } label: {
+            Image(systemName: "play.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(pal.accent)
+                .frame(width: 44, height: 38)
+                .background(pal.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(pal.accent, lineWidth: 1))
+                .frame(width: 48, height: 46).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel("Contar los segundos de la serie \(label)")
     }
 
     // ---------- ✓ ----------

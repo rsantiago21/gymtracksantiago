@@ -19,6 +19,7 @@ private struct WorkoutDetailContent: View {
     @ObservedObject private var store = Store.shared
     let workout: Workout
     @State private var asking = false
+    @State private var fixing = false
     @State private var busy = false
     @State private var problem: String?
 
@@ -34,6 +35,7 @@ private struct WorkoutDetailContent: View {
         VStack(spacing: 8) {
             Button { dismiss(); WorkoutLinks.repeatWorkout(workout) } label: { Label("Repetir", systemImage: "arrow.counterclockwise") }
                 .buttonStyle(.primary).disabled(workout.ex.isEmpty)
+            Button { fixing = true } label: { Label("Corregir", systemImage: "pencil") }.buttonStyle(.secondary).disabled(workout.ex.isEmpty)
             Button { asking = true } label: { Label("Eliminar", systemImage: "trash") }.buttonStyle(.danger)
         }
         .padding(.top, 6).disabled(busy)
@@ -44,6 +46,7 @@ private struct WorkoutDetailContent: View {
             Text(workout.pending ? "Todavía no se subió a tu cuenta: si lo eliminás se pierde." : "Se borra de tu cuenta y de tu progreso. No se puede deshacer.")
         }
         .notice($problem)
+        .sheet(isPresented: $fixing) { CorregirSheet(workout: workout) }
     }
 
     private var summary: some View {

@@ -42,6 +42,19 @@ final class Fotos: ObservableObject {
         try data.write(to: url(date, pose), options: [.atomic, .completeFileProtection])
         thumbs.removeAllObjects(); version += 1
     }
+    // ---------- Copia de seguridad ----------
+    var stored: [(name: String, url: URL)] { files.filter { PhotoLog.parse($0) != nil }.sorted().map { ($0, folder.appendingPathComponent($0)) } }
+    // Agrega las que faltan: una foto que ya está en ese día y pose no se toca.
+    func restore(_ c: Backup.Contents) -> (saved: Int, failed: Int) {
+        let have = Set(files)
+        var saved = 0, failed = 0
+        for n in c.photos where !have.contains(n) {
+            do { try c.photo(n).write(to: folder.appendingPathComponent(n), options: [.atomic, .completeFileProtection]); saved += 1 } catch { failed += 1 }
+        }
+        if saved > 0 { thumbs.removeAllObjects(); version += 1 }
+        return (saved, failed)
+    }
+
     func delete(date: String) throws {
         for p in poses(date) { try FileManager.default.removeItem(at: url(date, p)) }
         thumbs.removeAllObjects(); version += 1

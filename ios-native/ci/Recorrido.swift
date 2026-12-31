@@ -81,6 +81,33 @@ final class Recorrido: XCTestCase {
         tap("Listo", exact: true)
         tap("Más", exact: true); tap("Historial"); shot("historial")
     }
+    // Contar los segundos de una serie, calentar, cambiar de ejercicio, corregir un entreno y la copia.
+    func testIdeas() {
+        open("entrenar-curso-plancha")
+        type("5", "Segundos", clear: true); app.staticTexts["Plancha"].firstMatch.tap(); sleep(1); shot("plancha")
+        tap("Contar los segundos"); see("Preparate", wait: 2); shot("preparate")
+        see("Dale", wait: 5); shot("contando"); sleep(5); shot("hecha"); see("Descanso")
+        tap("Saltar"); tap("Contar los segundos"); sleep(6); tap("Parar"); shot("parada")
+
+        open("entrenar-curso-calentar"); shot("calentamiento")
+        tap("Calentamiento"); shot("calentado")
+
+        open("entrenar-curso-cambiar"); shot("mismos-musculos")
+        tap("Prensa de piernas"); sleep(2); shot("cambiado")
+        tap("Ver entreno"); tap("Opciones de Remo con barra"); tap("Cambiar ejercicio"); sleep(1)
+        type("jalon", "Buscar ejercicio"); tap("Jalón al pecho"); sleep(2); shot("con-series-hechas")
+        tap("Dejarlas ahí"); sleep(1); shot("partido"); see("Jalón al pecho")
+
+        open("historial-detalle"); sleep(2)
+        for _ in 0..<4 where find("Corregir", exact: true, wait: 1) == nil { app.swipeUp() }
+        tap("Corregir", exact: true); sleep(1); shot("corregir")
+        type("12", "Reps", clear: true); app.staticTexts["Corregir entreno"].firstMatch.tap(); sleep(1); shot("corregido")
+        for _ in 0..<5 where find("Guardar cambios", wait: 1) == nil { app.swipeUp() }
+        tap("Guardar cambios"); sleep(2); shot("guardado")
+
+        open("ajustes-copia"); sleep(2); shot("copia")
+        tap("Guardar copia"); sleep(4); shot("copia-lista")
+    }
     // Abrirla cerrada del todo, desde su ícono y sin datos de prueba: tiene que pasar del logo a la entrada.
     func testAbrirDesdeElIcono() {
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -365,9 +392,9 @@ final class Recorrido: XCTestCase {
     func testBloqueoCorrer() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
         tap("Rutas", exact: true); sleep(2); tap("Nueva ruta"); sleep(3); allowAsked(); tap("Correr", exact: true)
-        tap("Cambiar"); tap("Crear una"); tap("Guardar y usar"); sleep(1); shot("listo")
         let track = app.switches["Pista, sin mapa"].firstMatch
         if track.value as? String == "1" { track.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
+        tap("Cambiar"); tap("Crear una"); tap("Guardar y usar"); sleep(1); shot("listo")
         tap("Empezar", exact: true); sleep(8); allowAsked(); see("Calentar"); shot("mapa")
         lock(); allowAsked()
         XCTAssertTrue(phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Calentar'")).firstMatch.waitForExistence(timeout: 8), "No está el paso en la pantalla bloqueada")

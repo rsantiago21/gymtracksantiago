@@ -17,6 +17,12 @@ struct EntrenoHost: View {
             Button("Descartar", role: .destructive) { session.discard() }
             Button("Seguir entrenando", role: .cancel) {}
         } message: { Text("Se perderán los datos sin guardar.") }
+        .confirmationDialog(session.askSwap.map { "Ya tenés \($0.done) \($0.done == 1 ? "serie hecha" : "series hechas") de \(Store.shared.name($0.from))" } ?? "",
+                            isPresented: Binding(get: { session.askSwap != nil }, set: { if !$0 { session.askSwap = nil } }), titleVisibility: .visible, presenting: session.askSwap) { c in
+            Button("Dejarlas ahí y seguir con \(Store.shared.name(c.to))") { session.answerSwap(c, all: false) }
+            if c.from.type == c.to.type { Button("Pasar todo a \(Store.shared.name(c.to))") { session.answerSwap(c, all: true) } }
+            Button("Cancelar", role: .cancel) {}
+        }
         .task { if Demo.on { await demo() } }
     }
 
@@ -32,6 +38,7 @@ struct EntrenoHost: View {
         case "entrenar-cargar": session.open(.load)
         case "entrenar-libre": session.startBlank()
         case "entrenar-curso-agregar": session.open(.add)
+        case "entrenar-curso-cambiar": if let b = session.draft?.blocks.first(where: { $0.exercise.name == "Sentadilla" }) { session.open(.replace(b.id)) }
         case "entrenar-curso-terminar": session.open(.finish)
         case "entrenar-curso-musculo": session.open(.zone("lats"))
         case "entrenar-curso-descanso": session.open(.rest)
@@ -90,7 +97,7 @@ struct EntrenoSheetView: View {
         case .ready(let plan): StartSheet(plan: plan)
         case .load: StartSheet(plan: nil)
         case .add: ExercisePickerSheet(already: session.draft?.blocks.map(\.exercise.id) ?? []) { session.add($0) }
-        case .replace(let id): AddExerciseSheet(single: true) { list in if let e = list.first { session.change { $0.replace(id, with: e) } } }
+        case .replace(let id): AddExerciseSheet(single: true, like: session.draft?.blocks.first { $0.id == id }?.exercise) { list in if let e = list.first { session.swap(id, to: e) } }
         case .zone(let z): ZoneExercisesSheet(zone: z)
         case .byMuscle: ZoneExercisesSheet(zone: nil)
         case .order: OrderSheet()
