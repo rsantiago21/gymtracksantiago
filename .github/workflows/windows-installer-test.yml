@@ -169,6 +169,23 @@ jobs:
           if (-not (Test-Path $lnk)) { 'Falta el ícono del menú Inicio'; exit 1 }
           'Archivos e ícono del menú Inicio: OK'
 
+      - name: Abre sin la pregunta de administrador
+        shell: powershell
+        run: |
+          $ps1 = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app\GymTrackInstalador.ps1'
+          if (-not (Get-ScheduledTask -TaskName 'GymTrack abrir' -ErrorAction SilentlyContinue)) { 'El setup no dejó la tarea para abrir'; exit 1 }
+          function Get-Abiertas { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'GymTrackInstalador\.ps1" -Abierto' }) }
+          # Un proceso sin permisos de administrador, como el ícono del menú Inicio.
+          $q = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \"' + $ps1 + '\"'
+          cmd /c "runas /trustlevel:0x20000 `"$q`""
+          for ($i = 0; $i -lt 40 -and -not (Get-Abiertas).Count; $i++) { Start-Sleep -Milliseconds 500 }
+          $n = (Get-Abiertas).Count
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Select-Object ProcessId, CommandLine | Format-List
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'GymTrackInstalador' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          if (-not $n) { 'No se abrió por la tarea'; exit 1 }
+          'Se abrió sin preguntar: OK'
+          exit 0
+
       - name: iTunes quedó instalado (servicio de Apple)
         id: itunes
         shell: powershell
@@ -202,6 +219,7 @@ jobs:
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'GymTrackInstalador')) { 'Quedó la carpeta'; Get-ChildItem -Recurse (Join-Path $env:LOCALAPPDATA 'GymTrackInstalador') | Select-Object -First 20 FullName; exit 1 }
           if (Test-Path (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\GymTrack para iPhone.lnk')) { 'Quedó el ícono'; exit 1 }
           if (Get-ScheduledTask -TaskName 'GymTrack renovar iPhone' -ErrorAction SilentlyContinue) { 'Quedó la tarea automática'; exit 1 }
+          if (Get-ScheduledTask -TaskName 'GymTrack abrir' -ErrorAction SilentlyContinue) { 'Quedó la tarea para abrir'; exit 1 }
           'Desinstalación limpia: OK'
 
       - name: Publicar GymTrack-Setup.exe en Releases

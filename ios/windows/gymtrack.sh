@@ -26,6 +26,8 @@
 #   linstall [udid] [app] [usb|network]   baja la app lista de GitHub, la firma e instala
 #   llatest          ¿qué versión lista hay en GitHub? (LATEST|commit|fecha)
 #
+#   cancelar <marca> corta la tarea que arrancó la ventana con esa marca
+#
 #   pcheck           ¿hay sesión de GitHub en esta PC y cuál es la app privada?
 #   psetup           baja el programa oficial de GitHub (gh), en ~/.gymtrack-instalador/gh
 #   plogin           inicia sesión en GitHub con un código (lo aprobás en el navegador)
@@ -618,6 +620,22 @@ do_linstall() {
   say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
 
+# Cancelar desde la ventana: cerrar wsl.exe no corta lo que ya corre acá. Cada tarea lleva su
+# marca en el entorno (la heredan todos sus programas), así que se corta esa y ninguna otra.
+do_cancelar() {
+  local tag="${1:-}" s p pids
+  [[ "$tag" =~ ^[0-9a-f]{32}$ ]] || fail "Falta qué cancelar."
+  for s in TERM KILL; do
+    pids=()
+    for p in /proc/[0-9]*/environ; do
+      tr '\0' '\n' < "$p" 2>/dev/null | grep -qxF "GYMTRACK_TAREA=$tag" && { p="${p#/proc/}"; pids+=("${p%/environ}"); }
+    done 2>/dev/null
+    [ "${#pids[@]}" -gt 0 ] || break
+    kill "-$s" "${pids[@]}" 2>/dev/null; sleep 1
+  done
+  say "CANCELADO"
+}
+
 export NO_COLOR=1
 action="${1:-check}"; shift || true
 case "$action" in
@@ -641,6 +659,7 @@ case "$action" in
   pfind)   do_pfind ;;
   plogout) do_plogout ;;
   linstall) do_linstall "$@" ;;
+  cancelar) do_cancelar "$@" ;;
   *)       fail "Acción desconocida: $action" ;;
 esac
 # Salir acá mismo: si al copiar se colara algo después (un \r de Windows), no se ejecuta.
