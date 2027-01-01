@@ -53,11 +53,14 @@ extension Food {
         public struct Result: Hashable, Sendable {
             public var item: Item?, per: Double = 100
             public var error: String?, field: Field?, warning: String?
+            public var missing = false         // falta algo, todavía no es un error
+            // Lo que no cuadra con lo ya escrito.
+            public var odd: String? { warning ?? (missing ? nil : error) }
         }
         // El alimento listo para guardar, o lo que falta. warning avisa, pero deja guardar.
         public func read(id: String = "propio-" + Food.newId()) -> Result {
             func num(_ s: String) -> Double? { Num.parse(s).map { max(0, $0) } }
-            func fail(_ t: String, _ f: Field) -> Result { Result(error: t, field: f) }
+            func fail(_ t: String, _ f: Field) -> Result { Result(error: t, field: f, missing: t.hasPrefix("Poné")) }
             let clean = String(name.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(60))
             if clean.isEmpty { return fail("Poné el nombre del producto.", .name) }
             let base = portion ? num(serving) ?? 0 : 100

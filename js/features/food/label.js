@@ -21,11 +21,11 @@ export const emptyLabel = () => ({
   name: '', per: 'portion', serving: '', energy: '', kj: false, p: '', c: '', f: '', unit: 'porción', unitG: ''
 });
 
-// { food } listo para guardar, o { error, field } con lo que falta. warn avisa
-// de algo raro, pero deja guardar.
+// { food } listo para guardar, o { error, field } con lo que falta (missing) o no
+// puede ser. warn avisa de algo raro, pero deja guardar.
 export function readLabel(form) {
   const num = k => parseNum(form[k]);
-  const fail = (error, field) => ({ error, field });
+  const fail = (error, field) => ({ error, field, missing: error.startsWith('Poné') });
   const portion = form.per !== '100', base = portion ? num('serving') : 100;
   const energy = num('energy'), p = num('p') || 0, c = num('c') || 0, f = num('f') || 0;
   const kcal = form.kj ? energy / KJ : energy;

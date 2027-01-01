@@ -247,7 +247,7 @@ private struct ProductBody: View {
 
     // Los números se revisan aunque todavía falte el nombre.
     private var numbers: Food.Label.Result { var l = form; l.name = "x"; return l.read(id: "x") }
-    private func problem(_ r: Food.Label.Result) -> String? { !failed.isEmpty ? failed : tried ? r.error ?? r.warning : numbers.warning }
+    private func problem(_ r: Food.Label.Result) -> String? { !failed.isEmpty ? failed : tried ? r.error ?? r.warning : numbers.odd }
     private func trouble(_ t: String) -> some View {
         Text(t).font(.footnote).foregroundStyle(pal.danger).multilineTextAlignment(.center).frame(maxWidth: .infinity)
     }
