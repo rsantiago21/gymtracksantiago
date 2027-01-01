@@ -107,6 +107,8 @@ private struct RoutineCard: View {
                 }
                 if info.exercises.isEmpty { Text("Sin ejercicios").font(.subheadline).foregroundStyle(pal.muted) }
             }
+            let how = RoutineSets.note(routine, settings: Store.shared.settings)
+            if !how.isEmpty { Text(how).font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true) }
             let after = RoutinePlan.active(for: routine, settings: Store.shared.settings)?.nextText ?? ""
             if !after.isEmpty { Text(after).font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true) }
             if let q = FinDeCiclo.question(routine) { FinDeCiclo(routine: routine, question: q).id(q) }

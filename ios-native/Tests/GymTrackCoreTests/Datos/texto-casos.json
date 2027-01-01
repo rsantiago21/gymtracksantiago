@@ -1,0 +1,1007 @@
+{
+ "catalog": [
+  {
+   "name": "Abducción de Cadera de Pie en Polea",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Abducción de Cadera Sentado (Máquina)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Aperturas Declinadas con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Aperturas en Polea en Banco Plano",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Aperturas Inclinadas con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Aperturas Planas con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Arrancada Olímpica (Snatch)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Buenos Días con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Burpees",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Caminata de Talones",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Cargada y Press Olímpico (Clean and Press)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Cruces de Poleas Altas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Cruces de Poleas Bajas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Cruces de Poleas Medias",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Crunch Abdominal en el Suelo",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Crunch Abdominal en Máquina Selectorizada",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Crunch en Polea Alta (Arrodillado)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Araña (Spider Curl)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl con Mancuernas Alterno",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Concentrado con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Antebrazo en Pronación",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Antebrazo en Supinación",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Bíceps con Barra Recta",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Bíceps con Barra Z",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Bíceps en Cruz (Poleas Altas)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Bíceps en Máquina Selectorizada",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Bíceps en Polea Baja con Cuerda",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Pierna Acostado (Lying Leg Curl)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl de Pierna Sentado",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Inclinado con Mancuernas (Banco a 45°)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Inverso con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Martillo",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Predicador / Banco Scott con Barra Z",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Curl Zottman",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Dead Bug (Bicho Muerto)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Dominadas Neutras",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Dominadas Pronas (Pull-ups)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Dominadas Supinas (Chin-ups)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Elevación de Puntas (Tibialis Raise)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevación de Puntas en Máquina",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevación de Talones de Pie en Máquina",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevación de Talones Sentado en Máquina",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevación de Talones tipo Burro (Donkey Calf Raise)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones de Piernas Colgado en Barra",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones de Rodillas en Paralelas",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones Frontales con Disco",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones Frontales con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones Laterales con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones Laterales en Máquina Selectorizada",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones Laterales en Polea (Detrás de la Espalda)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Elevaciones Laterales Inclinado (En Banco)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Encogimiento Haney con Barra (Por Detrás)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Encogimientos de Hombros con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Encogimientos de Hombros con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Escaladores (Mountain Climbers)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Antebrazo (Flexores)",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Bíceps en Pared",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Cobra",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Cuádriceps de Pie",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Dorsal en Barra",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Flexor de Cadera (Zancada)",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Gato-Camello",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Gemelos en Pared",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Glúteo (Figura 4)",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Hombro Cruzado",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Isquios Sentado",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Paloma (Yoga)",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Pecho en Pared",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Tibial Anterior",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Estiramiento de Tríceps sobre Cabeza",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Extensión de Cuello con Arnés",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensión de Cuello con Disco (Boca Abajo en Banco)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensión de Muñeca con Barra (Pronación)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensión de Tríceps Tras Nuca con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensiones de Cuádriceps en Máquina",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensiones de Tríceps en Máquina Selectorizada",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensiones de Tríceps Inclinado con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensiones en Polea Alta con Barra Recta",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensiones en Polea con Cuerda",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Extensiones Katana en Polea",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Face Pulls",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Flexión de Cuello con Disco (Acostado)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Flexión de Muñeca con Barra (Supinación)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Flexión Lateral de Cuello con Disco",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Flexiones Archer",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Flexiones de Brazos Clásicas",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Flexiones Declinadas (Pies Elevados)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Flexiones Diamante",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Flexiones Inclinadas (Manos Elevadas)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Fondos en Paralelas (Enfoque Pecho)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Fondos entre Bancos (Dips)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Gemelos en Prensa",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Giros Rusos (Russian Twists)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Glute Ham Raise (GHR)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Hip Thrust con Barra (Empuje de Cadera)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Hiperextensiones en Banco a 45° (Enfoque Glúteo)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Hiperextensiones Lumbares",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Isometría de Cuello a Cuatro Patas con Banda",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Jalón al Pecho con Agarre Cerrado V",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Jalón al Pecho en Polea Alta",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Jalón Tras nuca",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Jalón Unilateral en Polea Alta",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Lanzamiento de Balón a la Pared (Wall Balls)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Leñador en Polea Alta (Woodchopper)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Mountain Climbers (Escaladores)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Pájaros Apoyado en Banco Inclinado",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Pájaros con Mancuernas (Sentado)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Pájaros en Máquina (Pec Deck Inverso)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Pájaros en Polea Alta Cruzada",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Paseo del Granjero (Farmer's Walk)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Patada de Glúteo en Polea Baja",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Patadas de Tríceps con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Pec Deck / Contractor de Pecho",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Peso Muerto Convencional",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Peso Muerto Piernas Rígidas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Peso Muerto Rumano con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Peso Muerto Rumano con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Peso Muerto Tipo Sumo",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Plancha Isométrica Frontal (Plank)",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Plancha Lateral Estática",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Prensa de Glúteos Invertida (Unilateral)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Prensa de Piernas a 45 Grados",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Prensa Horizontal Selectorizada",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Arnold",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press California",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca con Agarre Cerrado",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca con Agarre Inverso",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca en Máquina Hammer Declinado",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca en Máquina Hammer Horizontal",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca en Máquina Hammer Inclinado",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca en Máquina Smith",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca Plano con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Banca Plano con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Hombro Convergente Hammer",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Hombro en Máquina Smith",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Hombro Sentado con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press de Hombro Tras Nuca con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Declinado con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Declinado con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Floor con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Francés con Barra Z (Skullcrushers)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Inclinado Alto con Mancuernas (45°)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Inclinado con Barra (30°)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Inclinado con Mancuernas (30°)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Inclinado en Máquina Smith",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Landmine Unilateral",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Militar de Pie con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Pallof en Polea",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Press Svend con Disco",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Puente de Glúteos en el Suelo",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Pullover con Mancuerna (Enfoque Pecho)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Pullover en Polea Alta (Brazos Rígidos)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo al Mentón con Barra Z",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo con Mancuerna a una Mano",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo en Barra T",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo en Máquina Hammer para Espalda",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo Invertido (Peso Corporal)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Remo Meadows",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo Pendlay",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo Renegado con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo Seal (Apoyado sobre Banco)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo Sentado en Polea con Agarre Cerrado",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Remo Sentado en Polea con Barra Ancha",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Retracción Cervical Isométrica en Pared (Chin Tucks)",
+   "type": "time",
+   "mine": false
+  },
+  {
+   "name": "Rueda Abdominal (Ab Wheel Rollout)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Anderson (Desde Pines)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Búlgara con Mancuernas",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Frontal con Barra (Front Squat)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Goblet con Mancuerna",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Hack en Máquina",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Pendular",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Sissy (Peso Corporal)",
+   "type": "reps",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Trasera con Barra (Back Squat)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Sentadilla Zercher",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Step-ups con Mancuernas (Subidas al Cajón)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Swings con Pesa Rusa (Kettlebell Swings)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Thrusters con Barra",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Tibialis Raise con Banda",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Zancada Estática hacia Atrás (Reverse Lunge)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Zancadas Caminando con Mancuerna (Lunges)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Zancadas con Barra sobre la Cabeza (Overhead Lunges)",
+   "type": "weight",
+   "mine": false
+  },
+  {
+   "name": "Mi Ejercicio Raro",
+   "type": "weight",
+   "mine": true,
+   "also": "rarito"
+  }
+ ],
+ "texts": [
+  "5 rondas por tiempo:\n10 burpees con salto\n15 wall balls 9 kg\ncorrer 400 m",
+  "AMRAP 12 min: 10 burpees, 15 box jumps, 20 sentadillas",
+  "21-15-9\nThrusters 43 kg\nPull ups",
+  "21-15-9 thrusters y dominadas",
+  "EMOM 10 min\n5 dominadas\n10 flexiones",
+  "EMOM 12\nMin 1: 15 cal row\nMin 2: 12 burpees over bar\nMin 3: 30 s hollow hold",
+  "Sentadilla 5x5 100 kg\nPress de banca 4x8-10 60kg\nRemo con barra 3 x 10\nPlancha 3x45s",
+  "hice 3 series de 10 press militar con 40 kilos, luego 3 series de 12 elevaciones laterales y 4x15 curl",
+  "Murph: correr 1 milla, 100 pull ups, 200 push ups, 300 squats, correr 1 milla",
+  "50 double unders 40 sit ups 30 kb swings 24kg 20 toes to bar",
+  "Tabata burpees",
+  "cinco rondas de diez burpees y quince saltos al cajón, después correr 1 km",
+  "Piernas pesadas\nSentadilla trasera 5 x 5 al 75%\nPeso muerto rumano 4x8 80kg\nZancadas 3x12 por pierna\nExtension de cuadriceps 3x15",
+  "For time: 1000 m row, 50 thrusters (43/30 kg), 30 pull-ups. Time cap 15 min",
+  "3 RFT\n12 deadlift 102 kg\n9 hang power clean\n6 push jerk\ndescanso 2 min",
+  "A) Back squat 5x3 @ 80%\nB) 4 rounds: 12 db snatch 22.5kg, 200m run, 10 c2b",
+  "10 burpees con salto, 20 zancadas, 30 abdominales, 5 muscle ups",
+  "press banca\nfondos\naperturas",
+  "Quiero hacer un entreno de empujar el carrito y cosas raras",
+  "4 x 400 m run",
+  "Clean and jerk 5x2 60kg",
+  "5 rounds of 5 pull ups, 10 push ups and 15 air squats",
+  "10-8-6-4-2 deadlift 100kg",
+  "2 rondas: 20 m farmer walk 2x24kg, 15/12 cal assault bike, 1 min plank",
+  "dominadas con peso 5x5 10kg",
+  "3x10 burpees con dominada",
+  "5 rondas de 10 burpees\n15 wall balls\ncorrer 400 m",
+  "Hoy hice crossfit: calentamos con 2 vueltas de 20 jumping jacks y 10 sentadillas. Después un amrap de 15 minutos de 5 pull ups, 10 push ups y 15 squats",
+  "Every 2 min x 5 sets: 3 power clean 70kg",
+  "E2MOM 20 min\n3 front squat",
+  "100 burpees por tiempo",
+  "3x12 zancadas con 2 mancuernas de 15 kg",
+  "Cindy\nAMRAP 20\n5 pull-ups\n10 push-ups\n15 air squats",
+  "Burpees al fallo 3 series",
+  "Deadlift: 5x5, 225 lb\nBench press: 3x8 135lbs",
+  "Caminata en parada de manos 15 m x 4",
+  "4 rondas\n12 Devil press 2x22.5 kg\n12 box jump over 60 cm\n24 TTB",
+  "WOD:\n50-40-30-20-10\nDouble unders\nSit-ups\n\nFuerza: push press 5x3 60kg",
+  "3 rounds for time of 21 kb swings (24/16), 400m run, 12 HSPU",
+  "press inclinado con mancuernas 4x10 2x24kg",
+  "Saltar cuerda 10 min",
+  "8 x 200 m correr con descanso de 1 min",
+  "Sentadilla\n5x5\n100 kg\nPress militar\n4 x 8",
+  "clean and jerk y 10 burpees y pull ups",
+  "Entreno de pecho y triceps: press de banca 4x10, press inclinado con mancuernas 3x12, fondos 3 al fallo, triceps con cuerda 3x15 y laterales 4 x 12",
+  "3 rondas de 400 m run, 21 kb swing y 12 pull ups",
+  "Fran",
+  "20 min AMRAP: 400m run + max pull ups",
+  "5 series de 3 sentadillas frontales con 80kg y 10 min de remo",
+  "AMRAP 20 min: 5 dominadas, 10 flexiones, 15 sentadillas",
+  "Cada 2 min por 5 series: 3 hang power clean 60 kg",
+  "E2MOM 10\n5 power snatch 95/65 lb",
+  "EMOM 12\nMin 1: 12 box jumps\nMin 2: 10 burpees\nMin 3: 200 m correr",
+  "21-15-9\nthrusters 95 lb\npull ups",
+  "Tabata: planchas, burpees",
+  "rarito 4x8 20 kg",
+  "Lunes de pecho\nPress de banca 5x5 al 75%\nAperturas 3x12-15\nFondos 3 al fallo",
+  "3 rondas\n20 m caminata del granjero 24 kg por mano\n1:30 plancha\nDescanso 2 min",
+  "50 double unders, 40 situps, 30 kb swings 24/16 kg, 20 push ups, 10 hspu",
+  "Murph: correr 1 milla, 100 dominadas, 200 flexiones, 300 sentadillas, correr 1 milla",
+  "2 series de 10 curl con mancuerna por brazo 12,5 kg",
+  "hice cinco rondas de diez burpees y quince saltos al cajón 60 cm",
+  "remo 500 m, luego 30 cal bici de aire",
+  "sentadilla\n5x5 100 kg",
+  "nada que ver con ejercicios",
+  "",
+  "10 burpees máximas",
+  "20 máquina",
+  "Día 1\n- Peso muerto 3x5, 140 kg\n- Remo con barra 4x8\n- Paseo del granjero 40 m x 4",
+  "por tiempo, tope 15 min:\n100 burpees",
+  "3x10 press militar 40kg + 3x12 elevaciones laterales 8 kg",
+  "5 rondas\n\n10 burpees",
+  "5 rounds for time of:\n400m run\n15 overhead squats (43/30 kg)",
+  "burpees con dominada x 12",
+  "8-10 hip thrust 80 kg",
+  "12 min amrap\n9 deadlifts 100kg\n12 hand release push-ups\n15 box jumps 24 in\nal final 1 km correr",
+  "10 inchworms e 10 v ups",
+  "ÑANDÚ ÁÉÍ 12",
+  "Semana 2:\nbuenos días 3x10 40 kg"
+ ],
+ "coach": [
+  "NOTA|AMRAP 15 min\nEJ|Empuje de Trineo (Sled Push)|1||||20 m|empujar el carrito\nEJ|Inventado Total|1|10||||cosas raras\nEJ|Burpees|1|10||||burpees",
+  "Claro, acá va:\n**EJ|thrusters con barra|3|21-15-9||43||thrusters\n- EJ|Plancha Isométrica Frontal (Plank)|3||30|||plancha\nEJ|?|1|||||?\nEJ|Correr (Run)|5||||400 m|trote\nEJ|Burpees|x|8-10|20|0||",
+  "No entendí",
+  "EJ|Burpees|99|10|||por lado|burpees\nEJ|Burpees|2|5||||más burpees\nNOTA|"
+ ]
+}

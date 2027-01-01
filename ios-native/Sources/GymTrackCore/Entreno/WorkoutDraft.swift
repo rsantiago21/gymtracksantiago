@@ -44,25 +44,28 @@ public struct DraftBlock: Codable, Hashable, Identifiable, Sendable {
 
     // Bloque nuevo. last: series de la última vez; planned: lo que pide la rutina.
     public static func make(_ ex: Exercise, last: [SetRecord]?, planned: PlannedExercise? = nil, prefill: Bool = true) -> DraftBlock {
-        if let info = planned?.planInfo, let t = planned?.targets, !t.isEmpty {
+        let byPlan = planned?.byHand != true
+        if byPlan, let info = planned?.planInfo, let t = planned?.targets, !t.isEmpty {
             return DraftBlock(exercise: ex, sets: t.map { DraftSet(target: $0) }, planInfo: info)
         }
         // Cardio con minutos por semana: una fila vacía y arriba lo que toca.
-        if let info = planned?.planInfo { return DraftBlock(exercise: ex, planInfo: info) }
+        if byPlan, let info = planned?.planInfo { return DraftBlock(exercise: ex, planInfo: info) }
         let base = prefill ? last ?? [] : []
         if let planned {
-            let work = base.filter { !$0.isWarmup }, target = planned.targets?.first ?? DraftTarget()
+            let work = base.filter { !$0.isWarmup }, goals = planned.targets ?? []
             let n = planned.sets ?? (work.isEmpty ? 1 : work.count)
             return DraftBlock(exercise: ex, sets: (0..<n).map { i in
+                let target = goals[safe: i] ?? goals.last ?? DraftTarget()
                 guard let s = work[safe: i] ?? work.last else { return DraftSet(target: target) }
                 // El peso sale de la vez anterior; las reps quedan vacías con la meta en gris.
                 var d = DraftSet(s)
+                if target.w != nil { d.w = nil }
                 if target.reps != nil { d.reps = nil }
                 if target.sec != nil { d.sec = nil }
                 d.kind = work[safe: i]?.kind ?? .normal
                 d.target = target
                 return d
-            })
+            }, planInfo: planned.planInfo)
         }
         return DraftBlock(exercise: ex, sets: base.isEmpty ? [DraftSet()] : base.map { DraftSet($0) })
     }

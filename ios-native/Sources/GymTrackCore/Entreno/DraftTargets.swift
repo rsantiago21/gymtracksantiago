@@ -35,6 +35,7 @@ public struct PlannedExercise: Hashable, Sendable {
     public var sets: Int?                  // cuántas series, si la rutina lo dice
     public var planInfo: String?           // "Ciclo 1 de 4 · ..." si viene del plan
     public var label: String               // "4 × 8-10", "3 × 30 s", "4 series", "hoy no toca" o ""
+    public var byHand = false              // series y reps puestas en la rutina, no del plan
     public var isRest: Bool { targets?.isEmpty == true }       // el ciclo dice que ese día no toca
 }
 
@@ -49,7 +50,6 @@ public enum RoutineReader {
             return PlannedExercise(targets: nil, sets: nil, planInfo: "Hoy tocan \(text)", label: text)
         }
         guard let g = RoutineSets.goal(for: ex, in: routine, settings: settings, exercises: db.exercises, on: now) else { return nil }
-        let t = DraftTarget(reps: g.reps, repsMax: g.repsMax, sec: g.seconds, secMax: g.secondsMax)
-        return PlannedExercise(targets: [t], sets: g.sets, planInfo: nil, label: g.label)
+        return PlannedExercise(targets: g.targets, sets: g.sets, planInfo: g.tip.isEmpty ? nil : g.tip, label: g.label(Units(settings.units)), byHand: true)
     }
 }

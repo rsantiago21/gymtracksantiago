@@ -16,9 +16,9 @@ public struct ExerciseGuide: Sendable, Identifiable {
 
     public static let all: [ExerciseGuide] = GuideData.all
     static let byKey = Dictionary(uniqueKeysWithValues: all.map { ($0.key, $0) })
-    public static func guide(key: String) -> ExerciseGuide? { byKey[key] }
+    public static func guide(key: String) -> ExerciseGuide? { byKey[key] ?? CrossfitMove.guide(key: key) }
     // Reparto de referencia: zona → parte (suma 100).
-    public var anatomy: [String: Double]? { GuideData.anatomy[key] }
+    public var anatomy: [String: Double]? { GuideData.anatomy[key] ?? CrossfitMove.anatomy(key: key) }
 
     // " press de banca ": minúsculas, sin tildes, solo letras y números.
     public static func norm(_ s: String) -> String {
@@ -44,6 +44,7 @@ public struct ExerciseGuide: Sendable, Identifiable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var cache: [String: ExerciseGuide?] = [:]
     public static func match(_ name: String) -> ExerciseGuide? {
+        if let g = CrossfitMove.guide(name: name) { return g }          // los de CrossFit, por su nombre completo
         let n = norm(name)
         lock.lock(); defer { lock.unlock() }
         if let c = cache[n] { return c }
@@ -60,7 +61,7 @@ public extension Settings {
     func guide(for ex: Exercise) -> ExerciseGuide? {
         let chosen = raw["exerciseGuide"][String(ex.id)].string
         if chosen == "none" { return nil }
-        if let chosen, let g = ExerciseGuide.byKey[chosen] { return g }
+        if let chosen, let g = ExerciseGuide.guide(key: chosen) { return g }
         return ExerciseGuide.match(ex.name)
     }
     // Nombre corto para mostrar: el propio, el del catálogo si ya es corto, o el de la guía.

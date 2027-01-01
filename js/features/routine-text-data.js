@@ -26,7 +26,7 @@ export const RX = {
   ladder: '\\b\\d{1,3}(?:\\s*[-–/]\\s*\\d{1,3}){2,}\\b(?:\\s*(?:reps?|repeticiones)\\b)?(?:\\s*(?:de|of)\\b)?\\s*:?',
   rest: '\\b(?:descans\\w*|rest|reposo)\\b[^,;.]*',
   // Solo nombran la parte del entreno
-  label: '^\\s*(?:wod|metcon|entreno|entrenamiento|workout|parte|part|fuerza|strength|skills?|t[eé]cnica|calentamiento|warm ?-?up|buy ?-?in|cash ?-?out|accesorios?|accessory|finisher)\\b(?:[^:\\d,]{0,16}:|\\s*$)',
+  label: '^\\s*(?:wod|metcon|entreno|entrenamiento|workout|parte|part|fuerza|strength|skills?|t[eé]cnica|calentamiento|warm ?-?up|buy ?-?in|cash ?-?out|accesorios?|accessory|finisher|d[ií]a|day|semana|week)\\b(?:\\s*\\d{1,2})?(?:[^:\\d,]{0,16}:|\\s*$)',
   joined: '\\b(cleans?|cargadas?)\\s*(?:and|n|&|y)\\s*(jerks?|press|envi[oó]n|empuje)\\b',
   named: '^\\s*([^:\\d,|]{2,30}):\\s*(?=\\S)',
   // Lo que sigue va fuera de las rondas

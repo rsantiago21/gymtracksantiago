@@ -188,6 +188,7 @@ final class RutinasTests: XCTestCase {
             let v = r["v"].string!
             XCTAssertEqual(RoutineSets.typeRange(v), r["typed"].string, v)
             XCTAssertEqual(RoutineSets.rangeText(v), r["text"].string, v)
+            XCTAssertEqual(RoutineSets.repsList(v), r["list"].array?.compactMap(\.int), v)
             XCTAssertEqual(RoutineSets.cleanSets(v), r["sets"].int, v)
         }
     }
@@ -202,6 +203,8 @@ final class RutinasTests: XCTestCase {
             XCTAssertEqual(mine?.sets, g["goal"]["sets"].int, at)
             XCTAssertEqual(mine?.reps, t["reps"].int, at); XCTAssertEqual(mine?.repsMax, t["repsMax"].int, at)
             XCTAssertEqual(mine?.seconds, t["sec"].int, at); XCTAssertEqual(mine?.secondsMax, t["secMax"].int, at)
+            XCTAssertEqual(mine?.w, t["w"].number, at); XCTAssertEqual(mine?.tip ?? "", g["goal"]["tip"].string ?? "", at)
+            XCTAssertEqual(mine?.list, g["goal"]["list"].array?.compactMap(\.int), at)
             XCTAssertEqual(mine?.text ?? "", g["text"].string, at)
             if let l = g["label"].string { XCTAssertEqual(RoutineSets.label(for: ex, in: r, settings: settings, exercises: all), l, at) }
         }

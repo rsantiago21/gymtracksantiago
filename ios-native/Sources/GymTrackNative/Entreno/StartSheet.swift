@@ -88,6 +88,7 @@ private struct ReadyView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(plan.title).font(.title.bold())
                         Text(subtitle(list)).font(.subheadline).foregroundStyle(pal.muted)
+                        ForEach(notes, id: \.self) { Text($0).font(.subheadline.weight(.semibold)).foregroundStyle(pal.accent).fixedSize(horizontal: false, vertical: true) }
                         ForEach(weeks, id: \.self) { Text($0).font(.footnote).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true) }
                     }
                     ForEach(routines) { r in
@@ -173,7 +174,7 @@ private struct ReadyView: View {
                     .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.name(b.exercise)).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                    if let p = b.planInfo, !weeks.contains(p) { Text(p).font(.caption2).foregroundStyle(pal.muted).lineLimit(2).multilineTextAlignment(.leading) }
+                    if let p = b.planInfo, !weeks.contains(p), planned(b)?.byHand == false { Text(p).font(.caption2).foregroundStyle(pal.muted).lineLimit(2).multilineTextAlignment(.leading) }
                 }
                 Spacer(minLength: 6)
                 Text(goal(b)).font(.subheadline.bold().monospacedDigit()).foregroundStyle(pal.accent).multilineTextAlignment(.trailing)
@@ -182,12 +183,17 @@ private struct ReadyView: View {
         }
         .buttonStyle(.plain).accessibilityHint("Ver cómo se hace")
     }
-    // "4 × 8-10" si la rutina lo dice; si no, cuántas series y con qué.
-    private func goal(_ b: DraftBlock) -> String {
+    private var notes: [String] { routines.map { RoutineSets.note($0, settings: store.settings) }.filter { !$0.isEmpty } }
+    private func planned(_ b: DraftBlock) -> PlannedExercise? {
         let rs = routines
         for r in rs where r.exerciseIds.contains(b.exercise.id) || rs.count == 1 {
-            if let p = RoutineReader.planned(b.exercise, in: r, db: store.db, settings: store.settings), !p.label.isEmpty { return p.label }
+            if let p = RoutineReader.planned(b.exercise, in: r, db: store.db, settings: store.settings), !p.label.isEmpty { return p }
         }
+        return nil
+    }
+    // "4 × 8-10" si la rutina lo dice; si no, cuántas series y con qué.
+    private func goal(_ b: DraftBlock) -> String {
+        if let p = planned(b) { return p.label }
         let work = b.sets.filter { $0.kind != .warmup }, n = work.count
         let reps = work.compactMap(\.reps)
         if reps.count == n, let lo = reps.min(), let hi = reps.max() { return "\(n) × " + (lo == hi ? "\(lo)" : "\(lo)-\(hi)") }

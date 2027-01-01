@@ -203,6 +203,24 @@ final class Recorrido: XCTestCase {
         tap("Crear rutina"); sleep(2); shot("guardada")
         tap("Subir el panel"); sleep(2); app.swipeUp(); sleep(1); see("Prueba torso"); shot("en-la-lista")
     }
+    // Un entreno escrito se vuelve rutina: se revisa, se crea y se abre con sus series.
+    func testEscribir() {
+        open("rutinas")
+        tap("Nueva rutina"); sleep(1)
+        tap("Escribir el entreno"); sleep(1); shot("cuadro")
+        type("5 rondas por tiempo:\n10 burpees con salto\n15 hang power clean 40 kg\n20 sentadillas\ncorrer 400 m\n12 cosas raras", "con tus palabras"); shot("escrito")
+        tap("Pasar a la rutina"); sleep(2); shot("leido")
+        see("Falta elegir 1"); see("Burpee con Salto")
+        app.swipeUp(); sleep(1); shot("abajo")
+        tap("Quitar 12 cosas raras"); sleep(1); see("5 rondas · Por tiempo")
+        app.swipeDown(); app.swipeDown(); sleep(1)
+        type("CrossFit viernes", "Upper A"); closeKeyboard("Nueva rutina"); shot("lista")
+        tap("Crear", exact: true); sleep(2); shot("guardada")
+        tap("Subir el panel"); sleep(2); app.swipeUp(); app.swipeUp(); sleep(1); see("CrossFit viernes"); see("5 × 400 m"); shot("en-la-lista")
+        let use = app.buttons.matching(NSPredicate(format: "label == 'Usar'")).allElementsBoundByIndex.last { $0.isHittable }
+        use?.tap(); sleep(2); shot("previa"); see("5 × 15 · 40 kg")
+        tap("Empezar", exact: true); sleep(2); shot("entreno"); see("Burpee con Salto")
+    }
     func testComida() {
         open("comida")
         shot("comida")
