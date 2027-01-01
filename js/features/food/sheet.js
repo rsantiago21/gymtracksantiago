@@ -16,7 +16,7 @@ export function fitToKeyboard(modal) {
       modal.style.setProperty('--vv-top', Math.max(0, vv.offsetTop) + 'px');
       modal.style.setProperty('--vv-h', vv.height + 'px');
       const row = document.activeElement?.closest?.('.fm-row, .fp-keep');
-      if (row && modal.contains(row)) row.scrollIntoView({ block: 'nearest' });
+      if (row && modal.contains(row)) row.scrollIntoView({ block: row.matches('.fp-keep') ? 'center' : 'nearest' });
     }
   }
   const refit = () => { fullH = 0; fit(); };
