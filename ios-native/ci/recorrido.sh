@@ -18,7 +18,8 @@ if [ -n "${PAQUETE:-}" ]; then
   sim=build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app
   rm -rf "${sim:?}"; cp -R "$PAQUETE" "$sim"; echo "Probando el paquete de xtool"
 fi
-xcodebuild test-without-building "${args[@]}" -parallel-testing-enabled NO ${only[@]+"${only[@]}"} > recorrido.log 2>&1
+again=(); [ -z "${REPETIR:-}" ] || again=(-retry-tests-on-failure -test-iterations 2)
+xcodebuild test-without-building "${args[@]}" -parallel-testing-enabled NO ${again[@]+"${again[@]}"} ${only[@]+"${only[@]}"} > recorrido.log 2>&1
 st=$?
 grep -E "Recorrido.swift:[0-9]+: error|Test Case .*(passed|failed)|error:" recorrido.log | sort -u | head -80
 cp /tmp/gymtrack-recorrido/* "$out/" 2>/dev/null

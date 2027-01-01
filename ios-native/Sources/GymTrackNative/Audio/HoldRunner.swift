@@ -25,7 +25,7 @@ final class HoldRunner: ObservableObject {
         state = State(setId: set, timer: t)
         onChange()
         guard demo == nil else { return }
-        CueAudio.shared.hold(true)
+        CueAudio.shared.hold(true, for: "contador")
         KeepAwake.set(group, true)
         Notices.shared.schedule(group: group, [.init(at: t.endAt.addingTimeInterval(2), title: "Serie terminada", body: "Abrí GymTrack para anotarla")])
         play(HoldTimer.startTones)
@@ -66,7 +66,7 @@ final class HoldRunner: ObservableObject {
     private func end() {
         task?.cancel(); task = nil
         state = nil
-        CueAudio.shared.hold(false)
+        CueAudio.shared.hold(false, for: "contador")
         KeepAwake.set(group, false)
         Notices.shared.cancel(group: group)
     }

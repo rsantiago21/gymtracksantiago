@@ -521,7 +521,8 @@ do_ldevices() {
 }
 
 latest_info() {   # baja version.txt de GitHub a $1
-  curl -fsSL --retry 2 "$LISTO_URL/version.txt" -o "$1" 2>/dev/null
+  curl -fsSL --retry 2 --connect-timeout 20 --max-time 90 "$LISTO_URL/version.txt" -o "$1.part" 2>/dev/null \
+    && grep -qE '^commit=[0-9a-f]{40}' "$1.part" && mv "$1.part" "$1"
 }
 
 do_llatest() {
@@ -530,12 +531,35 @@ do_llatest() {
     say "LATEST|$(priv_dato commit)|$(priv_dato fecha)"; return 0
   fi
   local d="$HOME/.gymtrack-instalador/listo"; mkdir -p "$d"
-  latest_info "$d/version.txt" || fail "No pude ver la versión lista en GitHub (¿hay internet?)."
-  say "LATEST|$(sed -n 's/^commit=//p' "$d/version.txt")|$(sed -n 's/^fecha=//p' "$d/version.txt")"
+  latest_info "$d/version-github.txt" || fail "No pude ver la versión lista en GitHub (¿hay internet?)."
+  say "LATEST|$(sed -n 's/^commit=//p' "$d/version-github.txt")|$(sed -n 's/^fecha=//p' "$d/version-github.txt")"
+}
+
+# GymTrack: deja en la carpeta $1 la última versión de $2 y sus datos en version-$2.txt.
+# Si GitHub no contesta (o justo está publicando), sirve la última que quedó bajada: lo
+# que importa al renovar es la firma nueva, no la versión.
+suma_de() { sed -n "s/^sha256_$2=//p" "$1" 2>/dev/null | tr -d '\r'; }
+ipa_ok()  { [ -s "$2" ] && [ -n "$1" ] && [ "$(sha256sum "$2" | cut -d' ' -f1)" = "$1" ]; }
+baja_lista() {
+  local d="$1" ipa="$2" name="$3" mine="$1/version-$2.txt" new="$1/version-nueva.txt" sum
+  rm -f "$new"
+  if latest_info "$new"; then
+    sum="$(suma_de "$new" "$ipa")"
+    if ipa_ok "$sum" "$d/$ipa"; then mv "$new" "$mine"; say "$name ya estaba bajada."; return 0; fi
+    say "Bajando $name ya armada..."
+    if [ -n "$sum" ] && curl -fL --retry 3 --connect-timeout 20 --progress-bar "$LISTO_URL/$ipa" -o "$d/$ipa.part" && ipa_ok "$sum" "$d/$ipa.part"; then
+      mv "$d/$ipa.part" "$d/$ipa" && mv "$new" "$mine"; return 0
+    fi
+    rm -f "$d/$ipa.part"
+  fi
+  if ipa_ok "$(suma_de "$mine" "$ipa")" "$d/$ipa"; then
+    say "Aviso: no pude bajar la última versión de GitHub; uso la que ya estaba bajada."; return 0
+  fi
+  fail "No pude bajar $name de GitHub (¿hay internet?). Probá otra vez en unos minutos."
 }
 
 do_linstall() {
-  local udid="${1:-}" app="${2:-nativo}" conn="${3:-}" name ipa d commit sum got
+  local udid="${1:-}" app="${2:-nativo}" conn="${3:-}" name ipa d commit sum vt
   d="$HOME/.gymtrack-instalador/listo"
   if [ "$app" = "privada" ]; then
     d="$PRIV"
@@ -547,20 +571,22 @@ do_linstall() {
   usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí iTunes o Apple Devices, conectá el iPhone y tocá Preparar todo."
   say "Servicio de Apple: $USBMUXD_SOCKET_ADDRESS"
   xt_ok || fail "Falta xtool. Tocá Preparar todo."
-  [ "$app" = "privada" ] || latest_info "$d/version.txt" || fail "No pude bajar la versión lista de GitHub (¿hay internet?)."
-  commit="$(sed -n 's/^commit=//p' "$d/version.txt")"
-  sum="$(sed -n "s/^sha256_$ipa=//p" "$d/version.txt" | tr -d '\r')"
-  [ -n "$commit" ] && [ -n "$sum" ] || fail "La versión lista de GitHub viene incompleta."
-  if [ ! -s "$d/$ipa" ] || [ "$(sha256sum "$d/$ipa" | cut -d' ' -f1)" != "$sum" ]; then
-    say "Bajando $name ya armada (versión ${commit:0:7})..."
-    if [ "$app" = "privada" ]; then priv_baja "$ipa" "$d/$ipa.part" || fail "No pude bajar $name de GitHub."
-    else curl -fL --retry 3 --progress-bar "$LISTO_URL/$ipa" -o "$d/$ipa.part" || fail "No pude bajar $ipa de GitHub."; fi
-    got="$(sha256sum "$d/$ipa.part" | cut -d' ' -f1)"
-    [ "$got" = "$sum" ] || { rm -f "$d/$ipa.part"; fail "El archivo bajado no coincide con el de GitHub (se cortó la descarga). Probá otra vez."; }
-    mv "$d/$ipa.part" "$d/$ipa"
+  vt="$d/version.txt"
+  if [ "$app" = "privada" ]; then
+    sum="$(suma_de "$vt" "$ipa")"
+    [ -n "$sum" ] || fail "La versión lista de GitHub viene incompleta."
+    if ! ipa_ok "$sum" "$d/$ipa"; then
+      say "Bajando $name ya armada..."
+      priv_baja "$ipa" "$d/$ipa.part" || fail "No pude bajar $name de GitHub."
+      ipa_ok "$sum" "$d/$ipa.part" || { rm -f "$d/$ipa.part"; fail "El archivo bajado no coincide con el de GitHub (se cortó la descarga). Probá otra vez."; }
+      mv "$d/$ipa.part" "$d/$ipa"
+    else say "$name ya estaba bajada."; fi
   else
-    say "$name versión ${commit:0:7} ya estaba bajada."
+    baja_lista "$d" "$ipa" "$name"; vt="$d/version-$ipa.txt"
   fi
+  commit="$(sed -n 's/^commit=//p' "$vt" | tr -d '\r')"
+  [ -n "$commit" ] || fail "La versión lista de GitHub viene incompleta."
+  say "Versión ${commit:0:7}."
   local args=()
   [ -n "$udid" ] && args+=(-u "$udid")
   case "$conn" in usb) args+=(--usb) ;; network) args+=(--network) ;; esac
@@ -580,6 +606,7 @@ do_linstall() {
     else
       if tr '\r' '\n' < "$logf" | grep -q 'Installing to device'; then say "STAGE|instalar"; else say "STAGE|enviar"; fi
       errline="$(tr '\r' '\n' < "$logf" | grep -E '^(Error|error|fatal)[: ]' | tail -1)"
+      [ "$st" != 124 ] || errline="Error: pasaron 15 minutos y el iPhone no contestó. Desbloquealo y probá otra vez."
       [ -n "$errline" ] || errline="$(tr '\r' '\n' < "$logf" | grep -v '^[[:space:]]*$' | tail -1)"
       say "ERRORLINE|$errline"
       auth_line
@@ -597,7 +624,7 @@ case "$action" in
   check)   do_check ;;
   setup)   ( do_setup "$@" ); status=$?; say ""; read -r -p "Presioná Enter para cerrar esta ventana." _ || true; exit $status ;;
   appleid) load_swift; xtool setup; status=$?; read -r -p "Presioná Enter para cerrar esta ventana." _ || true; exit $status ;;
-  devices) do_devices ;;
+  devices) sleep "${1:-0}"; do_devices ;;
   install) do_install "$@" ;;
   ipa)     do_ipa "$@" ;;
   changed) do_changed "$@" ;;
@@ -606,7 +633,7 @@ case "$action" in
   lcheck)  do_lcheck ;;
   lsetup)  do_lsetup "$@" ;;
   login)   do_login "$@" ;;
-  ldevices) do_ldevices ;;
+  ldevices) sleep "${1:-0}"; do_ldevices ;;
   llatest) do_llatest "$@" ;;
   pcheck)  do_pcheck ;;
   psetup)  do_psetup ;;

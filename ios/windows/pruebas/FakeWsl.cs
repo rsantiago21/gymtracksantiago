@@ -9,7 +9,11 @@ public static class FakeWsl {
 
     public static int Main(string[] args) {
         string all = string.Join(" ", args);
-        File.AppendAllText(Path.Combine(Path.GetTempPath(), "fake-wsl.log"), all + Environment.NewLine);
+        // Dos a la vez (la revisión silenciosa y un botón) pueden querer anotar en el mismo momento.
+        for (int n = 0; ; n++) {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "fake-wsl.log"), all + Environment.NewLine); break; }
+            catch (IOException) { if (n >= 50) throw; System.Threading.Thread.Sleep(20); }
+        }
 
         if (args.Contains("-l")) { Say("Ubuntu"); return 0; }
         if (args.Contains("--install")) { return 0; }
@@ -18,11 +22,19 @@ public static class FakeWsl {
         if (all.Contains("ip route")) { Say("172.20.0.1"); return 0; }
         // Red NAT normal: esta prueba no imprime NADA (es lo que rompía "Preparar todo").
         if (all.Contains("/dev/tcp/127.0.0.1")) { return 0; }
+        // El puente: la primera vez no contesta (como al prender la PC); después de armarlo, sí.
+        if (all.Contains("/dev/tcp/172.20.0.1")) {
+            string up = Path.Combine(Path.GetTempPath(), "fake-wsl-puente");
+            if (File.Exists(up)) Say("si"); else File.WriteAllText(up, "");
+            return 0;
+        }
 
         int i = Array.FindIndex(args, a => a.EndsWith("gymtrack.sh"));
         if (i < 0) { return 0; }
         string action = i + 1 < args.Length ? args[i + 1] : "check";
         switch (action) {
+            case "colgado":                       // WSL que no contesta
+                System.Threading.Thread.Sleep(60000); return 0;
             case "check":
                 Say("CHECK|swift|ok|6.4.4"); Say("CHECK|xtool|ok|"); Say("CHECK|sdk|ok|"); Say("CHECK|usb|ok|");
                 Say("CHECK|repo|ok|/home/tiago/gymtracksantiago"); Say("CHECK|relay|falta|172.20.0.1"); Say("CHECK|user|ok|tiago");

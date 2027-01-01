@@ -240,12 +240,34 @@ struct SheetPage<C: View>: View {
     }
     var body: some View {
         SheetBody(title: title, dismiss: { dismiss() }) { content }
+            .toasts()
             .themed()
             .presentationDetents(detents)
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(26)
     }
 }
+// El aviso corto de Router.say. Las ventanas tapan el de la pantalla principal:
+// cada una lo muestra arriba (.toasts()).
+struct ToastPill: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+            .padding(.horizontal, 18).padding(.vertical, 12).glass(Capsule())
+            .padding(.horizontal, 24).transition(.move(edge: .top).combined(with: .opacity))
+            .onTapGesture { Router.shared.toast = nil }
+    }
+}
+private struct Toasts: ViewModifier {
+    @ObservedObject private var router = Router.shared
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) { if let t = router.toast { ToastPill(text: t).padding(.top, 14) } }
+            .animation(.easeOut(duration: 0.2), value: router.toast)
+    }
+}
+extension View { func toasts() -> some View { modifier(Toasts()) } }
+
 private struct SheetBody<C: View>: View {
     @Environment(\.pal) private var pal
     let title: String
