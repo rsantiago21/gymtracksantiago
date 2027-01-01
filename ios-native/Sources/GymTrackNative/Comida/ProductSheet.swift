@@ -231,7 +231,9 @@ private struct ProductBody: View {
     }
     private func bad(_ f: Food.Label.Field, _ r: Food.Label.Result) -> Bool { tried && r.error != nil && r.field == f }
 
-    private func problem(_ r: Food.Label.Result) -> String? { !failed.isEmpty ? failed : tried ? r.error ?? r.warning : r.warning }
+    // Los números se revisan aunque todavía falte el nombre.
+    private var numbers: Food.Label.Result { var l = form; l.name = "x"; return l.read(id: "x") }
+    private func problem(_ r: Food.Label.Result) -> String? { !failed.isEmpty ? failed : tried ? r.error ?? r.warning : numbers.warning }
     private func trouble(_ t: String) -> some View {
         Text(t).font(.footnote).foregroundStyle(pal.danger).multilineTextAlignment(.center).frame(maxWidth: .infinity)
     }
@@ -240,7 +242,7 @@ private struct ProductBody: View {
         let started = !(form.energy + form.protein + form.carbs + form.fat).isEmpty
         return VStack(spacing: 8) {
             if let t = problem(r) { trouble(t) }
-            else if started, let f = r.item {
+            else if started, let f = numbers.item {
                 Text("Por 100 g: \(Food.text(f.kcal)) kcal · \(Food.text(f.p)) g proteína · \(Food.text(f.c)) g carbos · \(Food.text(f.f)) g grasa")
                     .font(.footnote).foregroundStyle(pal.muted).multilineTextAlignment(.center)
             }

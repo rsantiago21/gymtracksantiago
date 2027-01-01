@@ -134,6 +134,7 @@ struct AddFoodSheet: View {
 }
 
 private struct AddFoodBody: View {
+    private static var demoDone = false
     @Environment(\.pal) private var pal
     @Environment(\.dismiss) private var dismiss
     @StateObject private var m: AddFoodModel
@@ -164,7 +165,8 @@ private struct AddFoodBody: View {
             go(m.pick(f))
         }
         .task {                                             // foto de prueba: una etiqueta leída
-            guard Demo.screen == "comida-etiqueta" else { return }
+            guard Demo.screen == "comida-etiqueta", !Self.demoDone else { return }
+            Self.demoDone = true
             try? await Task.sleep(nanoseconds: 900_000_000)          // que esta ventana termine de subir
             m.product = ProductEdit()
         }

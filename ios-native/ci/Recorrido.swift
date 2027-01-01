@@ -242,7 +242,7 @@ final class Recorrido: XCTestCase {
         type("galletas de", "Buscar"); sleep(1); shot("buscar"); see("Tuyo")
         tap("Producto nuevo con su etiqueta"); sleep(1); shot("nuevo"); see("Foto de la etiqueta")
         type("50", "La porción pesa"); type("836", "Calorías"); closeKeyboard("Producto nuevo"); type("10", "Proteína"); closeKeyboard("Producto nuevo"); type("30", "Carbohidratos"); closeKeyboard("Producto nuevo"); type("4", "Grasa total"); shot("escrito")
-        closeKeyboard("Producto nuevo"); sleep(1); shot("aviso"); see("parece estar en kJ")
+        closeKeyboard("Producto nuevo"); sleep(1); shot("aviso"); see("parece estar en kJ"); tap("kJ", exact: true); sleep(1); shot("en-kj"); see("Por 100 g: 399,6 kcal")
     }
     func testApnea() {
         open("apnea")

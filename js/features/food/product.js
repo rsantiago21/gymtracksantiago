@@ -127,10 +127,11 @@ export function openProduct(opts = {}) {
   // Abajo: cómo queda por 100 g, o lo que no cuadra
   function renderMsg() {
     const r = readLabel(form), el = $m('#fpMsg');
+    const n = readLabel({ ...form, name: 'x' });       // los números se revisan aunque falte el nombre
     const started = form.energy || form.p || form.c || form.f;
-    el.className = 'fp-msg' + ((r.error && tried) || r.warn ? ' bad' : '');
-    el.textContent = r.error ? (tried ? r.error : '') : r.warn
-      || (started ? `Por 100 g: ${fmtNum(r.food.kcal)} kcal · ${fmtNum(r.food.p)} g proteína · ${fmtNum(r.food.c)} g carbos · ${fmtNum(r.food.f)} g grasa` : '');
+    el.className = 'fp-msg' + ((r.error && tried) || n.warn ? ' bad' : '');
+    el.textContent = (tried && r.error) || n.warn
+      || (started && n.food ? `Por 100 g: ${fmtNum(n.food.kcal)} kcal · ${fmtNum(n.food.p)} g proteína · ${fmtNum(n.food.c)} g carbos · ${fmtNum(n.food.f)} g grasa` : '');
     modal.querySelectorAll('.bad-field').forEach(x => x.classList.remove('bad-field'));
     if (r.error && tried) modal.querySelector(`[data-k="${r.field}"]`)?.closest('.fm-g, .fp-name')?.classList.add('bad-field');
     return r;
