@@ -105,6 +105,22 @@ jobs:
             prueba.log
           if-no-files-found: ignore
 
+  # La parte de la otra app (privada) que corre en Ubuntu: bajar el programa de GitHub de
+  # verdad y que al entrar diga el código como lo espera la ventana. No inicia ninguna sesión.
+  privada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo mv "$(command -v gh)" /tmp/gh-de-github
+          bash ios/windows/gymtrack.sh psetup
+          export NO_COLOR=1; g=~/.gymtrack-instalador/gh/bin/gh; $g --version
+          bash ios/windows/gymtrack.sh pcheck | tee check.txt; grep -q 'CHECK|gh|falta' check.txt
+          (timeout 8 $g auth login --hostname github.com --git-protocol https --web --skip-ssh-key < /dev/null > entrar.txt 2>&1 || true)
+          sed -E 's/[A-Z0-9]{4}-[A-Z0-9]{4}/XXXX-XXXX/' entrar.txt
+          grep -qE 'one-time code: [A-Z0-9]{4}-[A-Z0-9]{4}' entrar.txt
+
   setup:
     needs: ventana
     runs-on: windows-latest
