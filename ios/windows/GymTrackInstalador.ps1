@@ -13,7 +13,12 @@
 # cifrada con DPAPI para tu usuario de Windows en
 # %LOCALAPPDATA%\GymTrackInstalador\apple-id.dat (nunca en ajustes.json, el log ni el repo).
 # ajustes.json guarda: ruta del Xcode .xip, correo del Apple ID, usuario de Ubuntu y la app.
-# estado.json guarda: fecha y versión (commit) de la última instalación y el iPhone usado.
+# estado.json guarda: fecha y versión (commit) de la última instalación y el iPhone usado
+# (estado-privada.json, lo mismo de la otra app).
+#
+# Dos apps: GymTrack y, si querés, otra app tuya de un repositorio privado de GitHub. Acá no
+# hay nada escrito sobre esa app: la encuentra con tu sesión de GitHub (botón Entrar a GitHub).
+# Cada una lleva su cuenta y el automático renueva las dos.
 #
 # Con -Fondo corre sin ventana (lo arranca la tarea "GymTrack renovar iPhone" al
 # iniciar sesión en Windows): renueva cada 5 días y actualiza cuando hay versión nueva.
@@ -49,6 +54,7 @@ $SettingsDir = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador'
 $SettingsFile = Join-Path $SettingsDir 'ajustes.json'
 $RuleName = 'GymTrack iPhone (WSL, puerto 27015)'
 $StateFile = Join-Path $SettingsDir 'estado.json'
+$StateFilePriv = Join-Path $SettingsDir 'estado-privada.json'
 $SecretFile = Join-Path $SettingsDir 'apple-id.dat'
 $AppDir = Join-Path $SettingsDir 'app'
 $FondoLog = Join-Path $SettingsDir 'fondo.log'
@@ -101,14 +107,15 @@ function Report-Error($err, [string]$where = '') {
 [System.Windows.Forms.Application]::add_ThreadException({ param($s0, $ev) Report-Error $ev.Exception 'ventana' })
 
 # --- Ajustes (sin contraseñas) -------------------------------------------------
-$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'nativo'; appChosen = ''; modo = 'lista'; distroPropio = '' }
+$Settings = @{ xip = ''; appleIdEmail = ''; ubuntuUser = ''; app = 'nativo'; appChosen = ''; modo = 'lista'; distroPropio = ''; gymApp = 'nativo'; privNombre = '' }
 if (Test-Path $SettingsFile) {
     try {
         $j = Get-Content -Raw -Path $SettingsFile | ConvertFrom-Json
-        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app', 'appChosen', 'modo', 'distroPropio')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
+        foreach ($k in @('xip', 'appleIdEmail', 'ubuntuUser', 'app', 'appChosen', 'modo', 'distroPropio', 'gymApp', 'privNombre')) { if ($j.$k) { $Settings[$k] = [string]$j.$k } }
         if ($Settings.modo -ne 'compilar') { $Settings.modo = 'lista' }
         # Hasta que la elijas a mano, arranca en la nativa (la que usás ahora).
         if ($Settings.appChosen -ne 'si') { $Settings.app = 'nativo' }
+        if ($Settings.app -ne 'privada') { $Settings.gymApp = $Settings.app }
     } catch {}
 }
 function Save-Settings {
@@ -242,6 +249,8 @@ function Answer-JobPrompt {
     $text = $j.Text.ToString()
     if ($text.Length -le $j.Asked) { return }
     $tail = $text.Substring($j.Asked).TrimEnd()
+    $gc = [regex]::Match($tail, 'one-time code: ([A-Z0-9]{4}-[A-Z0-9]{4})')
+    if ($gc.Success) { $j.Asked = $text.Length; Show-GhCode $gc.Groups[1].Value; return }
     if ($tail -match 'Code:$') {
         $j.Asked = $text.Length
         $c = Read-AppleCode
@@ -352,28 +361,31 @@ function Invoke-RelaySetup {
 }
 
 # --- Estado de la última instalación -----------------------------------------
-function Load-State {
+# Cada app (GymTrack / la privada) con su archivo: $app es 'web', 'nativo' o 'privada'.
+function Get-StateFile([string]$app) { if ($app -eq 'privada') { $StateFilePriv } else { $StateFile } }
+function Load-State([string]$app = '') {
+    $file = Get-StateFile $app
     $s = @{ lastInstall = ''; commit = ''; app = ''; udid = ''; conn = ''; lastCheck = ''; noticeKey = ''; lastSelfCheck = ''; lastAttempt = '' }
-    if (Test-Path $StateFile) {
-        try { $j = Get-Content -Raw -Path $StateFile | ConvertFrom-Json; foreach ($k in @($s.Keys)) { $v = $j.$k; if ($v -is [datetime]) { $s[$k] = $v.ToUniversalTime().ToString('o') } elseif ($v) { $s[$k] = [string]$v } } } catch {}
+    if (Test-Path $file) {
+        try { $j = Get-Content -Raw -Path $file | ConvertFrom-Json; foreach ($k in @($s.Keys)) { $v = $j.$k; if ($v -is [datetime]) { $s[$k] = $v.ToUniversalTime().ToString('o') } elseif ($v) { $s[$k] = [string]$v } } } catch {}
     }
     return $s
 }
-function Save-State($st) {
+function Save-State($st, [string]$app = '') {
     if (-not (Test-Path $SettingsDir)) { New-Item -ItemType Directory -Path $SettingsDir | Out-Null }
-    ($st | ConvertTo-Json) | Set-Content -Path $StateFile -Encoding UTF8
+    ($st | ConvertTo-Json) | Set-Content -Path (Get-StateFile $app) -Encoding UTF8
 }
 function Get-AgeDays($st) {
     if (-not $st.lastInstall) { return 999 }
     try { return ((Get-Date).ToUniversalTime() - [datetime]::Parse($st.lastInstall, $null, 'RoundtripKind').ToUniversalTime()).TotalDays } catch { return 999 }
 }
 function Record-Install([string]$text, [string]$app, [string]$udid, [string]$conn) {
-    $st = Load-State
+    $st = Load-State $app
     $st.lastInstall = (Get-Date).ToUniversalTime().ToString('o')
     $st.app = $app; $st.udid = $udid; $st.conn = $conn; $st.noticeKey = ''
     $m = [regex]::Match($text, 'COMMIT\|([0-9a-f]{40})')
     if ($m.Success) { $st.commit = $m.Groups[1].Value }
-    Save-State $st
+    Save-State $st $app
 }
 $LastInstallLog = Join-Path $SettingsDir 'ultima-instalacion.log'
 function Save-LastInstallLog([string]$text) {
@@ -392,8 +404,10 @@ function Test-Installed([int]$code, [string]$text) {
 function Recover-InstallFromLog {
     try {
         if (-not (Test-Path $LastInstallLog)) { return }
-        $st = Load-State
         $text = As-Text (Get-Content -Path $LastInstallLog -Raw)
+        $app = 'web'; if ($text -match 'GymTrack nativa') { $app = 'nativo' }
+        $ma = [regex]::Match($text, '(?m)^APP\|(web|nativo|privada)'); if ($ma.Success) { $app = $ma.Groups[1].Value }
+        $st = Load-State $app
         $m = [regex]::Match($text, '(?m)^COMMIT\|([0-9a-f]{40})')
         if (-not $m.Success) { return }
         $when = (Get-Item $LastInstallLog).LastWriteTimeUtc
@@ -402,11 +416,10 @@ function Recover-InstallFromLog {
             if ($prev -ge $when.AddMinutes(-1)) { return }
         }
         $u = [regex]::Match($text, 'Installing to device: .*\(udid: ([0-9A-Fa-f-]+)\)')
-        $app = 'web'; if ($text -match 'GymTrack nativa') { $app = 'nativo' }
         $st.lastInstall = $when.ToString('o'); $st.commit = $m.Groups[1].Value; $st.app = $app
         if ($u.Success) { $st.udid = $u.Groups[1].Value }
         $st.noticeKey = ''
-        Save-State $st
+        Save-State $st $app
         Write-AppLog ('Registré la instalación de ' + $when.ToLocalTime().ToString('dd/MM HH:mm') + ' que había quedado sin registrar.')
     } catch { Report-Error $_ 'registrar instalación anterior' }
 }
@@ -831,8 +844,22 @@ function Invoke-AutoCycle([bool]$Force) {
         if (-not $relay.ok) { Write-FondoLog $relay.msg }
 
         Recover-InstallFromLog
-        $st = Load-State
-        $app = 'web'; if ($Settings.app) { $app = $Settings.app }
+        # Una app por vez; si una falla, la otra igual se intenta.
+        foreach ($a in (Get-AutoApps)) { try { Invoke-RenewApp $a $Force } catch { Report-Error $_ "renovar $(Get-AppTitle $a)" } }
+    } finally { $mx.ReleaseMutex(); $mx.Dispose() }
+}
+function Get-AppTitle([string]$app) { switch ($app) { 'nativo' { 'GymTrack nativa' } 'privada' { if ($Settings.privNombre) { $Settings.privNombre } else { 'Tu otra app' } } default { 'GymTrack' } } }
+# Qué renueva solo: GymTrack (salvo que en esta PC solo hayas instalado la otra) y la privada
+# si ya la instalaste una vez desde acá.
+function Get-AutoApps {
+    $l = @()
+    if ((Load-State).lastInstall -or $Settings.app -ne 'privada') { $l += $Settings.gymApp }
+    if ((Load-State 'privada').lastInstall) { $l += 'privada' }
+    return , $l
+}
+function Invoke-RenewApp([string]$app, [bool]$Force) {
+        $appName = Get-AppTitle $app
+        $st = Load-State $app
         $age = Get-AgeDays $st
         # Nunca reinstalar en bucle: después de un intento, esperar 3 horas al siguiente.
         if (-not $Force -and $st.lastAttempt) {
@@ -849,16 +876,16 @@ function Invoke-AutoCycle([bool]$Force) {
             if ($since -lt $UpdateEveryHours) { return }
             if (Test-Lista) {
                 # La versión lista en GitHub: cambia solo cuando cambió algo de las apps.
-                $c = Invoke-WslSync @('llatest')
+                $c = Invoke-WslSync @('llatest', $app)
                 $m = [regex]::Match($c.Text, 'LATEST\|([0-9a-f]{40})')
                 if ($m.Success) { $c.Text = $(if ($m.Groups[1].Value -ne $st.commit) { 'CHANGED|si' } else { 'CHANGED|no' }) }
             } else {
                 $c = Invoke-WslSync @('changed', $app, $st.commit)
             }
-            $st = Load-State; $st.lastCheck = (Get-Date).ToUniversalTime().ToString('o'); Save-State $st
-            if ($c.Text -match 'CHANGED\|si') { $update = $true; Write-FondoLog 'Hay versión nueva en GitHub.' }
-            elseif ($c.Text -match 'CHANGED\|no') { Write-FondoLog 'Sin cambios para la app en GitHub.'; return }
-            else { Write-FondoLog ('No pude revisar GitHub: ' + $c.Text.Trim()); return }
+            $st = Load-State $app; $st.lastCheck = (Get-Date).ToUniversalTime().ToString('o'); Save-State $st $app
+            if ($c.Text -match 'CHANGED\|si') { $update = $true; Write-FondoLog "${appName}: hay versión nueva en GitHub." }
+            elseif ($c.Text -match 'CHANGED\|no') { Write-FondoLog "${appName}: sin cambios en GitHub."; return }
+            else { Write-FondoLog ("${appName}: no pude revisar GitHub: " + $c.Text.Trim()); return }
         }
 
         $d = Invoke-WslSync @((Act 'devices'))
@@ -888,7 +915,7 @@ function Invoke-AutoCycle([bool]$Force) {
         if (-not $dev) {
             if ($openedSync) { Stop-AppleSyncApp }
             Write-FondoLog 'No veo el iPhone (ni por Wi-Fi ni por cable). Pruebo más tarde.'
-            if ($age -ge $WarnDays) { Notify-Once 'sin-iphone' 'GymTrack vence pronto' 'No encuentro el iPhone. Ponelo en el mismo Wi-Fi que la PC (desbloqueado) o conectalo por cable.' }
+            if ($age -ge $WarnDays) { Notify-Once 'sin-iphone' "$appName vence pronto" 'No encuentro el iPhone. Ponelo en el mismo Wi-Fi que la PC (desbloqueado) o conectalo por cable.' }
             return
         }
 
@@ -903,9 +930,9 @@ function Invoke-AutoCycle([bool]$Force) {
             }
         }
 
-        $stA = Load-State; $stA.lastAttempt = (Get-Date).ToUniversalTime().ToString('o'); Save-State $stA
+        $stA = Load-State $app; $stA.lastAttempt = (Get-Date).ToUniversalTime().ToString('o'); Save-State $stA $app
         $why = 'renovar'; if ($update) { $why = 'versión nueva' }
-        Write-FondoLog "Instalando ($why) en $($dev.name) por $($dev.conn)..."
+        Write-FondoLog "Instalando $appName ($why) en $($dev.name) por $($dev.conn)..."
         $r = Invoke-WslSync @((Act 'install'), $dev.udid, $app, (ConnArg $dev.conn))
         Save-LastInstallLog $r.Text
         if (-not (Test-Installed $r.Code $r.Text) -and (Test-AuthProblem $r.Text)) {
@@ -917,13 +944,12 @@ function Invoke-AutoCycle([bool]$Force) {
         if ($openedSync) { Stop-AppleSyncApp }
         if (Test-Installed $r.Code $r.Text) {
             Record-Install $r.Text $app $dev.udid (ConnArg $dev.conn)
-            Write-FondoLog "Listo ($why)."
+            Write-FondoLog "Listo ($why): $appName."
         } else {
             $tail = (($r.Text -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 15) -join ' | '
-            Write-FondoLog ('Falló: ' + (Get-ErrorLine $r.Text) + ' | ' + $tail)
-            if ($age -ge $WarnDays) { Notify-Once 'fallo' 'GymTrack: no pude renovar' 'La app vence pronto. Abrí el instalador y tocá Instalar para ver el detalle.' }
+            Write-FondoLog ("Falló ${appName}: " + (Get-ErrorLine $r.Text) + ' | ' + $tail)
+            if ($age -ge $WarnDays) { Notify-Once "fallo-$app" "${appName}: no pude renovar" 'La app vence pronto. Abrí el instalador y tocá Instalar para ver el detalle.' }
         }
-    } finally { $mx.ReleaseMutex(); $mx.Dispose() }
 }
 
 if ($Fondo -and $TestMode) {
@@ -1092,10 +1118,24 @@ $cmbApp = New-Ctl System.Windows.Forms.ComboBox 56 22 486 24 $g3
 $cmbApp.DropDownStyle = 'DropDownList'
 [void]$cmbApp.Items.Add('GymTrack vieja (la web adentro, carpeta ios)')
 [void]$cmbApp.Items.Add('GymTrack nativa (la completa, carpeta ios-native)')
-$cmbApp.SelectedIndex = $(if ($Settings.app -eq 'nativo') { 1 } else { 0 })
-$cmbApp.Add_SelectedIndexChanged({ $Settings.app = (Get-AppChoice); $Settings.appChosen = 'si'; Save-Settings })
-function Get-AppChoice { if ($cmbApp.SelectedIndex -eq 1) { 'nativo' } else { 'web' } }
-function Get-AppName { if ($cmbApp.SelectedIndex -eq 1) { 'GymTrack nativa' } else { 'GymTrack' } }
+function Get-PrivItem { if ($Settings.privNombre) { "$($Settings.privNombre) (tu app privada de GitHub)" } else { 'Mi otra app (privada: primero tocá Entrar a GitHub)' } }
+[void]$cmbApp.Items.Add((Get-PrivItem))
+$cmbApp.SelectedIndex = $(switch ($Settings.app) { 'nativo' { 1 } 'privada' { 2 } default { 0 } })
+$cmbApp.Add_SelectedIndexChanged({
+    if ($script:Loading -or $cmbApp.SelectedIndex -lt 0) { return }
+    $Settings.app = (Get-AppChoice); $Settings.appChosen = 'si'
+    if ($Settings.app -ne 'privada') { $Settings.gymApp = $Settings.app }
+    Save-Settings
+    if ($Settings.app -eq 'privada' -and -not $Settings.privNombre) { $lblStatus.Text = 'Tocá "Entrar a GitHub" una vez: así encuentro tu app privada.' }
+})
+function Get-AppChoice { switch ($cmbApp.SelectedIndex) { 1 { 'nativo' } 2 { 'privada' } default { 'web' } } }
+function Get-AppName { Get-AppTitle (Get-AppChoice) }
+$btnGh = New-Ctl System.Windows.Forms.Button 552 20 216 28 $g3
+function Update-GhButton {
+    $btnGh.Text = $(if ($Settings.privNombre) { 'Salir de GitHub' } else { 'Entrar a GitHub' })
+    $script:Loading = $true; $i = $cmbApp.SelectedIndex; $cmbApp.Items[2] = (Get-PrivItem); $cmbApp.SelectedIndex = $i; $script:Loading = $false
+}
+Update-GhButton
 $btnInstall = New-Ctl System.Windows.Forms.Button 12 58 300 36 $g3
 $btnInstall.Text = 'Instalar en el iPhone elegido'
 $btnIpa = New-Ctl System.Windows.Forms.Button 322 58 220 36 $g3
@@ -1104,11 +1144,11 @@ $progress = New-Ctl System.Windows.Forms.ProgressBar 12 104 756 18 $g3
 $progress.Style = 'Continuous'; $progress.Value = 0
 
 # 5. Automático
-$g4 = New-Ctl System.Windows.Forms.GroupBox 12 739 780 76 $main
+$g4 = New-Ctl System.Windows.Forms.GroupBox 12 739 780 96 $main
 $g4.Text = '5. Automático (con la PC prendida)'
 $chkAuto = New-Ctl System.Windows.Forms.CheckBox 12 22 760 22 $g4
-$chkAuto.Text = 'Renovar y actualizar solo, al iniciar Windows (cada 5 días, o cuando haya versión nueva en GitHub)'
-$lblAuto = New-Ctl System.Windows.Forms.Label 30 46 740 26 $g4
+$chkAuto.Text = 'Renovar y actualizar solo las apps instaladas, al iniciar Windows (cada 5 días, o cuando haya versión nueva en GitHub)'
+$lblAuto = New-Ctl System.Windows.Forms.Label 30 46 740 46 $g4
 
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Dock = 'Top'; $lblStatus.Height = 22; $lblStatus.AutoEllipsis = $true
@@ -1128,7 +1168,7 @@ function Add-Log([string]$s) {
 }
 function Say([string]$s) { Add-Log ($s + "`n") }
 
-$AllButtons = @($btnPrep, $btnCheck, $cmbModo, $btnLogin, $btnPwForget, $btnDevs, $btnNuevo, $btnWifi, $btnInstall, $btnIpa, $cmbApp, $chkAuto)
+$AllButtons = @($btnPrep, $btnCheck, $cmbModo, $btnLogin, $btnPwForget, $btnDevs, $btnNuevo, $btnWifi, $btnInstall, $btnIpa, $cmbApp, $btnGh, $chkAuto)
 function Set-Busy([bool]$busy, [string]$what) {
     foreach ($b in $AllButtons) { $b.Enabled = -not $busy }
     if ($busy) { $progress.Style = 'Marquee'; $progress.MarqueeAnimationSpeed = 30; $lblStatus.Text = $what }
@@ -1261,16 +1301,19 @@ function Invoke-PrepLista {
     Run-Check
 }
 
-function Update-AutoLabels {
-    $st = Load-State
+function Get-AutoLine([string]$app) {
+    $st = Load-State $app
     $age = Get-AgeDays $st
-    if ($age -ge 999) { $t = 'Todavía no hay una instalación registrada por este instalador.' }
-    else {
-        $left = [math]::Max(0, [math]::Floor(7 - $age))
-        $when = [datetime]::Parse($st.lastInstall, $null, 'RoundtripKind').ToLocalTime().ToString('dd/MM HH:mm')
-        $t = "Última instalación: $when ($([math]::Floor($age)) días). La firma vence en unos $left días."
-        if ($st.conn -eq 'network') { $t += ' Por Wi-Fi.' }
-    }
+    if ($age -ge 999) { return '' }
+    $left = [math]::Max(0, [math]::Floor(7 - $age))
+    $when = [datetime]::Parse($st.lastInstall, $null, 'RoundtripKind').ToLocalTime().ToString('dd/MM HH:mm')
+    $t = "$(Get-AppTitle $app): instalada $when ($([math]::Floor($age)) días), vence en unos $left días."
+    if ($st.conn -eq 'network') { $t += ' Por Wi-Fi.' }
+    return $t
+}
+function Update-AutoLabels {
+    $t = (@((Get-AutoLine $Settings.gymApp), (Get-AutoLine 'privada')) | Where-Object { $_ }) -join "`r`n"
+    if (-not $t) { $t = 'Todavía no hay una instalación registrada por este instalador.' }
     if (Test-AutoTask) { $t += '  Automático: prendido.' }
     $lblAuto.Text = $t
     $script:Loading = $true
@@ -1407,6 +1450,34 @@ $btnPrep.Add_Click({
 
 $btnCheck.Add_Click({ Run-Check })
 
+# Entrar a GitHub (solo para la app privada): GitHub da un código, lo copio y abro su página;
+# ahí lo aprobás vos. La sesión queda en el Ubuntu de esta PC y se quita con Salir de GitHub.
+function Show-GhCode([string]$code) {
+    try { [System.Windows.Forms.Clipboard]::SetText($code) } catch {}
+    Show-Message "GitHub te va a pedir este código (ya está copiado):`n`n        $code`n`nAl tocar Aceptar se abre github.com/login/device en el navegador. Entrá con tu cuenta, pegá el código y tocá Authorize. Después volvé acá: sigue solo." 'GitHub: tu app privada'
+    if (-not $TestMode) { try { Start-Process 'https://github.com/login/device' } catch {} }
+}
+$btnGh.Add_Click({
+    if (-not $script:Distro) { Show-Error 'Primero tocá Preparar todo.'; return }
+    try { Copy-BashScript } catch { Show-Error $_.Exception.Message; return }
+    if ($Settings.privNombre) {
+        $ans = 'Yes'; if (-not $TestMode) { $ans = [System.Windows.Forms.MessageBox]::Show("¿Cerrar la sesión de GitHub en esta PC?`n`n$($Settings.privNombre) deja de renovarse sola acá.", 'GitHub', 'YesNo', 'Question') }
+        if ($ans -ne 'Yes') { return }
+        Start-BgJob @('plogout') { param($code, $text); $Settings.privNombre = ''; if ($Settings.app -eq 'privada') { $cmbApp.SelectedIndex = $(if ($Settings.gymApp -eq 'web') { 0 } else { 1 }) }; Save-Settings; Remove-Item $StateFilePriv -ErrorAction SilentlyContinue; Update-GhButton; Update-AutoLabels } $true 'Cerrando la sesión de GitHub...'
+        return
+    }
+    $script:GhCode = ''
+    Start-BgJob @('plogin') {
+        param($code, $text)
+        $m = [regex]::Match($text, '(?m)^PRIVADA\|(.+)$')
+        if ($m.Success) {
+            $Settings.privNombre = $m.Groups[1].Value.Trim(); Save-Settings
+            Update-GhButton; $cmbApp.SelectedIndex = 2
+            $lblStatus.Text = "Encontré $($Settings.privNombre). Elegí el iPhone y tocá Instalar."
+        } else { Show-Error ("No pude entrar a GitHub o no encontré tu app privada.`n" + (Get-ErrorLine $text)) }
+    } $true 'Entrando a GitHub...' $true
+})
+
 $btnDevs.Add_Click({
     if (-not $script:Distro) { Show-Error 'Primero tocá Preparar todo.'; return }
     $devs.Items.Clear()
@@ -1438,6 +1509,7 @@ $btnInstall.Add_Click({
     $udid = ''; $conn = ''
     if ($devs.SelectedItems.Count -gt 0) { $t = ([string]$devs.SelectedItems[0].Tag) -split '\|'; $udid = $t[0]; $conn = ConnArg $t[1] }
     elseif ($devs.Items.Count -gt 1) { Show-Error 'Elegí un iPhone de la lista.'; return }
+    if ((Get-AppChoice) -eq 'privada' -and -not $Settings.privNombre) { Show-Error 'Primero tocá Entrar a GitHub (una sola vez): así encuentro tu app privada.'; return }
     $script:InstMutex = New-Object System.Threading.Mutex($false, 'Local\GymTrackInstalando')
     if (-not $script:InstMutex.WaitOne(0)) { $script:InstMutex.Dispose(); $script:InstMutex = $null; Show-Error 'El modo automático está instalando ahora. Esperá unos minutos.'; return }
     Copy-BashScript
@@ -1462,7 +1534,7 @@ $btnInstall.Add_Click({
             Show-Message ("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar. Si pide Modo de desarrollador: Ajustes > Privacidad y seguridad." + $extra)
             # Justo después de la primera instalación: ofrecer el automático.
             if (-not (Test-AutoTask) -and -not $TestMode) {
-                $q = "¿Prender la renovación automática?`n`nCon la PC prendida, renueva GymTrack cada 5 días (la firma gratis dura 7) e instala las versiones nuevas. Por Wi-Fi necesita el iPhone en la misma red; si no, por cable."
+                $q = "¿Prender la renovación automática?`n`nCon la PC prendida, renueva tus apps cada 5 días (la firma gratis dura 7) e instala las versiones nuevas. Por Wi-Fi necesita el iPhone en la misma red; si no, por cable."
                 if ([System.Windows.Forms.MessageBox]::Show($q, 'GymTrack', 'YesNo', 'Question') -eq 'Yes') {
                     try { Enable-AutoWithMessage } catch { Show-Error $_.Exception.Message }
                     Update-AutoLabels
@@ -1490,7 +1562,7 @@ $btnIpa.Add_Click({
     Copy-BashScript
     $log.Clear()
     $desk = [Environment]::GetFolderPath('Desktop')
-    $script:IpaName = $(if ((Get-AppChoice) -eq 'nativo') { 'GymTrackNative.ipa' } else { 'GymTrack.ipa' })
+    $script:IpaName = $(switch (Get-AppChoice) { 'nativo' { 'GymTrackNative.ipa' } 'privada' { "El .ipa de $(Get-AppName)" } default { 'GymTrack.ipa' } })
     Start-BgJob @('ipa', $desk, (Get-AppChoice)) {
         param($code, $text)
         if ($code -eq 0) { $lblStatus.Text = "Listo: $($script:IpaName) está en el Escritorio. Pasalo al iPhone y abrilo con SideStore." }

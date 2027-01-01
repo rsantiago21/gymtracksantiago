@@ -63,7 +63,8 @@ jobs:
           Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File ios\windows\GymTrackInstalador.ps1 -Fondo' -Wait -NoNewWindow
           Get-Content "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -ErrorAction SilentlyContinue | Select-Object -Last 30
           if (Test-Path errores-fondo.log) { '--- ERRORES ---'; Get-Content errores-fondo.log; exit 1 }
-          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\)' -Quiet)) { 'El ciclo automático no instaló'; exit 1 }
+          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\): GymTrack nativa' -Quiet)) { 'El ciclo automático no renovó GymTrack'; exit 1 }
+          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\): App de prueba' -Quiet)) { 'El ciclo automático no renovó la otra app'; exit 1 }
 
       - name: Se actualiza solo (baja este mismo commit de GitHub)
         if: github.event_name == 'pull_request'
@@ -103,6 +104,22 @@ jobs:
             ventana-*.png
             prueba.log
           if-no-files-found: ignore
+
+  # La parte de la otra app (privada) que corre en Ubuntu: bajar el programa de GitHub de
+  # verdad y que al entrar diga el código como lo espera la ventana. No inicia ninguna sesión.
+  privada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo mv "$(command -v gh)" /tmp/gh-de-github
+          bash ios/windows/gymtrack.sh psetup
+          export NO_COLOR=1; g=~/.gymtrack-instalador/gh/bin/gh; $g --version
+          bash ios/windows/gymtrack.sh pcheck | tee check.txt; grep -q 'CHECK|gh|falta' check.txt
+          (timeout 8 $g auth login --hostname github.com --git-protocol https --web --skip-ssh-key < /dev/null > entrar.txt 2>&1 || true)
+          sed -E 's/[A-Z0-9]{4}-[A-Z0-9]{4}/XXXX-XXXX/' entrar.txt
+          grep -qE 'one-time code: [A-Z0-9]{4}-[A-Z0-9]{4}' entrar.txt
 
   setup:
     needs: ventana
