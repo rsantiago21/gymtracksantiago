@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-31-escribir2';
+const VERSION = 'gt-2027-01-01-plan-comida';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -109,6 +109,9 @@ const SHELL = [
   'js/features/food/index.js',
   'js/features/food/meal.js',
   'js/features/food/overview.js',
+  'js/features/food/plan.js',
+  'js/features/food/plan-data.js',
+  'js/features/food/plan-text.js',
   'js/features/food/targets.js',
   'js/features/food/usda.js',
   'js/features/history.js',

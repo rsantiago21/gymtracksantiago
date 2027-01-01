@@ -16,6 +16,7 @@ import {
   saveFood, shiftDate, shortcutUrl
 } from './data.js';
 import { openMeal } from './meal.js';
+import { planCardHtml, planCardTap } from './plan.js';
 
 export {
   HEALTH_SHORTCUT, MEALS, amountText, foodDaySummary, foodLastDays, foodQuickPicks, groupByMeal, guessMeal, healthPending, mealOf
@@ -108,6 +109,7 @@ export function openFoodLog(opts = {}) {
       ${pend && (pend.protein_g > 0 || pend.kcal > 0) ? '<button type="button" class="food-link food-center" data-act="health">Enviar a Salud ›</button>' : ''}
 
       <button type="button" class="fd-add glass" data-act="addMeal">${icon('plus', 20)}<span>Añadir comida</span></button>
+      ${day === today ? planCardHtml() : ''}
       <div class="fd-meals">${s.meals.map(mealHtml).join('')}</div>`;
   }
 
@@ -207,6 +209,7 @@ export function openFoodLog(opts = {}) {
     const btn = e.target.closest('button');
     if (!btn) return;
 
+    if (planCardTap(btn, render)) return;
     if (btn.dataset.meal) { openMeal({ meal: btn.dataset.meal, day, onSave: render }); return; }
 
     if (btn.dataset.day) {

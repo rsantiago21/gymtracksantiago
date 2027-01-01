@@ -2,10 +2,16 @@
 // js/features/coach.js
 // Chat con Gemini vía Edge Function "ai-chat" en Supabase.
 // =========================================================
-import { $ } from '../core/utils.js';
+import { $, todayLocalISO } from '../core/utils.js';
 import { state } from '../core/state.js';
 import { supabase } from '../../supabase-client.js';
 import { USE_SUPABASE } from '../../config.js';
+import { icon } from '../core/icons.js';
+import { coachProposal, foodContext } from './coach-goal.js';
+import { applyTargets, computeTargets, cutText, effectiveGoals, loadTargetSettings, openTargets, proposedSettings } from './food/targets.js';
+import { foodDaySummary, loadFood, notifyFood, saveFood } from './food/data.js';
+import { loadPlan } from './food/plan.js';
+import { getPlan } from './routine-plan.js';
 
 // Tipo de serie para el coach (va como etiqueta en la nota).
 const KIND_TXT = { warmup: ' (calentamiento)', drop: ' (drop set)', failure: ' (al fallo)' };
@@ -71,9 +77,10 @@ export function initCoach() {
       if (error) throw error;
 
       typing.remove();
-      const reply = data?.reply || '(sin respuesta)';
-      appendMsg('assistant', reply);
-      history.push({ role: 'assistant', text: reply });
+      const said = coachProposal(data?.reply || '(sin respuesta)', history);
+      if (said.text) appendMsg('assistant', said.text);
+      history.push({ role: 'assistant', text: said.text || 'Propuse un cambio en la meta de comida.' });
+      if (said.goal) appendGoal(said.goal);
     } catch (err) {
       typing.remove();
       console.error('[coach] error:', err);
@@ -109,6 +116,60 @@ function appendMsg(cls, text) {
   return el;
 }
 
+// ---------- Lo que propone para tus metas ----------
+// Los números son los de la app (targets.js), no los del coach. Nada cambia hasta
+// tocar "Aplicar", y se puede deshacer.
+function appendGoal(proposal) {
+  const box = $('#coachMessages'), el = document.createElement('div');
+  el.className = 'chat-goal';
+  box.appendChild(el);
+  const num = n => Math.round(n).toLocaleString('es-CR');
+  let undo = null;
+  const draw = () => {
+    const goals = loadFood().goals || {}, next = proposedSettings(proposal, goals), t = computeTargets({ settings: next });
+    const row = (act, label) => `<button type="button" class="${act === 'undo' ? 'secondary' : 'primary'}" data-goal-act="${act}">${label}</button>`;
+    if (!t.ok) {
+      el.innerHTML = `<b>Cambiar tu meta de comida</b><p></p>${row('open', 'Completar mis datos')}`;
+      el.querySelector('p').textContent = `Para calcularla falta: ${t.missing.join(', ')}.`;
+      return;
+    }
+    if (undo) {
+      el.innerHTML = `<b>${icon('check', 18)} Meta aplicada</b><p>${num(t.kcal)} kcal y ${num(t.protein)} g de proteína al día.</p>${row('undo', 'Deshacer')}`;
+      return;
+    }
+    if (next.goal === 'cut' && proposal.deficit > 0 && !t.limit) {
+      el.innerHTML = '<b>Meta de comida</b><p>Con tus datos la app no pone un déficit. Hablalo con un profesional de salud.</p>';
+      return;
+    }
+    const less = t.deficit != null && t.deficit < proposal.deficit ? ' Es lo más que permite la app.' : '';
+    el.innerHTML = `<b>${num(t.kcal)} kcal · ${num(t.protein)} g proteína al día</b><p></p>${row('apply', 'Aplicar')}<small>Es una estimación, no una indicación médica.</small>`;
+    el.querySelector('p').textContent = `${cutText(t) || `Objetivo: ${t.goal.label}.`}${less}${t.floored ? ' Subida a tu gasto en reposo para no bajar de ahí.' : ''}`;
+  };
+  el.onclick = (e) => {
+    const act = e.target.closest('[data-goal-act]')?.dataset.goalAct;
+    if (!act) return;
+    if (act === 'open') {
+      openTargets({ isAuto: () => effectiveGoals(loadFood().goals || {}).auto, onUse: () => { const f = loadFood(); f.goals = { ...f.goals, auto: true }; saveFood(f); }, onClose: draw });
+      return;
+    }
+    const food = loadFood();
+    if (act === 'apply') {
+      const before = { settings: loadTargetSettings(), goals: food.goals };
+      applyTargets(proposedSettings(proposal, food.goals || {}));
+      saveFood({ ...food, goals: { ...food.goals, auto: true } });
+      undo = before;
+    } else if (undo) {
+      applyTargets(undo.settings);
+      saveFood({ ...food, goals: undo.goals });
+      undo = null;
+    }
+    notifyFood();
+    draw();
+  };
+  draw();
+  box.scrollTop = box.scrollHeight;
+}
+
 // Qué día es y a qué hora escribió su primer mensaje de hoy: el modelo no lo
 // sabe solo. Va con los datos y no en los mensajes, así no se ve en el chat, no
 // se pierde en una conversación larga y cambia sola al empezar otro día.
@@ -133,7 +194,10 @@ export const COACH_RULES = [
   '1. Hablá solo de entrenamiento y lo que lo rodea: rutinas, ejercicios, técnica, series, pesos, descanso, recuperación, movilidad, cardio, correr, caminatas, apnea, comida, peso corporal y metas físicas. Las cuentas valen si son para eso (discos, porcentajes, 1RM, calorías).',
   '2. Si pide otra cosa (matemática, tareas, programación, noticias), no la respondas ni en parte: decí en una frase que sos el coach de entrenamiento y ofrecé seguir con su entreno. Igual si insiste, o si antes en el chat ya se habló de eso.',
   '3. Si no está claro a qué se refiere ("explícame lo otro", "eso", "el de antes"), no adivines ni inventes un tema: hacé una sola pregunta corta y, si ayuda, nombrá dos o tres opciones de lo último que hablaron de entrenamiento. Si con lo último que hablaron se entiende, respondé directo, sin preguntar.',
-  '4. Si cuenta que tiene dolor, una lesión o que se siente mal, eso no es otro tema: respondé con cuidado y recomendá ver a un profesional.',
+  '4. Si cuenta que tiene dolor, una lesión o que se siente mal, eso no es otro tema: respondé con cuidado y recomendá ver a un profesional. Igual si habla de dejar de comer, vomitar, atracones o culpa por comer: en ese caso no le des números ni metas de calorías.',
+  '5. Para calorías y proteína usá los números de «Comida» de arriba: no los calcules vos ni le pidas que los calcule.',
+  '6. Vos no podés cambiar nada en la app, así que nunca digas que ya cambiaste o aplicaste algo. Lo único que podés es proponer una meta de calorías: si quiere cambiarla o te pide que la pongas, explicala en una o dos frases y terminá con un renglón solo, así: [META cut 500 15]. Primero cut (bajar grasa), maintain (mantener) o bulk (subir); en cut, después las kcal de déficit por día y los días que dura (0 si no dijo). El déficit no pasa del máximo de arriba. La app cambia ese renglón por un botón «Aplicar»: decile que lo toque.',
+  '7. Una rutina o un plan que el usuario dice que no ha empezado, o que arriba dice que empieza después, todavía no cuenta como lo que entrena hoy.',
 ].join('\n');
 
 // =========================================================
@@ -165,7 +229,8 @@ function buildUserContext() {
     lines.push('Rutinas:');
     for (const r of db.routines) {
       const exs = (r.ex || []).map(e => typeof e === 'string' ? e : e?.name).filter(Boolean);
-      lines.push(`  • ${r.name}${r.scheduled_day ? ` (${r.scheduled_day})` : ''}: ${exs.join(', ')}`);
+      const p = getPlan(r.id), start = p?.enabled && p.startDate, later = start && start > todayLocalISO() ? `, empieza el ${start}` : '';
+      lines.push(`  • ${r.name}${r.scheduled_day ? ` (${r.scheduled_day}${later})` : ''}: ${exs.join(', ')}`);
     }
   }
 
@@ -190,7 +255,13 @@ function buildUserContext() {
     lines.push(`Objetivos: peso ${g.target_weight_kg ?? '?'}kg, grasa ${g.target_body_fat_pct ?? '?'}%.`);
   }
 
+  lines.push(foodLines());
   return lines.join('\n');
+}
+
+function foodLines() {
+  const t = computeTargets(), food = foodDaySummary();
+  return foodContext({ t: { ...t, goalLabel: t.goal.label }, eff: food.goals, eaten: food, plan: loadPlan(), cut: t.ok ? cutText(t).replace(/\.$/, '') : '' });
 }
 
 // Mensaje claro cuando el coach no responde, con el motivo si se sabe.
