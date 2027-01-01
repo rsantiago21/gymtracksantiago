@@ -13,7 +13,8 @@ import { initMusclePicker } from './body/muscle-sheet.js';
 import { openExercisePicker } from './exercise-picker.js';
 import { $, $$, esc } from '../core/utils.js';
 import { getPlan, activePlan, newPlan, planEditorHtml, bindPlanEditor, savePlan, persistSettings, currentPhase, phaseWord, raiseHtml, bindRaise, nextText } from './routine-plan.js';
-import { bindSetsEditor, setRoutineSets } from './routine-sets.js';
+import { bindSetsEditor, routineNote, setRoutineSets } from './routine-sets.js';
+import { workoutTextHtml, bindWorkoutText, createMissing, forgetWorkoutText } from './routine-text-ui.js';
 import { openPlanImport } from './plan-import.js';
 
 let _onDataChanged = null;
@@ -53,6 +54,7 @@ export function renderRoutines() {
        <div>
          <b>${esc(r.name)}</b> ${dayLabelStr} ${planTag}
          <div class="routine-ex">${r.ex.map(e => esc(typeof e === 'string' ? e : e.name)).join(' · ')}</div>
+         ${routineNote(r) ? `<div class="routine-ex">${esc(routineNote(r))}</div>` : ''}
          ${nextText(plan) ? `<div class="routine-ex">${esc(nextText(plan))}</div>` : ''}
          ${raiseHtml(r)}
        </div>
@@ -107,6 +109,7 @@ export function openRoutineModal(existing = null, index = -1) {
     : [];
   const initialDays = isEdit ? parseDays(existing.scheduled_day) : [];
   const existingPlan = isEdit ? getPlan(existing.id) : null;
+  const oldNote = isEdit ? routineNote(existing) : '';
   const planDraft = existingPlan ? structuredClone(existingPlan) : newPlan();
 
   const DAY_SHORT = { monday:'L', tuesday:'M', wednesday:'X', thursday:'J', friday:'V', saturday:'S', sunday:'D' };
@@ -130,11 +133,19 @@ export function openRoutineModal(existing = null, index = -1) {
        <div id="rtDays" class="days-grid">${dayCheckboxes}</div>
 
        <div class="rt-sec-head"><span>Ejercicios <span id="rtCount"></span></span><small class="rt-hint" id="rtHint" hidden>Arrastrá ⠿ para cambiar el orden</small></div>
+       <p class="rt-write-msg" id="rtReadMsg" role="status" aria-live="polite" hidden></p>
        <div id="rtList" class="routine-builder"></div>
+       <div id="rtLoose"></div>
 
        <button type="button" class="rt-add-btn" id="rtAddEx">
          <span class="rt-add-plus" aria-hidden="true">${icon('plus', 20)}</span> Agregar ejercicios
        </button>
+       ${workoutTextHtml()}
+
+       <div id="rtNoteBox" class="rt-note" ${oldNote ? '' : 'hidden'}>
+         <label class="muted" for="rtNote">Cómo se hace</label>
+         <input id="rtNote" class="input" maxlength="120" value="${esc(oldNote)}" placeholder="Ej. AMRAP 12 min" autocomplete="off" enterkeyhint="done">
+       </div>
 
        <div id="rtPlan" class="rt-plan">${planEditorHtml(planDraft)}</div>
 
@@ -147,6 +158,8 @@ export function openRoutineModal(existing = null, index = -1) {
     () => {
       const localState = [...initialEx];
       let planEditor = null;
+      const asked = new Map();   // ejercicio → lo que decía el texto, si conviene mirarlo
+      const loose = [];          // lo escrito que no se reconoció
       const setsEditor = bindSetsEditor({
         routineId: isEdit ? existing.id : null,
         list: $('#rtList'),
@@ -154,6 +167,26 @@ export function openRoutineModal(existing = null, index = -1) {
         planOn: () => $('#planEnabled').checked,
         follows: name => !planEditor || planEditor.follows(name)
       });
+
+      // El peso, el detalle y, si hay duda, lo que escribiste con un botón para cambiarlo
+      const moreRow = (name, i) => {
+        const more = setsEditor.moreHtml(name), text = asked.get(name);
+        return more || text ? `<div class="rt-more">${more}${text ? `<span class="rt-asked">«${esc(text)}»</span><button type="button" class="rt-swap" data-idx="${i}">Cambiar</button>` : ''}</div>` : '';
+      };
+      const renderLoose = () => {
+        $('#rtLoose').innerHTML = loose.map((x, i) => `
+          <div class="rt-loose"><span>¿Qué ejercicio es «${esc(x.text)}»?</span>
+            <button type="button" class="rt-swap" data-loose="${i}">Elegir</button>
+            <button type="button" class="danger rt-remove" data-drop="${i}" title="Quitar" aria-label="Quitar">${icon('close', 18)}</button></div>`).join('');
+        $$('#rtLoose [data-loose]').forEach(b => {
+          b.onclick = () => openExercisePicker({ already: localState, onDone: names => {
+            const [x] = loose.splice(+b.dataset.loose, 1);
+            setsEditor.put(names[0], x);
+            addNames(names); renderLoose(); $('#rtReadMsg').hidden = true;
+          } });
+        });
+        $$('#rtLoose [data-drop]').forEach(b => { b.onclick = () => { loose.splice(+b.dataset.drop, 1); renderLoose(); $('#rtReadMsg').hidden = true; }; });
+      };
 
       const renderBuilder = () => {
         const list = $('#rtList');
@@ -167,6 +200,7 @@ export function openRoutineModal(existing = null, index = -1) {
                 <span class="rt-num">${i + 1}</span>
                 <span class="rt-name">${esc(name)}</span>
                 ${setsEditor.cellsHtml(name)}
+                ${moreRow(name, i)}
                 <div class="rt-item-actions">
                   <button class="rt-move" data-dir="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} title="Subir" aria-label="Subir">${icon('up', 18)}</button>
                   <button class="rt-move" data-dir="down" data-idx="${i}" ${i === localState.length - 1 ? 'disabled' : ''} title="Bajar" aria-label="Bajar">${icon('down', 18)}</button>
@@ -224,8 +258,18 @@ export function openRoutineModal(existing = null, index = -1) {
             grip.onpointercancel = up;
           };
         });
+        $$('#rtList .rt-swap').forEach(btn => {
+          btn.onclick = () => openExercisePicker({ already: localState, onDone: names => {
+            const i = +btn.dataset.idx, old = localState[i];
+            setsEditor.rename(old, names[0]);
+            asked.delete(old);
+            localState.splice(i, 1, ...names);
+            renderBuilder();
+          } });
+        });
         $$('#rtList .rt-remove').forEach(btn => {
           btn.onclick = () => {
+            asked.delete(localState[+btn.dataset.idx]);
             localState.splice(+btn.dataset.idx, 1);
             renderBuilder();
           };
@@ -248,6 +292,22 @@ export function openRoutineModal(existing = null, index = -1) {
         already: localState,
         onDone: addNames
       });
+      // Lo escrito llega a la misma lista de siempre, para revisarlo antes de crear la rutina
+      bindWorkoutText({ onResult: ({ title, note, items }) => {
+        items.forEach(x => {
+          if (!x.name) { loose.push(x); return; }
+          setsEditor.put(x.name, x);
+          if (!x.sure || x.look) asked.set(x.name, x.text); else asked.delete(x.name);
+          if (!localState.includes(x.name)) localState.push(x.name);
+        });
+        if (title && !$('#rtTitle').value.trim()) $('#rtTitle').value = title;
+        if (note) {
+          const box = $('#rtNote'), old = box.value.trim();
+          if (!old.includes(note)) box.value = [old, note].filter(Boolean).join(' · ').slice(0, 120);
+          $('#rtNoteBox').hidden = false;
+        }
+        renderBuilder(); renderLoose();
+      } });
       $('#cancelRt').onclick = () => $('#modal').classList.add('hidden');
 
           $('#ok').onclick = async () => {
@@ -255,6 +315,7 @@ export function openRoutineModal(existing = null, index = -1) {
   const checkedDays = $$('#rtDays input[data-day]:checked').map(cb => cb.dataset.day);
   const day = checkedDays.length ? checkedDays.join(',') : null;
   if (!name) return alert('Ponle un nombre a la rutina.');
+  if (loose.length) return alert(`Elegí qué ejercicio es «${loose[0].text}», o quitalo.`);
   if (!localState.length) return alert('Añade al menos un ejercicio.');
   const plan = planEditor.read();
   if (plan.enabled && !plan.phases.length) return alert('Pon las repeticiones de al menos un ciclo, o apaga "Planificar por ciclos".');
@@ -268,6 +329,7 @@ export function openRoutineModal(existing = null, index = -1) {
   const start = Date.now();
 
   try {
+    await createMissing(localState);
     let routineId = isEdit ? existing.id : null;
     if (USE_SUPABASE) {
       if (isEdit) await SB.updateRoutine(existing.id, name, localState, state.db.exercises, day);
@@ -288,7 +350,8 @@ export function openRoutineModal(existing = null, index = -1) {
     // (apagado se conserva, por si lo vuelves a encender).
     // Las series y reps van en los mismos ajustes: se guarda todo junto.
     if (routineId != null) {
-      const setsChanged = setRoutineSets(routineId, setsEditor.read());
+      const sets = setsEditor.read(), note = $('#rtNote').value.trim();
+      const setsChanged = setRoutineSets(routineId, note ? { ex: {}, ...sets, note } : sets);
       try {
         if (plan.enabled || existingPlan) await savePlan(routineId, plan);
         else if (setsChanged) await persistSettings();
@@ -297,6 +360,8 @@ export function openRoutineModal(existing = null, index = -1) {
 
     const elapsed = Date.now() - start;
     if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
+
+    forgetWorkoutText();
 
     // Restaurar el botón antes de cerrar
     okBtn.disabled = false;

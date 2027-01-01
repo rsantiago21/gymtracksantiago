@@ -31,6 +31,8 @@
 // ese trabajo queda fuera del reparto.
 // =========================================================
 
+import { crossfitAnatomy } from '../workout/crossfit-moves.js';
+
 export const REFERENCE_ANATOMY = {
   // ---------- Pecho ----------
   bench:               { chest:55, front_delts:20, triceps_lateral:15, triceps_long:10 },
@@ -142,5 +144,5 @@ export const REFERENCE_ANATOMY = {
 
 // Reparto de referencia para una clave de guía, o null.
 export function referenceFor(guideKey) {
-  return (guideKey && REFERENCE_ANATOMY[guideKey]) || null;
+  return (guideKey && (REFERENCE_ANATOMY[guideKey] || crossfitAnatomy(guideKey))) || null;
 }

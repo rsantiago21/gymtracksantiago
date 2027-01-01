@@ -20,7 +20,7 @@ import { initGymDock } from './gym-dock.js';
 import { setsByZone, setsByZoneForBlocks, normalizeHeat, heatSummaryHtml, zoneSetsText, exerciseShares, indexAnatomy } from '../body/heatmap.js';
 import { zoneLabel } from '../body/muscle-map.js';
 import { activePlan, targetsFor, minutesFor, planLabel, raiseHtml, bindRaise } from '../routine-plan.js';
-import { goalFor, goalLabel, goalText, goalValue, plannedSets, repsGoal, secGoal } from '../routine-sets.js';
+import { goalFor, goalLabel, goalTargets, goalText, goalValue, plannedSets, repsGoal, routineNote, secGoal } from '../routine-sets.js';
 import { USE_SUPABASE } from '../../../config.js';
 import * as SB from '../../../supabase-client.js';
 import { makeWorkoutEntry, submitWorkout } from '../../core/offline.js';
@@ -48,15 +48,19 @@ export { getDraft };
 // abren las series y la meta de reps que tenga puesto cada ejercicio.
 export function addRoutineExercises(routine, { prefill = true } = {}) {
   const plan = activePlan(routine);
+  let note = routineNote(routine);   // "AMRAP 12 min": arriba del primero
   (routine.ex || []).forEach(ex => {
     const name = typeof ex === 'string' ? ex : ex.name;
     const t = plan ? targetsFor(plan, name) : null;
     if (t && !t.targets.length) return;   // hoy no toca
     const min = plan && !t ? minutesFor(plan, name) : null;
+    const goal = t || min ? null : goalFor(routine, name);
+    const info = [note, goal?.tip].filter(Boolean).join(' · ');
+    note = '';
     addExerciseRow(name, t
       ? { prefill: false, targets: t.targets, planInfo: t.info }
       : min ? { prefill: false, planInfo: `Hoy tocan ${min} min` }
-      : { prefill, goal: goalFor(routine, name) });
+      : { prefill, goal, ...(info ? { planInfo: info } : {}) });
   });
 }
 
@@ -487,7 +491,7 @@ function openStartPreview(routines) {
   const weeks = [...new Set((withLift.length ? withLift : plans).map(p => planLabel(p)))];
   modal(routines.map(r => r.name).join(' + '), `
     <div class="start-preview">
-      <p class="muted">${routines.reduce((a, r) => a + (r.ex || []).length, 0)} ejercicios${weeks.length ? `<br>${weeks.map(esc).join('<br>')}` : ''}</p>
+      <p class="muted">${routines.reduce((a, r) => a + (r.ex || []).length, 0)} ejercicios${routines.map(routineNote).filter(Boolean).map(n => `<br>${esc(n)}`).join('')}${weeks.length ? `<br>${weeks.map(esc).join('<br>')}` : ''}</p>
       ${routines.map(raiseHtml).join('')}
       <ul class="start-preview-list">${items}</ul>
       <button type="button" class="primary start-preview-go" id="startPreviewGo">${icon('play', 22)} Empezar</button>
@@ -968,20 +972,22 @@ function targetsOf(box) {
 
 // Series que abre un ejercicio con series y reps puestas en la rutina. El peso
 // sale de la vez anterior; las reps quedan vacías, con la meta en gris.
-function goalSets({ sets, target }, last) {
+function goalSets(goal, last) {
+  const { sets, target } = goal;
   const work = (last || []).filter(s => normKind(s.kind) !== 'warmup');
   const n = sets || work.length || 1;
+  const targets = goalTargets({ ...goal, sets: n });
   const rows = Array.from({ length: n }, (_, i) => {
     const s = work[i] || work[work.length - 1];
     if (!s) return {};
     return {
-      w: s.w,
+      w: target.w ? '' : s.w,
       reps: target.reps ? '' : s.reps,
       duration_sec: target.sec ? '' : s.duration_sec,
       kind: work[i]?.kind
     };
   });
-  return { sets: rows, targets: rows.map(() => ({ ...target })) };
+  return { sets: rows, targets };
 }
 
 function targetText(t, unit) {

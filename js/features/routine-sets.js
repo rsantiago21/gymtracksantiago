@@ -10,14 +10,20 @@
 //
 // Se guarda en los ajustes del usuario, sin tablas nuevas:
 //   settings.routineSets[idRutina] = {
-//     ex:  { [idEjercicio]: { sets, reps | sec, n: 'nombre en minúsculas' } }
+//     ex:  { [idEjercicio]: { sets, reps | sec, n: 'nombre en minúsculas' } },
+//     note: 'AMRAP 12 min'           cómo se hace (opcional)
 //   }
 // La clave es el id del ejercicio, así sigue bien si le cambian el nombre
 // (n es el respaldo cuando no hay id).
+// Un entreno escrito con palabras (routine-text.js) puede traer además:
+//   list: [21, 15, 9]  las reps de cada serie (reps lleva el rango, para las versiones viejas)
+//   w: 43              el peso en kg
+//   tip: '400 m'       distancia, calorías, por lado...
 // Si la rutina tiene encendido el plan por ciclos, manda el plan.
 // =========================================================
 import { state } from '../core/state.js';
-import { esc, findExerciseByName } from '../core/utils.js';
+import { esc, findExerciseByName, kgToDisplay, unitLabel, displayToKg, parseNum } from '../core/utils.js';
+import { crossfitMove } from './workout/crossfit-moves.js';
 import { activePlan, targetsFor, othersDelta, minutesFor } from './routine-plan.js';
 
 export const MAX_SETS = 20;
@@ -29,10 +35,16 @@ const lower = s => String(s || '').toLowerCase();
 // ---------------------------------------------------------
 // Mientras se escribe: solo dígitos y un guion. El teclado de números del
 // iPhone no trae guion, así que la coma, el punto o un espacio hacen de guion.
+// Con tres números o más son las reps de cada serie: 21-15-9.
 export function typeRange(v) {
   const s = String(v ?? '').replace(/[^\d]+/g, '-').replace(/^-/, '');
-  const [a, ...rest] = s.split('-');
-  return rest.length ? `${a.slice(0, 3)}-${rest.join('').slice(0, 3)}` : a.slice(0, 3);
+  return s.split('-').slice(0, MAX_SETS).map(x => x.slice(0, 3)).join('-');
+}
+
+// '21-15-9' → [21, 15, 9] · uno o dos números → null
+export function repsList(v) {
+  const n = String(v ?? '').split(/[^\d]+/).filter(Boolean).map(Number).filter(x => x > 0).slice(0, MAX_SETS);
+  return n.length > 2 ? n : null;
 }
 
 // '8-10' → { lo: 8, hi: 10 } · '10-8' se ordena · '8-' → 8 · vacío → null
@@ -91,24 +103,42 @@ export function setRoutineSets(routineId, data) {
 // Lo que toca al entrenar
 // ---------------------------------------------------------
 export function typeOf(name) {
-  return findExerciseByName(name)?.type || 'weight';
+  return (findExerciseByName(name) || crossfitMove(name))?.type || 'weight';
 }
 
-// { sets: número o null, target: lo que toca en cada serie } o null si el
-// ejercicio no tiene nada puesto.
+// { sets: número o null, target: lo que toca en cada serie, list?, tip? } o null
+// si el ejercicio no tiene nada puesto.
 export function goalFor(routine, name) {
   const e = entryFor(getRoutineSets(routine?.id), name);
   const type = typeOf(name);
+  const tip = e?.tip ? { tip: String(e.tip) } : {};
+  if (e?.tip && type === 'cardio') return { sets: cleanSets(e.sets), target: {}, ...tip };
   if (!e || type === 'cardio') return null;
   // Con plan, los que no siguen los ciclos suman o restan alguna serie según la semana
   const delta = type === 'time' ? 0 : othersDelta(activePlan(routine));
-  const sets = cleanSets(e.sets) && Math.max(1, cleanSets(e.sets) + delta);
+  const list = type !== 'time' && Array.isArray(e.list) && e.list.length ? { list: e.list.map(Number) } : {};
+  const w = type !== 'time' && +e.w > 0 ? { w: +e.w } : null;
+  const base = cleanSets(e.sets) || list.list?.length || null;
+  const sets = base && Math.max(1, base + delta);
   const r = parseRange(type === 'time' ? e.sec : e.reps);
-  if (!sets && !r) return null;
+  if (!sets && !r && !w && !e.tip) return null;
   const target = !r ? {} : type === 'time' ? { sec: r.lo } : { w: null, reps: r.lo };
   if (r && r.hi > r.lo) target[type === 'time' ? 'secMax' : 'repsMax'] = r.hi;
-  return { sets, target };
+  if (w) target.w = w.w; else if (!r) delete target.w;
+  return { sets, target, ...list, ...tip };
 }
+
+// La meta de cada serie (las reps de 21-15-9 cambian en cada una).
+export function goalTargets({ sets, target, list }) {
+  return Array.from({ length: sets || 1 }, (_, i) => {
+    if (!list) return { ...target };
+    const { repsMax, ...t } = target;
+    return { ...t, reps: list[Math.min(i, list.length - 1)] };
+  });
+}
+
+// "AMRAP 12 min", o ''.
+export function routineNote(routine) { return String(getRoutineSets(routine?.id)?.note || ''); }
 
 // Cuántas series abre la rutina en ese ejercicio (null = como siempre).
 export function plannedSets(routine, name) {
@@ -131,9 +161,12 @@ export function goalLabel(routine, name) {
   if (min) return `${min} min`;
   const g = goalFor(routine, name);
   if (!g) return '';
-  const goal = goalText(g.target);
-  if (g.sets && goal) return `${g.sets} × ${goal.replace(' reps', '')}`;
-  return goal || `${g.sets} ${g.sets === 1 ? 'serie' : 'series'}`;
+  const goal = g.list ? g.list.join('-') : goalText(g.target);
+  const kg = g.target.w ? `${String(kgToDisplay(g.target.w)).replace('.', ',')} ${unitLabel()}` : '';
+  // "5 × 400 m": la medida va en lugar de las reps
+  const size = g.tip && (!goal || goal === '1 reps') ? g.tip : '';
+  const main = g.list ? goal : g.sets && (size || goal) ? `${g.sets} × ${size || goal.replace(' reps', '')}` : size || goal || (g.sets ? `${g.sets} ${g.sets === 1 ? 'serie' : 'series'}` : '');
+  return [main, size ? '' : g.tip, kg].filter(Boolean).join(' · ');
 }
 
 // "8-10 reps", "30 s" (o '' si la meta no dice reps ni tiempo).
@@ -158,13 +191,14 @@ export function goalValue(lo, hi, prev) {
 // ids al leerlo. names() devuelve los ejercicios de la rutina en orden.
 export function bindSetsEditor({ routineId, list, names, planOn, follows = () => true }) {
   const saved = getRoutineSets(routineId);
-  const vals = new Map();   // nombre → { sets, reps, sec } (texto de los cuadros)
+  const vals = new Map();   // nombre → { sets, reps, sec, w, tip } (texto de los cuadros)
+  const kgText = kg => +kg > 0 ? String(kgToDisplay(kg)).replace('.', ',') : '';
 
   const valOf = (name) => {
     const k = lower(name);
     if (!vals.has(k)) {
       const e = entryFor(saved, name);   // recién agregado: vacío
-      vals.set(k, { sets: String(e?.sets ?? ''), reps: e?.reps ?? '', sec: e?.sec ?? '' });
+      vals.set(k, { sets: String(e?.sets ?? ''), reps: Array.isArray(e?.list) ? e.list.join('-') : e?.reps ?? '', sec: e?.sec ?? '', w: kgText(e?.w), tip: e?.tip ?? '' });
     }
     return vals.get(k);
   };
@@ -175,12 +209,13 @@ export function bindSetsEditor({ routineId, list, names, planOn, follows = () =>
   // Celdas de la fila de un ejercicio (series × reps)
   const cellsHtml = (name) => {
     const type = typeOf(name);
-    if (type === 'cardio') return '<span class="rt-goal"></span>';
     if (byPlan(type, name)) return '<span class="rt-goal rt-goal-plan">Por ciclo</span>';
     const v = valOf(name);
     const f = type === 'time' ? 'sec' : 'reps';
     const box = (key, label, long) => `<label><small>${label}</small><input class="input rt-in" data-f="${key}" type="text"
-        inputmode="${key === 'sets' ? 'numeric' : 'decimal'}" maxlength="${key === 'sets' ? 2 : 7}" placeholder="–" value="${esc(v[key])}" aria-label="${long} de ${esc(name)}"></label>`;
+        inputmode="${key === 'sets' ? 'numeric' : 'decimal'}" maxlength="${key === 'sets' ? 2 : key === 'reps' ? 40 : 7}" ${String(v[key]).length > 5 ? `data-long="${String(v[key]).length > 8 ? 2 : 1}"` : ''} placeholder="–" value="${esc(v[key])}" aria-label="${long} de ${esc(name)}"></label>`;
+    // Cardio: solo cuántas veces, y nada más si trae medida ("5 × 400 m")
+    if (type === 'cardio') return `<span class="rt-goal rt-goal-one">${v.tip ? box('sets', 'Series', 'Series') : ''}</span>`;
     return `<span class="rt-goal">
       ${box('sets', 'Series', 'Series')}
       <span class="rt-x" aria-hidden="true">×</span>
@@ -188,13 +223,24 @@ export function bindSetsEditor({ routineId, list, names, planOn, follows = () =>
     </span>`;
   };
 
-  const clean = (f, v) => f === 'sets' ? String(v).replace(/\D/g, '').slice(0, 2) : typeRange(v);
-  const finish = (f, v) => f === 'sets' ? String(cleanSets(v) ?? '') : rangeText(v);
+  // Segunda línea de la fila: el peso y el detalle ("400 m") que trajo un entreno escrito.
+  const moreHtml = (name) => {
+    const v = valOf(name);
+    if (byPlan(typeOf(name), name) || (!v.w && !v.tip)) return '';
+    return `${v.w ? `<label class="rt-kg">Peso <input class="input rt-in" data-f="w" type="text" inputmode="decimal" data-numeric="decimal" maxlength="6" value="${esc(v.w)}" aria-label="Peso de ${esc(name)}"> ${esc(unitLabel())}</label>` : ''}
+      ${v.tip ? `<input class="input rt-in rt-tip" data-f="tip" type="text" maxlength="60" value="${esc(v.tip)}" aria-label="Detalle de ${esc(name)}" autocomplete="off">` : ''}`;
+  };
+  // Lo que trae un entreno escrito, o pasar lo de un ejercicio a otro.
+  const put = (name, x) => vals.set(lower(name), { sets: String(x.sets ?? ''), reps: x.list ? x.list.join('-') : x.reps ?? '', sec: x.sec ?? '', w: kgText(x.w), tip: x.tip ?? '' });
+  const rename = (from, to) => { vals.set(lower(to), { ...valOf(from) }); };
+
+  const clean = (f, v) => f === 'tip' || f === 'w' ? v : f === 'sets' ? String(v).replace(/\D/g, '').slice(0, 2) : f === 'sec' ? typeRange(v).split('-').slice(0, 2).join('-') : typeRange(v);
+  const finish = (f, v) => f === 'tip' || f === 'w' ? String(v).trim() : f === 'sets' ? String(cleanSets(v) ?? '') : f === 'reps' && repsList(v) ? repsList(v).join('-') : rangeText(v);
 
   const wire = (inp, onValue) => {
     const f = inp.dataset.f;
     const set = v => { if (inp.value !== v) inp.value = v; onValue(f, v); };
-    inp.addEventListener('focus', () => { try { inp.select(); } catch {} });
+    inp.addEventListener('focus', () => { if (f !== 'tip') try { inp.select(); } catch {} });
     inp.addEventListener('input', () => set(clean(f, inp.value)));
     inp.addEventListener('blur', () => { if (inp.isConnected) set(finish(f, inp.value)); });
   };
@@ -215,7 +261,12 @@ export function bindSetsEditor({ routineId, list, names, planOn, follows = () =>
       const e = {};
       const sets = cleanSets(v.sets);
       if (sets) e.sets = sets;
-      if (rangeText(v.reps)) e.reps = rangeText(v.reps);
+      const list = repsList(v.reps);
+      if (list) { e.list = list; e.reps = `${Math.min(...list)}-${Math.max(...list)}`; if (!e.sets) e.sets = list.length; }
+      else if (rangeText(v.reps)) e.reps = rangeText(v.reps);
+      const kg = displayToKg(parseNum(v.w));
+      if (kg > 0) e.w = Math.round(kg * 100) / 100;
+      if (String(v.tip || '').trim()) e.tip = String(v.tip).trim();
       if (rangeText(v.sec)) e.sec = rangeText(v.sec);
       if (!Object.keys(e).length) return;
       e.n = lower(name);
@@ -224,5 +275,5 @@ export function bindSetsEditor({ routineId, list, names, planOn, follows = () =>
     return Object.keys(ex).length ? { ex } : null;
   };
 
-  return { cellsHtml, bindRows, read };
+  return { cellsHtml, moreHtml, bindRows, read, put, rename };
 }
