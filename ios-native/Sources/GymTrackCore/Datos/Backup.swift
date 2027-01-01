@@ -46,6 +46,7 @@ public enum Backup {
         log.entries += e; log.saved += s; log.foods += f; log.scans += k
         if log.goals == Food.Goals() { log.goals = new.goals }
         if log.targets == Food.TargetSettings() { log.targets = new.targets }
+        if log.plan == nil { log.plan = new.plan }
         return Merged(foods: e.count, others: s.count + f.count + k.count)
     }
 

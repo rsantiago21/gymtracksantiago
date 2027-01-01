@@ -8,6 +8,7 @@
 import { icon } from '../../core/icons.js';
 import { esc, todayLocalISO } from '../../core/utils.js';
 import { amountText, dayMeals, guessMeal, foodDaySummary, foodLastDays, foodQuickPicks, openFoodLog } from './index.js';
+import { planCardHtml, planCardTap } from './plan.js';
 
 const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -59,6 +60,8 @@ export function renderFoodHub(container) {
       ${s.items.some(e => e.carbs_g != null || e.fat_g != null)
         ? `<p class="muted fh-macros">Carbohidratos ${fmtNum(s.carbs_g)} g · Grasa ${fmtNum(s.fat_g)} g</p>` : ''}
 
+      <div class="fh-plan">${planCardHtml()}</div>
+
       <div class="fh-meals">
         ${meals.map(m => `
           <button type="button" class="fh-meal${m.items.length ? ' has' : ''}${m.name === nowMeal ? ' now' : ''}" data-fh-meal="${esc(m.name)}">
@@ -104,6 +107,7 @@ export function renderFoodHub(container) {
   container.onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (planCardTap(b, () => renderFoodHub(container))) return;
     if (b.dataset.fhMeal) { openFoodLog({ meal: b.dataset.fhMeal }); return; }
     if (b.hasAttribute('data-fh-open')) { openFoodLog(); return; }
     if (b.dataset.fhSaved) openFoodLog({ add: { savedId: b.dataset.fhSaved } });

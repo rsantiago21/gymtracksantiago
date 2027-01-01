@@ -11,6 +11,9 @@
 //    Proteína por kg de peso corporal.
 //  - Gasto diario = reposo × factor de actividad.
 //  - Definir: −20 % · Mantener: 0 · Subir: +10 %.
+//  - Un corte puede llevar su propio déficit y una fecha de fin (lo propone el
+//    coach y se aplica con un toque): al pasar la fecha vuelve la meta anterior.
+//    Nunca más de MAX_DEFICIT ni por debajo del gasto en reposo.
 //
 // Todo se guarda en este teléfono (localStorage), sin cambios en
 // Supabase. Perfil y peso salen de lo que la app ya guarda.
@@ -43,7 +46,13 @@ function readJSON(key, fallback) {
 
 export function loadTargetSettings() {
   const s = readJSON(`${SETTINGS_PREFIX}:${uid()}`, {});
-  return { goal: s.goal || null, activity: s.activity || null };
+  return {
+    goal: s.goal || null, activity: s.activity || null,
+    // Corte con fecha: kcal de déficit por día, último día, objetivo que vuelve
+    // después y si antes las metas eran a mano.
+    ...(s.deficit > 0 ? { deficit: +s.deficit } : {}),
+    ...(s.until ? { until: s.until, next: s.next || null, ...(s.manual ? { manual: true } : {}) } : {})
+  };
 }
 
 function saveTargetSettings(s) {
@@ -62,7 +71,7 @@ function saveScans(arr) {
 // Copia de seguridad: agrega escaneos y pone las metas solo si no había.
 export function restoreTargets(settings, scans) {
   const mine = loadTargetSettings();
-  if (!mine.goal && !mine.activity && settings) saveTargetSettings({ goal: settings.goal || null, activity: settings.activity || null });
+  if (!mine.goal && !mine.activity && settings) saveTargetSettings({ ...settings, goal: settings.goal || null, activity: settings.activity || null });
   if (scans?.length) saveScans([...loadScans(), ...scans]);
 }
 
@@ -104,10 +113,27 @@ function daysAgo(iso) {
 const round10 = n => Math.round(n / 10) * 10;
 const round5 = n => Math.round(n / 5) * 5;
 
-// Calcula las metas. Devuelve { ok, missing[], ... }
-export function computeTargets() {
+// Lo más que se puede bajar por día: 750 kcal o un cuarto del gasto diario, lo
+// que sea menos. Nada si es menor de edad o su peso ya está bajo.
+export const MAX_DEFICIT = 750;
+export function maxDeficit({ tdee, age, weight, profile }) {
+  const cm = +profile?.height_cm || 0;
+  if (age != null && age < 18) return 0;
+  if (weight && cm && weight.kg / (cm / 100) ** 2 < 18.5) return 0;
+  return Math.min(MAX_DEFICIT, Math.floor((tdee * 0.25) / 10) * 10);
+}
+
+// Qué objetivo vale en una fecha: un corte con fin deja de valer al pasar ese día.
+function settingsOn(settings, day) {
+  if (!settings.until || day <= settings.until) return { ...settings, ended: false };
+  return { goal: settings.next, activity: settings.activity, ended: true, manual: !!settings.manual };
+}
+
+// Calcula las metas de un día. Devuelve { ok, missing[], ... }
+// opts.settings: probar otras metas sin guardarlas (lo que propone el coach).
+export function computeTargets({ day = todayLocalISO(), settings: other } = {}) {
   const p = state.db.userProfile || {};
-  const settings = loadTargetSettings();
+  const settings = settingsOn(other || loadTargetSettings(), day);
   const scans = loadScans();
   const goalKey = GOALS[settings.goal] ? settings.goal : defaultGoalFromProfile(p.goal);
   const goal = GOALS[goalKey];
@@ -118,7 +144,11 @@ export function computeTargets() {
   const scan = scans.find(s => scanLeanMass(s) != null) || null;
   const lean = scanLeanMass(scan);
 
-  const base = { goalKey, goal, activity, factor, age, weight: w, scan, lean, profile: p };
+  const base = {
+    goalKey, goal, activity, factor, age, weight: w, scan, lean, profile: p,
+    until: settings.until || null, next: settings.until ? (GOALS[settings.next] ? settings.next : defaultGoalFromProfile(p.goal)) : null,
+    ended: settings.ended, manualAfter: settings.ended && settings.manual
+  };
   const missing = [];
   if (!factor) missing.push('nivel de actividad');
 
@@ -137,7 +167,9 @@ export function computeTargets() {
   if (missing.length || !ree) return { ...base, ok: false, method, missing };
 
   const tdee = Math.round(ree * factor);
-  let kcal = round10(tdee * (1 + goal.adj));
+  const limit = maxDeficit({ ...base, tdee });
+  const deficit = goalKey === 'cut' && settings.deficit > 0 ? Math.min(settings.deficit, limit) : null;
+  let kcal = round10(deficit != null ? tdee - deficit : tdee * (1 + goal.adj));
   let floored = false;
   if (goalKey === 'cut' && kcal < ree) { kcal = round10(ree); floored = true; }
 
@@ -157,7 +189,7 @@ export function computeTargets() {
   }
 
   return {
-    ...base, ok: true, missing: [], method, ree, tdee, kcal, floored,
+    ...base, ok: true, missing: [], method, ree, tdee, kcal, floored, deficit, limit,
     protein, protPerKg, protBase, weeklyKg, targetKg, weeksToTarget
   };
 }
@@ -165,12 +197,13 @@ export function computeTargets() {
 // ---------- Para la sección Comida ----------
 // Metas que usa el día: las calculadas si están en automático
 // (o si no hay metas manuales), si no, las manuales.
-export function effectiveGoals(goals = {}) {
+export function effectiveGoals(goals = {}, day = todayLocalISO()) {
   const manual = { protein_g: goals.protein_g ?? null, kcal: goals.kcal ?? null };
   const hasManual = !!(manual.protein_g || manual.kcal);
   const wantAuto = goals.auto === true || (goals.auto !== false && !hasManual);
   if (wantAuto) {
-    const t = computeTargets();
+    const t = computeTargets({ day });
+    if (t.manualAfter && hasManual) return { ...manual, auto: false };
     if (t.ok) return { protein_g: t.protein, kcal: t.kcal, auto: true };
   }
   return { ...manual, auto: false };
@@ -180,6 +213,38 @@ function fmt(n, dec = 0) {
   if (n == null) return '—';
   return Number(n).toLocaleString('es-CR', { maximumFractionDigits: dec, minimumFractionDigits: 0 });
 }
+
+// "15 de enero"
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export function dayMonth(iso) {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} de ${MONTHS[m - 1]}`;
+}
+// "Corte de 750 kcal hasta el 14 de enero. Después vuelve a Subir."
+export function cutText(t) {
+  if (t.deficit == null && !t.until) return '';
+  return `${t.goalKey === 'cut' ? 'Corte' : t.goal.label}${t.deficit != null ? ` de ${fmt(t.deficit)} kcal al día` : ''}` +
+    (t.until ? ` hasta el ${dayMonth(t.until)}. Después vuelve a ${GOALS[t.next].label}.` : '.');
+}
+
+// ---------- Lo que propone el coach ----------
+// proposal: { goal, deficit, days }. Devuelve los ajustes que quedarían.
+export function proposedSettings(proposal, goals = {}) {
+  const now = loadTargetSettings(), today = todayLocalISO();
+  const s = { goal: proposal.goal, activity: now.activity };
+  if (proposal.goal === 'cut' && proposal.deficit > 0) s.deficit = proposal.deficit;
+  if (proposal.days > 0) {
+    const live = settingsOn(now, today);
+    // Si ya había un corte con fecha, lo que vuelve después es lo de antes de ese corte.
+    const dated = !!now.until && !live.ended;
+    const [y, m, d] = today.split('-').map(Number), end = new Date(y, m - 1, d + proposal.days - 1);
+    s.until = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+    s.next = dated ? now.next : live.goal;
+    if (dated ? now.manual : !effectiveGoals(goals).auto && (goals.protein_g || goals.kcal)) s.manual = true;
+  }
+  return s;
+}
+export function applyTargets(settings) { saveTargetSettings(settings); }
 
 function fmtW(kg) { return `${fmt(kgToDisplay(kg), 1)} ${unitLabel()}`; }
 
@@ -201,7 +266,7 @@ export function targetsCardHtml(goals = {}) {
   return `
     <div class="tg-card${using ? ' on' : ''}">
       <div class="tg-card-text">
-        <b>${using ? 'Metas para' : 'Metas sugeridas para'} ${esc(t.goal.short)}</b>
+        <b>${using ? 'Metas para' : 'Metas sugeridas para'} ${esc(t.goal.short)}${t.until ? ` hasta el ${esc(dayMonth(t.until))}` : ''}</b>
         <small class="muted">${fmt(t.kcal)} kcal · ${fmt(t.protein)} g proteína · ${t.method === 'katch' ? 'con tu escaneo' : 'con tu perfil'}</small>
       </div>
       <button type="button" class="ghost-btn-sm" data-act="targets">${using ? 'Ver cálculo' : 'Ver y usar'}</button>
@@ -245,7 +310,7 @@ export function openTargets({ onUse, onClose, isAuto } = {}) {
       lines.push(`Gasto en reposo (Mifflin-St Jeor): 10×peso + 6,25×altura − 5×edad ${p.sex === 'm' ? '+ 5' : '− 161'} = <b>${fmt(t.ree)} kcal</b>`);
     }
     lines.push(`Gasto diario: ${fmt(t.ree)} × ${String(t.factor).replace('.', ',')} (${esc(ACTIVITY_LABELS[t.activity] || '')}) = <b>${fmt(t.tdee)} kcal</b>`);
-    const adjTxt = t.goal.adj === 0 ? 'sin ajuste' : `${t.goal.adj > 0 ? '+' : '−'}${Math.abs(t.goal.adj * 100)} %`;
+    const adjTxt = t.deficit != null ? `−${fmt(t.deficit)} kcal` : t.goal.adj === 0 ? 'sin ajuste' : `${t.goal.adj > 0 ? '+' : '−'}${Math.abs(t.goal.adj * 100)} %`;
     lines.push(`${esc(t.goal.label)}: ${adjTxt} = <b>${fmt(t.kcal)} kcal</b>${t.floored ? ' (subida a tu gasto en reposo para no bajar de ahí)' : ''}`);
     lines.push(`Proteína: ${String(t.protPerKg).replace('.', ',')} g × ${fmt(t.protBase, 1)} kg ${t.method === 'katch' ? 'de masa libre de grasa' : 'de peso'} = <b>${fmt(t.protein)} g</b>`);
     return `<ol class="tg-steps">${lines.map(l => `<li>${l}</li>`).join('')}</ol>`;
@@ -331,6 +396,8 @@ export function openTargets({ onUse, onClose, isAuto } = {}) {
     content.innerHTML = `
       <div class="tg-seg-row" role="group" aria-label="Objetivo">${goalBtns}</div>
 
+      ${cutText(t) ? `<p class="tg-note tg-cut">${esc(cutText(t))} Tocá un objetivo para quitarlo.</p>` : ''}
+
       <label class="tg-activity"><span class="muted">Nivel de actividad</span>
         <select id="tgActivity" class="input">
           <option value="">—</option>
@@ -395,9 +462,8 @@ export function openTargets({ onUse, onClose, isAuto } = {}) {
     }
 
     if (btn.dataset.goal) {
-      const s = loadTargetSettings();
-      s.goal = btn.dataset.goal;
-      saveTargetSettings(s);
+      // Elegir a mano quita el corte con fecha
+      saveTargetSettings({ goal: btn.dataset.goal, activity: loadTargetSettings().activity });
       render();
       return;
     }

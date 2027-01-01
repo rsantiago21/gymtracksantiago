@@ -5376,3 +5376,68 @@ div.plan-in-day, .plan-in-day summary{ display: grid; grid-template-columns: 92p
 .rt-loose{ display: flex; align-items: center; gap: 8px; padding: 10px 2px; font-size: 14px; }
 .rt-loose span{ flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .start-preview-list .sp-goal{ white-space: normal; text-align: right; max-width: 52%; }
+
+/* =========================================
+   Plan de comida (Santiago, 31 dic): js/features/food/plan.js
+   ========================================= */
+.mp-card{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;margin-top:14px;padding:8px 12px 8px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel2);color:var(--text);font:inherit;text-align:left}
+.mp-new{cursor:pointer}
+.mp-card i{flex:none;display:grid;color:var(--muted)}
+.mp-card-open{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mp-card span,.mp-goal span,.mp-meal-head > span{display:grid;gap:2px;min-width:0}
+.mp-card b,.mp-goal b{font-size:15px}
+.mp-card small,.mp-goal small,.mp-meal small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.mp-card .fd-edit,.mp-goal .fd-edit,.mp-meal .fd-edit{min-height:44px;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.mp-added{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:14px;font-weight:600;color:var(--accent)}
+.mp-added .fm-link{margin-left:auto}
+.mp-modal{z-index:155}
+.mp-lead{margin:10px 0 12px;font-size:16px;font-weight:600}
+.mp-way{display:grid;gap:3px;width:100%;min-height:72px;margin-bottom:10px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--panel2);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mp-way b{font-size:17px}
+.mp-way small{font-size:13px;color:var(--muted)}
+.mp-goal{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mp-q{margin:20px 0 10px;font-size:16px}
+.mp-pills{display:flex;flex-wrap:wrap;gap:8px}
+.mp-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.mp-pill{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--text);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.mp-pill.on{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast,#000)}
+.mp-modal .input{width:100%;box-sizing:border-box;font-size:16px}
+.mp-pills + .input{margin-top:10px}
+.mp-hint{margin:8px 0 0;font-size:13px;line-height:1.4}
+.mp-hint:empty{display:none}
+.mp-end{text-align:center;font-size:12px}
+.mp-main{width:100%;min-height:52px;margin-top:20px}
+.mp-main:disabled { opacity: .4; }
+.mp-empty{margin:28px 0;text-align:center;color:var(--muted)}
+.mp-modal .food-sum-top{white-space:nowrap}
+.mp-modal .food-sum-top b{font-size:24px}
+.mp-modal .food-sum-top span{font-size:12px}
+.mp-meal small .ln-ico{display:inline-block;vertical-align:-2px}
+.mp-meals{margin-top:16px}
+.mp-meal{display:grid;gap:6px;padding:14px 2px 10px;border-top:1px solid var(--line)}
+.mp-meal.done{opacity:.65}
+.mp-meal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mp-meal-head b{font-size:17px}
+.mp-swap{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-left:0}
+.mp-change{margin-top:10px;font-size:15px;min-height:44px}
+.mp-day{margin-top:18px}
+.mp-day h3{margin:0;font-size:17px}
+.mp-day h3 small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.mp-day h4{margin:14px 0 2px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.mp-item{display:flex;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
+.mp-item-name{flex:1;display:grid;gap:2px;min-width:0;min-height:48px;align-content:center;padding:4px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mp-item-name b{font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.mp-item-name small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.mp-item-name em{font-style:normal;font-weight:600;color:var(--accent)}
+.mp-item.bad em{color:var(--danger)}
+.mp-item.bad{box-shadow:inset 3px 0 0 var(--danger);padding-left:10px}
+.mp-pick{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+.mp-search{margin:0}
+.mp-pick-end{display:flex;justify-content:space-between}
+
+/* Coach: una meta de comida para aplicar con un toque */
+.chat-goal{align-self:flex-start;display:grid;gap:8px;width:85%;box-sizing:border-box;padding:14px;border:1px solid var(--accent);border-radius:16px;background:var(--panel2);font-size:14px;line-height:1.4}
+.chat-goal b{display:flex;align-items:center;gap:6px;font-size:16px}
+.chat-goal p{margin:0}
+.chat-goal button{min-height:46px;width:100%}
+.chat-goal small{color:var(--muted);font-size:12px}

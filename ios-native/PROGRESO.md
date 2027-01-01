@@ -153,6 +153,17 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
   `sql/2026-12-31-crossfit.sql` quedan en el catálogo general. Los porcentajes son estimados.
 - Sin probar: el coach de verdad y la cuenta real.
 
+## Plan de comida (31 dic), igual que la web
+- En Comida, la tarjeta «Plan de comida»: la app pregunta cuántas comidas y qué no come, y arma cada día con sus calorías y proteína.
+  Cada comida se cambia o se anota con un toque; lo que ya anotó se resta y el resto se ajusta. También lee un plan pegado como texto.
+- `MealPlan` = `plan-data.js`, `MealText` = `plan-text.js`, `CoachGoal` = `coach-goal.js`; pantallas en `PlanComida.swift`. Los platos se
+  cambian en la web: después, `node ios-native/scripts/plan-comida.mjs` y `node ios-native/Tests/GymTrackCoreTests/Datos/plan-comida.mjs`.
+- Solo se guardan las respuestas y los platos cambiados (`Log.plan`), en el teléfono y en la copia de seguridad.
+- **Meta con fecha** (`TargetSettings.deficit/until/next`): al pasar el día vuelve a la anterior. El déficit no pasa de 750 kcal ni del 25 % del gasto,
+  y no hay corte para menores de 18 ni con peso bajo.
+- **Coach:** termina con `[META cut 500 15]`; la app lo quita y muestra una tarjeta con «Aplicar» y «Deshacer». Nada cambia sin el toque. `ai-chat` no cambió.
+- Sin probar: las respuestas del coach de verdad.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

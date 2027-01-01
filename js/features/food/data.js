@@ -143,7 +143,7 @@ export function foodDaySummary(day = todayLocalISO()) {
   const items = data.entries.filter(e => e.date === day)
     .sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
   const sum = k => items.reduce((s, e) => s + (+e[k] || 0), 0);
-  const goals = effectiveGoals(data.goals || {});
+  const goals = effectiveGoals(data.goals || {}, day);
   return {
     day, items, meals: groupByMeal(items), goals,
     protein_g: sum('protein_g'), kcal: sum('kcal'), carbs_g: sum('carbs_g'), fat_g: sum('fat_g')

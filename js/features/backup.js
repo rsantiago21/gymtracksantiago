@@ -14,6 +14,7 @@ import { $, todayLocalISO } from '../core/utils.js';
 import { zipParts, readZip } from '../core/zip.js';
 import { shareFile } from '../core/share-file.js';
 import { loadFood, saveFood, notifyFood } from './food/data.js';
+import { loadPlan, savePlan } from './food/plan.js';
 import { loadScans, loadTargetSettings, restoreTargets } from './food/targets.js';
 import { allPhotos, addPhoto, POSES, renderPhotosCard } from './progress/photos.js';
 
@@ -30,7 +31,7 @@ export async function makeBackup() {
   const food = loadFood(), photos = await allPhotos();
   const data = {
     app: 'GymTrack', version: 1, created: new Date().toISOString(),
-    food: { entries: food.entries, goals: food.goals, saved: food.saved, foods: food.foods, targets: loadTargetSettings(), scans: loadScans() }
+    food: { entries: food.entries, goals: food.goals, saved: food.saved, foods: food.foods, targets: loadTargetSettings(), scans: loadScans(), plan: loadPlan() }
   };
   const files = [{ name: 'datos.json', bytes: new TextEncoder().encode(JSON.stringify(data)) }];
   for (const p of photos) files.push({ name: `fotos/${p.date}-${p.pose}.jpg`, bytes: new Uint8Array(await p.blob.arrayBuffer()) });
@@ -55,6 +56,7 @@ export async function restoreBackup(file) {
   saveFood({ ...mine, entries: [...mine.entries, ...entries], saved: [...mine.saved, ...saved], foods: [...mine.foods, ...foods], goals: hasGoals ? mine.goals : (data.food.goals || mine.goals) });
   const scans = missing(loadScans(), data.food.scans);
   restoreTargets(data.food.targets, scans);
+  if (!loadPlan() && ['auto', 'text'].includes(data.food.plan?.kind)) savePlan(data.food.plan);
 
   const have = new Set((await allPhotos()).map(p => `${p.date}|${p.pose}`));
   let photos = 0, failed = 0;

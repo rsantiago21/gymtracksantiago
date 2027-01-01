@@ -40,7 +40,10 @@ public enum Food {
             return Unit(g: u.grams, one: one)
         }
     }
-    public struct Macros: Hashable, Sendable { public var protein, carbs, fat, kcal: Double }
+    public struct Macros: Hashable, Sendable {
+        public var protein, carbs, fat, kcal: Double
+        public init(protein: Double, carbs: Double = 0, fat: Double = 0, kcal: Double) { self.protein = protein; self.carbs = carbs; self.fat = fat; self.kcal = kcal }
+    }
     public struct Unit: Hashable, Sendable {
         public var g: Double, one: String
         public var many: String { Food.plural(one) }
@@ -63,6 +66,9 @@ public enum Food {
     }
     public static let foods: [Item] = list.map(\.item)
     public static let byId: [String: Item] = Dictionary(foods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+
+    // Nombre y palabras de búsqueda de cada uno, sin tildes.
+    static let hayById: [String: String] = Dictionary(list.map { ($0.item.id, $0.hay) }, uniquingKeysWith: { a, _ in a })
 
     static func words(_ q: String) -> [String] { searchKey(q).split(whereSeparator: \.isWhitespace).map(String.init) }
     static func plural(_ w: String) -> String {

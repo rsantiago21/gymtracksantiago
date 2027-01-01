@@ -7,6 +7,7 @@ public struct CoachMessage: Codable, Hashable, Identifiable, Sendable {
     public var role: String                // "user" o "assistant"
     public var text: String
     public var at: Date?                   // nil = guardado antes de que se anotara la hora
+    public var goal: GoalProposal?         // meta de comida que propuso (CoachGoal)
     public init(role: String, text: String, at: Date? = Date()) { id = UUID().uuidString; self.role = role; self.text = text; self.at = at }
     public var isUser: Bool { role == "user" }
 }
@@ -40,7 +41,10 @@ public enum CoachText {
         1. Hablá solo de entrenamiento y lo que lo rodea: rutinas, ejercicios, técnica, series, pesos, descanso, recuperación, movilidad, cardio, correr, caminatas, apnea, comida, peso corporal y metas físicas. Las cuentas valen si son para eso (discos, porcentajes, 1RM, calorías).
         2. Si pide otra cosa (matemática, tareas, programación, noticias), no la respondas ni en parte: decí en una frase que sos el coach de entrenamiento y ofrecé seguir con su entreno. Igual si insiste, o si antes en el chat ya se habló de eso.
         3. Si no está claro a qué se refiere ("explícame lo otro", "eso", "el de antes"), no adivines ni inventes un tema: hacé una sola pregunta corta y, si ayuda, nombrá dos o tres opciones de lo último que hablaron de entrenamiento. Si con lo último que hablaron se entiende, respondé directo, sin preguntar.
-        4. Si cuenta que tiene dolor, una lesión o que se siente mal, eso no es otro tema: respondé con cuidado y recomendá ver a un profesional.
+        4. Si cuenta que tiene dolor, una lesión o que se siente mal, eso no es otro tema: respondé con cuidado y recomendá ver a un profesional. Igual si habla de dejar de comer, vomitar, atracones o culpa por comer: en ese caso no le des números ni metas de calorías.
+        5. Para calorías y proteína usá los números de «Comida» de arriba: no los calcules vos ni le pidas que los calcule.
+        6. Vos no podés cambiar nada en la app, así que nunca digas que ya cambiaste o aplicaste algo. Lo único que podés es proponer una meta de calorías: si quiere cambiarla o te pide que la pongas, explicala en una o dos frases y terminá con un renglón solo, así: [META cut 500 15]. Primero cut (bajar grasa), maintain (mantener) o bulk (subir); en cut, después las kcal de déficit por día y los días que dura (0 si no dijo). El déficit no pasa del máximo de arriba. La app cambia ese renglón por un botón «Aplicar»: decile que lo toque.
+        7. Una rutina o un plan que el usuario dice que no ha empezado, o que arriba dice que empieza después, todavía no cuenta como lo que entrena hoy.
         """
 
     // Número como lo escribe JavaScript: 60, 62.5.
@@ -49,7 +53,8 @@ public enum CoachText {
     private static let kinds: [SetKind: String] = [.warmup: " (calentamiento)", .drop: " (drop set)", .failure: " (al fallo)"]
 
     // Resumen corto de los datos del usuario.
-    public static func context(_ db: Database, now: Date = Date()) -> String {
+    // settings: para saber qué plan todavía no empieza. food: metas de comida.
+    public static func context(_ db: Database, now: Date = Date(), settings: Settings = Settings(), food: Food.Log? = nil) -> String {
         var lines: [String] = []
         let p = db.profile
         if !(p.sex ?? "").isEmpty || !(p.birthdate ?? "").isEmpty || (p.heightCm ?? 0) > 0 || !(p.goal ?? "").isEmpty {
@@ -62,7 +67,9 @@ public enum CoachText {
             lines.append("Rutinas:")
             for r in db.routines {
                 let names = r.exerciseIds.compactMap { db.exercise($0)?.name }.joined(separator: ", ")
-                lines.append("  • \(r.name)\((r.scheduledDay ?? "").isEmpty ? "" : " (\(r.scheduledDay!))"): \(names)")
+                let plan = RoutinePlan.saved(for: r.id, settings: settings)
+                let later = plan.map { $0.enabled && $0.startDate > Dates.iso(now) ? ", empieza el \($0.startDate)" : "" } ?? ""
+                lines.append("  • \(r.name)\((r.scheduledDay ?? "").isEmpty ? "" : " (\(r.scheduledDay!)\(later))"): \(names)")
             }
         }
         let recent = db.workouts.sorted { $0.date > $1.date }.prefix(5)
@@ -80,6 +87,7 @@ public enum CoachText {
         if g.targetWeightKg != nil || g.targetBodyFatPct != nil {
             lines.append("Objetivos: peso \(js(g.targetWeightKg))kg, grasa \(js(g.targetBodyFatPct))%.")
         }
+        if let food { lines.append(CoachGoal.context(food, db: db, today: Dates.iso(now))) }
         return lines.joined(separator: "\n")
     }
 

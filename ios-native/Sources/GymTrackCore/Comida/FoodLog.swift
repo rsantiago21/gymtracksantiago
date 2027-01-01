@@ -103,8 +103,9 @@ extension Food {
         public var foods: [Product] = []       // productos propios, de una etiqueta
         public var targets = TargetSettings()
         public var scans: [Scan] = []
+        public var plan: MealPlan?
         public init() {}
-        enum K: String, CodingKey { case entries, goals, saved, foods, targets, scans }
+        enum K: String, CodingKey { case entries, goals, saved, foods, targets, scans, plan }
         private struct Safe<T: Codable>: Decodable { let v: T?; init(from d: Decoder) throws { v = try? T(from: d) } }
         // Si algo suelto viene mal, no se pierde lo demás.
         public init(from d: Decoder) throws {
@@ -113,11 +114,13 @@ extension Food {
             entries = list(.entries, Entry.self); saved = list(.saved, Saved.self); foods = list(.foods, Product.self); scans = list(.scans, Scan.self)
             goals = (try? c.decode(Goals.self, forKey: .goals)) ?? Goals()
             targets = (try? c.decode(TargetSettings.self, forKey: .targets)) ?? TargetSettings()
+            plan = try? c.decode(MealPlan.self, forKey: .plan)
         }
         public func encode(to e: Encoder) throws {
             var c = e.container(keyedBy: K.self)
             try c.encode(entries, forKey: .entries); try c.encode(goals, forKey: .goals); try c.encode(saved, forKey: .saved); try c.encode(foods, forKey: .foods)
             try c.encode(targets, forKey: .targets); try c.encode(scans, forKey: .scans)
+            try c.encodeIfPresent(plan, forKey: .plan)
         }
     }
 
