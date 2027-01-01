@@ -42,19 +42,19 @@ public enum Backup {
             var have = Set(a.map(\.id))
             return b.filter { have.insert($0.id).inserted }
         }
-        let e = missing(log.entries, new.entries), s = missing(log.saved, new.saved), k = missing(log.scans, new.scans)
-        log.entries += e; log.saved += s; log.scans += k
+        let e = missing(log.entries, new.entries), s = missing(log.saved, new.saved), f = missing(log.foods, new.foods), k = missing(log.scans, new.scans)
+        log.entries += e; log.saved += s; log.foods += f; log.scans += k
         if log.goals == Food.Goals() { log.goals = new.goals }
         if log.targets == Food.TargetSettings() { log.targets = new.targets }
         if log.plan == nil { log.plan = new.plan }
-        return Merged(foods: e.count, others: s.count + k.count)
+        return Merged(foods: e.count, others: s.count + f.count + k.count)
     }
 
     private static func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
     public static func madeText(photos: Int, foods: Int) -> String { "Copia con \(count(photos, "foto", "fotos")) y \(count(foods, "alimento anotado", "alimentos anotados"))." }
     public static func restoredText(photos: Int, failed: Int, _ m: Merged) -> String {
         let bits = [photos > 0 ? count(photos, "foto", "fotos") : nil, m.foods > 0 ? count(m.foods, "alimento anotado", "alimentos anotados") : nil,
-                    m.others > 0 ? count(m.others, "comida guardada o escaneo", "comidas guardadas y escaneos") : nil].compactMap { $0 }
+                    m.others > 0 ? count(m.others, "comida guardada, producto o escaneo", "comidas guardadas, productos y escaneos") : nil].compactMap { $0 }
         let text = bits.isEmpty ? "Ya tenías todo lo de esta copia." : "Listo, se recuperó: \(bits.joined(separator: ", ")). Lo que ya tenías quedó igual."
         return failed > 0 ? "\(text) No se pudieron guardar \(count(failed, "foto", "fotos")): puede faltar espacio." : text
     }

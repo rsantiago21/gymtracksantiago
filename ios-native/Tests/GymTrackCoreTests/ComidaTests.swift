@@ -227,3 +227,78 @@ final class ComidaTests: XCTestCase {
         XCTAssertEqual(Food.big(99.96), "100")
     }
 }
+
+// Productos propios: los casos salen de la web (js/features/food/label.js), y la
+// lectura de fotos se prueba con renglones como los de las etiquetas de acá.
+final class ProductoTests: XCTestCase {
+    private func web() throws -> JSON {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "comida-web", withExtension: "json", subdirectory: "Datos"))
+        return try JSONDecoder().decode(JSON.self, from: Data(contentsOf: url))
+    }
+    func testSameAsWeb() throws {
+        let w = try web()
+        for c in w["labels"].array! {
+            let i = c["in"]
+            var l = Food.Label()
+            l.name = i["name"].string!; l.portion = i["per"].string == "portion"; l.serving = i["serving"].string!; l.energy = i["energy"].string!; l.kj = i["kj"].bool!
+            l.protein = i["p"].string!; l.carbs = i["c"].string!; l.fat = i["f"].string!; l.unit = i["unit"].string!; l.unitG = i["unitG"].string!
+            let r = l.read(id: "propio-x"), name = "\(l.name) \(l.energy)"
+            XCTAssertEqual(r.error, c["error"].string, name); XCTAssertEqual(r.warning ?? "", c["warn"].string ?? "", name)
+            guard let f = r.item else { continue }
+            let want = c["food"]
+            XCTAssertEqual([f.p, f.c, f.f, f.kcal, r.per], [want["p"], want["c"], want["f"], want["kcal"], want["label"]["per"]].map { $0.number! }, name)
+            XCTAssertEqual(f.n, want["n"].string); XCTAssertEqual(f.src, want["src"].string)
+            XCTAssertEqual(f.u?.label, want["u"][0].string, name); XCTAssertEqual(f.u?.grams, want["u"][1].number, name)
+            // Al editarlo vuelve a los cuadros igual que en la web.
+            let b = Food.Label(.init(f, per: r.per)), e = c["form"]
+            XCTAssertEqual([b.name, b.serving, b.energy, b.protein, b.carbs, b.fat, b.unit, b.unitG],
+                           ["name", "serving", "energy", "p", "c", "f", "unit", "unitG"].map { e[$0].string! }, name)
+        }
+        for s in w["ownSearch"].array! {
+            let own = s["own"].array!.map { Food.Item(id: $0.string!, n: $0.string!, p: 1, c: 1, f: 1, kcal: 17) }
+            XCTAssertEqual(Food.search(s["q"].string!, own: own).map(\.id), s["ids"].array!.compactMap(\.string), s["q"].string!)
+        }
+    }
+    func testSavedAndBackup() throws {
+        let json = #"{"entries":[],"saved":[],"foods":[{"id":"propio-a","n":"Galletas","p":8.33,"c":66.67,"f":18.33,"kcal":466.7,"u":["1 paquete",30],"src":"x","label":{"per":30},"created_at":5},{"id":"roto"}]}"#
+        let log = try JSONDecoder().decode(Food.Log.self, from: Data(json.utf8))
+        XCTAssertEqual(log.foods.map(\.id), ["propio-a"]); XCTAssertEqual(log.foods[0].per, 30); XCTAssertEqual(log.foods[0].createdAt, 5)
+        XCTAssertEqual(try JSONDecoder().decode(Food.Log.self, from: JSONEncoder().encode(log)), log)
+        let zip = try Backup.make(food: log, photos: [])
+        var other = Food.Log()
+        let m = Backup.merge(try Backup.Contents(zip).food, into: &other)
+        XCTAssertEqual(other.foods, log.foods); XCTAssertEqual(m.others, 1)
+        XCTAssertEqual(Backup.merge(log, into: &other).others, 0); XCTAssertEqual(other.foods.count, 1)
+    }
+
+    // Cada renglón, con sus columnas: el texto y dónde empieza.
+    private func read(_ rows: [[String]]) -> Food.Label? {
+        Food.label(from: rows.enumerated().flatMap { i, r in r.enumerated().map { j, t in Food.Scrap(t, x: Double(j) * 300 + 10, y: Double(i) * 40 + Double(j % 2) * 4, h: 30) } }.shuffled())
+    }
+    private func values(_ l: Food.Label?) -> [String] { l.map { [$0.portion ? "porción" : "100", $0.serving, $0.energy + ($0.kj ? " kJ" : ""), $0.protein, $0.carbs, $0.fat] } ?? [] }
+
+    func testReadsLabels() {
+        // Una columna por porción, con kJ y kcal y el % del valor diario
+        XCTAssertEqual(values(read([["Información nutricional"], ["Tamaño de la porción: 25 g (1 taza)"], ["Porciones por envase: 12"], ["Cantidad por porción", "%VD*"],
+            ["Energía", "418 kJ (100 kcal)"], ["Energía de la grasa", "19 kJ (5 kcal)"], ["Grasa total", "0,5 g", "1 %"], ["Grasa saturada", "0 g", "0%"], ["Sodio", "95 mg", "4%"],
+            ["Carbohidratos totales", "22 g", "7%"], ["Azúcares", "9 g"], ["Proteína", "1 g", "2%"]])), ["porción", "25", "100", "1", "22", "0,5"])
+        // Dos columnas: 100 g primero
+        XCTAssertEqual(values(read([["INFORMACIÓN NUTRICIONAL"], ["Tamaño por porción 30 g"], ["", "Por 100 g", "Por porción"], ["Energía (kcal)", "467", "140"], ["Grasa Total (g)", "18,3", "5,5"],
+            ["Ácidos grasos saturados (g)", "8", "2,4"], ["Carbohidratos (g)", "66,7", "20"], ["Proteínas (g)", "8,3", "2,5"]])), ["porción", "30", "140", "2,5", "20", "5,5"])
+        // Dos columnas: porción primero
+        XCTAssertEqual(values(read([["Porción 200 ml"], ["Por porción", "Por 100 ml"], ["Calorías", "100 kcal", "50 kcal"], ["Grasa total", "4 g", "2 g"], ["Carbohidratos", "9,6 g", "4,8 g"], ["Proteína", "6,4 g", "3,2 g"]])),
+                       ["porción", "200", "100", "6,4", "9,6", "4"])
+        // Solo por 100 g
+        XCTAssertEqual(values(read([["Información nutricional por 100 g"], ["Energía", "1612 kJ / 385 kcal"], ["Proteínas", "9,7 g"], ["Hidratos de carbono", "71 g"], ["Grasas", "9 g"], ["Sal", "1,2 g"]])),
+                       ["100", "", "385", "9,7", "71", "9"])
+        // En inglés, con las calorías grandes
+        XCTAssertEqual(values(read([["Nutrition Facts"], ["8 servings per container"], ["Serving size", "2/3 cup (55g)"], ["Calories", "230"], ["Total Fat 8g", "10%"], ["Saturated Fat 1g", "5%"], ["Trans Fat 0g"],
+            ["Total Carbohydrate 37g", "13%"], ["Dietary Fiber 4g", "14%"], ["Total Sugars 12g"], ["Protein 3g"]])), ["porción", "55", "230", "3", "37", "8"])
+        // Dos datos en el mismo renglón, y un cero leído como letra
+        XCTAssertEqual(values(read([["Tam. porción 1 paquete (28 g)  Calorías 150"], ["Grasa total 9 g 12%", "Carbohidratos 16 g 6%"], ["Grasa trans O g", "Proteína 2 g"]])), ["porción", "28", "150", "2", "16", "9"])
+        // Solo kJ
+        XCTAssertEqual(values(read([["Porción 30 g"], ["Energía", "586 kJ"], ["Proteína", "2,5 g"], ["Carbohidratos", "20 g"], ["Grasa total", "5,5 g"]])), ["porción", "30", "586 kJ", "2,5", "20", "5,5"])
+        // No es una tabla
+        XCTAssertNil(read([["Galletas de avena"], ["Peso neto 300 g"], ["Hecho en Costa Rica"]]))
+    }
+}
