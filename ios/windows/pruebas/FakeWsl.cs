@@ -101,10 +101,30 @@ public static class FakeWsl {
                 Say("DEVICE|00008101-001122334455AA|iPhone de Sofi|||WiFi");
                 return 0;
             case "llatest":
+                if (args.Contains("privada")) { Say("LATEST|7777777777777777777777777777777777777777|2026-12-31T06:00:00Z"); return 0; }
                 Say("LATEST|89abcdef0123456789abcdef0123456789abcdef|2026-12-31T06:00:00Z");
                 return 0;
+            // La otra app (privada): GitHub da un código y después se busca sola.
+            case "plogin":
+                Say("Entrando a GitHub...");
+                Say("! First copy your one-time code: AB12-CD34");
+                Say("Open this URL to continue in your web browser: https://github.com/login/device");
+                System.Threading.Thread.Sleep(1500);
+                Say("Buscando tu app privada..."); Say("PRIVADA|App de prueba"); Say("LISTO: encontré App de prueba.");
+                return 0;
+            case "plogout":
+                Say("LISTO: cerré la sesión de GitHub en esta PC."); return 0;
             case "linstall":
                 Say("Servicio de Apple: 172.20.0.1:27015");
+                if (args.Contains("privada")) {
+                    Say("Bajando App de prueba ya armada (versión 7777777)...");
+                    Say("Installing to device: iPhone de Santiago (udid: 00008120-000A1B2C3D4E5F)");
+                    Console.Out.Write("[Verifying]  50%\r[Verifying] 100%\n");
+                    Say("Successfully installed!"); Say("APP|privada");
+                    Say("COMMIT|7777777777777777777777777777777777777777");
+                    Say("LISTO: App de prueba quedó instalado.");
+                    return 0;
+                }
                 Say("Bajando GymTrack nativa ya armada (versión 89abcde)...");
                 Say("Firmando con tu Apple ID e instalando GymTrack nativa...");
                 Say("Waiting for device to be connected...");

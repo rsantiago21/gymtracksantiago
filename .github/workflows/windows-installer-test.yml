@@ -63,7 +63,8 @@ jobs:
           Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -STA -File ios\windows\GymTrackInstalador.ps1 -Fondo' -Wait -NoNewWindow
           Get-Content "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -ErrorAction SilentlyContinue | Select-Object -Last 30
           if (Test-Path errores-fondo.log) { '--- ERRORES ---'; Get-Content errores-fondo.log; exit 1 }
-          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\)' -Quiet)) { 'El ciclo automático no instaló'; exit 1 }
+          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\): GymTrack nativa' -Quiet)) { 'El ciclo automático no renovó GymTrack'; exit 1 }
+          if (-not (Select-String -Path "$env:LOCALAPPDATA\GymTrackInstalador\fondo.log" -Pattern 'Listo \(renovar\): App de prueba' -Quiet)) { 'El ciclo automático no renovó la otra app'; exit 1 }
 
       - name: Se actualiza solo (baja este mismo commit de GitHub)
         if: github.event_name == 'pull_request'

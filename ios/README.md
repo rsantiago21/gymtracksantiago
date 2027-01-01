@@ -61,6 +61,21 @@ https://github.com/rsantiago21/gymtracksantiago/releases/tag/instalador-windows 
   Security, appears after the first install try), and trusting the developer in Settings >
   General > VPN & Device Management. The window's "iPhone nuevo: pasos" button shows this.
 
+## A second app, from a private repository
+
+In part 4 of the window, **App** has a third choice: another app of yours that lives in a
+private GitHub repository. Nothing about it is written here.
+
+1. Tap **Entrar a GitHub**. GitHub shows a code (already copied); approve it in the browser.
+   The session stays in this PC's Ubuntu (`gh`, GitHub's own program) and can read and write
+   your repositories, so do this only on your own PC. **Salir de GitHub** removes it.
+2. The installer looks in your private repositories for one with a release called
+   `app-iphone` and a `version.txt` with `nombre=`, `ipa=`, `carpeta=`, `rama=`, `commit=`,
+   `fecha=` and `sha256_<ipa>=`.
+3. Pick it in **App** and tap **Instalar**.
+
+Each app keeps its own record, and the automatic mode renews both every 5 days.
+
 ## Easiest way on Windows: the installer window (`ios/windows`)
 
 `ios/windows/GymTrack-Instalar.bat` opens a small window that does the

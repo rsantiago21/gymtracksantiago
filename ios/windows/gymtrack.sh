@@ -26,8 +26,17 @@
 #   linstall [udid] [app] [usb|network]   baja la app lista de GitHub, la firma e instala
 #   llatest          ¿qué versión lista hay en GitHub? (LATEST|commit|fecha)
 #
-# [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto) o
-#        "nativo" (GymTrack nativa, todo nativo, carpeta ios-native/).
+#   pcheck           ¿hay sesión de GitHub en esta PC y cuál es la app privada?
+#   psetup           baja el programa oficial de GitHub (gh), en ~/.gymtrack-instalador/gh
+#   plogin           inicia sesión en GitHub con un código (lo aprobás en el navegador)
+#   pfind            busca tu app privada entre tus repositorios
+#   plogout          cierra la sesión de GitHub en esta PC
+#
+# [app]: "web" (GymTrack con la web adentro, carpeta ios/, por defecto),
+#        "nativo" (GymTrack nativa, todo nativo, carpeta ios-native/) o
+#        "privada" (otra app tuya, de un repositorio privado: acá no hay nada escrito
+#        sobre ella; se reconoce porque ese repositorio tiene una página "app-iphone"
+#        en Releases con un version.txt que dice nombre=, ipa=, carpeta= y rama=).
 set -uo pipefail
 
 REPO_URL="https://github.com/rsantiago21/gymtracksantiago"
@@ -38,6 +47,10 @@ export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 # Apps ya armadas por GitHub (.github/workflows/iphone-app-lista.yml).
 LISTO_URL="https://github.com/rsantiago21/gymtracksantiago/releases/download/app-iphone"
 XT_DIR="$HOME/.gymtrack-instalador/xtool"
+
+# La app privada: programa de GitHub, qué repositorio es y los datos de su version.txt.
+GH_DIR="$HOME/.gymtrack-instalador/gh"
+PRIV="$HOME/.gymtrack-instalador/privada"
 
 say()  { printf '%s\n' "$*"; }
 fail() { say "ERROR: $*"; exit 1; }
@@ -78,7 +91,87 @@ xt_ok() { command -v xtool >/dev/null 2>&1 || [ -x "$XT_DIR/squashfs-root/AppRun
 xt_bin() { if command -v xtool >/dev/null 2>&1; then command -v xtool; else echo "$XT_DIR/squashfs-root/AppRun"; fi; }
 auth_line() { if xt auth status 2>/dev/null | grep -q '^Logged in'; then say "AUTH|si"; else say "AUTH|no"; fi; }
 
+# ---------- App privada (repositorio privado, con tu sesión de GitHub) ------------
+ghx() {
+  if [ -x "$GH_DIR/bin/gh" ]; then "$GH_DIR/bin/gh" "$@"
+  elif command -v gh >/dev/null 2>&1; then gh "$@"
+  else say "ERROR: Falta entrar a GitHub."; return 127; fi
+}
+gh_ok()     { ghx auth token >/dev/null 2>&1; }
+priv_repo() { cat "$PRIV/repo" 2>/dev/null; }
+priv_dato() { sed -n "s/^$1=//p" "$PRIV/version.txt" 2>/dev/null | tr -d '\r' | head -1; }
+# Lo que dice version.txt se usa en rutas: solo se aceptan nombres simples.
+priv_sano() {
+  [[ "$(priv_dato ipa)" =~ ^[A-Za-z0-9._-]+\.ipa$ ]] && [[ "$(priv_dato carpeta)" =~ ^[A-Za-z0-9_-]+$ ]] \
+    && [[ "$(priv_dato rama)" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$(priv_dato commit)" =~ ^[0-9a-f]{40}$ ]]
+}
+priv_latest() {   # baja version.txt de la app privada
+  local r; r="$(priv_repo)"; [ -n "$r" ] || return 1
+  ghx release download app-iphone -R "$r" -p version.txt -O "$PRIV/version.nuevo" --clobber 2>/dev/null || return 1
+  mv "$PRIV/version.nuevo" "$PRIV/version.txt" && priv_sano
+}
+priv_dir()  { echo "$HOME/.gymtrack-instalador/privada/codigo"; }
+priv_get_repo() {
+  local r d rama; r="$(priv_repo)"; d="$(priv_dir)"; rama="$(priv_dato rama)"
+  [ -n "$r" ] && [ -n "$rama" ] || { say "Falta entrar a GitHub (botón Entrar a GitHub)."; return 1; }
+  # La clave la da gh en el momento: no queda escrita en la carpeta del código.
+  local cred="!'$(command -v "$GH_DIR/bin/gh" || command -v gh)' auth git-credential"
+  if [ -d "$d/.git" ]; then
+    say "Bajando lo último de $(priv_dato nombre)..."
+    git -C "$d" -c credential.helper= -c credential.helper="$cred" fetch -q --depth 1 origin "$rama" && git -C "$d" reset -q --hard FETCH_HEAD
+  else
+    say "Bajando $(priv_dato nombre) de GitHub..."
+    git -c credential.helper= -c credential.helper="$cred" clone -q --depth 1 -b "$rama" "https://github.com/$r" "$d"
+  fi
+}
+
+do_pcheck() {
+  if gh_ok; then say "CHECK|gh|ok|"; else say "CHECK|gh|falta|"; fi
+  if [ -n "$(priv_repo)" ] && priv_sano; then say "CHECK|privada|ok|$(priv_dato nombre)"; else say "CHECK|privada|falta|"; fi
+}
+do_psetup() {
+  if [ -x "$GH_DIR/bin/gh" ] || command -v gh >/dev/null 2>&1; then say "El programa de GitHub ya está."; return 0; fi
+  local v arch d f
+  case "$(uname -m)" in aarch64) arch=arm64 ;; *) arch=amd64 ;; esac
+  v="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/cli/cli/releases/latest | sed -n 's#.*/tag/v##p')"
+  [[ "$v" =~ ^[0-9.]+$ ]] || fail "No pude ver la versión del programa de GitHub (¿hay internet?)."
+  f="gh_${v}_linux_${arch}"; d="$(mktemp -d)"
+  say "Bajando el programa oficial de GitHub ($v)..."
+  curl -fsSL --retry 3 "https://github.com/cli/cli/releases/download/v$v/$f.tar.gz" -o "$d/$f.tar.gz" \
+    && curl -fsSL --retry 3 "https://github.com/cli/cli/releases/download/v$v/gh_${v}_checksums.txt" -o "$d/sumas" || fail "No pude bajar el programa de GitHub."
+  ( cd "$d" && grep " $f.tar.gz\$" sumas | sha256sum -c --quiet ) || fail "El programa de GitHub llegó incompleto. Probá otra vez."
+  mkdir -p "$GH_DIR/bin" && tar -xzf "$d/$f.tar.gz" -C "$d" && mv "$d/$f/bin/gh" "$GH_DIR/bin/gh" || fail "No pude guardar el programa de GitHub."
+  rm -rf "$d"; say "El programa de GitHub quedó listo."
+}
+do_plogin() {
+  do_psetup
+  if ! gh_ok; then
+    say "Entrando a GitHub..."
+    # gh muestra un código y la ventana abre github.com/login/device: ahí lo aprobás vos.
+    ghx auth login --hostname github.com --git-protocol https --web --skip-ssh-key 2>&1 || fail "No se entró a GitHub."
+    gh_ok || fail "No se entró a GitHub."
+  fi
+  do_pfind
+}
+do_pfind() {
+  local r found=""
+  gh_ok || fail "Falta entrar a GitHub."
+  mkdir -p "$PRIV" && chmod 700 "$PRIV"
+  say "Buscando tu app privada..."
+  for r in $(ghx api 'user/repos?affiliation=owner&visibility=private&sort=pushed&per_page=100' --jq '.[].full_name' 2>/dev/null); do
+    [[ "$r" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || continue
+    ghx api "repos/$r/releases/tags/app-iphone" --jq .id >/dev/null 2>&1 || continue
+    printf '%s\n' "$r" > "$PRIV/repo"
+    if priv_latest; then found=1; break; fi
+  done
+  [ -n "$found" ] || { rm -f "$PRIV/repo"; fail "No encontré ninguna app privada con la página app-iphone en tus repositorios."; }
+  say "PRIVADA|$(priv_dato nombre)"
+  say "LISTO: encontré $(priv_dato nombre)."
+}
+do_plogout() { ghx auth logout --hostname github.com >/dev/null 2>&1; rm -f "$PRIV/repo" "$PRIV/version.txt"; say "LISTO: cerré la sesión de GitHub en esta PC."; }
+
 get_repo() {
+  if [ "${1:-}" = "privada" ]; then priv_get_repo; return; fi
   cd "$HOME" || return 1
   if [ -d "$REPO_DIR/.git" ]; then
     say "Bajando lo último de GitHub en $REPO_DIR ..."
@@ -212,16 +305,17 @@ RC
 }
 
 # Carpeta, nombre y .ipa de cada app.
-app_dir()  { [ "${1:-web}" = "nativo" ] && echo "$REPO_DIR/ios-native" || echo "$REPO_DIR/ios"; }
-app_name() { [ "${1:-web}" = "nativo" ] && echo "GymTrack nativa" || echo "GymTrack"; }
-app_ipa()  { [ "${1:-web}" = "nativo" ] && echo "GymTrackNative.ipa" || echo "GymTrack.ipa"; }
+app_dir()  { case "${1:-web}" in nativo) echo "$REPO_DIR/ios-native" ;; privada) echo "$(priv_dir)/$(priv_dato carpeta)" ;; *) echo "$REPO_DIR/ios" ;; esac; }
+app_name() { case "${1:-web}" in nativo) echo "GymTrack nativa" ;; privada) priv_dato nombre ;; *) echo "GymTrack" ;; esac; }
+app_ipa()  { case "${1:-web}" in nativo) echo "GymTrackNative.ipa" ;; privada) priv_dato ipa ;; *) echo "GymTrack.ipa" ;; esac; }
+app_repo() { [ "${1:-web}" = "privada" ] && priv_dir || echo "$REPO_DIR"; }
 
 prep_build() {
   load_swift
   swift_ok || fail "Falta Swift. Tocá Preparar."
   command -v xtool >/dev/null 2>&1 || fail "Falta xtool. Tocá Preparar."
   sdk_ok || fail "Faltan los archivos de iOS (xtool setup). Tocá Preparar."
-  get_repo || fail "No pude actualizar el código."
+  get_repo "${1:-}" || fail "No pude actualizar el código."
 }
 
 dev_line() {   # udid, conexión (USB|WiFi), opción de ideviceinfo ("" o -n)
@@ -252,10 +346,12 @@ do_install() {
   export GYMTRACK_UDID="${1:-}"
   export GYMTRACK_CONN="${3:-}"   # usb | network | vacío (xtool elige)
   local app="${2:-web}" dir name
+  export APP_UDID="$GYMTRACK_UDID" APP_CONN="$GYMTRACK_CONN"   # los mismos datos para la app privada
+  [ "$app" != "privada" ] || priv_latest || fail "No pude ver tu app privada. Tocá Entrar a GitHub."
   dir="$(app_dir "$app")"; name="$(app_name "$app")"
   usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí Apple Devices o iTunes, conectá el iPhone y tocá Preparar."
   say "Servicio de Apple: $USBMUXD_SOCKET_ADDRESS"
-  prep_build
+  prep_build "$app"
   cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   say "Compilando e instalando $name (la primera vez tarda varios minutos)..."
   if [ "$GYMTRACK_CONN" = "network" ]; then
@@ -286,14 +382,16 @@ do_install() {
       fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
     fi
   fi
-  say "COMMIT|$(git -C "$REPO_DIR" rev-parse HEAD)"
+  say "APP|$app"
+  say "COMMIT|$(git -C "$(app_repo "$app")" rev-parse HEAD)"
   say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
 
 do_ipa() {
   local win_dir="${1:-}" app="${2:-web}" dir ipa
+  [ "$app" != "privada" ] || priv_latest || fail "No pude ver tu app privada. Tocá Entrar a GitHub."
   dir="$(app_dir "$app")"; ipa="$(app_ipa "$app")"
-  prep_build
+  prep_build "$app"
   cd "$dir" || fail "No encuentro $dir (¿ya está en GitHub esa app?)"
   stdbuf -oL -eL ./run.sh ipa || fail "No se pudo crear el .ipa."
   if [ -n "$win_dir" ]; then
@@ -316,6 +414,11 @@ app_paths() {
 
 do_changed() {
   local app="${1:-web}" since="${2:-}" remote
+  if [ "$app" = "privada" ]; then   # el commit de la versión lista: cambia solo cuando cambió la app
+    priv_latest || fail "No pude revisar GitHub (¿hay internet? ¿venció la sesión de GitHub?)."
+    remote="$(priv_dato commit)"; say "REMOTE|$remote"
+    if [ "$remote" = "$since" ]; then say "CHANGED|no"; else say "CHANGED|si"; fi; return 0
+  fi
   [ -d "$REPO_DIR/.git" ] || { say "CHANGED|si"; return 0; }
   git -C "$REPO_DIR" fetch -q origin main || fail "No pude revisar GitHub (¿hay internet?)."
   remote="$(git -C "$REPO_DIR" rev-parse FETCH_HEAD)"
@@ -418,6 +521,10 @@ latest_info() {   # baja version.txt de GitHub a $1
 }
 
 do_llatest() {
+  if [ "${1:-}" = "privada" ]; then
+    priv_latest || fail "No pude ver tu app privada en GitHub (¿hay internet? ¿venció la sesión de GitHub?)."
+    say "LATEST|$(priv_dato commit)|$(priv_dato fecha)"; return 0
+  fi
   local d="$HOME/.gymtrack-instalador/listo"; mkdir -p "$d"
   latest_info "$d/version.txt" || fail "No pude ver la versión lista en GitHub (¿hay internet?)."
   say "LATEST|$(sed -n 's/^commit=//p' "$d/version.txt")|$(sed -n 's/^fecha=//p' "$d/version.txt")"
@@ -425,18 +532,25 @@ do_llatest() {
 
 do_linstall() {
   local udid="${1:-}" app="${2:-nativo}" conn="${3:-}" name ipa d commit sum got
-  name="$(app_name "$app")"; ipa="$(app_ipa "$app")"
-  d="$HOME/.gymtrack-instalador/listo"; mkdir -p "$d"
+  d="$HOME/.gymtrack-instalador/listo"
+  if [ "$app" = "privada" ]; then
+    d="$PRIV"
+    # Sin internet de GitHub igual se puede renovar con la última que quedó bajada.
+    priv_latest || { priv_sano && [ -s "$d/$(app_ipa privada)" ] && say "Aviso: no pude revisar GitHub; uso la versión que ya estaba bajada."; } \
+      || fail "No pude ver tu app privada en GitHub. Tocá Entrar a GitHub."
+  fi
+  name="$(app_name "$app")"; ipa="$(app_ipa "$app")"; mkdir -p "$d"
   usbmux_env || fail "No llego al servicio de Apple de Windows (puerto 27015). Abrí iTunes o Apple Devices, conectá el iPhone y tocá Preparar todo."
   say "Servicio de Apple: $USBMUXD_SOCKET_ADDRESS"
   xt_ok || fail "Falta xtool. Tocá Preparar todo."
-  latest_info "$d/version.txt" || fail "No pude bajar la versión lista de GitHub (¿hay internet?)."
+  [ "$app" = "privada" ] || latest_info "$d/version.txt" || fail "No pude bajar la versión lista de GitHub (¿hay internet?)."
   commit="$(sed -n 's/^commit=//p' "$d/version.txt")"
-  sum="$(sed -n "s/^sha256_$ipa=//p" "$d/version.txt")"
+  sum="$(sed -n "s/^sha256_$ipa=//p" "$d/version.txt" | tr -d '\r')"
   [ -n "$commit" ] && [ -n "$sum" ] || fail "La versión lista de GitHub viene incompleta."
   if [ ! -s "$d/$ipa" ] || [ "$(sha256sum "$d/$ipa" | cut -d' ' -f1)" != "$sum" ]; then
     say "Bajando $name ya armada (versión ${commit:0:7})..."
-    curl -fL --retry 3 --progress-bar "$LISTO_URL/$ipa" -o "$d/$ipa.part" || fail "No pude bajar $ipa de GitHub."
+    if [ "$app" = "privada" ]; then ghx release download app-iphone -R "$(priv_repo)" -p "$ipa" -O "$d/$ipa.part" --clobber || fail "No pude bajar $name de GitHub."
+    else curl -fL --retry 3 --progress-bar "$LISTO_URL/$ipa" -o "$d/$ipa.part" || fail "No pude bajar $ipa de GitHub."; fi
     got="$(sha256sum "$d/$ipa.part" | cut -d' ' -f1)"
     [ "$got" = "$sum" ] || { rm -f "$d/$ipa.part"; fail "El archivo bajado no coincide con el de GitHub (se cortó la descarga). Probá otra vez."; }
     mv "$d/$ipa.part" "$d/$ipa"
@@ -468,6 +582,7 @@ do_linstall() {
       fail "La instalación falló (mirá el detalle arriba). La app que ya estaba en el iPhone no se tocó."
     fi
   fi
+  say "APP|$app"
   say "COMMIT|$commit"
   say "LISTO: $name quedó instalado. Dura 7 días; para renovar, volvé a tocar Instalar."
 }
@@ -488,7 +603,12 @@ case "$action" in
   lsetup)  do_lsetup "$@" ;;
   login)   do_login "$@" ;;
   ldevices) do_ldevices ;;
-  llatest) do_llatest ;;
+  llatest) do_llatest "$@" ;;
+  pcheck)  do_pcheck ;;
+  psetup)  do_psetup ;;
+  plogin)  do_plogin ;;
+  pfind)   do_pfind ;;
+  plogout) do_plogout ;;
   linstall) do_linstall "$@" ;;
   *)       fail "Acción desconocida: $action" ;;
 esac
