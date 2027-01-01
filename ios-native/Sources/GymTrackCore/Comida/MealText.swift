@@ -53,6 +53,7 @@ extension Food {
     }
     public struct ReadPlan: Hashable, Sendable {
         public var days: [ReadDay]
+        public init(days: [ReadDay]) { self.days = days }
         public var items: [ReadItem] { days.flatMap(\.meals).flatMap(\.items) }
         public var left: Int { items.filter { !$0.ready }.count }
         public mutating func update(_ change: (inout ReadItem) -> Void) {

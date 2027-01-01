@@ -5378,6 +5378,7 @@ div.plan-in-day, .plan-in-day summary{ display: grid; grid-template-columns: 92p
 .mp-hint:empty{display:none}
 .mp-end{text-align:center;font-size:12px}
 .mp-main{width:100%;min-height:52px;margin-top:20px}
+.mp-main:disabled { opacity: .4; }
 .mp-empty{margin:28px 0;text-align:center;color:var(--muted)}
 .mp-modal .food-sum-top{white-space:nowrap}
 .mp-modal .food-sum-top b{font-size:24px}
