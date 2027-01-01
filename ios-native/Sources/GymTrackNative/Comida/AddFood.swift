@@ -163,7 +163,11 @@ private struct AddFoodBody: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             go(m.pick(f))
         }
-        .task { if Demo.screen == "comida-etiqueta" { m.product = ProductEdit() } }
+        .task {                                             // foto de prueba: una etiqueta leída
+            guard Demo.screen == "comida-etiqueta" else { return }
+            try? await Task.sleep(nanoseconds: 900_000_000)          // que esta ventana termine de subir
+            m.product = ProductEdit()
+        }
         // Nuevo: queda en la lista, listo para su cantidad. Cambiado: las filas sin guardar toman sus datos.
         .sheet(item: $m.product) { e in
             ProductSheet(edit: e) { food, new in
