@@ -33,7 +33,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>GymTrack usa el barómetro del iPhone para medir cuánto subís y bajás en tus rutas.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>GymTrack usa la cámara para las fotos de tus rutas y de tu progreso, y para leer etiquetas de comida.</string>
+	<string>GymTrack usa la cámara para las fotos de tus rutas y de tu progreso.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

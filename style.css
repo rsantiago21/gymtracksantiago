@@ -3783,7 +3783,6 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .fm-search:focus-within{border-color:var(--accent)}
 .fm-search .ln-ico{flex:none}
 .fm-search input{flex:1;min-width:0;height:44px;border:0;background:none;color:var(--text);font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
-.fm-cam{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
 .fm-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 16px 14px}
 .fm-body h4{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
 .fm-hint{margin:16px 8px;font-size:14px;color:var(--muted);text-align:center;line-height:1.4}
@@ -3859,34 +3858,6 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .fm-ask-card b{font-size:17px}
 .fm-ask-card p{margin:6px 0 16px;font-size:14px;color:var(--muted)}
 .fm-ask-card button{min-height:46px;padding:0 8px}
-
-/* Producto nuevo con su etiqueta (js/features/food/product.js) */
-#productModal{z-index:156}
-.fp-body{padding-bottom:20px}
-.fp-take{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:6px 0 0;font-size:16px;color:var(--accent)}
-.fp-photo{display:block;width:100%;margin:6px 0 0;padding:0;border:0;border-radius:14px;overflow:auto;background:#000;cursor:zoom-in}
-.fp-photo img{display:block;width:100%;height:210px;object-fit:contain}
-.fp-photo.big{max-height:60vh;cursor:zoom-out}
-.fp-photo.big img{width:180%;max-width:none;height:auto}
-.fp-status{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 4px 0;font-size:13px;line-height:1.4;color:var(--muted);text-align:center}
-.fp-photo + .fp-status{color:var(--text)}
-.fp-name{display:grid;gap:5px;margin:16px 0 0;font-size:13px;color:var(--muted)}
-.fp-name .input{width:100%;box-sizing:border-box;font-size:16px}
-.fp-name.bad-field .input{border-color:var(--danger)}
-.fp-label{margin:14px 0 0;font-size:13px;color:var(--muted)}
-.fp-seg{margin:6px 0 4px}
-.fp-field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid color-mix(in srgb,var(--text) 9%,transparent);font-size:15px}
-.fp-field > span:first-child{min-width:0}
-.fp-field .fm-g{width:104px}
-.fp-field .fm-g.bad-field{border-color:var(--danger)}
-.fp-energy{display:flex;align-items:center;gap:8px}
-.fp-energy .fm-mode{grid-template-columns:1fr 1fr}
-.fp-unit select{display:inline-block;width:auto;min-height:38px;margin:0 2px;padding:0 8px;font-size:15px;color:var(--text)}
-.fp-unit small{display:block;font-size:12px;color:var(--muted)}
-.fp-foot{flex:none;display:grid;gap:8px;padding:10px 16px 12px;border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
-.fp-msg{margin:0;font-size:13px;line-height:1.35;color:var(--muted);text-align:center}
-.fp-msg:empty{display:none}
-.fp-msg.bad{color:var(--danger)}
 
 /* Progreso → Comida, también sin cajas */
 .fh-ring{background:none;border:0;padding:6px 4px}

@@ -38,12 +38,10 @@ export function loadFood() {
       // Lo ya enviado a Salud por día: { 'AAAA-MM-DD': { protein_g, kcal, prev } }
       health: raw?.health && typeof raw.health === 'object' ? raw.health : {},
       // Comidas guardadas para repetir: [{ id, name, items: [...], created_at }]
-      saved: Array.isArray(raw?.saved) ? raw.saved : [],
-      // Productos propios, de una etiqueta (label.js)
-      foods: Array.isArray(raw?.foods) ? raw.foods.filter(f => f?.id && f.n) : []
+      saved: Array.isArray(raw?.saved) ? raw.saved : []
     };
   } catch {
-    return { entries: [], goals: { protein_g: null, kcal: null }, health: {}, saved: [], foods: [] };
+    return { entries: [], goals: { protein_g: null, kcal: null }, health: {}, saved: [] };
   }
 }
 

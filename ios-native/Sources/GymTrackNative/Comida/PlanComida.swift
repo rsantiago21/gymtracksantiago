@@ -429,10 +429,10 @@ struct PlanTextBox: View {
         guard !reading else { return }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { problem = "Pegá o escribí el plan primero."; writing = true; return }
         Keyboard.close(); problem = ""; reading = true
-        let words = text, own = FoodStore.shared.log.foods.map(\.item)
+        let words = text
         Task {
             // Fuera de la pantalla: un plan largo tarda un poco.
-            let r = await Task.detached(priority: .userInitiated) { Food.MealText.read(plan: words, own: own) }.value
+            let r = await Task.detached(priority: .userInitiated) { Food.MealText.read(plan: words) }.value
             reading = false
             if r.items.isEmpty { problem = "No encontré comidas ahí. Poné el nombre de cada una: Desayuno: 3 huevos." } else { onRead(r) }
         }
@@ -554,7 +554,7 @@ private struct PickFoodBody: View {
             }
             .box()
             .task { query = item.food == nil ? Self.bare(item.text) : ""; try? await Task.sleep(nanoseconds: 450_000_000); searching = true }
-            let found = Food.search(query, limit: 8, own: FoodStore.shared.log.foods.map(\.item))
+            let found = Food.search(query, limit: 8)
             ForEach(found) { f in row(f) }
             if found.isEmpty, !query.trimmingCharacters(in: .whitespaces).isEmpty { EmptyNote("No está en la lista.") }
             Button("Poner sus números") { Keyboard.close(); byHand = true }.buttonStyle(.secondary)

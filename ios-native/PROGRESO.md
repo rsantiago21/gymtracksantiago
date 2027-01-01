@@ -136,9 +136,6 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
 - **Copia de seguridad** (`Backup`, `Zip`; `backup.js`): un .zip con fotos y comida, el mismo en las dos apps. `Datos/copia-web.zip` lo hizo la web.
 - **Alimentos**: la lista se cambia en `js/features/food/foods.js` y se pasa al iPhone con `node ios-native/Tests/GymTrackCoreTests/Datos/comida.mjs`
   (escribe `Comida/FoodsData.swift` y lo que revisa `ComidaTests`). Cada número sale de una tabla o etiqueta que se abrió; la fuente va en `src`.
-- **Producto propio con su etiqueta** (`Product`, `ProductSheet.swift`; web `label.js`, `product.js`): foto o números, por porción o por 100 g, kcal o kJ.
-  Avisa si las calorías no cuadran. En el iPhone la foto se lee con Vision, sin internet; en la web, con la función `leer-etiqueta` (Gemini, aparte de
-  `ai-chat`; hay que pegarla en Supabase, y mientras tanto se escribe a mano). Van en `foods`, dentro del archivo de comida, y en la copia de seguridad.
 - **Entrenos en Salud** (`GymHealth`): al terminar, sin calorías inventadas. Solo los que se terminan en el teléfono, desde ahora.
 - **Falta ver en un iPhone:** los pitidos con música y con el teléfono bloqueado, el entreno en Salud, guardar la copia en Archivos.
 
