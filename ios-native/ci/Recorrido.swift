@@ -43,6 +43,17 @@ final class Recorrido: XCTestCase {
         }
         e.tap(); usleep(900_000); return true
     }
+    // Lleva un botón de una lista a la vista, de a poco y sin envión: un swipe a veces lo pasa de largo.
+    func bring(_ label: String) {
+        let e = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", label)).firstMatch
+        for _ in 0..<15 {
+            if e.waitForExistence(timeout: 1), e.isHittable { return }
+            let above = e.exists && e.frame.midY < app.frame.height * 0.55
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.55 : 0.75))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.75 : 0.55))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+    }
     func type(_ text: String, _ field: String, clear: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let p = NSPredicate(format: "label CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@", field, field)
         for q in [app.textFields, app.searchFields, app.textViews] {
@@ -100,7 +111,7 @@ final class Recorrido: XCTestCase {
         open("entrenar-curso-cambiar"); shot("mismos-musculos")
         tap("Prensa de piernas"); sleep(2); shot("cambiado")
         tap("Ver entreno")
-        for _ in 0..<4 where find("Opciones de Remo con barra", wait: 1) == nil { app.swipeUp(velocity: .slow) }
+        bring("Opciones de Remo con barra")
         tap("Opciones de Remo con barra"); tap("Cambiar ejercicio"); sleep(1)
         type("jalon", "Buscar ejercicio"); tap("Jalón al pecho"); sleep(2); shot("con-series-hechas")
         tap("Dejarlas ahí"); sleep(1); shot("partido"); see("Jalón al pecho")
