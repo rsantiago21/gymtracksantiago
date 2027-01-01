@@ -118,6 +118,7 @@ export function openMeal(opts = {}) {
       <label class="fm-search">
         ${icon('search', 18)}
         <input id="fmQuery" type="search" placeholder="Buscar: bistec, arroz, huevo…" autocomplete="off" enterkeyhint="search" aria-label="Buscar alimento">
+        <button type="button" class="fm-cam" data-act="product" aria-label="Producto nuevo, foto de la etiqueta">${icon('camera', 21)}</button>
       </label>
       <div class="fm-body" id="fmBody"></div>
       <div class="fm-foot" id="fmFoot"></div>

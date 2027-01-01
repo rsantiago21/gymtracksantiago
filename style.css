@@ -3783,6 +3783,7 @@ body.dock-away-on .page.active{padding-bottom:calc(var(--dock-h) + 24px)}
 .fm-search:focus-within{border-color:var(--accent)}
 .fm-search .ln-ico{flex:none}
 .fm-search input{flex:1;min-width:0;height:44px;border:0;background:none;color:var(--text);font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+.fm-cam{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
 .fm-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 16px 14px}
 .fm-body h4{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
 .fm-hint{margin:16px 8px;font-size:14px;color:var(--muted);text-align:center;line-height:1.4}
