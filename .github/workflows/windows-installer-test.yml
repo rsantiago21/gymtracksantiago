@@ -193,8 +193,8 @@ jobs:
           # Un proceso sin permisos de administrador, como el ícono del menú Inicio.
           $q = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \"' + $ps1 + '\"'
           cmd /c "runas /trustlevel:0x20000 `"$q`""
-          for ($i = 0; $i -lt 40 -and -not (Get-Abiertas).Count; $i++) { Start-Sleep -Milliseconds 500 }
-          $n = (Get-Abiertas).Count
+          for ($i = 0; $i -lt 40 -and -not @(Get-Abiertas).Count; $i++) { Start-Sleep -Milliseconds 500 }
+          $n = @(Get-Abiertas).Count
           Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Select-Object ProcessId, CommandLine | Format-List
           Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'GymTrackInstalador' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
           Set-Content $v $antes.Trim() -Encoding ASCII
