@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2026-12-31-coach';
+const VERSION = 'gt-2026-12-31-escribir';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -123,6 +123,10 @@ const SHELL = [
   'js/features/plan-match.js',
   'js/features/routine-plan.js',
   'js/features/routine-sets.js',
+  'js/features/routine-text.js',
+  'js/features/routine-text-data.js',
+  'js/features/routine-text-ui.js',
+  'js/features/workout/crossfit-moves.js',
   'js/features/test-data.js',
   'js/features/routines.js',
   'js/features/workout/active-notice.js',

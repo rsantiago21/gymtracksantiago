@@ -394,6 +394,14 @@ export async function addExercises(rows) {
   if (error) throw dbError(error);
   return Object.fromEntries(data.map(e => [e.name, e.id]));
 }
+export async function addAnatomy(rows) {
+  const { error } = await supabase.from('exercise_anatomy').insert(rows);
+  if (error) throw dbError(error);
+}
+export async function addMeta(rows) {
+  const { error } = await supabase.from('exercise_meta').upsert(rows, { onConflict: 'exercise_id' });
+  if (error) throw dbError(error);
+}
 export async function addRoutines(rows) {
   const user = await needUser();
   const { data, error } = await supabase.from('routines')

@@ -15,6 +15,7 @@
 import { state } from '../../core/state.js';
 import { $, esc } from '../../core/utils.js';
 import { modal, closeModal } from '../../core/ui.js';
+import { crossfitGuide } from './crossfit-moves.js';
 import { saveSettings, saveLocalSettings } from '../../core/theme.js';
 
 const IMG_BASE = 'assets/ejercicios/';
@@ -373,7 +374,9 @@ const _matchCache = new Map();
 export function matchGuide(name) {
   const n = norm(name);
   if (_matchCache.has(n)) return _matchCache.get(n);
-  let best = null, bestScore = 0;
+  // Los de CrossFit se reconocen por su nombre exacto: "Burpee con Dominada" no es una dominada.
+  let best = crossfitGuide(name), bestScore = 0;
+  if (best) { _matchCache.set(n, best); return best; }
   // Un estiramiento no es el ejercicio de ese músculo: "Estiramiento de Pecho" salía
   // con el nombre y el dibujo del pec deck.
   if (!/^ (estir|stretch)/.test(n)) for (const g of GUIDES) {
