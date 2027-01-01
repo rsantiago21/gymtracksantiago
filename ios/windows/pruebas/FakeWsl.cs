@@ -9,7 +9,11 @@ public static class FakeWsl {
 
     public static int Main(string[] args) {
         string all = string.Join(" ", args);
-        File.AppendAllText(Path.Combine(Path.GetTempPath(), "fake-wsl.log"), all + Environment.NewLine);
+        // Dos a la vez (la revisión silenciosa y un botón) pueden querer anotar en el mismo momento.
+        for (int n = 0; ; n++) {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "fake-wsl.log"), all + Environment.NewLine); break; }
+            catch (IOException) { if (n >= 50) throw; System.Threading.Thread.Sleep(20); }
+        }
 
         if (args.Contains("-l")) { Say("Ubuntu"); return 0; }
         if (args.Contains("--install")) { return 0; }
