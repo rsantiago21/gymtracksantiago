@@ -35,6 +35,8 @@ public static class FakeWsl {
         switch (action) {
             case "colgado":                       // WSL que no contesta
                 System.Threading.Thread.Sleep(60000); return 0;
+            case "cancelar":
+                Say("CANCELADO"); return 0;
             case "check":
                 Say("CHECK|swift|ok|6.4.4"); Say("CHECK|xtool|ok|"); Say("CHECK|sdk|ok|"); Say("CHECK|usb|ok|");
                 Say("CHECK|repo|ok|/home/tiago/gymtracksantiago"); Say("CHECK|relay|falta|172.20.0.1"); Say("CHECK|user|ok|tiago");
@@ -137,7 +139,13 @@ public static class FakeWsl {
                     Say("LISTO: App de prueba quedó instalado.");
                     return 0;
                 }
-                Say("Bajando GymTrack nativa ya armada (versión 89abcde)...");
+                Say("Bajando GymTrack nativa ya armada...");
+                string lento = Path.Combine(Path.GetTempPath(), "fake-wsl-lento");
+                for (int pc = 0; pc <= 100; pc += 20) {
+                    Console.Error.Write("\r" + new string('#', pc / 2).PadRight(50) + " " + pc.ToString().PadLeft(3) + ".0%"); Console.Error.Flush();
+                    if (pc == 40 && File.Exists(lento)) { File.Delete(lento); System.Threading.Thread.Sleep(60000); }   // para probar Cancelar
+                }
+                Console.Error.Write("\n");
                 Say("Firmando con tu Apple ID e instalando GymTrack nativa...");
                 Say("Waiting for device to be connected...");
                 if (all.Contains("network")) {

@@ -169,6 +169,39 @@ jobs:
           if (-not (Test-Path $lnk)) { 'Falta el ícono del menú Inicio'; exit 1 }
           'Archivos e ícono del menú Inicio: OK'
 
+      - name: Abre sin la pregunta de administrador
+        shell: powershell
+        run: |
+          $ps1 = Join-Path $env:LOCALAPPDATA 'GymTrackInstalador\app\GymTrackInstalador.ps1'
+          if (-not (Get-ScheduledTask -TaskName 'GymTrack abrir' -ErrorAction SilentlyContinue)) { 'El setup no dejó la tarea para abrir'; exit 1 }
+          function Get-Abiertas { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'GymTrackInstalador\.ps1" -Abierto' }) }
+          # Que no se cambie sola por la versión de main a mitad de la prueba.
+          $v = Join-Path (Split-Path $ps1) 'version.txt'; $antes = Get-Content $v -Raw
+          Set-Content $v (git log -1 --format=%H origin/main -- ios/windows).Trim() -Encoding ASCII
+          # Primero, qué puede hacer un proceso sin permisos con esa tarea.
+          $sal = "$env:RUNNER_TEMP\sin-permisos.txt"; $chico = "$env:RUNNER_TEMP\sin-permisos.ps1"
+          @"
+          `$o = @(); `$p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+          `$o += 'administrador: ' + `$p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          try { `$s = New-Object -ComObject Schedule.Service; `$s.Connect(); `$t = `$s.GetFolder('\').GetTask('GymTrack abrir')
+            `$o += 'usuario: ' + `$t.Definition.Principal.UserId; `$o += 'argumentos: ' + `$t.Definition.Actions.Item(1).Arguments; `$o += 'permisos: ' + `$t.GetSecurityDescriptor(4) } catch { `$o += 'ERROR: ' + `$_ }
+          `$o | Set-Content '$sal'
+          "@ | Set-Content $chico -Encoding UTF8
+          cmd /c "runas /trustlevel:0x20000 `"powershell.exe -NoProfile -ExecutionPolicy Bypass -File $chico`""
+          for ($i = 0; $i -lt 20 -and -not (Test-Path $sal); $i++) { Start-Sleep -Milliseconds 500 }
+          Get-Content $sal -ErrorAction SilentlyContinue
+          # Un proceso sin permisos de administrador, como el ícono del menú Inicio.
+          $q = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \"' + $ps1 + '\"'
+          cmd /c "runas /trustlevel:0x20000 `"$q`""
+          for ($i = 0; $i -lt 40 -and -not @(Get-Abiertas).Count; $i++) { Start-Sleep -Milliseconds 500 }
+          $n = @(Get-Abiertas).Count
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Select-Object ProcessId, CommandLine | Format-List
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'GymTrackInstalador' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Set-Content $v $antes.Trim() -Encoding ASCII
+          if (-not $n) { 'No se abrió por la tarea'; exit 1 }
+          'Se abrió sin preguntar: OK'
+          exit 0
+
       - name: iTunes quedó instalado (servicio de Apple)
         id: itunes
         shell: powershell
@@ -202,6 +235,7 @@ jobs:
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'GymTrackInstalador')) { 'Quedó la carpeta'; Get-ChildItem -Recurse (Join-Path $env:LOCALAPPDATA 'GymTrackInstalador') | Select-Object -First 20 FullName; exit 1 }
           if (Test-Path (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\GymTrack para iPhone.lnk')) { 'Quedó el ícono'; exit 1 }
           if (Get-ScheduledTask -TaskName 'GymTrack renovar iPhone' -ErrorAction SilentlyContinue) { 'Quedó la tarea automática'; exit 1 }
+          if (Get-ScheduledTask -TaskName 'GymTrack abrir' -ErrorAction SilentlyContinue) { 'Quedó la tarea para abrir'; exit 1 }
           'Desinstalación limpia: OK'
 
       - name: Publicar GymTrack-Setup.exe en Releases

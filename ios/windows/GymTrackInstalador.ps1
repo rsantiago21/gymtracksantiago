@@ -22,14 +22,38 @@
 #
 # Con -Fondo corre sin ventana (lo arranca la tarea "GymTrack renovar iPhone" al
 # iniciar sesión en Windows): renueva cada 5 días y actualiza cuando hay versión nueva.
-param([switch]$Fondo, [switch]$SoloActualizar, [string]$Actualizado = '', [string]$Setup = '')
+param([switch]$Fondo, [switch]$SoloActualizar, [string]$Actualizado = '', [string]$Setup = '', [switch]$Abierto)
 
 $ErrorActionPreference = 'Continue'
 
 # --- Administrador -----------------------------------------------------------
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 $IsAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# Windows pregunta una sola vez: ahí queda una tarea ("GymTrack abrir") que abre esta ventana
+# con permiso de administrador sin volver a preguntar. Si la tarea no está, es de otro usuario
+# o es de otra carpeta, se pregunta como siempre.
+$OpenTask = 'GymTrack abrir'
+function Get-Sid([string]$u) {
+    try { if ($u -match '^S-1-') { return $u }; return (New-Object Security.Principal.NTAccount($u)).Translate([Security.Principal.SecurityIdentifier]).Value } catch { return '' }
+}
+function Test-OpenTaskFor($task) {
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    return ((Get-Sid $task.Definition.Principal.UserId) -eq $me) -and ([string]$task.Definition.Actions.Item(1).Arguments).Contains('"' + $PSCommandPath + '"')
+}
+function Get-OpenTask {
+    try { $svc = New-Object -ComObject Schedule.Service; $svc.Connect(); return $svc.GetFolder('\').GetTask($OpenTask) } catch { return $null }
+}
+function Start-OpenTask {
+    try {
+        $t = Get-OpenTask
+        if (-not $t -or -not $t.Enabled -or -not (Test-OpenTaskFor $t)) { return $false }
+        $run = $t.Run($null)
+        for ($i = 0; $i -lt 25; $i++) { $run.Refresh(); if ($run.EnginePID -gt 0 -and $run.State -eq 4) { return $true }; Start-Sleep -Milliseconds 200 }
+    } catch {}
+    return $false
+}
 if (-not $IsAdmin -and -not $Fondo -and -not $SoloActualizar -and -not $Setup) {
+    if (-not $Abierto -and (Start-OpenTask)) { exit }
     $argLine = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '"'
     try { Start-Process powershell.exe -Verb RunAs -ArgumentList $argLine } catch {}
     exit
@@ -197,8 +221,10 @@ function Copy-BashScript {
     if ($c.Code -ne 0) { throw 'No pude copiar gymtrack.sh a Ubuntu.' }
 }
 
-function Get-WslArgLine([string[]]$BashArgs) {
-    $parts = @('-d', $script:Distro, '--cd', '~', '--exec', 'bash', $WslScript) + $BashArgs
+function Get-WslArgLine([string[]]$BashArgs, [string]$Tag = '') {
+    $parts = @('-d', $script:Distro, '--cd', '~', '--exec')
+    if ($Tag) { $parts += @('env', "GYMTRACK_TAREA=$Tag") }   # para poder cancelarla adentro de Ubuntu
+    $parts += @('bash', $WslScript) + $BashArgs
     return (($parts | ForEach-Object { Quote-Arg $_ }) -join ' ')
 }
 
@@ -212,14 +238,15 @@ $script:Job = $null
 # Con $Interactive la entrada queda abierta: si xtool pregunta algo (el código de
 # 2 pasos, o si cambia el certificado de otra PC), la ventana te lo pregunta a vos.
 function Start-BgJob([string[]]$BashArgs, [scriptblock]$OnDone, [bool]$ShowLog = $true, [string]$Title = '', [bool]$Interactive = $false, [string]$FirstInput = $null) {
-    Start-BgCmd ('"' + $script:WslExe + '" ' + (Get-WslArgLine $BashArgs)) $OnDone $ShowLog $Title $Interactive $FirstInput
+    $tag = [guid]::NewGuid().ToString('N')
+    Start-BgCmd ('"' + $script:WslExe + '" ' + (Get-WslArgLine $BashArgs $tag)) $OnDone $ShowLog $Title $Interactive $FirstInput $BashArgs[0] $tag
 }
 # Una tarea de este mismo script en otro proceso (-Setup ubuntu / itunes), con su salida en la ventana.
 function Start-BgSetup([string]$what, [scriptblock]$OnDone, [string]$Title) {
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    Start-BgCmd ('"' + $ps + '" -NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Setup ' + $what) $OnDone $true $Title
+    Start-BgCmd ('"' + $ps + '" -NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Setup ' + $what) $OnDone $true $Title $false $null $what
 }
-function Start-BgCmd([string]$cmdLine, [scriptblock]$OnDone, [bool]$ShowLog, [string]$Title, [bool]$Interactive = $false, [string]$FirstInput = $null) {
+function Start-BgCmd([string]$cmdLine, [scriptblock]$OnDone, [bool]$ShowLog, [string]$Title, [bool]$Interactive = $false, [string]$FirstInput = $null, [string]$Act = '', [string]$Tag = '') {
     # Una revisión silenciosa (sin título) no frena al botón que tocaste: se deja por la mitad.
     if ($script:Job -and -not $script:Job.Title) { Stop-Tree $script:Job.Proc; Remove-Item $script:Job.Out -ErrorAction SilentlyContinue; $script:Job = $null }
     if ($script:Job) { Show-Error 'Ya hay algo corriendo. Esperá que termine.'; return }
@@ -233,11 +260,86 @@ function Start-BgCmd([string]$cmdLine, [scriptblock]$OnDone, [bool]$ShowLog, [st
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardInput = $Interactive
     $p = [System.Diagnostics.Process]::Start($psi)
-    $script:Job = @{ Proc = $p; Title = $Title; Out = $out; Pos = 0; OnDone = $OnDone; ShowLog = $ShowLog; Interactive = $Interactive; Asked = 0
+    $script:Job = @{ Proc = $p; Title = $Title; Out = $out; Pos = 0; OnDone = $OnDone; ShowLog = $ShowLog; Interactive = $Interactive; Asked = 0; Act = $Act; Tag = $Tag; Pend = ''; Pct = 0
         Decoder = [Text.Encoding]::UTF8.GetDecoder(); Text = New-Object System.Text.StringBuilder }
     if ($Interactive -and $FirstInput) { Send-JobInput $FirstInput }
     if ($Title) { Set-Busy $true $Title }
 }
+# Corta lo que está en curso: el programa de Windows y lo que haya quedado corriendo en Ubuntu.
+# Devuelve $false si es una parte que no se puede dejar por la mitad.
+function Stop-CurrentJob {
+    $j = $script:Job
+    if (-not $j) {
+        if ($script:Visible) {
+            $script:Visible = $null; $script:AfterVisible = $null; $script:PrepDone = @{}
+            Set-Busy $false ''; Say 'Dejé de esperar. Si quedó abierta la ventana negra, cerrala vos.'
+        }
+        return $true
+    }
+    Read-JobOutput
+    $text = $j.Text.ToString()
+    if (($j.Act -eq 'ubuntu' -and $text -match 'Armando Ubuntu') -or ($j.Act -eq 'itunes' -and $text -match 'Instalando iTunes')) {
+        Show-Message 'Windows ya está instalando esta parte y cortarla la dejaría por la mitad. Termina sola en unos minutos.'
+        return $false
+    }
+    $script:Job = $null
+    Stop-Tree $j.Proc
+    if ($j.Tag -and $script:Distro) { try { [void](Invoke-WslExe (Get-WslArgLine @('cancelar', $j.Tag)) 15) } catch {} }
+    Remove-Item $j.Out -ErrorAction SilentlyContinue
+    if ($script:InstMutex) { Exit-InstallLock $script:InstMutex; $script:InstMutex = $null }
+    if ($j.Act -eq 'login' -and $script:LoginRemember) { Forget-ApplePassword }
+    $script:PrepDone = @{}; $script:DevTries = 0
+    Set-Busy $false ''
+    Update-AutoLabels
+    $m = 'Cancelado.'
+    if ($j.Act -match 'install$') {
+        if ($text -match '(?m)^\[(Installing|Verifying)\]') { $m = 'Cancelado mientras se pasaba la app al iPhone. Si GymTrack no abre, tocá Instalar otra vez.' }
+        else { $m = 'Cancelado. La app que ya está en el iPhone no se tocó.' }
+    }
+    Say $m
+    return $true
+}
+
+# Cuánto va de una instalación (0 a 100), según lo que van diciendo la descarga y xtool.
+# $null = no se sabe (la barra se mueve sin número).
+$StageMap = @{   # etapa = desde, hasta, texto
+    'Unpacking app' = @(48, 50, 'Abriendo la app'); 'Preparing device' = @(50, 53, 'Preparando el iPhone')
+    'Provisioning' = @(53, 62, 'Pidiendo la firma a Apple'); 'Signing' = @(62, 67, 'Firmando'); 'Packaging' = @(67, 70, 'Empaquetando')
+    'Connecting' = @(70, 73, 'Conectando con el iPhone'); 'Installing' = @(73, 92, 'Enviando la app al iPhone'); 'Verifying' = @(92, 99, 'Instalando en el iPhone')
+}
+function Get-JobProgress([string]$act, [string]$text) {
+    if ($act -notmatch '^(linstall|install|lsetup)$') { return $null }
+    $curl = [regex]::Matches($text, '(?m)^[ #]*?(\d{1,3})\.\d%')
+    $down = 0; if ($curl.Count) { $down = [math]::Min(100, [int]$curl[$curl.Count - 1].Groups[1].Value) }
+    if ($act -eq 'lsetup') { if (-not $curl.Count) { return $null }; return @{ pct = [int]($down * 0.9); what = 'Bajando xtool' } }
+    if ($text -match '(?m)^Successfully installed') { return @{ pct = 100; what = 'Terminando' } }
+    $st = [regex]::Matches($text, '(?m)^\[([A-Z][A-Za-z ]+)\] *(?:(\d{1,3})%)?')
+    for ($i = $st.Count - 1; $i -ge 0; $i--) {
+        $m = $StageMap[$st[$i].Groups[1].Value]; if (-not $m) { continue }
+        $in = 0; if ($st[$i].Groups[2].Success) { $in = [math]::Min(100, [int]$st[$i].Groups[2].Value) }
+        return @{ pct = [int]($m[0] + ($m[1] - $m[0]) * $in / 100); what = $m[2] }
+    }
+    if ($text -match '(?m)^Installing to device') { return @{ pct = 47; what = 'Encontré el iPhone' } }
+    if ($text -match '(?m)^(Firmando con|Waiting for device)') { return @{ pct = 45; what = 'Buscando el iPhone' } }
+    if ($act -eq 'install') {
+        $c = [regex]::Matches($text, '(?m)^\[(\d+)/(\d+)\]')
+        if ($c.Count) { $c = $c[$c.Count - 1]; return @{ pct = [int](5 + 40 * [double]$c.Groups[1].Value / [math]::Max(1, [double]$c.Groups[2].Value)); what = 'Compilando' } }
+        return @{ pct = 2; what = 'Preparando' }
+    }
+    if ($text -match 'ya estaba bajada') { return @{ pct = 43; what = 'La app ya estaba bajada' } }
+    if ($text -match '(?m)^Bajando ') { return @{ pct = [int](3 + $down * 0.4); what = 'Bajando la app' } }
+    return @{ pct = 2; what = 'Preparando' }
+}
+function Update-JobProgress {
+    $j = $script:Job; if (-not $j -or -not $j.Title) { return }
+    $g = Get-JobProgress $j.Act $j.Text.ToString()
+    if (-not $g) { return }
+    $j.Pct = [math]::Max($j.Pct, $g.pct)   # nunca vuelve para atrás
+    if ($progress.Style -ne 'Continuous') { $progress.Style = 'Continuous' }
+    $progress.Value = $j.Pct
+    $lblStatus.Text = "$($g.what)... $($j.Pct) %"
+}
+
 function Send-JobInput([string]$line) {
     $j = $script:Job; if (-not $j -or -not $j.Interactive) { return }
     try {
@@ -307,7 +409,14 @@ function Read-JobOutput {
             $s = -join $chars
             $s = $s -replace ([string][char]27 + '\[[0-9;?]*[A-Za-z]'), '' -replace "`r`n", "`n" -replace "`r", "`n"
             [void]$j.Text.Append($s)
-            if ($j.ShowLog) { Add-Log $s }
+            if ($j.ShowLog) {
+                # Las líneas de la barra de descarga ("#### 45.2%") van a la barra, no al log.
+                $s = $j.Pend + $s; $j.Pend = ''
+                $nl = $s.LastIndexOf("`n") + 1
+                if ($s.Substring($nl) -match '^[ #=O\-]*[#=][ #=O\-]*[\d.%]*$|^ +[\d.%]*$') { $j.Pend = $s.Substring($nl); $s = $s.Substring(0, $nl) }
+                $s = [regex]::Replace($s, '(?m)^(?=[^\n]*[#%])[ #=O\-]*(\d{1,3}\.\d%)? *\n', '')
+                if ($s) { Add-Log $s }
+            }
         } finally { $fs.Dispose() }
     } catch {}
 }
@@ -317,6 +426,7 @@ $timer.Interval = 300
 $timer.Add_Tick({
     if (-not $script:Job) { return }
     Read-JobOutput
+    Update-JobProgress
     if (-not $script:Job.Proc.HasExited) { Answer-JobPrompt }
     elseif ($script:Job.Proc.HasExited) {
         Read-JobOutput
@@ -724,6 +834,21 @@ function Enable-AutoTask {
         -Description 'Renueva y actualiza GymTrack en el iPhone (Wi-Fi o cable). Se quita desde el instalador.' -Force | Out-Null
     Start-ScheduledTask -TaskName $TaskName
 }
+# La tarea que abre la ventana sin la pregunta de administrador. No arranca sola: la usa el
+# ícono del menú Inicio. Se borra al desinstalar.
+function Register-OpenTask {
+    if (-not $IsAdmin) { return }
+    try {
+        $t = Get-OpenTask
+        if ($t -and (Test-OpenTaskFor $t)) { return }
+        $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '" -Abierto')
+        $who = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances Parallel -Priority 4
+        Register-ScheduledTask -TaskName $OpenTask -Action $action -Principal $who -Settings $set `
+            -Description 'Abre GymTrack para iPhone sin la pregunta de administrador. Se quita al desinstalar.' -Force -ErrorAction Stop | Out-Null
+    } catch { Report-Error $_ 'preparar que abra sin preguntar' }
+}
 function Disable-AutoTask {
     try { Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } catch {}
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -832,6 +957,7 @@ function Invoke-InstallITunes {
 # Al desinstalar: quita lo que armó el instalador. El Apple ID guardado se borra.
 function Invoke-Uninstall {
     Disable-AutoTask
+    Unregister-ScheduledTask -TaskName $OpenTask -Confirm:$false -ErrorAction SilentlyContinue
     Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
     foreach ($l in (netsh interface portproxy show v4tov4)) {
         $f = ($l.Trim() -split '\s+')
@@ -849,6 +975,7 @@ if ($Setup) {
             'ubuntu' { Invoke-ImportUbuntu }
             'itunes' { Invoke-InstallITunes }
             'despues' {
+                Register-OpenTask
                 # Después de instalar o actualizar con el setup: si el automático estaba
                 # prendido, lo vuelve a arrancar con los archivos nuevos.
                 if (Test-AutoTask) { Remove-Item $QuitFile -Force -ErrorAction SilentlyContinue; Update-AutoTask; Start-ScheduledTask -TaskName $TaskName }
@@ -1231,7 +1358,7 @@ function Get-AppChoice { switch ($cmbApp.SelectedIndex) { 1 { 'nativo' } 2 { 'pr
 function Get-AppName { Get-AppTitle (Get-AppChoice) }
 $btnGh = New-Ctl System.Windows.Forms.Button 552 20 216 28 $g3
 function Update-GhButton {
-    $btnGh.Text = $(if ($Settings.privNombre) { 'Salir de GitHub' } else { 'Entrar a GitHub' })
+    $btnGh.Text = $(if ($Settings.privNombre) { 'Salir de GitHub' } else { 'Entrar a GitHub (app privada)' })
     $script:Loading = $true; $i = $cmbApp.SelectedIndex; $cmbApp.Items[2] = (Get-PrivItem); $cmbApp.SelectedIndex = $i; $script:Loading = $false
 }
 Update-GhButton
@@ -1250,12 +1377,20 @@ $chkAuto.Text = 'Renovar y actualizar solo las apps instaladas, al iniciar Windo
 $lblAuto = New-Ctl System.Windows.Forms.Label 30 46 740 46 $g4
 
 $lblStatus = New-Object System.Windows.Forms.Label
-$lblStatus.Dock = 'Top'; $lblStatus.Height = 22; $lblStatus.AutoEllipsis = $true
+$lblStatus.AutoEllipsis = $true
 $lblStatus.Text = 'Revisando...'
 $log = New-Object System.Windows.Forms.TextBox
 $log.Multiline = $true; $log.ScrollBars = 'Vertical'; $log.ReadOnly = $true; $log.Dock = 'Fill'
+# El estado y, al lado, Cancelar: siempre a la vista, prendido solo cuando hay algo en curso.
+$stRow = New-Object System.Windows.Forms.Panel
+$stRow.Dock = 'Top'; $stRow.Height = 30
+$btnCancel = New-Object System.Windows.Forms.Button
+$btnCancel.Text = 'Cancelar'; $btnCancel.Dock = 'Right'; $btnCancel.Width = 110; $btnCancel.Enabled = $false
+$lblStatus.Dock = 'Fill'; $lblStatus.TextAlign = 'MiddleLeft'
+$stRow.Controls.Add($lblStatus); $stRow.Controls.Add($btnCancel)
 $bottom.Controls.Add($log)
-$bottom.Controls.Add($lblStatus)
+$bottom.Controls.Add($stRow)
+$btnCancel.Add_Click({ $btnCancel.Enabled = $false; $lblStatus.Text = 'Cancelando...'; $stRow.Refresh(); if (-not (Stop-CurrentJob)) { $btnCancel.Enabled = $true } })
 $script:AppLogBox = $log
 $log.Font = New-Object System.Drawing.Font('Consolas', 8.5)
 
@@ -1270,6 +1405,7 @@ function Say([string]$s) { Add-Log ($s + "`n") }
 $AllButtons = @($btnPrep, $btnCheck, $cmbModo, $btnLogin, $btnPwForget, $btnDevs, $btnNuevo, $btnWifi, $btnInstall, $btnIpa, $cmbApp, $btnGh, $chkAuto)
 function Set-Busy([bool]$busy, [string]$what) {
     foreach ($b in $AllButtons) { $b.Enabled = -not $busy }
+    $btnCancel.Enabled = $busy
     if ($busy) { $progress.Style = 'Marquee'; $progress.MarqueeAnimationSpeed = 30; $lblStatus.Text = $what }
     else { $progress.Style = 'Continuous'; $progress.Value = 0; $btnIpa.Enabled = -not (Test-Lista); $btnPwForget.Enabled = (Test-ApplePassword) }
 }
@@ -1562,7 +1698,13 @@ $btnCheck.Add_Click({ Run-Check })
 # ahí lo aprobás vos. La sesión queda en el Ubuntu de esta PC y se quita con Salir de GitHub.
 function Show-GhCode([string]$code) {
     try { [System.Windows.Forms.Clipboard]::SetText($code) } catch {}
-    Show-Message "GitHub te va a pedir este código (ya está copiado):`n`n        $code`n`nAl tocar Aceptar se abre github.com/login/device en el navegador. Entrá con tu cuenta, pegá el código y tocá Authorize. Después volvé acá: sigue solo." 'GitHub: tu app privada'
+    $msg = "Esto es solo para tu app privada. Para GymTrack no hace falta: tocá Cancelar.`n`nGitHub te va a pedir este código (ya está copiado):`n`n        $code`n`nAl tocar Aceptar se abre github.com/login/device en el navegador. Entrá con tu cuenta, pegá el código y tocá Authorize. Después volvé acá: sigue solo."
+    $j = $script:Job
+    if ($TestMode) { Write-AppLog "MENSAJE: $msg" }
+    elseif ([System.Windows.Forms.MessageBox]::Show($msg, 'GitHub: tu app privada', 'OKCancel', 'Information') -ne 'OK') {
+        if ($script:Job -and $script:Job -eq $j) { [void](Stop-CurrentJob) }
+        return
+    }
     if (-not $TestMode) { try { Start-Process 'https://github.com/login/device' } catch {} }
 }
 $btnGh.Add_Click({
@@ -1651,6 +1793,7 @@ $btnInstall.Add_Click({
             $extra = ''
             if ($text -match 'INSTALADO_CON_AVISO') { $extra = "`n`nxtool terminó con un aviso después de instalar; la app quedó instalada. El detalle está en $LastInstallLog" }
             $lblStatus.Text = "Listo: $($script:AppName) quedó instalado."
+            $progress.Value = 100
             Show-Message ("$($script:AppName) quedó instalado.`n`nSi no abre: Ajustes > General > VPN y gestión de dispositivos > tu Apple ID > Confiar. Si pide Modo de desarrollador: Ajustes > Privacidad y seguridad." + $extra)
             # Justo después de la primera instalación: ofrecer el automático.
             if (-not (Test-AutoTask) -and -not $TestMode) {
@@ -1691,6 +1834,8 @@ $btnIpa.Add_Click({
 })
 
 $form.Add_Shown({
+    # Abierta desde la tarea, Windows la puede dejar atrás de las otras ventanas.
+    $form.TopMost = $true; $form.Activate(); $form.TopMost = $false
     if ($Actualizado) { Say "El instalador se actualizó solo (versión $Actualizado). Tu configuración y la contraseña guardada siguen igual." }
     elseif (-not $TestMode) {
         $lblStatus.Text = 'Buscando versión nueva del instalador...'; $form.Refresh()
@@ -1705,13 +1850,14 @@ $form.Add_Shown({
     }
     $timer.Start(); $visTimer.Start()
     try { if (Test-AutoTask) { Copy-AppFiles; Update-AutoTask } } catch {}
+    Register-OpenTask
     Recover-InstallFromLog
     Update-ModeControls
     Update-AutoLabels
     Set-Busy $false ''
     Run-Check
 })
-$form.Add_FormClosing({ if ($script:Job) { Stop-Tree $script:Job.Proc } })
+$form.Add_FormClosing({ param($s0, $ev) if ($script:Job -and -not (Stop-CurrentJob)) { $ev.Cancel = $true } })
 
 if ($TestMode) { . (Join-Path $Here 'prueba-ventana.ps1') }
 

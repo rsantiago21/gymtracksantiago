@@ -31,6 +31,26 @@ $script:TestSteps = @(
     @{ name = 'La instalación reserva y suelta el turno'; act = { $a1 = Enter-InstallLock; if (-not $a1) { Report-Error 'No pudo reservar el turno' 'prueba' }; Exit-InstallLock $a1 } },
     @{ name = 'Buscar iPhones durante la revisión silenciosa'; act = { Check-Latest; $btnDevs.PerformClick(); if (-not $script:Job -or $script:Job.Title -notmatch 'Buscando') { Report-Error 'La revisión silenciosa frenó el botón' 'prueba' } } },
     @{ name = 'Revisar que aparecieron los iPhones'; act = { if ($devs.Items.Count -ne 2) { Report-Error "Aparecieron $($devs.Items.Count) iPhones" 'prueba' } } },
+    @{ name = 'Cuánto avanza la barra'; act = {
+        $b = "Bajando GymTrack nativa ya armada...`n"
+        $t = @(@('', 2), @($b, 3), @("$b###     50.0%`n", 23), @("$b### 100.0%`nFirmando con tu Apple ID`n", 45), @("$b[Signing] ...`n", 62), @("$b[Installing]  50%`n", 82), @("$b[Verifying] 100%`n", 99), @("$b[Verifying] 100%`n`nSuccessfully installed!`n", 100))
+        foreach ($x in $t) { $g = (Get-JobProgress 'linstall' $x[0]).pct; if ($g -ne $x[1]) { Report-Error "La barra dio $g y debía dar $($x[1])" 'prueba' } }
+        if ($null -ne (Get-JobProgress 'ldevices' $b)) { Report-Error 'Buscar iPhones no debería tener porcentaje' 'prueba' } } },
+    @{ name = 'Instalar y cancelar a la mitad'; act = {
+        Set-Content -Path (Join-Path $env:TEMP 'fake-wsl-lento') -Value 'x'
+        $devs.Items[0].Selected = $true; $btnInstall.PerformClick(); $script:BgPid = $script:Job.Proc.Id
+        for ($i = 0; $i -lt 100 -and $progress.Value -ne 19; $i++) { Start-Sleep -Milliseconds 100; Read-JobOutput; Update-JobProgress }
+        if ($progress.Value -ne 19 -or $progress.Style -ne 'Continuous') { Report-Error "La barra quedó en $($progress.Value)" 'prueba' }
+        if (-not $btnCancel.Enabled) { Report-Error 'Cancelar está apagado durante una instalación' 'prueba' }
+        $btnCancel.PerformClick()
+        if ($script:Job -or $script:InstMutex) { Report-Error 'Cancelar dejó la tarea o el turno tomados' 'prueba' }
+        if (Get-Process -Id $script:BgPid -ErrorAction SilentlyContinue) { Report-Error 'El programa siguió corriendo' 'prueba' }
+        if (-not $btnInstall.Enabled -or $btnCancel.Enabled) { Report-Error 'Los botones no volvieron' 'prueba' }
+        if ($log.Text -notmatch 'Cancelado. La app que ya está') { Report-Error 'No dice que se canceló' 'prueba' }
+        if ($log.Text -match '####') { Report-Error 'La barra de descarga quedó en el log' 'prueba' } } },
+    @{ name = 'Cancelar la entrada a GitHub'; act = {
+        $btnGh.PerformClick(); [void](Stop-CurrentJob)
+        if ($script:Job -or $Settings.privNombre) { Report-Error 'Siguió entrando a GitHub' 'prueba' } } },
     @{ name = 'Instalar lista por Wi-Fi (falla a propósito)'; act = { $devs.Items[1].Selected = $true; $btnInstall.PerformClick() } },
     @{ name = 'Revisar mensaje de la falla por Wi-Fi'; act = { $t = $log.Text; if ($t -notmatch 'Operation not permitted') { Report-Error 'No muestra el error real' 'prueba' }; if ($t -notmatch 'se bajó bien; falló el envío por Wi-Fi') { Report-Error 'No dice que la app lista se bajó bien y falló el Wi-Fi' 'prueba' } } },
     @{ name = 'Instalar lista por cable (pide cambiar el certificado)'; act = { $devs.Items[0].Selected = $true; $btnInstall.PerformClick() } },
