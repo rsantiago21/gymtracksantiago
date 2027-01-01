@@ -50,7 +50,7 @@ final class RutinaTextoTests: XCTestCase {
         struct Down: Error {}
         let clear = await RoutineText.result("10 burpees", catalog: Self.catalog) { _ in XCTFail("no hacía falta"); return "" }
         XCTAssertTrue(clear.clear)
-        let odd = "15 minutos sin parar: empujar el carrito 20 m y 10 burpees"
+        let odd = "empujar el carrito 20 m, 10 burpees"
         let helped = await RoutineText.result(odd, catalog: Self.catalog) { _ in "NOTA|AMRAP 15 min\nEJ|Empuje de Trineo (Sled Push)|1||||20 m|empujar el carrito\nEJ|Burpees|1|10||||burpees" }
         XCTAssertEqual(helped.items.map(\.name), ["Empuje de Trineo (Sled Push)", "Burpees"]); XCTAssertEqual(helped.note, "AMRAP 15 min")
         let down = await RoutineText.result(odd, catalog: Self.catalog) { _ in throw Down() }
