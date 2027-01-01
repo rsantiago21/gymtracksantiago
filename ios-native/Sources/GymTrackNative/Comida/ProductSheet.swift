@@ -61,6 +61,7 @@ struct ProductSheet: View {
 private struct ProductBody: View {
     @Environment(\.pal) private var pal
     @Environment(\.dismiss) private var dismiss
+    private static var demoDone = false
     let edit: ProductEdit
     let done: (Food.Item, Bool) -> Void
     @State private var form: Food.Label
@@ -92,6 +93,7 @@ private struct ProductBody: View {
         let r = form.read()
         VStack(spacing: 0) {
             header
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     photoBox
@@ -105,6 +107,9 @@ private struct ProductBody: View {
                 .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
             }
             .closesKeyboard()
+            // El que se escribe sube, y el que sigue queda a la vista sobre el teclado.
+            .onChange(of: focus) { _, f in if let f { withAnimation { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.3)) } } }
+            }
             if focus == nil { footer(r) } else if let t = problem(r) { trouble(t).padding(.vertical, 8).padding(.horizontal, 16) }
         }
         .background(pal.bg.ignoresSafeArea())
@@ -134,7 +139,16 @@ private struct ProductBody: View {
             }
             Button("Cancelar", role: .cancel) {}
         } message: { Text("Sale de tus productos. Lo que ya anotaste queda.") }
-        .task { if Demo.screen == "comida-etiqueta" { read(DemoLabel.image()) } }
+        // Al tocar un número queda marcado: lo que se escribe lo cambia.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { n in
+            guard let t = n.object as? UITextField, t.keyboardType == .decimalPad else { return }
+            DispatchQueue.main.async { t.selectAll(nil) }
+        }
+        .task {
+            guard Demo.screen == "comida-etiqueta", !Self.demoDone else { return }
+            Self.demoDone = true
+            read(DemoLabel.image())
+        }
     }
     private var changed: Bool { form != start || photo != nil }
 
@@ -219,7 +233,7 @@ private struct ProductBody: View {
             .frame(width: 84).frame(minHeight: 44)
             .background(pal.panel2, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(bad(f, r) ? pal.danger : focus == f ? pal.accent : pal.line, lineWidth: 1))
-            .accessibilityLabel(label)
+            .accessibilityLabel(label).id(f)
     }
     // Dígitos y una sola coma o punto.
     private static func clean(_ s: String) -> String {

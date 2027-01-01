@@ -100,7 +100,7 @@ export function openProduct(opts = {}) {
   }
 
   const field = (k, label, unit = 'g', extra = '') => `
-    <label class="fp-field"><span>${label}</span>
+    <label class="fp-field fp-keep"><span>${label}</span>
       <span class="fm-g"><input data-k="${k}" type="text" inputmode="decimal" data-numeric="decimal" autocomplete="off" placeholder="0" maxlength="7" value="${esc(form[k])}">${extra || `<span>${unit}</span>`}</span></label>`;
   const seg = (k, list, label) => `
     <div class="seg fm-seg fp-seg" role="group" aria-label="${label}">${list.map(([v, t]) =>
@@ -113,12 +113,12 @@ export function openProduct(opts = {}) {
       <p class="fp-label">Los números de la etiqueta son por</p>
       ${seg('per', [['portion', 'Porción'], ['100', '100 g o ml']], 'Los números son por')}
       ${form.per === 'portion' ? field('serving', 'La porción pesa') : ''}
-      <div class="fp-field"><span>Calorías</span>
+      <div class="fp-field fp-keep"><span>Calorías</span>
         <span class="fp-energy"><span class="fm-g"><input data-k="energy" type="text" inputmode="decimal" data-numeric="decimal" autocomplete="off" placeholder="0" maxlength="7" value="${esc(form.energy)}" aria-label="Calorías"></span>
         <span class="fm-mode" role="group" aria-label="kcal o kJ">${[[false, 'kcal'], [true, 'kJ']].map(([v, t]) =>
           `<button type="button" class="${form.kj === v ? 'on' : ''}" data-set="kj" data-v="${v ? 1 : ''}" aria-pressed="${form.kj === v}">${t}</button>`).join('')}</span></span></div>
       ${field('p', 'Proteína')}${field('c', 'Carbohidratos totales')}${field('f', 'Grasa total')}
-      <div class="fp-field"><span class="fp-unit">1 <select data-k="unit" aria-label="Unidad para anotar por cantidad">${OWN_UNITS.map(u =>
+      <div class="fp-field fp-keep"><span class="fp-unit">1 <select data-k="unit" aria-label="Unidad para anotar por cantidad">${OWN_UNITS.map(u =>
         `<option${u === form.unit ? ' selected' : ''}>${u}</option>`).join('')}</select> pesa<small>opcional, para anotar 1 o 2</small></span>
         <span class="fm-g"><input data-k="unitG" type="text" inputmode="decimal" data-numeric="decimal" autocomplete="off" placeholder="${form.per === 'portion' && form.unit === 'porción' && form.serving ? esc(form.serving) : '0'}" maxlength="7" value="${esc(form.unitG)}" aria-label="Peso de la unidad, en gramos"><span>g</span></span></div>
       ${old ? '<p class="fp-status">Lo que ya anotaste queda como estaba.</p><button type="button" class="fm-link fm-danger fm-center" data-act="del">Borrar este producto</button>' : ''}`;
@@ -212,6 +212,11 @@ export function openProduct(opts = {}) {
     if (!k) return;
     form[k] = e.target.value;
     renderMsg();
+  });
+  // Al tocar un número queda marcado: lo que se escribe lo cambia
+  modal.addEventListener('focusin', e => {
+    const t = e.target;
+    if (t.dataset.numeric) setTimeout(() => { if (document.activeElement === t) t.setSelectionRange(0, t.value.length); }, 0);
   });
   modal.addEventListener('change', e => {
     if (e.target.id === 'fpFile') {
