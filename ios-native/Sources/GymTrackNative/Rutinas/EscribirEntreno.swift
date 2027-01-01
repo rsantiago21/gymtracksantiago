@@ -56,20 +56,34 @@ struct WorkoutTextBox: View {
         let store = Store.shared, aliases = store.settings["exerciseAliases"]
         let catalog = store.db.exercises.filter { !store.index.isArchived($0.id) }
             .map { RoutineText.Entry(name: $0.name, type: $0.type, mine: $0.isMine, also: aliases[String($0.id)].string) }
-        let ask: (@Sendable (JSON) async throws -> String)? = store.online && !Demo.on ? { try await WorkoutTextBox.ask($0) } : nil
+        let coach: (@Sendable (JSON) async throws -> String)?
+        if store.online && !Demo.on { coach = { (body: JSON) async throws -> String in try await WorkoutTextBox.ask(body) } } else { coach = nil }
         Task {
-            let r = await Task.detached(priority: .userInitiated) { await RoutineText.result(words, catalog: catalog, ask: ask) }.value
+            let r = await Self.result(words, catalog, coach)
             reading = false
             if r.items.isEmpty { message = "No encontré ejercicios ahí. Probá con uno por renglón: 10 burpees."; return }
             withAnimation { open = false }
             onResult(r)
         }
     }
+    // Fuera de la pantalla: armar la lista para buscar tarda un poco.
+    nonisolated private static func result(_ words: String, _ catalog: [RoutineText.Entry], _ coach: (@Sendable (JSON) async throws -> String)?) async -> RoutineTextResult {
+        let work = Task.detached(priority: .userInitiated) { () async -> RoutineTextResult in
+            await RoutineText.result(words, catalog: catalog, ask: coach)
+        }
+        return await work.value
+    }
     // El coach, con 25 segundos como mucho.
     private static func ask(_ body: JSON) async throws -> String {
         try await withThrowingTaskGroup(of: String.self) { g in
-            g.addTask { try await SupabaseAPI.shared.invoke(function: "ai-chat", body: body)["reply"].string ?? "" }
-            g.addTask { try await Task.sleep(nanoseconds: 25_000_000_000); throw APIError(message: "El coach tardó demasiado", status: nil) }
+            g.addTask { () async throws -> String in
+                let r = try await SupabaseAPI.shared.invoke(function: "ai-chat", body: body)
+                return r["reply"].string ?? ""
+            }
+            g.addTask { () async throws -> String in
+                try await Task.sleep(nanoseconds: 25_000_000_000)
+                throw APIError(message: "El coach tardó demasiado", status: nil)
+            }
             defer { g.cancelAll() }
             return try await g.next() ?? ""
         }
