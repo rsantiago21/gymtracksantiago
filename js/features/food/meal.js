@@ -11,9 +11,12 @@
 //  - Si el tiempo ya tenía alimentos, la misma ventana los trae para
 //    cambiarles los gramos, quitarlos o pasarlos a otro tiempo.
 //  - Mis comidas y Recientes agregan a la lista, no anotan.
+//  - Mis productos: los que se agregaron con su etiqueta (product.js).
 // =========================================================
 import { icon } from '../../core/icons.js';
 import { esc, parseNum, todayLocalISO } from '../../core/utils.js';
+import { fitToKeyboard } from './sheet.js';
+import { openProduct } from './product.js';
 import { BUILTIN_SOURCE, foodById, macrosFor, searchFoods, unitOf } from './foods.js';
 import { searchUsda } from './usda.js';
 import {
@@ -38,8 +41,8 @@ export function openMeal(opts = {}) {
   let usdaAbort = null;
   let openKey = null;            // fila con las opciones a la vista
   let undo = null;               // última fila quitada o pasada: { key, text, back() }
-  let quickTab = 'recent';       // 'recent' | 'saved'
-  let savedEdit = false;         // borrar en "Mis comidas"
+  let quickTab = 'recent';       // 'recent' | 'saved' | 'own'
+  let savedEdit = false;         // borrar en "Mis comidas", o cambiar productos
   let pendingDel = null;         // primer toque para borrar una comida guardada
   let naming = false;            // poniéndole nombre para "Mis comidas"
   let note = '';                 // aviso corto bajo la lista
@@ -122,26 +125,7 @@ export function openMeal(opts = {}) {
     </div>`;
   const $m = sel => modal.querySelector(sel);
 
-  // El teclado del iPhone tapa la página sin achicarla: la ventana se
-  // acomoda a lo que queda a la vista, así no se corta nada.
-  const vv = window.visualViewport;
-  let fullH = Math.max(window.innerHeight, vv?.height || 0);
-  function fit() {
-    if (!vv) return;
-    fullH = Math.max(fullH, window.innerHeight, vv.height);
-    const kb = fullH - vv.height > 120;
-    modal.classList.toggle('kb', kb);
-    if (kb) {
-      modal.style.setProperty('--vv-top', Math.max(0, vv.offsetTop) + 'px');
-      modal.style.setProperty('--vv-h', vv.height + 'px');
-      const row = document.activeElement?.closest?.('#mealModal .fm-row');
-      if (row) row.scrollIntoView({ block: 'nearest' });
-    }
-  }
-  const refit = () => { fullH = 0; fit(); };
-  vv?.addEventListener('resize', fit);
-  vv?.addEventListener('scroll', fit);
-  window.addEventListener('orientationchange', refit);
+  const unfit = fitToKeyboard(modal);
 
   function close() {
     usdaAbort?.abort();
@@ -149,9 +133,7 @@ export function openMeal(opts = {}) {
     // página corrida y los toques caen un poco más arriba de lo que se ve.
     document.activeElement?.blur?.();
     window.scrollTo(0, 0);
-    vv?.removeEventListener('resize', fit);
-    vv?.removeEventListener('scroll', fit);
-    window.removeEventListener('orientationchange', refit);
+    unfit();
     modal.remove();
   }
 
@@ -196,6 +178,7 @@ export function openMeal(opts = {}) {
     return `
       ${f ? `<small class="fm-src">Por 100 g: ${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal · ${fmtNum(f.c)} g carbos · ${fmtNum(f.f)} g grasa.
         ${f.u ? `${esc(f.u[0])} pesa cerca de ${fmtNum(f.u[1])} g. ` : ''}${f.note ? esc(f.note) + '. ' : ''}${esc(f.src || BUILTIN_SOURCE)}</small>` : ''}
+      ${f && own().some(x => x.id === f.id) ? `<button type="button" class="fm-link fm-accent" data-edit-own="${esc(f.id)}">${icon('edit', 15)} Cambiar los datos del producto</button>` : ''}
       ${move}`;
   }
 
@@ -255,8 +238,9 @@ export function openMeal(opts = {}) {
     const have = shown().map(i => i.name.trim().toLowerCase());
     const recent = recentFoods(data.entries, 12)
       .filter(e => !have.includes((e.name || '').trim().toLowerCase())).slice(0, 6);
-    const saved = data.saved;
-    const tab = !saved.length ? 'recent' : !recent.length ? 'saved' : quickTab;
+    const saved = data.saved, mineOwn = data.foods;
+    const tabs = [['recent', 'Repetir', recent], ['saved', 'Mis comidas', saved], ['own', 'Mis productos', mineOwn]].filter(t => t[2].length);
+    const tab = tabs.some(t => t[0] === quickTab) ? quickTab : tabs[0]?.[0] || 'recent';
     const row = (attr, name, sub, right) => `
       <button type="button" class="fm-quick" ${attr}>
         <span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${right}
@@ -271,27 +255,36 @@ export function openMeal(opts = {}) {
         return row(`data-del-saved="${esc(t.id)}"`, t.name, sub,
           pendingDel === t.id ? '<span class="fm-danger">¿Borrar?</span>' : `<span class="fm-danger">${icon('close', 18)}</span>`);
       }).join('') + `<button type="button" class="fm-link fm-center" data-act="savedEdit">${savedEdit ? 'Listo' : 'Editar Mis comidas'}</button>`;
+    } else if (tab === 'own') {
+      rows = mineOwn.map(f => row(savedEdit ? `data-edit-own="${esc(f.id)}"` : `data-pick="${esc(f.id)}"`, f.n, per100(f),
+        savedEdit ? `<span class="fm-plus">${icon('edit', 18)}</span>` : plus)).join('')
+        + `<button type="button" class="fm-link fm-center" data-act="savedEdit">${savedEdit ? 'Listo' : 'Editar Mis productos'}</button>`;
     } else {
       rows = recent.map(e => row(`data-recent="${esc(e.id)}"`, e.name || 'Comida',
         [amountText(e), `${fmtNum(e.protein_g)} g proteína`, `${fmtNum(e.kcal)} kcal`].filter(Boolean).join(' · '), plus)).join('');
     }
-    const head = saved.length && recent.length ? `
-      <div class="seg fm-seg" role="group" aria-label="Repetir">
-        <button type="button" class="${tab === 'recent' ? 'on' : ''}" data-tab="recent" aria-pressed="${tab === 'recent'}">Repetir</button>
-        <button type="button" class="${tab === 'saved' ? 'on' : ''}" data-tab="saved" aria-pressed="${tab === 'saved'}">Mis comidas</button>
-      </div>` : saved.length || recent.length ? `<h4>${tab === 'saved' ? 'Mis comidas' : 'Repetir'}</h4>`
+    const head = tabs.length > 1 ? `
+      <div class="seg fm-seg" role="group" aria-label="Repetir">${tabs.map(([id, label]) => `
+        <button type="button" class="${tab === id ? 'on' : ''}" data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}
+      </div>` : tabs.length ? `<h4>${tabs[0][1]}</h4>`
       : shown().length ? '' : '<p class="fm-hint">Buscá cada alimento, poné sus gramos y guardá todo junto.</p>';
     return `
       <div class="fm-quicks">${head}${rows}</div>
+      ${newProductHtml()}
       <button type="button" class="fm-link fm-center" data-act="manual">Escribir un alimento a mano</button>`;
   }
 
+  const own = () => loadFood().foods;
+  const per100 = f => `${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal por 100 g`;
+  const newProductHtml = () => `
+      <button type="button" class="fm-link fm-accent fm-center" data-act="product">${icon('camera', 17)} Producto nuevo con su etiqueta</button>`;
+
   function resultsHtml() {
     const q = query.trim();
-    const local = searchFoods(q);
+    const local = searchFoods(q, 20, own());
     const row = f => `
       <button type="button" class="fm-quick" data-pick="${esc(f.id)}">
-        <span><b>${esc(f.n)}</b><small>${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal por 100 g</small></span>
+        <span><b>${esc(f.n)}</b><small>${f.id.startsWith('propio-') ? 'Tuyo · ' : ''}${per100(f)}</small></span>
         <span class="fm-plus" aria-hidden="true">${icon('plus', 20)}</span>
       </button>`;
     let html = local.length ? local.map(row).join('') : '<p class="fm-hint">No está en la lista rápida.</p>';
@@ -307,7 +300,7 @@ export function openMeal(opts = {}) {
       html += usda.foods.length ? usda.foods.map(row).join('')
         : '<p class="fm-hint">USDA no encontró nada. Probá con otra palabra o en inglés.</p>';
     }
-    return html + '<button type="button" class="fm-link fm-center" data-act="manual">¿No aparece? Escribilo a mano</button>';
+    return html + newProductHtml() + '<button type="button" class="fm-link fm-center" data-act="manual">¿No aparece? Escribilo a mano</button>';
   }
 
   // Escribiendo en una fila, la ventana muestra solo la lista y Guardar
@@ -423,7 +416,7 @@ export function openMeal(opts = {}) {
   }
 
   function pickFood(id) {
-    const f = id.startsWith('usda-') ? usda.foods.find(x => x.id === id) : foodById(id);
+    const f = id.startsWith('usda-') ? usda.foods.find(x => x.id === id) : foodById(id) || own().find(x => x.id === id);
     if (!f) return;
     const food = { id: f.id, n: f.n, p: f.p, c: f.c, f: f.f, kcal: f.kcal, src: f.src || BUILTIN_SOURCE,
       ...(f.u ? { u: f.u } : {}), ...(f.note ? { note: f.note } : {}) };
@@ -431,6 +424,26 @@ export function openMeal(opts = {}) {
     const item = makeItem({ name: f.n, ...macrosFor(food, 0), food });
     item.byQty = startsByQty(food, item.unit);
     addItems([item], { focus: true });
+  }
+
+  // Producto propio: al guardarlo nuevo queda en la lista, listo para su cantidad.
+  // Al cambiarlo, las filas que todavía no se guardaron toman los datos nuevos.
+  function editProduct(id) {
+    openProduct({
+      id, name: id ? '' : query.trim().replace(/^./, c => c.toUpperCase()),
+      onSave(food, isNew) {
+        if (isNew) { pickFood(food.id); return; }
+        items.filter(i => !i.id && !i.gone && i.food?.id === food.id).forEach(i => {
+          const { created_at, label, ...data } = food;
+          const g = i.grams || 0, was = i.unit;
+          Object.assign(i, { food: data, name: food.n, unit: unitOf(data) });
+          if (i.byQty && (!i.unit || i.unit.one !== was?.one || i.unit.g !== was?.g)) { i.byQty = false; i.amount = g ? fmtNum(g) : ''; }
+          recalc(i);
+        });
+        render();
+      },
+      onDelete: () => { if (!own().length) savedEdit = false; render(); }
+    });
   }
 
   async function runUsda() {
@@ -629,6 +642,8 @@ export function openMeal(opts = {}) {
 
     if (pendingDel && d.delSaved !== pendingDel) { pendingDel = null; if (d.act !== 'save' && !query.trim()) renderBody(); }
 
+    if (d.editOwn) { editProduct(d.editOwn); return; }
+
     // Fila: ver los datos del alimento, quitar
     const row = btn.closest('.fm-row');
     if (row) {
@@ -689,6 +704,7 @@ export function openMeal(opts = {}) {
     if (act === 'back') back();
     else if (act === 'save') save();
     else if (act === 'usda') runUsda();
+    else if (act === 'product') editProduct(null);
     else if (act === 'undo') { undo?.back(); undo = null; render(); }
     else if (act === 'manual') addItems([makeItem({ name: query.trim() })], { focus: true });
     else if (act === 'savedEdit') { savedEdit = !savedEdit; renderBody(); }

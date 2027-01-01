@@ -55,15 +55,16 @@ const same = (a, b) => a === b || a + 's' === b || b + 's' === a || a + 'es' ===
 const near = (a, b) => same(a, b) || (a.length > 3 && b.length > 3 && /[aeo]s?$/.test(a) && a.replace(/[aeo]s?$/, '') === b.replace(/[aeo]s?$/, ''));
 const has = (list, w) => list.some(x => near(x, w));
 
-// Para buscar por lo escrito. También entran los alimentos propios.
-export function foodIndex(foods = FOODS) {
-  return foods.map((f, at) => ({ f, at, name: tokens(f.n), brand: tokens((f.n.match(/\(([^)]*)\)/) || [])[1] || ''), all: [...new Set(tokens(`${f.n} ${f.k || ''}`))] }));
+// Para buscar por lo escrito. own: los productos propios, que van primero.
+export function foodIndex(own = []) {
+  return [...own, ...FOODS].map((f, at) => ({ f, at, own: at < own.length, name: tokens(f.n), brand: tokens((f.n.match(/\(([^)]*)\)/) || [])[1] || ''), all: [...new Set(tokens(`${f.n} ${f.k || ''}`))] })).filter(x => x.name.length);
 }
 
 // { food, sure } o null. sure: todo lo escrito está en ese alimento.
 export function findFood(words, index) {
   const raw = tokens(words), want = raw.filter(w => !SKIP.has(w) && !/^\d+$/.test(w));
-  if (!want.length || want.every(w => NOT_FOOD.includes(w))) return null;
+  if (!want.length) return null;
+  if (want.every(w => NOT_FOOD.includes(w))) index = index.filter(x => x.own);     // solo si agregó el suyo
   const usual = want.length === 1 && Object.keys(USUAL).find(w => same(w, want[0])), common = usual && index.find(x => x.f.id === USUAL[usual]);
   if (common && !raw.some(w => /^crud[oa]s?$/.test(w))) return { food: common.f, sure: true };
   const isRaw = raw.some(w => w === 'crudo' || w === 'cruda' || w === 'crudos' || w === 'crudas');

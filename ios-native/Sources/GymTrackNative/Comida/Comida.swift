@@ -271,7 +271,7 @@ private struct DayView: View {
             if Demo.screen != "comida-plan-nuevo" { store.setPlan(Food.MealPlan()) }
             showPlan = true
         }
-        if ["comida-anadir", "comida-teclado"].contains(Demo.screen) {
+        if ["comida-anadir", "comida-teclado", "comida-etiqueta"].contains(Demo.screen) {
             let list: [(String, Double, Double?)] = [("pollo-pechuga-cocida", 180, nil), ("arroz-cocido", 200, nil), ("huevo", 100, 2)]
             adding = FoodAdd(meal: "Merienda", items: list.compactMap { x in Food.byId[x.0].map { Food.Eaten($0, grams: x.1, qty: x.2) } })
         }

@@ -44,9 +44,13 @@ async function main() {
 
   const words = ['aguacates, brocli, queso', 'pan; tomate', 'arroz blanco', 'la, de', ''].map(w => ({ w, out: P.avoidWords(w).map(x => [x.text, x.foods.map(f => f.id)]) }));
 
-  const texts = JSON.parse(fs.readFileSync(path.join(here, 'plan-comida-textos.json'), 'utf8')).map(text => {
-    const r = T.readMealPlan(text);
-    return { text, days: r.days.map(d => ({ on: d.on, title: T.dayTitle(d), meals: d.meals.map(m => ({ name: m.name, items: m.items.map(i => [i.text, i.food?.id ?? null, i.sure, i.grams, i.qty, i.about]) })) })) };
+  // El último, con productos propios: se encuentran primero, y un suplemento solo si es suyo.
+  const own = [{ id: 'propio-1', n: 'Proteína Whey Vainilla', p: 78, c: 8, f: 6, kcal: 400, u: ['1 porción', 32] }, { id: 'propio-2', n: 'Galletas Chiky caseras', p: 6, c: 70, f: 20, kcal: 484 }, { id: 'propio-3', n: '***', p: 1, c: 1, f: 1, kcal: 17 }];
+  const all = JSON.parse(fs.readFileSync(path.join(here, 'plan-comida-textos.json'), 'utf8')).map(t => [t, []]);
+  all.push(['Desayuno: 1 porción de whey, 30 g de galletas caseras, 200 g de arroz\nCena: 1 batido, 150 g de atún', own]);
+  const texts = all.map(([text, mine]) => {
+    const r = T.readMealPlan(text, T.foodIndex(mine));
+    return { text, own: mine, days: r.days.map(d => ({ on: d.on, title: T.dayTitle(d), meals: d.meals.map(m => ({ name: m.name, items: m.items.map(i => [i.text, i.food?.id ?? null, i.sure, i.grams, i.qty, i.about]) })) })) };
   });
 
   const u = t => ({ role: 'user', text: t }), a = t => ({ role: 'assistant', text: t });

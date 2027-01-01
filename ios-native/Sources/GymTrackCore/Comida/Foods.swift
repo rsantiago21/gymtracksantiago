@@ -51,15 +51,18 @@ public enum Food {
     }
 
     // La lista viene de la web: FoodsData.swift.
-    private struct Indexed { var item: Item, hay: String, words: [String] }
+    private struct Indexed { var item: Item, hay: String, words: [String], own = false }
     private static let list: [Indexed] = table.split(separator: "\n").map { line in
         let c = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
         func n(_ i: Int) -> Double { Double(c[i]) ?? 0 }
         func s(_ i: Int) -> String? { c[i].isEmpty ? nil : c[i] }
         let item = Item(id: c[0], n: c[1], p: n(3), c: n(4), f: n(5), kcal: n(6), u: s(7).map { Portion($0, n(8)) },
                         note: s(9), src: Int(c[10]).map { sources[$0] })
-        let hay = searchKey(c[1] + " " + c[2])
-        return Indexed(item: item, hay: hay, words: hay.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) && $0 != "%" }.map(String.init))
+        return indexed(item, c[1] + " " + c[2])
+    }
+    private static func indexed(_ item: Item, _ text: String, own: Bool = false) -> Indexed {
+        let hay = searchKey(text)
+        return Indexed(item: item, hay: hay, words: hay.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) && $0 != "%" }.map(String.init), own: own)
     }
     public static let foods: [Item] = list.map(\.item)
     public static let byId: [String: Item] = Dictionary(foods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -85,18 +88,20 @@ public enum Food {
 
     // Por todas las palabras, sin tildes y por el comienzo de cada una; si así no hay nada, en cualquier parte.
     // Primero lo que se llama como lo escrito ("papa" antes que "papaya"), después lo que empieza así.
-    public static func search(_ query: String, limit: Int = 20) -> [Item] {
+    // own: productos propios, van primero.
+    public static func search(_ query: String, limit: Int = 20, own: [Item] = []) -> [Item] {
         let all = words(query), useful = all.filter { !skip.contains($0) }
         let want = (useful.isEmpty ? all : useful).map(forms)
         guard let first = want.first else { return [] }
+        let list = own.map { indexed($0, $0.n, own: true) } + Food.list
         var hits = list.filter { e in want.allSatisfy { f in f.contains { w in e.words.contains { $0.hasPrefix(w) } } } }
         if hits.isEmpty { hits = list.filter { e in want.allSatisfy { f in f.contains { e.hay.contains($0) } } } }
         func rank(_ e: Indexed) -> Int {
             let name = e.words.first ?? ""
-            return first.contains(name) ? 0 : first.contains { name.hasPrefix($0) } ? 1 : 2
+            return (first.contains(name) ? 0 : first.contains { name.hasPrefix($0) } ? 1 : 2) - (e.own ? 3 : 0)
         }
         let ranked = hits.map { ($0.item, rank($0)) }
-        return (0...2).flatMap { r in ranked.filter { $0.1 == r }.map(\.0) }.prefix(limit).map { $0 }
+        return (-3...2).flatMap { r in ranked.filter { $0.1 == r }.map(\.0) }.prefix(limit).map { $0 }
     }
 
     // ---------- Números ----------

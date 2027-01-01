@@ -38,7 +38,10 @@ final class PlanComidaTests: XCTestCase {
     }
     func testTextos() {
         for c in web["texts"].array! {
-            let r = Food.MealText.read(plan: c["text"].string!), days = c["days"].array!
+            let own = (c["own"].array ?? []).map { f in
+                Food.Item(id: f["id"].string!, n: f["n"].string!, p: f["p"].number!, c: f["c"].number!, f: f["f"].number!, kcal: f["kcal"].number!, u: f["u"][0].string.map { Food.Portion($0, f["u"][1].number!) })
+            }
+            let r = Food.MealText.read(plan: c["text"].string!, own: own), days = c["days"].array!
             XCTAssertEqual(r.days.map(\.title), days.compactMap { $0["title"].string })
             for (d, w) in zip(r.days, days) {
                 XCTAssertEqual(d.on, w["on"].array?.compactMap(\.int))

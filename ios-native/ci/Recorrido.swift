@@ -245,7 +245,7 @@ final class Recorrido: XCTestCase {
         tap("Pegar un plan"); sleep(1); shot("texto")
         type("Lunes a viernes\nDesayuno: 3 huevos, 2 tortillas\nCena: 150 g de atun, sopa azteca\nFin de semana\nDesayuno: 1 taza de avena\nCena: sopa azteca", "Texto del plan"); shot("escrito")
         closeKeyboard("Plan de comida"); tap("Pasar al plan"); sleep(2); shot("leido"); see("Faltan revisar 2")
-        tap("sopa azteca"); sleep(2); shot("elegir")
+        tap("No lo encontré"); sleep(2); shot("elegir")
         closeKeyboard("Elegir alimento"); tap("Poner sus números"); sleep(1)
         type("12", "0"); shot("numeros")
         closeKeyboard("Elegir alimento"); tap("Listo", exact: true); sleep(2); shot("listo"); see("Todo listo")
@@ -257,6 +257,20 @@ final class Recorrido: XCTestCase {
         open("coach-meta"); shot("propuesta"); see("Corte de")
         tap("Aplicar", exact: true); sleep(1); shot("aplicada"); see("Meta aplicada")
         tap("Deshacer"); sleep(1); see("Aplicar")
+    }
+    // Un producto propio: la etiqueta leída de una foto, y otro escrito a mano.
+    func testProducto() {
+        open("comida-etiqueta"); sleep(4); shot("leida")
+        see("Leída"); see("Por 100 g: 466,7 kcal · 8,3 g proteína · 66,7 g carbos · 18,3 g grasa", wait: 12)
+        tap("Guardar producto"); shot("sin-nombre"); see("Poné el nombre")
+        app.typeText("Galletas de la etiqueta"); tap("Guardar", exact: true); sleep(2); shot("agregado"); see("Galletas de la etiqueta")
+        app.typeText("2"); sleep(1); shot("cantidad"); see("280\u{00a0}kcal")
+        tap("Guardar", exact: true); sleep(2); shot("anotado")
+        tap("Añadir comida"); sleep(1)
+        type("galletas de", "Buscar"); sleep(1); shot("buscar"); see("Tuyo")
+        tap("Producto nuevo con su etiqueta"); sleep(1); shot("nuevo"); see("Foto de la etiqueta")
+        type("50", "La porción pesa"); type("836", "Calorías"); closeKeyboard("Producto nuevo"); type("10", "Proteína"); closeKeyboard("Producto nuevo"); type("30", "Carbohidratos"); closeKeyboard("Producto nuevo"); type("4", "Grasa total"); shot("escrito")
+        closeKeyboard("Producto nuevo"); sleep(1); shot("aviso"); see("parece estar en kJ"); tap("kJ", exact: true); sleep(1); shot("en-kj"); see("Por 100 g: 399,6 kcal")
     }
     func testApnea() {
         open("apnea")

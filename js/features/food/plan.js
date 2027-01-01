@@ -293,7 +293,7 @@ export function openMealPlan({ onClose } = {}) {
         <div class="mp-pick-end"><button type="button" class="fm-link" data-act="byHand">Poner sus números</button><button type="button" class="fm-link" data-act="pickOff">Cancelar</button></div>
       </div>`;
   }
-  const foundHtml = () => searchFoods(pick.q, 6).map(f => `<button type="button" class="fm-quick" data-food="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal por 100 g</small></span></button>`).join('')
+  const foundHtml = () => searchFoods(pick.q, 6, loadFood().foods).map(f => `<button type="button" class="fm-quick" data-food="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal por 100 g</small></span></button>`).join('')
     || (pick.q.trim() ? '<p class="fm-hint">No está en la lista.</p>' : '');
 
   // El mismo texto sin resolver se arregla de una vez en todos los días
@@ -355,7 +355,7 @@ export function openMealPlan({ onClose } = {}) {
     if (d.avoid) { ask.avoid = ask.avoid.includes(d.avoid) ? ask.avoid.filter(x => x !== d.avoid) : [...ask.avoid, d.avoid]; redraw(); return; }
     if (d.easy) { ask.easy = d.easy === '1'; redraw(); return; }
     if (d.pick) { const item = itemsOf(review)[+d.pick]; pick = { item, q: item.food ? '' : item.text.replace(/[\d.,/]+\s*(g|gr|ml|kg)?\b/gi, '').trim(), hand: false }; redraw(); body.querySelector('#mpQuery')?.focus({ preventScroll: true }); return; }
-    if (d.food) { const f = FOODS.find(x => x.id === d.food) || searchFoods(pick.q, 6).find(x => x.id === d.food); if (f) resolve(pick.item, i => { const c = chooseFood(i.text, f); return { food: f, sure: true, grams: c.grams ?? i.grams, qty: c.qty, about: c.about, hand: false }; }); return; }
+    if (d.food) { const f = FOODS.find(x => x.id === d.food) || searchFoods(pick.q, 6, loadFood().foods).find(x => x.id === d.food); if (f) resolve(pick.item, i => { const c = chooseFood(i.text, f); return { food: f, sure: true, grams: c.grams ?? i.grams, qty: c.qty, about: c.about, hand: false }; }); return; }
     if (d.rm) {
       const item = itemsOf(review)[+d.rm];
       review.days.forEach(x => { x.meals.forEach(m => { m.items = m.items.filter(i => i !== item); }); x.meals = x.meals.filter(m => m.items.length); });
@@ -380,7 +380,7 @@ export function openMealPlan({ onClose } = {}) {
       case 'read': {
         const text = body.querySelector('#mpText').value;
         draft(text);
-        const r = readMealPlan(text, foodIndex());
+        const r = readMealPlan(text, foodIndex(loadFood().foods));
         if (!r.count) { error = text.trim() ? 'No encontré comidas ahí. Poné el nombre de cada una: Desayuno: 3 huevos.' : 'Pegá o escribí el plan primero.'; render(); return; }
         review = r; go('review'); return;
       }

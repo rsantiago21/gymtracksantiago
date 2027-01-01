@@ -341,10 +341,11 @@ export function normalizeFood(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 }
 
-const INDEX = FOODS.map(f => {
-  const hay = normalizeFood(f.n + ' ' + f.k), words = hay.split(/[^a-z0-9%]+/).filter(Boolean);
-  return { f, hay, words, name: words[0] };
-});
+function indexed(f) {
+  const hay = normalizeFood(f.n + ' ' + (f.k || '')), words = hay.split(/[^a-z0-9%]+/).filter(Boolean);
+  return { f, hay, words, name: words[0] || '' };
+}
+const INDEX = FOODS.map(indexed);
 
 // Palabras que no ayudan a buscar: "leche con chocolate" = "leche chocolate"
 const SKIP = new Set(['de', 'del', 'con', 'sin', 'y', 'en', 'al', 'la', 'el']);
@@ -359,16 +360,18 @@ function forms(w) {
 // Busca por todas las palabras (sin tildes), por el comienzo de cada una; si
 // así no hay nada, en cualquier parte. Primero lo que se llama como lo escrito
 // ("papa" antes que "papaya"), después lo que empieza así, y al final el resto.
-export function searchFoods(query, limit = 20) {
+// own: productos propios, van primero.
+export function searchFoods(query, limit = 20, own = []) {
   const all = normalizeFood(query).split(/\s+/).filter(Boolean);
   const useful = all.filter(w => !SKIP.has(w));
   const words = (useful.length ? useful : all).map(forms);
   if (!words.length) return [];
   const first = words[0];
   const rank = x => first.includes(x.name) ? 0 : first.some(w => x.name.startsWith(w)) ? 1 : 2;
-  const starts = INDEX.filter(x => words.every(f => f.some(w => x.words.some(t => t.startsWith(w)))));
-  const hits = starts.length ? starts : INDEX.filter(x => words.every(f => f.some(w => x.hay.includes(w))));
-  return hits.map(x => ({ f: x.f, r: rank(x) })).sort((a, b) => a.r - b.r).slice(0, limit).map(x => x.f);
+  const list = own.length ? [...own.map(f => ({ ...indexed(f), own: true })), ...INDEX] : INDEX;
+  const starts = list.filter(x => words.every(f => f.some(w => x.words.some(t => t.startsWith(w)))));
+  const hits = starts.length ? starts : list.filter(x => words.every(f => f.some(w => x.hay.includes(w))));
+  return hits.map(x => ({ f: x.f, r: rank(x) - (x.own ? 3 : 0) })).sort((a, b) => a.r - b.r).slice(0, limit).map(x => x.f);
 }
 
 export function foodById(id) {

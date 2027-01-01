@@ -42,6 +42,15 @@ web.foods = F.FOODS.map(f => ({
 const queries = ['pollo', 'huevo', 'huevos', 'POLLO cocida', 'carne', 'maní', 'pan', 'papa', 'a', 'leche desc', 'leche con chocolate', 'xyz', ' ', 'de',
   'beef raw', 'ca', 'res', 'naranjitas', 'Naranitas', 'dos pinos', 'yogures', 'melocotones', 'queso', 'galletas', 'piña', 'ñame', 'llata', '2%', 'jack\'s'];
 web.search = queries.map(q => ({ q, ids: F.searchFoods(q).map(f => f.id) }));
+// Productos propios (label.js): lo escrito, el alimento que sale y cómo vuelve a los cuadros.
+const L = await import(pathToFileURL(path.join(tmp, 'js/features/food/label.js')));
+const form = x => ({ ...L.emptyLabel(), name: 'Galletas', serving: '30', energy: '140', p: '2,5', c: '20', f: '5,5', ...x });
+web.labels = [form(), form({ unit: 'paquete', unitG: '90' }), form({ per: '100', energy: '467', p: '8.3', c: '66,7', f: '18,3' }), form({ per: '100', energy: '467', p: '8,3', c: '66,7', f: '18,3', unit: 'barra', unitG: '45,5' }),
+  form({ energy: '586', kj: true }), form({ energy: '586' }), form({ energy: '140', kj: true }), form({ energy: '90' }), form({ serving: '13', energy: '65', p: '1', c: '8', f: '3' }), form({ name: '  Agua   con gas ', serving: '355', energy: '0', p: '', c: '0', f: '' }),
+  form({ name: ' ' }), form({ serving: '' }), form({ energy: '' }), form({ serving: '20' }), form({ serving: '15,5', energy: '400', p: '0', c: '0', f: '14' }), form({ per: '100', energy: '1950', p: '8', c: '60', f: '20' })]
+  .map(i => { const r = L.readLabel(i); return { in: i, error: r.error ?? null, warn: r.warn ?? '', food: r.food ?? null, form: r.food ? L.labelForm(r.food) : null }; });
+const own = ['Galletas de avena', 'Batido Pan', 'Ñoquis'];
+web.ownSearch = ['galletas', 'pan', 'avena', 'noquis'].map(q => ({ q, own, ids: F.searchFoods(q, 20, own.map(n => ({ id: n, n }))).map(f => f.id) }));
 fs.writeFileSync(file, JSON.stringify(web));
 fs.rmSync(tmp, { recursive: true });
 console.log(`${rows.length} alimentos`);

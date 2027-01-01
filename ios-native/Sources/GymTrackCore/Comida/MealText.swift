@@ -123,15 +123,18 @@ extension Food {
         static func has(_ list: [String], _ w: String) -> Bool { list.contains { near($0, w) } }
 
         // ---------- Qué alimento es ----------
-        struct Indexed { let f: Item, at: Int, name, brand, all: [String] }
+        struct Indexed { let f: Item, at: Int, own: Bool, name, brand, all: [String] }
         private static let paren = Rx("\\(([^)]*)\\)")
-        static let index: [Indexed] = foods.enumerated().map { i, f in
+        static let list = index([])
+        // own: los productos propios, que van primero.
+        static func index(_ own: [Item]) -> [Indexed] { (own + foods).enumerated().map { i, f in
             var seen = Set<String>()
-            return Indexed(f: f, at: i, name: tokens(f.n), brand: tokens(paren.first(f.n)?[1] ?? ""), all: wordsOf(f).filter { seen.insert($0).inserted })
-        }
-        static func find(_ words: String) -> (food: Item, sure: Bool)? {
+            return Indexed(f: f, at: i, own: i < own.count, name: tokens(f.n), brand: tokens(paren.first(f.n)?[1] ?? ""), all: (i < own.count ? tokens(f.n) : wordsOf(f)).filter { seen.insert($0).inserted })
+        }.filter { !$0.name.isEmpty } }
+        static func find(_ words: String, _ all: [Indexed]) -> (food: Item, sure: Bool)? {
             let raw = tokens(words), want = raw.filter { w in !skip.contains(w) && !w.allSatisfy(\.isNumber) }
-            guard !want.isEmpty, !want.allSatisfy(notFood.contains) else { return nil }
+            guard !want.isEmpty else { return nil }
+            let index = want.allSatisfy(notFood.contains) ? all.filter(\.own) : all       // un suplemento, solo si agregó el suyo
             let isRaw = raw.contains { ["crudo", "cruda", "crudos", "crudas"].contains($0) }
             if want.count == 1, !isRaw, let id = usual.first(where: { sameWord($0.key, want[0]) })?.value, let f = byId[id] { return (f, true) }
             var best: (Item, Int)?, top = 0.0
@@ -188,8 +191,8 @@ extension Food {
             let u = measure(m[4])
             return Amount(clean: clean, rest: drop(t, m.range.length - (u == nil ? ((m[4] ?? "") as NSString).length : 0)), amount: a, unit: u, about: m[3] != nil)
         }
-        static func read(_ text: String) -> ReadItem {
-            let a = amount(text), hit = find(a.rest)
+        static func read(_ text: String, _ index: [Indexed]) -> ReadItem {
+            let a = amount(text), hit = find(a.rest, index)
             return with(a, hit?.food, hit?.sure ?? false)
         }
         // Lo mismo, con el alimento elegido a mano.
@@ -220,16 +223,16 @@ extension Food {
 
         // ---------- Renglones ----------
         static let splitRx = Rx("\\s*[;+•]\\s*|(?<!\\d),\\s*|,(?!\\d)\\s*|\\.\\s+(?-i:(?=[A-ZÁÉÍÓÚ\\d]))"), andRx = Rx("\\s+(?:y|con|e|más|mas|and|with)\\s+"), letters = Rx("[a-záéíóúñ]{2}")
-        static func line(_ s: String) -> [ReadItem] {
+        static func line(_ s: String, _ index: [Indexed]) -> [ReadItem] {
             var out: [ReadItem] = [], at = 0
             var parts: [String] = []
             for h in splitRx.hits(s) { parts.append((s as NSString).substring(with: NSRange(location: at, length: h.range.location - at))); at = h.range.location + h.range.length }
             parts.append(drop(s, at))
             next: for part in parts.map(trim) where !part.isEmpty {
-                let whole = read(part)
+                let whole = read(part, index)
                 if !whole.sure {
                     for m in andRx.hits(part) {
-                        let a = read(take(part, m.range.location)), rest = line(drop(part, m.range.location + m.range.length))
+                        let a = read(take(part, m.range.location), index), rest = line(drop(part, m.range.location + m.range.length), index)
                         if a.food != nil, a.sure, !rest.isEmpty, rest.allSatisfy({ $0.food != nil && $0.sure }) { out.append(a); out += rest; continue next }
                     }
                 }
@@ -282,7 +285,8 @@ extension Food {
         static let noteRx = Rx("^(?:total|calor[ií]as|prote[ií]nas?|macros|kcal|nota|notas|objetivo|meta|plan (?:de comida|alimenticio|alimentario|semanal|nutricional))\\b"), kcalLine = Rx("^\\W*\\d[\\d.,\\s]*k?cal\\b")
 
         // El texto entero.
-        public static func read(plan text: String) -> ReadPlan {
+        public static func read(plan text: String, own: [Item] = []) -> ReadPlan {
+            let index = own.isEmpty ? list : self.index(own)
             var days: [ReadDay] = [], meal: Int?
             func open(_ h: DayHead?) {
                 switch h {
@@ -310,7 +314,7 @@ extension Food {
                 }
                 // Un renglón suelto antes de la primera comida es el título
                 guard !body.isEmpty, let m = meal else { continue }
-                days[days.count - 1].meals[m].items += line(body)
+                days[days.count - 1].meals[m].items += line(body, index)
             }
             for i in days.indices { days[i].meals.removeAll { $0.items.isEmpty } }
             days.removeAll { $0.meals.isEmpty }
