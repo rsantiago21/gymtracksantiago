@@ -250,6 +250,9 @@ private struct AddFoodBody: View {
                 Button { m.clearSearch() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(pal.muted).frame(width: 36, height: 36) }
                     .buttonStyle(.plain).accessibilityLabel("Borrar búsqueda")
             }
+            // A mano siempre: con muchos resultados, el de abajo queda lejos.
+            Button { focus = nil; m.newProduct() } label: { Image(systemName: "camera").font(.headline).foregroundStyle(pal.accent).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel("Producto nuevo, foto de la etiqueta")
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 48)
         .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))

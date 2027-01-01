@@ -269,7 +269,7 @@ final class Recorrido: XCTestCase {
         tap("Guardar", exact: true); sleep(2); shot("anotado")
         tap("Añadir comida"); sleep(1)
         type("galletas de", "Buscar"); sleep(1); shot("buscar"); see("Tuyo")
-        tap("Producto nuevo con su etiqueta"); sleep(1); shot("nuevo"); see("Foto de la etiqueta")
+        tap("Producto nuevo, foto"); sleep(1); shot("nuevo"); see("Foto de la etiqueta")
         type("50", "La porción pesa"); type("836", "Calorías"); closeKeyboard("Producto nuevo"); type("10", "Proteína"); closeKeyboard("Producto nuevo"); type("30", "Carbohidratos"); closeKeyboard("Producto nuevo"); type("4", "Grasa total"); shot("escrito")
         closeKeyboard("Producto nuevo"); sleep(1); shot("aviso"); see("parece estar en kJ"); tap("kJ", exact: true); sleep(1); shot("en-kj"); see("Por 100 g: 399,6 kcal")
     }
