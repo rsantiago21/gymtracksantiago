@@ -17,7 +17,9 @@ final class AddFoodModel: ObservableObject {
     @Published var undo: (id: String, text: String, back: (inout Food.Row) -> Void)?
     @Published var problem: Food.Problem?
     @Published var note = ""
-    @Published var savedTab = false
+    enum Quick: Hashable { case recent, saved, own }
+    @Published var quick = Quick.recent
+    @Published var product: ProductEdit?             // la ventana de un producto propio
     @Published var savedEdit = false
     private var search: Task<Void, Never>?
     private var saved = false                        // ya quedó anotado: otro toque no lo repite
@@ -39,6 +41,11 @@ final class AddFoodModel: ObservableObject {
         fresh(); clearSearch(); open = nil
         return .amount(draft.add(f, log: FoodStore.shared.log))
     }
+    func newProduct() {
+        let n = query.trimmingCharacters(in: .whitespaces)
+        product = ProductEdit(name: n.prefix(1).uppercased() + n.dropFirst())
+    }
+    func editProduct(_ id: String) { if let p = FoodStore.shared.log.foods.first(where: { $0.id == id }) { product = ProductEdit(old: p) } }
     func manual() -> FoodField {
         fresh()
         let id = draft.addManual(query), named = searching
@@ -127,6 +134,7 @@ struct AddFoodSheet: View {
 }
 
 private struct AddFoodBody: View {
+    private static var demoDone = false
     @Environment(\.pal) private var pal
     @Environment(\.dismiss) private var dismiss
     @StateObject private var m: AddFoodModel
@@ -155,6 +163,20 @@ private struct AddFoodBody: View {
             guard Demo.screen == "comida-teclado", let f = Food.byId["tortilla-maiz"] else { return }
             try? await Task.sleep(nanoseconds: 900_000_000)
             go(m.pick(f))
+        }
+        .task {                                             // foto de prueba: una etiqueta leída
+            guard Demo.screen == "comida-etiqueta", !Self.demoDone else { return }
+            Self.demoDone = true
+            try? await Task.sleep(nanoseconds: 900_000_000)          // que esta ventana termine de subir
+            m.product = ProductEdit()
+        }
+        // Nuevo: queda en la lista, listo para su cantidad. Cambiado: las filas sin guardar toman sus datos.
+        .sheet(item: $m.product) { e in
+            ProductSheet(edit: e) { food, new in
+                guard new else { m.draft.refresh(food); return }
+                let f = m.pick(food)
+                Task { try? await Task.sleep(nanoseconds: 700_000_000); focus = f }       // cuando la ventana termina de bajar
+            }
         }
         .confirmationDialog("¿Salir sin guardar?", isPresented: $askLeave, titleVisibility: .visible) {
             Button("Salir", role: .destructive) { dismiss() }
@@ -228,6 +250,9 @@ private struct AddFoodBody: View {
                 Button { m.clearSearch() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(pal.muted).frame(width: 36, height: 36) }
                     .buttonStyle(.plain).accessibilityLabel("Borrar búsqueda")
             }
+            // A mano siempre: con muchos resultados, el de abajo queda lejos.
+            Button { focus = nil; m.newProduct() } label: { Image(systemName: "camera").font(.headline).foregroundStyle(pal.accent).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel("Producto nuevo, foto de la etiqueta")
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 48)
         .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))
@@ -419,6 +444,12 @@ private struct FoodRow: View {
     @ViewBuilder private var details: some View {
         if let f = row.what.food {
             Text(source(f)).font(.caption).foregroundStyle(pal.muted).padding(.trailing, 6)
+            if FoodStore.shared.log.foods.contains(where: { $0.id == f.id }) {
+                Button { focus.wrappedValue = nil; m.editProduct(f.id) } label: {
+                    Label("Cambiar los datos del producto", systemImage: "pencil").font(.footnote.weight(.semibold)).foregroundStyle(pal.accent).frame(minHeight: 40)
+                }
+                .buttonStyle(.plain)
+            }
         }
         if row.entryId != nil {
             Menu {
@@ -520,6 +551,21 @@ private struct LinkButton: View {
     }
 }
 
+private struct NewProductButton: View {
+    @Environment(\.pal) private var pal
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label("Producto nuevo con su etiqueta", systemImage: "camera").font(.subheadline.weight(.semibold)).foregroundStyle(pal.accent)
+                .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+private extension Food {
+    static func per100(_ f: Item) -> String { "\(text(f.p)) g proteína · \(text(f.kcal)) kcal por 100 g" }
+}
+
 private struct QuickFoods: View {
     @Environment(\.pal) private var pal
     @ObservedObject var m: AddFoodModel
@@ -530,17 +576,24 @@ private struct QuickFoods: View {
     var body: some View {
         let have = Set(m.draft.shown.map { $0.what.name.trimmingCharacters(in: .whitespaces).lowercased() })
         let recent = Array(Food.recent(store.log, limit: 12).filter { !have.contains($0.what.name.trimmingCharacters(in: .whitespaces).lowercased()) }.prefix(6))
-        let saved = store.log.saved
-        let showSaved = !saved.isEmpty && (recent.isEmpty || m.savedTab)
+        let saved = store.log.saved, own = store.log.foods
+        let all: [(AddFoodModel.Quick, String, Bool)] = [(.recent, "Repetir", recent.isEmpty), (.saved, "Mis comidas", saved.isEmpty), (.own, "Mis productos", own.isEmpty)]
+        let tabs = all.filter { !$0.2 }.map { ($0.0, $0.1) }
+        let tab = tabs.contains { $0.0 == m.quick } ? m.quick : tabs.first?.0 ?? .recent
         VStack(alignment: .leading, spacing: 4) {
-            if !saved.isEmpty, !recent.isEmpty {
-                Segments(options: [(false, "Repetir"), (true, "Mis comidas")], selection: $m.savedTab).padding(.bottom, 4)
-            } else if !saved.isEmpty || !recent.isEmpty {
-                Text(showSaved ? "Mis comidas" : "Repetir").font(.headline)
+            if tabs.count > 1 {
+                Segments(options: tabs, selection: Binding(get: { tab }, set: { m.quick = $0; m.savedEdit = false })).padding(.bottom, 4)
+            } else if let t = tabs.first {
+                Text(t.1).font(.headline)
             } else if m.draft.shown.isEmpty {
                 EmptyNote("Buscá cada alimento, poné sus gramos y guardá todo junto.")
             }
-            if showSaved { savedList(saved) } else { recentList(recent) }
+            switch tab {
+            case .recent: recentList(recent)
+            case .saved: savedList(saved)
+            case .own: ownList(own)
+            }
+            NewProductButton { m.newProduct() }
             LinkButton(text: "Escribir un alimento a mano") { go(m.manual()) }
         }
         .padding(.top, 6)
@@ -565,6 +618,14 @@ private struct QuickFoods: View {
         }
         LinkButton(text: m.savedEdit ? "Listo" : "Editar Mis comidas") { m.savedEdit.toggle() }
     }
+    @ViewBuilder private func ownList(_ list: [Food.Product]) -> some View {
+        ForEach(list) { p in
+            PlusRow(title: p.item.n, sub: Food.per100(p.item), symbol: m.savedEdit ? "pencil" : "plus") {
+                if m.savedEdit { m.editProduct(p.id) } else { go(m.pick(p.item)) }
+            }
+        }
+        LinkButton(text: m.savedEdit ? "Listo" : "Editar Mis productos") { m.savedEdit.toggle() }
+    }
     private func delete(_ s: Food.Saved) {
         store.change { $0.saved.removeAll { $0.id == s.id } }
         if store.log.saved.isEmpty { m.savedEdit = false }
@@ -576,8 +637,9 @@ private struct FoodResults: View {
     @Environment(\.pal) private var pal
     @ObservedObject var m: AddFoodModel
     let go: (FoodField?) -> Void
+    @ObservedObject private var store = FoodStore.shared
     var body: some View {
-        let local = Food.search(m.query)
+        let local = Food.search(m.query, own: store.log.foods.map(\.item))
         let q = m.query.trimmingCharacters(in: .whitespaces)
         VStack(alignment: .leading, spacing: 4) {
             if local.isEmpty { hint("No está en la lista rápida.") }
@@ -585,6 +647,7 @@ private struct FoodResults: View {
             if m.usda == .idle || m.usdaQuery != q {
                 LinkButton(text: "Buscar «\(q)» en USDA (internet)", strong: true) { m.searchUsda() }
             } else { usda }
+            NewProductButton { m.newProduct() }
             LinkButton(text: "¿No aparece? Escribilo a mano") { go(m.manual()) }
         }
     }
@@ -604,7 +667,7 @@ private struct FoodResults: View {
         }
     }
     private func row(_ f: Food.Item) -> some View {
-        PlusRow(title: f.n, sub: "\(Food.text(f.p)) g proteína · \(Food.text(f.kcal)) kcal por 100 g") { go(m.pick(f)) }
+        PlusRow(title: f.n, sub: (f.id.hasPrefix("propio-") ? "Tuyo · " : "") + Food.per100(f)) { go(m.pick(f)) }
     }
     private func hint(_ t: String, danger: Bool = false) -> some View {
         Text(t).font(.subheadline).foregroundStyle(danger ? pal.danger : pal.muted).multilineTextAlignment(.center)

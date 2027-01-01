@@ -263,7 +263,7 @@ private struct DayView: View {
         try? await Task.sleep(nanoseconds: 450_000_000)                      // que termine de subir esta ventana
         if let ask { adding = ask; return }
         if Demo.screen == "comida-objetivos" { showGoals = true }
-        if ["comida-anadir", "comida-teclado"].contains(Demo.screen) {
+        if ["comida-anadir", "comida-teclado", "comida-etiqueta"].contains(Demo.screen) {
             let list: [(String, Double, Double?)] = [("pollo-pechuga-cocida", 180, nil), ("arroz-cocido", 200, nil), ("huevo", 100, 2)]
             adding = FoodAdd(meal: "Merienda", items: list.compactMap { x in Food.byId[x.0].map { Food.Eaten($0, grams: x.1, qty: x.2) } })
         }
