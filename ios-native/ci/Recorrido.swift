@@ -239,7 +239,8 @@ final class Recorrido: XCTestCase {
         app.swipeUp(); sleep(1); shot("plan-abajo")
         tap("Cambiar cena por otro plato"); sleep(1); shot("cambiado")
         tap("Añadir cena a lo de hoy"); sleep(1); shot("anadido")
-        app.swipeDown(); app.swipeDown(); sleep(1); see("Quedó anotado: cena"); tap("Deshacer"); sleep(1); shot("deshecho")
+        see("Quedó anotado: cena"); tap("Deshacer"); sleep(1); shot("deshecho")
+        app.swipeDown(velocity: .slow); sleep(1)                              // una sola vez: arriba del todo, otra cierra la ventana
         tap("Día siguiente"); sleep(1); see("Mañana"); shot("manana")
         app.swipeUp(); app.swipeUp(); sleep(1); tap("Cambiar el plan"); sleep(1)
         tap("Pegar un plan"); sleep(1); shot("texto")
