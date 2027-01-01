@@ -136,7 +136,7 @@ function setAmount(out, amount, unit, food) {
 // Parte un renglón en alimentos: por comas, "+", ";" y, si las dos partes se reconocen, por "y" o "con".
 function readLine(line, index) {
   const out = [];
-  line.split(/\s*[;+•]\s*|,(?!\d)\s*|\.\s+(?=[A-ZÁÉÍÓÚ\d])/).map(s => s.trim()).filter(Boolean).forEach(part => {
+  line.split(/\s*[;+•]\s*|(?<!\d),\s*|,(?!\d)\s*|\.\s+(?=[A-ZÁÉÍÓÚ\d])/).map(s => s.trim()).filter(Boolean).forEach(part => {
     const whole = readFood(part, index);
     if (!whole.sure) {
       for (const m of part.matchAll(/\s+(?:y|con|e|más|mas|and|with)\s+/gi)) {

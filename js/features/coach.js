@@ -137,7 +137,7 @@ function appendGoal(proposal) {
       el.innerHTML = `<b>${icon('check', 18)} Meta aplicada</b><p>${num(t.kcal)} kcal y ${num(t.protein)} g de proteína al día.</p>${row('undo', 'Deshacer')}`;
       return;
     }
-    if (next.goal === 'cut' && proposal.deficit > 0 && !t.limit) {
+    if (next.goal === 'cut' && !t.limit) {
       el.innerHTML = '<b>Meta de comida</b><p>Con tus datos la app no pone un déficit. Hablalo con un profesional de salud.</p>';
       return;
     }

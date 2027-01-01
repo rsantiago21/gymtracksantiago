@@ -3,6 +3,9 @@
 //  - Con escaneo: Katch-McArdle, reposo = 370 + 21,6 × masa libre de grasa.
 //  - Sin escaneo: Mifflin-St Jeor (peso, altura, edad y sexo).
 //  - Gasto diario = reposo × actividad. Definir −20 %, Mantener 0, Subir +10 %.
+//  - Un corte puede llevar su propio déficit y una fecha de fin (lo propone el coach
+//    y se aplica con un toque): al pasar la fecha vuelve la meta anterior. Nunca más
+//    de maxDeficit ni por debajo del gasto en reposo.
 import Foundation
 
 extension Food {
@@ -25,7 +28,17 @@ extension Food {
 
     public struct TargetSettings: Codable, Hashable, Sendable {
         public var goal: String?, activity: String?
-        public init(goal: String? = nil, activity: String? = nil) { self.goal = goal; self.activity = activity }
+        // Corte con fecha: kcal de déficit por día, último día, objetivo que vuelve
+        // después y si antes las metas eran a mano.
+        public var deficit: Double?, until: String?, next: String?, manual: Bool?
+        public init(goal: String? = nil, activity: String? = nil, deficit: Double? = nil, until: String? = nil, next: String? = nil, manual: Bool? = nil) {
+            self.goal = goal; self.activity = activity; self.deficit = deficit; self.until = until; self.next = next; self.manual = manual
+        }
+        // Qué vale en una fecha: un corte con fin deja de valer al pasar ese día.
+        func on(_ day: String) -> (settings: TargetSettings, ended: Bool) {
+            guard let u = until, day > u else { return (self, false) }
+            return (TargetSettings(goal: next, activity: activity, manual: manual), true)
+        }
     }
 
     // Escaneo corporal (InBody o similar). Pesos en kg.
@@ -90,6 +103,8 @@ extension Food {
         public var floored = false
         public var proteinPerKg = 0.0, proteinBase = 0.0
         public var weeklyKg = 0.0, targetKg: Double?, weeks: Int?
+        public var deficit: Double?, limit = 0.0                 // el del corte, y lo más que se permite
+        public var until: String?, next: GoalKind?, manualAfter = false
         public var ok: Bool { missing.isEmpty }
     }
 
@@ -100,10 +115,20 @@ extension Food {
         return t[0] - b[0] - ((t[1], t[2]) < (b[1], b[2]) ? 1 : 0)
     }
 
-    public static func computeTargets(_ log: Log, db: Database, today: String = Dates.iso()) -> Targets {
+    // Lo más que se puede bajar por día: 750 kcal o un cuarto del gasto diario, lo que sea
+    // menos. Nada si es menor de edad o su peso ya está bajo.
+    static func maxDeficit(tdee: Double, age: Int?, weight: Double?, height: Double?) -> Double {
+        if let age, age < 18 { return 0 }
+        if let w = weight, let h = height, h > 0, w / ((h / 100) * (h / 100)) < 18.5 { return 0 }
+        return min(750, (tdee * 0.25 / 10).rounded(.down) * 10)
+    }
+
+    // settings: probar otras metas sin guardarlas (lo que propone el coach).
+    public static func computeTargets(_ log: Log, db: Database, today: String = Dates.iso(), day: String? = nil, settings other: TargetSettings? = nil) -> Targets {
         let p = db.profile, scans = sortedScans(log)
-        let goal = log.targets.goal.flatMap(GoalKind.init) ?? .from(profile: p.goal)
-        let activity = log.targets.activity ?? p.activityLevel
+        let (set, ended) = (other ?? log.targets).on(day ?? today)
+        let goal = set.goal.flatMap(GoalKind.init) ?? .from(profile: p.goal)
+        let activity = set.activity ?? p.activityLevel
         let factor = activities.first { $0.id == activity }?.factor
         let years = age(p.birthdate, today: today)
         // El peso más nuevo: anotado en Progreso o en un escaneo.
@@ -113,6 +138,9 @@ extension Food {
         let scan = scans.first { $0.leanMass != nil }, lean = scan?.leanMass
 
         var t = Targets(goal: goal, activity: activity, factor: factor, age: years, weight: last?.1, scan: scan, lean: lean, profile: p, byScan: lean != nil, missing: [])
+        t.until = set.until
+        if set.until != nil { t.next = set.next.flatMap(GoalKind.init) ?? .from(profile: p.goal) }
+        t.manualAfter = ended && set.manual == true
         if factor == nil { t.missing.append("nivel de actividad") }
         if let lean {
             t.ree = (370 + 21.6 * lean).rounded()
@@ -127,7 +155,9 @@ extension Food {
         guard t.ok, let factor else { return t }
 
         t.tdee = (t.ree * factor).rounded()
-        t.kcal = (t.tdee * (1 + goal.adj) / 10).rounded() * 10
+        t.limit = maxDeficit(tdee: t.tdee, age: years, weight: last?.1, height: p.heightCm)
+        if goal == .cut, let d = set.deficit, d > 0 { t.deficit = min(d, t.limit) }
+        t.kcal = ((t.deficit.map { t.tdee - $0 } ?? t.tdee * (1 + goal.adj)) / 10).rounded() * 10
         if goal == .cut, t.kcal < t.ree { t.kcal = (t.ree / 10).rounded() * 10; t.floored = true }
         t.proteinPerKg = lean != nil ? goal.perLean : goal.perWeight
         t.proteinBase = lean ?? last?.1 ?? 0
@@ -147,6 +177,7 @@ extension Food {
     // Las calculadas si están en automático (o no hay a mano); si no, las de a mano.
     public static func effectiveGoals(_ g: Goals, _ t: Targets?) -> DayGoals {
         let manual = (g.protein ?? 0) > 0 || (g.kcal ?? 0) > 0
+        if t?.manualAfter == true, manual { return DayGoals(protein: g.protein, kcal: g.kcal) }
         if g.auto == true || (g.auto != false && !manual), let t, t.ok { return DayGoals(protein: t.protein, kcal: t.kcal, auto: true) }
         return DayGoals(protein: g.protein, kcal: g.kcal)
     }
@@ -167,10 +198,35 @@ extension Food {
         }
         let act = activities.first { $0.id == t.activity }?.label ?? ""
         out.append(Step(text: "Gasto diario: \(num(t.ree)) × \(Num.text(factor, max: 3)) (\(act)) =", value: "\(num(t.tdee)) kcal", note: ""))
-        let adj = t.goal.adj == 0 ? "sin ajuste" : "\(t.goal.adj > 0 ? "+" : "−")\(Int((abs(t.goal.adj) * 100).rounded())) %"
+        let adj = t.deficit != nil ? "−\(num(t.deficit!)) kcal" : t.goal.adj == 0 ? "sin ajuste" : "\(t.goal.adj > 0 ? "+" : "−")\(Int((abs(t.goal.adj) * 100).rounded())) %"
         out.append(Step(text: "\(t.goal.label): \(adj) =", value: "\(num(t.kcal)) kcal", note: t.floored ? "(subida a tu gasto en reposo para no bajar de ahí)" : ""))
         out.append(Step(text: "Proteína: \(Num.text(t.proteinPerKg)) g × \(num(t.proteinBase, 1)) kg \(t.byScan ? "de masa libre de grasa" : "de peso") =", value: "\(num(t.protein)) g", note: ""))
         return out
+    }
+    // "Corte de 750 kcal al día hasta el 14 de enero. Después vuelve a Subir."
+    private static let monthNames = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+    public static func cutText(_ t: Targets) -> String {
+        if t.deficit == nil && t.until == nil { return "" }
+        let what = (t.goal == .cut ? "Corte" : t.goal.label) + (t.deficit.map { " de \(big($0, max: 0)) kcal al día" } ?? "")
+        guard let u = t.until?.split(separator: "-").compactMap({ Int($0) }), u.count == 3, (1...12).contains(u[1]) else { return what + "." }
+        return "\(what) hasta el \(u[2]) de \(monthNames[u[1] - 1]). Después vuelve a \((t.next ?? .maintain).label)."
+    }
+
+    // ---------- Lo que propone el coach ----------
+    // Los ajustes que quedarían al aplicarla. today: el primer día del corte.
+    public static func proposed(_ p: GoalProposal, _ log: Log, db: Database, today: String = Dates.iso()) -> TargetSettings {
+        let now = log.targets
+        var s = TargetSettings(goal: p.goal.rawValue, activity: now.activity)
+        if p.goal == .cut, p.deficit > 0 { s.deficit = p.deficit }
+        if p.days > 0 {
+            let (live, ended) = now.on(today), dated = now.until != nil && !ended
+            s.until = shift(today, p.days - 1)
+            // Si ya había un corte con fecha, lo que vuelve después es lo de antes de ese corte.
+            s.next = dated ? now.next : live.goal
+            let g = log.goals, hand = (g.protein ?? 0) > 0 || (g.kcal ?? 0) > 0
+            if dated ? now.manual == true : hand && !effectiveGoals(g, computeTargets(log, db: db, today: today)).auto { s.manual = true }
+        }
+        return s
     }
     public static func pace(_ t: Targets, units u: Units) -> String {
         guard t.weeklyKg != 0 else { return "Con esto tu peso debería mantenerse." }

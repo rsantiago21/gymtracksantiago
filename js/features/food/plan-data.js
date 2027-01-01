@@ -83,7 +83,7 @@ export const DISHES = [
 
 // Platos sin carne, huevo ni lácteos: traen poca proteína, así que con dos o tres
 // comidas al día solo van si no queda otra cosa.
-const PLANT = ['avena-mani', 'pinto-aguacate', 'lentejas', 'pasta-garbanzos', 'manzana-mani', 'almendras-fruta', 'tortilla-frijoles'];
+export const PLANT = ['avena-mani', 'pinto-aguacate', 'lentejas', 'pasta-garbanzos', 'manzana-mani', 'almendras-fruta', 'tortilla-frijoles'];
 
 // ---------- Lo que no se come ----------
 // "tomates" y "tomate" son lo mismo.
