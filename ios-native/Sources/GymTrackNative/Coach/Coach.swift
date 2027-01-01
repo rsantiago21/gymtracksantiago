@@ -54,7 +54,7 @@ final class CoachChat: ObservableObject {
         Task {
             var reply: String?, failure = ""
             do {
-                let context = [CoachText.today(messages), CoachText.context(store.db)].filter { !$0.isEmpty }.joined(separator: "\n")
+                let context = [CoachText.today(messages), CoachText.context(store.db), CoachText.rules].filter { !$0.isEmpty }.joined(separator: "\n")
                 let body = CoachText.body(messages + [m], context: context)
                 if Demo.on { throw APIError(message: "Falta el secreto GEMINI_API_KEY en Supabase", status: 500) }
                 let r = try await SupabaseAPI.shared.invoke(function: "ai-chat", body: body)
