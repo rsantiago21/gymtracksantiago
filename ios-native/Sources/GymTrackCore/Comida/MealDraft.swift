@@ -142,6 +142,15 @@ extension Food {
         public mutating func update(_ id: String, _ change: (inout Row) -> Void) {
             if let i = rows.firstIndex(where: { $0.id == id }) { change(&rows[i]) }
         }
+        // Cambió un producto propio: las filas que todavía no se guardaron toman sus datos.
+        public mutating func refresh(_ f: Item) {
+            for i in rows.indices where rows[i].entryId == nil && !rows[i].gone && rows[i].what.food?.id == f.id {
+                let same = rows[i].unit == f.unit
+                rows[i].what.food = f; rows[i].what.name = f.n; rows[i].unit = f.unit
+                if rows[i].byQty, !same { rows[i].byQty = false; rows[i].amount = rows[i].what.grams.map { $0 > 0 ? Food.text($0) : "" } ?? "" }
+                rows[i].recalc()
+            }
+        }
         public mutating func move(_ id: String, to meal: String) { update(id) { $0.meal = meal; $0.touched = true } }
 
         // Lo que falta antes de guardar.

@@ -230,6 +230,20 @@ final class Recorrido: XCTestCase {
         app.typeText("150"); shot("peso")
         tap("Guardar", exact: true); sleep(2); shot("guardada"); see("150 g")
     }
+    // Un producto propio: la etiqueta leída de una foto, y otro escrito a mano.
+    func testProducto() {
+        open("comida-etiqueta"); sleep(4); shot("leida")
+        see("Leída"); see("Por 100 g: 466,7 kcal · 8,3 g proteína · 66,7 g carbos · 18,3 g grasa", wait: 12)
+        tap("Guardar producto"); shot("sin-nombre"); see("Poné el nombre")
+        app.typeText("Galletas de la etiqueta"); tap("Guardar", exact: true); sleep(2); shot("agregado"); see("Galletas de la etiqueta")
+        app.typeText("2"); sleep(1); shot("cantidad"); see("280\u{00a0}kcal")
+        tap("Guardar", exact: true); sleep(2); shot("anotado")
+        tap("Añadir comida"); sleep(1)
+        type("galletas de", "Buscar"); sleep(1); shot("buscar"); see("Tuyo")
+        tap("Producto nuevo con su etiqueta"); sleep(1); shot("nuevo"); see("Foto de la etiqueta")
+        type("50", "La porción pesa"); type("836", "Calorías"); closeKeyboard("Producto nuevo"); type("10", "Proteína"); closeKeyboard("Producto nuevo"); type("30", "Carbohidratos"); closeKeyboard("Producto nuevo"); type("4", "Grasa total"); shot("escrito")
+        closeKeyboard("Producto nuevo"); sleep(1); shot("aviso"); see("parece estar en kJ")
+    }
     func testApnea() {
         open("apnea")
         shot("apnea")

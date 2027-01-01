@@ -30,7 +30,7 @@ export async function makeBackup() {
   const food = loadFood(), photos = await allPhotos();
   const data = {
     app: 'GymTrack', version: 1, created: new Date().toISOString(),
-    food: { entries: food.entries, goals: food.goals, saved: food.saved, targets: loadTargetSettings(), scans: loadScans() }
+    food: { entries: food.entries, goals: food.goals, saved: food.saved, foods: food.foods, targets: loadTargetSettings(), scans: loadScans() }
   };
   const files = [{ name: 'datos.json', bytes: new TextEncoder().encode(JSON.stringify(data)) }];
   for (const p of photos) files.push({ name: `fotos/${p.date}-${p.pose}.jpg`, bytes: new Uint8Array(await p.blob.arrayBuffer()) });
@@ -50,9 +50,9 @@ export async function restoreBackup(file) {
   if (data?.app !== 'GymTrack' || !data.food) throw new Error('Este archivo no es una copia de GymTrack.');
   if (data.version > 1) throw new Error('Esta copia es de una versión más nueva de la app. Actualizá GymTrack y probá de nuevo.');
 
-  const mine = loadFood(), entries = missing(mine.entries, data.food.entries), saved = missing(mine.saved, data.food.saved);
+  const mine = loadFood(), entries = missing(mine.entries, data.food.entries), saved = missing(mine.saved, data.food.saved), foods = missing(mine.foods, data.food.foods);
   const hasGoals = mine.goals && (mine.goals.protein_g || mine.goals.kcal || mine.goals.auto != null);
-  saveFood({ ...mine, entries: [...mine.entries, ...entries], saved: [...mine.saved, ...saved], goals: hasGoals ? mine.goals : (data.food.goals || mine.goals) });
+  saveFood({ ...mine, entries: [...mine.entries, ...entries], saved: [...mine.saved, ...saved], foods: [...mine.foods, ...foods], goals: hasGoals ? mine.goals : (data.food.goals || mine.goals) });
   const scans = missing(loadScans(), data.food.scans);
   restoreTargets(data.food.targets, scans);
 
@@ -65,12 +65,12 @@ export async function restoreBackup(file) {
   }
   notifyFood();
   try { renderPhotosCard(); } catch {}
-  return { photos, failed, foods: entries.length, others: saved.length + scans.length };
+  return { photos, failed, foods: entries.length, others: saved.length + foods.length + scans.length };
 }
 
 export function restoredText(r) {
   const bits = [r.photos && count(r.photos, 'foto', 'fotos'), r.foods && count(r.foods, 'alimento anotado', 'alimentos anotados'),
-    r.others && count(r.others, 'comida guardada o escaneo', 'comidas guardadas y escaneos')].filter(Boolean);
+    r.others && count(r.others, 'comida guardada, producto o escaneo', 'comidas guardadas, productos y escaneos')].filter(Boolean);
   const text = bits.length ? `Listo, se recuperó: ${bits.join(', ')}. Lo que ya tenías quedó igual.` : 'Ya tenías todo lo de esta copia.';
   return r.failed ? `${text} No se pudieron guardar ${count(r.failed, 'foto', 'fotos')}: puede faltar espacio.` : text;
 }
