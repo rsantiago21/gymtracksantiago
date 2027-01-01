@@ -105,9 +105,13 @@ priv_sano() {
   [[ "$(priv_dato ipa)" =~ ^[A-Za-z0-9._-]+\.ipa$ ]] && [[ "$(priv_dato carpeta)" =~ ^[A-Za-z0-9_-]+$ ]] \
     && [[ "$(priv_dato rama)" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$(priv_dato commit)" =~ ^[0-9a-f]{40}$ ]]
 }
+priv_baja() {     # archivo de la página app-iphone del repositorio privado -> destino
+  local r id; r="$(priv_repo)"; [ -n "$r" ] || return 1
+  id="$(ghx api "repos/$r/releases/tags/app-iphone" --jq ".assets[] | select(.name == \"$1\") | .id" 2>/dev/null)"
+  [[ "$id" =~ ^[0-9]+$ ]] && ghx api -H 'Accept: application/octet-stream' "repos/$r/releases/assets/$id" > "$2" 2>/dev/null && [ -s "$2" ]
+}
 priv_latest() {   # baja version.txt de la app privada
-  local r; r="$(priv_repo)"; [ -n "$r" ] || return 1
-  ghx release download app-iphone -R "$r" -p version.txt -O "$PRIV/version.nuevo" --clobber 2>/dev/null || return 1
+  priv_baja version.txt "$PRIV/version.nuevo" || return 1
   mv "$PRIV/version.nuevo" "$PRIV/version.txt" && priv_sano
 }
 priv_dir()  { echo "$HOME/.gymtrack-instalador/privada/codigo"; }
@@ -549,7 +553,7 @@ do_linstall() {
   [ -n "$commit" ] && [ -n "$sum" ] || fail "La versión lista de GitHub viene incompleta."
   if [ ! -s "$d/$ipa" ] || [ "$(sha256sum "$d/$ipa" | cut -d' ' -f1)" != "$sum" ]; then
     say "Bajando $name ya armada (versión ${commit:0:7})..."
-    if [ "$app" = "privada" ]; then ghx release download app-iphone -R "$(priv_repo)" -p "$ipa" -O "$d/$ipa.part" --clobber || fail "No pude bajar $name de GitHub."
+    if [ "$app" = "privada" ]; then priv_baja "$ipa" "$d/$ipa.part" || fail "No pude bajar $name de GitHub."
     else curl -fL --retry 3 --progress-bar "$LISTO_URL/$ipa" -o "$d/$ipa.part" || fail "No pude bajar $ipa de GitHub."; fi
     got="$(sha256sum "$d/$ipa.part" | cut -d' ' -f1)"
     [ "$got" = "$sum" ] || { rm -f "$d/$ipa.part"; fail "El archivo bajado no coincide con el de GitHub (se cortó la descarga). Probá otra vez."; }
