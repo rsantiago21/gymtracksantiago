@@ -79,9 +79,11 @@ const foodCopy = ({ id, n, p, c, f, kcal, src, u, note }) => ({ id, n, p, c, f, 
 
 let added = null;            // lo último anotado desde el plan: { ids, name, day }
 function addFromPlan(name) {
+  // Un segundo toque muy seguido caería sobre la comida que sigue: se ignora
+  if (added && Date.now() - added.at < 800) return;
   const d = planDay(), m = d?.meals.find(x => x.name === name);
   if (!m || m.done || !m.items.length) return;
-  try { added = { ids: logMeal(m), name: m.name, day: todayLocalISO() }; } catch { window.alert('No se pudo guardar en el teléfono. Puede que no quede espacio.'); return; }
+  try { added = { ids: logMeal(m), name: m.name, day: todayLocalISO(), at: Date.now() }; } catch { window.alert('No se pudo guardar en el teléfono. Puede que no quede espacio.'); return; }
   notifyFood();
 }
 function undoAdd() {

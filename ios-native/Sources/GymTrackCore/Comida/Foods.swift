@@ -40,7 +40,10 @@ public enum Food {
             return Unit(g: u.grams, one: one)
         }
     }
-    public struct Macros: Hashable, Sendable { public var protein, carbs, fat, kcal: Double }
+    public struct Macros: Hashable, Sendable {
+        public var protein, carbs, fat, kcal: Double
+        public init(protein: Double, carbs: Double = 0, fat: Double = 0, kcal: Double) { self.protein = protein; self.carbs = carbs; self.fat = fat; self.kcal = kcal }
+    }
     public struct Unit: Hashable, Sendable {
         public var g: Double, one: String
         public var many: String { Food.plural(one) }

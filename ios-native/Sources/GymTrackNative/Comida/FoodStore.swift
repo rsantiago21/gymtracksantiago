@@ -21,6 +21,10 @@ final class FoodStore: ObservableObject {
     private(set) var readable = false                 // el archivo se pudo leer: recién ahí se puede escribir
     private var bag = Set<AnyCancellable>()
     private var cachedTargets: (key: String, value: Food.Targets)?
+    private var cachedPlans: (key: String, days: [String: Food.PlanDay?]) = ("", [:])
+    // Lo último que se anotó desde el plan de comida, para Deshacer.
+    struct Planned { let ids: [String], name, day: String, at: Date }
+    @Published private(set) var planned: Planned?
 
     private init() {
         user = Store.shared.userId
@@ -96,9 +100,44 @@ final class FoodStore: ObservableObject {
         cachedTargets = (key, t)
         return t
     }
-    func day(_ iso: String = Dates.iso()) -> Food.Day { Food.daySummary(log, day: iso, targets: targets) }
+    // Un corte con fecha vale solo hasta ese día: cada día usa su meta.
+    func day(_ iso: String = Dates.iso()) -> Food.Day {
+        let t = log.targets.until == nil || iso == Dates.iso() ? targets : Food.computeTargets(log, db: Store.shared.db, day: iso)
+        return Food.daySummary(log, day: iso, targets: t)
+    }
     var today: Food.Day { day() }
     func lastDays(_ n: Int = 7) -> [Food.DayTotal] { Food.lastDays(log, n) }
+
+    // ---------- Plan de comida ----------
+    func planDay(_ iso: String = Dates.iso()) -> Food.PlanDay? {
+        let key = "\(version)-\(Store.shared.version)-\(Dates.iso())"
+        if cachedPlans.key != key { cachedPlans = (key, [:]) }
+        if let d = cachedPlans.days[iso] { return d }
+        let d = Food.planDay(log, db: Store.shared.db, day: iso)
+        cachedPlans.days[iso] = .some(d)
+        return d
+    }
+    @discardableResult func setPlan(_ p: Food.MealPlan) -> Bool {
+        var p = p
+        p.tidy()
+        return change { $0.plan = p }
+    }
+    // Anota hoy una comida del plan.
+    func addPlanned(_ name: String) {
+        // Un segundo toque muy seguido caería sobre la comida que sigue: se ignora.
+        if let last = planned, Date().timeIntervalSince(last.at) < 0.8 { return }
+        guard let m = planDay()?.meals.first(where: { $0.name == name }), !m.done, !m.items.isEmpty else { return }
+        var ids: [String] = []
+        guard change({ ids = Food.logPlanned(m, in: &$0) }) else { return }
+        planned = Planned(ids: ids, name: m.name, day: Dates.iso(), at: Date())
+        Haptics.success()
+    }
+    func undoPlanned() {
+        guard let p = planned, change({ $0.entries.removeAll { e in p.ids.contains(e.id) } }) else { return }
+        planned = nil
+        Haptics.tap()
+    }
+    func forgetPlanned() { if planned != nil { planned = nil } }
 
     // Abre Comida con la ventana de añadir encima (botón de la silueta).
     func openAdd(meal: String? = nil) {

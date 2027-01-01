@@ -9,6 +9,7 @@ struct ComidaPanel: View {
     @ObservedObject private var app = Store.shared
     @State private var adding: FoodAdd?
     @State private var showDay = false
+    @State private var showPlan = false
 
     var body: some View {
         let day = store.today
@@ -22,6 +23,7 @@ struct ComidaPanel: View {
             }
             AddFoodButton { adding = FoodAdd() }
             FoodErrorLine()
+            PlanCard(open: $showPlan)
             ForEach(day.meals) { m in MealCard(meal: m) { adding = FoodAdd(meal: m.name) } }
             RepeatRow { adding = $0 }
             WeekCard(days: store.lastDays(7), goal: day.goals.protein)
@@ -228,6 +230,7 @@ private struct DayView: View {
     @State private var date = Dates.iso()
     @State private var adding: FoodAdd?
     @State private var showGoals = false
+    @State private var showPlan = false
 
     var body: some View {
         let day = store.day(date)
@@ -242,6 +245,7 @@ private struct DayView: View {
             }
             AddFoodButton { adding = FoodAdd(day: date) }
             FoodErrorLine()
+            if date == Dates.iso() { PlanCard(open: $showPlan) }
             if day.meals.isEmpty { EmptyNote(date == Dates.iso() ? "Todavía no anotaste nada hoy." : "No anotaste nada este día.") }
             ForEach(day.meals) { m in
                 MealCard(meal: m, copy: date == Dates.iso() ? nil : { adding = FoodAdd(start: m.name, items: m.items.map(\.what)) }) {
@@ -263,6 +267,10 @@ private struct DayView: View {
         try? await Task.sleep(nanoseconds: 450_000_000)                      // que termine de subir esta ventana
         if let ask { adding = ask; return }
         if Demo.screen == "comida-objetivos" { showGoals = true }
+        if Demo.screen.hasPrefix("comida-plan") {
+            if Demo.screen != "comida-plan-nuevo" { store.setPlan(Food.MealPlan()) }
+            showPlan = true
+        }
         if ["comida-anadir", "comida-teclado"].contains(Demo.screen) {
             let list: [(String, Double, Double?)] = [("pollo-pechuga-cocida", 180, nil), ("arroz-cocido", 200, nil), ("huevo", 100, 2)]
             adding = FoodAdd(meal: "Merienda", items: list.compactMap { x in Food.byId[x.0].map { Food.Eaten($0, grams: x.1, qty: x.2) } })
@@ -355,7 +363,7 @@ struct GymHealthToggle: View {
     }
 }
 
-private struct TotalCell: View {
+struct TotalCell: View {
     @Environment(\.pal) private var pal
     let label: String, value: Double, goal: Double?, unit: String
     var body: some View {

@@ -230,6 +230,34 @@ final class Recorrido: XCTestCase {
         app.typeText("150"); shot("peso")
         tap("Guardar", exact: true); sleep(2); shot("guardada"); see("150 g")
     }
+    // El plan de comida entero: preguntas, cambiar un plato, anotarlo, y pegar un texto.
+    func testPlanComida() {
+        open("comida-plan-nuevo")
+        tap("Según mi meta"); sleep(1); shot("preguntas")
+        tap("Cerdo", exact: true); app.swipeUp(); sleep(1); shot("abajo")
+        tap("Ver mi plan"); sleep(2); shot("plan"); see("calorías, con lo anotado"); see("Anotado")
+        app.swipeUp(); sleep(1); shot("plan-abajo")
+        tap("Cambiar cena por otro plato"); sleep(1); shot("cambiado")
+        tap("Añadir cena a lo de hoy"); sleep(1); shot("anadido")
+        app.swipeDown(); app.swipeDown(); sleep(1); see("Quedó anotado: cena"); tap("Deshacer"); sleep(1); shot("deshecho")
+        tap("Día siguiente"); sleep(1); see("Mañana"); shot("manana")
+        app.swipeUp(); app.swipeUp(); sleep(1); tap("Cambiar el plan"); sleep(1)
+        tap("Pegar un plan"); sleep(1); shot("texto")
+        type("Lunes a viernes\nDesayuno: 3 huevos, 2 tortillas\nCena: 150 g de atun, sopa azteca\nFin de semana\nDesayuno: 1 taza de avena\nCena: sopa azteca", "Texto del plan"); shot("escrito")
+        closeKeyboard("Plan de comida"); tap("Pasar al plan"); sleep(2); shot("leido"); see("Faltan revisar 2")
+        tap("sopa azteca"); sleep(2); shot("elegir")
+        closeKeyboard("Elegir alimento"); tap("Poner sus números"); sleep(1)
+        type("12", "0"); shot("numeros")
+        closeKeyboard("Elegir alimento"); tap("Listo", exact: true); sleep(2); shot("listo"); see("Todo listo")
+        app.swipeUp(); app.swipeUp(); sleep(1); tap("Usar este plan"); sleep(2); shot("plan-texto"); see("Anotado")
+        tap("Cerrar"); sleep(1); see("Plan:"); shot("comida")
+    }
+    // El coach propone la meta y se aplica con un toque.
+    func testCoachMeta() {
+        open("coach-meta"); shot("propuesta"); see("Corte de")
+        tap("Aplicar", exact: true); sleep(1); shot("aplicada"); see("Meta aplicada")
+        tap("Deshacer"); sleep(1); see("Aplicar")
+    }
     func testApnea() {
         open("apnea")
         shot("apnea")

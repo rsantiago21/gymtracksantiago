@@ -38,7 +38,11 @@ private struct BodyTargets: View {
         Card {
             SectionTitle("Según tu cuerpo", note: auto ? "en uso" : nil)
             Segments(options: Food.GoalKind.allCases.map { ($0, $0.label) },
-                     selection: Binding(get: { t.goal }, set: { g in FoodStore.shared.change { $0.targets.goal = g.rawValue } }))
+                     selection: Binding(get: { t.goal }, set: { g in
+                         // Elegir a mano quita el corte con fecha.
+                         FoodStore.shared.change { $0.targets = Food.TargetSettings(goal: g.rawValue, activity: $0.targets.activity) }
+                     }))
+            if !Food.cutText(t).isEmpty { Text("\(Food.cutText(t)) Tocá un objetivo para quitarlo.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
             activity
             if t.ok { result } else { missing }
         }
