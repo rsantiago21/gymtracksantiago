@@ -100,6 +100,7 @@ const SHELL = [
   'js/features/body/zone-modal.js',
   'js/features/calculator.js',
   'js/features/coach.js',
+  'js/features/coach-goal.js',
   'js/features/backup.js',
   'js/features/workout-fix.js',
   'js/features/dashboard.js',

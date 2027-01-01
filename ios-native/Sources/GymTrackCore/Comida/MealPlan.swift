@@ -35,11 +35,12 @@ extension Food {
         struct Part: Hashable, Sendable { let food: String, base, min, max: Double, unit: Bool }
         let id, name: String
         let kind: Character                // D desayuno, F almuerzo o cena, M merienda
-        let easy, plant: Bool              // sin cocinar o de soda; sin carne, huevo ni lácteos
+        let easy: Bool                     // sin cocinar, o se consigue en una soda
+        let plant, vegan: Bool             // sin carne, huevo ni lácteos; solo si no come nada de eso
         let parts: [Part]
     }
     struct Slot: Sendable { let name: String, kind: Character, share: Double }
-    public struct AvoidGroup: Identifiable, Hashable, Sendable { public let id, label: String; let words: [String] }
+    public struct AvoidGroup: Identifiable, Hashable, Sendable { public let id, label: String; let words: [String], except: String }
     public static var planMealCounts: [Int] { planMeals.keys.sorted() }
 
     // ---------- Lo que no se come ----------
@@ -47,7 +48,7 @@ extension Food {
     static func tokens(_ s: String) -> [String] {
         searchKey(s).split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.map(String.init)
     }
-    private static let foodWords: [String: [String]] = Dictionary(zip(foods, raw).map { ($0.id, tokens($0.n + " " + $1.k)) }, uniquingKeysWith: { a, _ in a })
+    private static let foodWords: [String: [String]] = hayById.mapValues(tokens)
     static func wordsOf(_ f: Item) -> [String] { foodWords[f.id] ?? tokens(f.n) }
 
     public struct AvoidWord: Hashable, Sendable { public let text: String, foods: [Item] }
@@ -62,7 +63,10 @@ extension Food {
     static func avoidedFoods(_ p: MealPlan) -> Set<String> {
         var out = Set<String>()
         for g in avoidGroups where p.avoid.contains(g.id) {
-            for f in foods where wordsOf(f).contains(where: { x in g.words.contains { sameWord(x, $0) } }) { out.insert(f.id) }
+            for f in foods {
+                let h = wordsOf(f)
+                if h.contains(where: { x in g.words.contains { sameWord(x, $0) } }), g.except.isEmpty || !h.contains(g.except) { out.insert(f.id) }
+            }
         }
         for w in avoidWords(p.words) { out.formUnion(w.foods.map(\.id)) }
         return out
@@ -74,7 +78,7 @@ extension Food {
         let usable = allDishes.filter { d in d.kind == kind && d.parts.prefix(2).allSatisfy { byId[$0.food] != nil && !bad.contains($0.food) } }
         let whole = usable.filter { d in d.parts.allSatisfy { !bad.contains($0.food) } }
         var list = whole.count >= 3 ? whole : usable
-        let strong = p.meals <= 3 ? list.filter { !$0.plant } : []
+        let strong = list.filter { !(p.meals <= 3 ? $0.plant : $0.vegan) }
         if strong.count >= 3 { list = strong }
         let easy = p.easy ? list.filter(\.easy) : []
         return easy.count >= 2 ? easy : list

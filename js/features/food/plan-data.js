@@ -23,8 +23,9 @@ export const PLAN_MEALS = {
   5: [['Desayuno', 'D', 0.22], ['Media mañana', 'M', 0.12], ['Almuerzo', 'F', 0.3], ['Merienda', 'M', 0.12], ['Cena', 'F', 0.24]]
 };
 
-// Lo que alguien puede no comer. foods: ids; words: palabras del nombre o de las
-// palabras de búsqueda, para que los alimentos nuevos también entren.
+// Lo que alguien puede no comer. words: palabras del nombre o de las
+// palabras de búsqueda, para que los alimentos nuevos también entren. except: no cuenta
+// si además lleva esa palabra (la leche de soya no es un lácteo).
 export const AVOID = [
   { id: 'res', label: 'Res', words: 'res carne' },
   { id: 'cerdo', label: 'Cerdo', words: 'cerdo chancho jamon tocino chorizo salchicha chicharron' },
@@ -32,24 +33,25 @@ export const AVOID = [
   { id: 'pescado', label: 'Pescado', words: 'pescado atun salmon sardina' },
   { id: 'mariscos', label: 'Mariscos', words: 'mariscos camaron' },
   { id: 'huevo', label: 'Huevo', words: 'huevo clara' },
-  { id: 'lacteos', label: 'Lácteos', words: 'leche yogur queso natilla whey' },
-  { id: 'gluten', label: 'Gluten', words: 'pan pasta avena trigo harina' },
-  { id: 'legumbres', label: 'Frijoles y otros granos', words: 'frijoles lentejas garbanzos' },
-  { id: 'semillas', label: 'Maní y semillas', words: 'mani almendras semillas nueces' }
+  { id: 'lacteos', label: 'Lácteos', words: 'leche yogur queso natilla whey', except: 'soya' },
+  { id: 'gluten', label: 'Gluten', words: 'pan pasta avena trigo harina galleta cereal granola bagel croissant pancakes' },
+  { id: 'legumbres', label: 'Frijoles y otros granos', words: 'frijoles lentejas garbanzos arvejas soya tofu hummus' },
+  { id: 'semillas', label: 'Maní y semillas', words: 'mani almendras almendra semillas nueces maranon pistachos macadamia' }
 ];
 
 // id, nombre, clase, fácil (sin cocinar, o se consigue en cualquier soda),
 // alimentos: [id, lo normal, mínimo, máximo] en gramos; con 'u', en unidades.
 export const DISHES = [
-  ['pinto', 'Gallo pinto con huevo', 'D', 1, [['arroz-cocido', 120, 50, 300], ['frijoles-negros', 100, 50, 200], ['huevo', 2, 1, 5, 'u'], ['queso-mozzarella', 1, 0, 2, 'u'], ['papaya', 150, 100, 200]]],
+  ['pinto', 'Gallo pinto con huevo', 'D', 1, [['arroz-cocido', 120, 50, 300], ['frijoles-negros', 100, 50, 200], ['huevo', 2, 1, 5, 'u'], ['queso-fresco', 1, 0, 2, 'u'], ['papaya', 150, 100, 200]]],
   ['avena-huevo', 'Avena con banano y huevo', 'D', 0, [['avena', 50, 30, 120], ['leche-descremada', 250, 150, 400], ['banano', 1, 0, 2, 'u'], ['huevo', 2, 1, 5, 'u']]],
   ['yogur-avena', 'Yogur con avena y banano', 'D', 1, [['yogur-griego', 250, 150, 500], ['avena', 40, 20, 110], ['banano', 1, 0, 2, 'u'], ['almendras', 15, 10, 40]]],
   ['tostadas', 'Tostadas con huevo y aguacate', 'D', 0, [['pan-integral', 2, 1, 5, 'u'], ['huevo', 2, 1, 5, 'u'], ['clara', 2, 0, 6, 'u'], ['aguacate', 50, 20, 100], ['papaya', 150, 100, 200]]],
-  ['tortillas-huevo', 'Tortillas con huevo y queso', 'D', 1, [['tortilla-maiz', 3, 1, 6, 'u'], ['huevo', 2, 1, 5, 'u'], ['queso-mozzarella', 1, 1, 3, 'u'], ['frijoles-negros', 80, 40, 200]]],
+  ['tortillas-huevo', 'Tortillas con huevo y queso', 'D', 1, [['tortilla-maiz', 3, 1, 6, 'u'], ['huevo', 2, 1, 5, 'u'], ['queso-fresco', 1, 1, 3, 'u'], ['frijoles-negros', 80, 40, 200]]],
   ['pan-mani', 'Pan con mantequilla de maní y banano', 'D', 1, [['pan-integral', 2, 1, 5, 'u'], ['mantequilla-mani', 1, 1, 3, 'u'], ['banano', 1, 0, 2, 'u'], ['leche-descremada', 300, 200, 500]]],
-  ['huevo-platano', 'Huevos con plátano maduro y queso', 'D', 0, [['huevo', 3, 1, 6, 'u'], ['platano-maduro', 120, 50, 300], ['queso-mozzarella', 1, 0, 3, 'u']]],
+  ['huevo-platano', 'Huevos con plátano maduro y queso', 'D', 0, [['huevo', 3, 1, 6, 'u'], ['platano-maduro', 120, 50, 300], ['queso-fresco', 1, 0, 3, 'u']]],
   ['avena-mani', 'Avena con maní y banano', 'D', 0, [['avena', 60, 30, 140], ['banano', 1, 0, 2, 'u'], ['mantequilla-mani', 1, 1, 3, 'u']]],
   ['pinto-aguacate', 'Gallo pinto con aguacate y tortillas', 'D', 1, [['arroz-cocido', 120, 50, 300], ['frijoles-negros', 150, 80, 350], ['aguacate', 60, 20, 120], ['tortilla-maiz', 1, 0, 5, 'u']]],
+  ['avena-soya', 'Avena con leche de soya y banano', 'D', 0, [['avena', 50, 30, 120], ['leche-soya', 250, 150, 500], ['banano', 1, 0, 2, 'u'], ['mantequilla-mani', 1, 0, 2, 'u']]],
 
   ['casado-pollo', 'Casado de pollo', 'F', 1, [['pollo-pechuga-cocida', 150, 80, 320], ['arroz-cocido', 160, 50, 400], ['frijoles-negros', 100, 40, 250], ['tomate', 100, 100, 150], ['platano-maduro', 60, 40, 200]]],
   ['pasta-res', 'Pasta con carne molida', 'F', 0, [['pasta-cocida', 200, 80, 450], ['res-molida-cocida', 120, 70, 250], ['tomate', 100, 100, 150], ['brocoli', 100, 100, 150]]],
@@ -65,6 +67,7 @@ export const DISHES = [
   ['arroz-camarones', 'Arroz con camarones', 'F', 0, [['camarones-cocidos', 180, 100, 350], ['arroz-cocido', 220, 80, 500], ['vegetales-mixtos', 120, 100, 200], ['aceite', 1, 0, 2, 'u']]],
   ['huevo-papa', 'Torta de huevo con papa', 'F', 0, [['huevo', 3, 2, 6, 'u'], ['clara', 3, 0, 8, 'u'], ['papa-cocida', 250, 80, 600], ['tomate', 120, 100, 200]]],
   ['pasta-garbanzos', 'Pasta con garbanzos y brócoli', 'F', 0, [['garbanzos', 200, 100, 400], ['pasta-cocida', 180, 60, 400], ['brocoli', 100, 100, 200], ['aceite', 1, 0, 2, 'u']]],
+  ['tofu-arroz', 'Tofu con arroz y vegetales', 'F', 0, [['tofu', 200, 100, 400], ['arroz-cocido', 150, 50, 350], ['vegetales-mixtos', 120, 100, 200], ['aceite', 1, 0, 2, 'u']]],
   ['muslo-camote', 'Muslo de pollo con camote', 'F', 0, [['pollo-muslo-cocido', 150, 80, 300], ['camote', 220, 60, 550], ['vegetales-mixtos', 120, 100, 200]]],
 
   ['yogur-fruta', 'Yogur con banano y almendras', 'M', 1, [['yogur-griego', 200, 100, 400], ['banano', 1, 0, 2, 'u'], ['almendras', 15, 10, 40]]],
@@ -73,7 +76,7 @@ export const DISHES = [
   ['tortilla-atun', 'Tortillas con atún', 'M', 1, [['atun-agua', 1, 1, 2, 'u'], ['tortilla-maiz', 2, 0, 5, 'u'], ['tomate', 50, 50, 80]]],
   ['manzana-mani', 'Manzana con mantequilla de maní', 'M', 1, [['manzana', 1, 1, 2, 'u'], ['mantequilla-mani', 1, 1, 3, 'u']]],
   ['huevos-duros', 'Huevos duros con fruta', 'M', 1, [['huevo', 2, 1, 4, 'u'], ['manzana', 1, 0, 2, 'u']]],
-  ['pan-queso', 'Pan con queso y tomate', 'M', 1, [['pan-integral', 2, 1, 4, 'u'], ['queso-mozzarella', 1, 1, 3, 'u'], ['tomate', 50, 50, 80]]],
+  ['pan-queso', 'Pan con queso y tomate', 'M', 1, [['pan-integral', 2, 1, 4, 'u'], ['queso-fresco', 1, 1, 3, 'u'], ['tomate', 50, 50, 80]]],
   ['almendras-fruta', 'Fruta con almendras', 'M', 1, [['almendras', 25, 10, 50], ['banano', 1, 0, 2, 'u'], ['papaya', 150, 100, 250]]],
   ['tortilla-frijoles', 'Tortillas con frijoles', 'M', 1, [['tortilla-maiz', 2, 1, 5, 'u'], ['frijoles-negros', 100, 50, 250], ['tomate', 50, 50, 80]]]
 ].map(([id, name, kind, easy, foods]) => ({
@@ -83,13 +86,16 @@ export const DISHES = [
 
 // Platos sin carne, huevo ni lácteos: traen poca proteína, así que con dos o tres
 // comidas al día solo van si no queda otra cosa.
-export const PLANT = ['avena-mani', 'pinto-aguacate', 'lentejas', 'pasta-garbanzos', 'manzana-mani', 'almendras-fruta', 'tortilla-frijoles'];
+export const PLANT = ['avena-mani', 'pinto-aguacate', 'lentejas', 'pasta-garbanzos', 'manzana-mani', 'almendras-fruta', 'tortilla-frijoles', 'tofu-arroz', 'avena-soya'];
+// Estos, solo para quien no come nada de eso.
+export const VEGAN = ['tofu-arroz', 'avena-soya'];
 
 // ---------- Lo que no se come ----------
 // "tomates" y "tomate" son lo mismo.
 const sameWord = (a, b) => a === b || a === b + 's' || b === a + 's' || a === b + 'es' || b === a + 'es';
 const tokens = s => normalizeFood(s).split(/[^a-z0-9]+/).filter(Boolean);
-const wordsOf = f => tokens(`${f.n} ${f.k || ''}`);
+const known = new Map();
+const wordsOf = f => known.get(f) || known.set(f, tokens(`${f.n} ${f.k || ''}`)).get(f);
 
 // Lo escrito en "Otros", separado por comas: [{ text, foods }]. Sin foods, no
 // coincide con nada de la lista y hay que decirlo.
@@ -105,7 +111,7 @@ export function avoidedFoods(prefs, foods = FOODS) {
   const out = new Set();
   AVOID.filter(a => (prefs.avoid || []).includes(a.id)).forEach(a => {
     const ws = a.words.split(' ');
-    foods.forEach(f => { if (wordsOf(f).some(x => ws.some(w => sameWord(x, w)))) out.add(f.id); });
+    foods.forEach(f => { const h = wordsOf(f); if (h.some(x => ws.some(w => sameWord(x, w))) && !(a.except && h.includes(a.except))) out.add(f.id); });
   });
   avoidWords(prefs.words, foods).forEach(w => w.foods.forEach(f => out.add(f.id)));
   return out;
@@ -117,7 +123,7 @@ export function dishesFor(kind, prefs, bad = avoidedFoods(prefs)) {
   const usable = DISHES.filter(d => d.kind === kind).filter(d => d.foods.slice(0, 2).every(x => foodById(x.food) && !bad.has(x.food)));
   const named = usable.filter(d => d.foods.every(x => !bad.has(x.food)));
   let list = named.length >= 3 ? named : usable;
-  const strong = prefs.meals <= 3 ? list.filter(d => !PLANT.includes(d.id)) : [];
+  const strong = list.filter(d => !(prefs.meals <= 3 ? PLANT : VEGAN).includes(d.id));
   if (strong.length >= 3) list = strong;
   const easy = prefs.easy ? list.filter(d => d.easy) : [];
   return easy.length >= 2 ? easy : list;

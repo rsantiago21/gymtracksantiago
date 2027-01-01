@@ -18,11 +18,11 @@ extension Food {
 ${Object.entries(P.PLAN_MEALS).map(([n, l]) => `        ${n}: [${l.map(([name, kind, share]) => `.init(name: ${q(name)}, kind: ${q(kind)}, share: ${share})`).join(', ')}],`).join('\n')}
     ]
     public static let avoidGroups: [AvoidGroup] = [
-${P.AVOID.map(a => `        .init(id: ${q(a.id)}, label: ${q(a.label)}, words: [${a.words.split(' ').map(q).join(', ')}]),`).join('\n')}
+${P.AVOID.map(a => `        .init(id: ${q(a.id)}, label: ${q(a.label)}, words: [${a.words.split(' ').map(q).join(', ')}], except: ${q(a.except || '')}),`).join('\n')}
     ]
     static let allDishes: [Dish] = breakfasts + mains + snacks
 ${[['breakfasts', 'D'], ['mains', 'F'], ['snacks', 'M']].map(([v, k]) => `    private static let ${v}: [Dish] = [
-${P.DISHES.filter(d => d.kind === k).map(d => `        Dish(id: ${q(d.id)}, name: ${q(d.name)}, kind: ${q(k)}, easy: ${d.easy}, plant: ${P.PLANT.includes(d.id)}, parts: [
+${P.DISHES.filter(d => d.kind === k).map(d => `        Dish(id: ${q(d.id)}, name: ${q(d.name)}, kind: ${q(k)}, easy: ${d.easy}, plant: ${P.PLANT.includes(d.id)}, vegan: ${P.VEGAN.includes(d.id)}, parts: [
             ${d.foods.map(part).join(',\n            ')},
         ]),`).join('\n')}
     ]`).join('\n')}

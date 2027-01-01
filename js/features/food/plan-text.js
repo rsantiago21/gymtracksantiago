@@ -44,6 +44,12 @@ const SKIP = new Set(('de del la el los las con sin y o a al en un una unos unas
   'asado asada asados asadas fresco fresca frescos frescas natural naturales picado picada picados picadas mediano mediana medianos medianas grande grandes pequeno pequena pequenos pequenas ' +
   'rallado rallada sal limon gusto opcional aprox aproximadamente cada').split(' '));
 
+// Una palabra sola que nombra varios: el de siempre. Un suplemento no está en la lista.
+const USUAL = { pollo: 'pollo-pechuga-cocida', carne: 'res-magra-cocida', bistec: 'res-magra-cocida', pescado: 'tilapia-cocida', atun: 'atun-agua', avena: 'avena', queso: 'queso-fresco', leche: 'leche-entera', yogur: 'yogur-natural', jamon: 'jamon-pavo', pan: 'pan-blanco' };
+const NOT_FOOD = ['proteina', 'protein', 'whey', 'batido', 'suplemento'];
+// Cuánto pesa uno, pelado, si el alimento no lo dice. Es aproximado.
+const ONE = { aguacate: 150, 'papa-cocida': 150, 'papa-horno': 170, camote: 130, tomate: 120, 'platano-maduro': 150, naranja: 130, mandarina: 90, pera: 170, kiwi: 70, melocoton: 150, ciruela: 65, zanahoria: 60, guayaba: 90, 'chile-dulce': 120 };
+
 const tokens = s => normalizeFood(s).split(/[^a-z0-9]+/).filter(Boolean);
 const same = (a, b) => a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a;
 const near = (a, b) => same(a, b) || (a.length > 3 && b.length > 3 && /[aeo]s?$/.test(a) && a.replace(/[aeo]s?$/, '') === b.replace(/[aeo]s?$/, ''));
@@ -51,22 +57,26 @@ const has = (list, w) => list.some(x => near(x, w));
 
 // Para buscar por lo escrito. También entran los alimentos propios.
 export function foodIndex(foods = FOODS) {
-  return foods.map((f, at) => ({ f, at, name: tokens(f.n), all: [...new Set(tokens(`${f.n} ${f.k || ''}`))] }));
+  return foods.map((f, at) => ({ f, at, name: tokens(f.n), brand: tokens((f.n.match(/\(([^)]*)\)/) || [])[1] || ''), all: [...new Set(tokens(`${f.n} ${f.k || ''}`))] }));
 }
 
 // { food, sure } o null. sure: todo lo escrito está en ese alimento.
 export function findFood(words, index) {
   const raw = tokens(words), want = raw.filter(w => !SKIP.has(w) && !/^\d+$/.test(w));
-  if (!want.length) return null;
+  if (!want.length || want.every(w => NOT_FOOD.includes(w))) return null;
+  const usual = want.length === 1 && Object.keys(USUAL).find(w => same(w, want[0])), common = usual && index.find(x => x.f.id === USUAL[usual]);
+  if (common && !raw.some(w => /^crud[oa]s?$/.test(w))) return { food: common.f, sure: true };
   const isRaw = raw.some(w => w === 'crudo' || w === 'cruda' || w === 'crudos' || w === 'crudas');
   let best = null, top = 0;
   for (const x of index) {
     const hit = want.filter(w => has(x.all, w)).length;
-    if (!hit) continue;
+    if (!hit || (hit < want.length && !has(x.all, want[0]))) continue;   // a medias, solo con la primera palabra
     const inName = want.filter(w => has(x.name, w)).length, first = near(x.name[0], want[0]) ? 1 : 0;
     const rawFood = has(x.name, 'crudo') || has(x.name, 'cruda');
-    // Gana el que tiene más de lo escrito; después el nombre más justo y el primero de la lista.
-    const score = 1000 * hit + 60 * inName + 40 * first - 4 * x.name.length - (rawFood !== isRaw && rawFood ? 30 : 0) - x.at / 1000;
+    // Gana el que tiene más de lo escrito; después el nombre más justo, sin marca si no la
+    // escribió, y el primero de la lista, que son los más comunes.
+    const score = 1000 * hit + 60 * inName + 40 * first - 4 * x.name.length - (rawFood !== isRaw && rawFood ? 30 : 0)
+      - (x.brand.length && !want.some(w => has(x.brand, w)) ? 50 : 0) - x.at / 10;
     if (score > top) { top = score; best = { food: x.f, hit }; }
   }
   if (!best || best.hit * 2 < want.length) return null;       // menos de la mitad de las palabras: no es
@@ -130,6 +140,7 @@ function setAmount(out, amount, unit, food) {
   }
   // Por cantidad: "3 huevos", "2 rebanadas de pan"
   if (own && own.word !== 'taza' && own.word !== 'cucharada') { out.grams = r1(amount * own.g); if (u) out.qty = amount; }
+  else if (amount < 20 && ONE[food.id] && (!unit || !unit[1])) { out.grams = r1(amount * ONE[food.id]); out.about = true; }
   else if (!unit && amount >= 20) { out.grams = r1(amount); out.about = true; }        // "150 arroz": serán gramos
 }
 

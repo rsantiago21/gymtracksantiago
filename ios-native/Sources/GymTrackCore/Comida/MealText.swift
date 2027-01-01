@@ -100,6 +100,14 @@ extension Food {
             "asado asada asados asadas fresco fresca frescos frescas natural naturales picado picada picados picadas mediano mediana medianos medianas grande grandes pequeno pequena pequenos pequenas " +
             "rallado rallada sal limon gusto opcional aprox aproximadamente cada").split(separator: " ").map(String.init))
 
+        // Una palabra sola que nombra varios: el de siempre. Un suplemento no está en la lista.
+        static let usual = ["pollo": "pollo-pechuga-cocida", "carne": "res-magra-cocida", "bistec": "res-magra-cocida", "pescado": "tilapia-cocida", "atun": "atun-agua", "avena": "avena",
+                            "queso": "queso-fresco", "leche": "leche-entera", "yogur": "yogur-natural", "jamon": "jamon-pavo", "pan": "pan-blanco"]
+        static let notFood = ["proteina", "protein", "whey", "batido", "suplemento"]
+        // Cuánto pesa uno, pelado, si el alimento no lo dice. Es aproximado.
+        static let one: [String: Double] = ["aguacate": 150, "papa-cocida": 150, "papa-horno": 170, "camote": 130, "tomate": 120, "platano-maduro": 150, "naranja": 130, "mandarina": 90,
+                                            "pera": 170, "kiwi": 70, "melocoton": 150, "ciruela": 65, "zanahoria": 60, "guayaba": 90, "chile-dulce": 120]
+
         static func bare(_ w: String) -> String? {
             var s = w
             if s.hasSuffix("s") { s.removeLast() }
@@ -114,24 +122,27 @@ extension Food {
         static func has(_ list: [String], _ w: String) -> Bool { list.contains { near($0, w) } }
 
         // ---------- Qué alimento es ----------
-        struct Indexed { let f: Item, at: Int, name, all: [String] }
+        struct Indexed { let f: Item, at: Int, name, brand, all: [String] }
+        private static let paren = Rx("\\(([^)]*)\\)")
         static let index: [Indexed] = foods.enumerated().map { i, f in
             var seen = Set<String>()
-            return Indexed(f: f, at: i, name: tokens(f.n), all: wordsOf(f).filter { seen.insert($0).inserted })
+            return Indexed(f: f, at: i, name: tokens(f.n), brand: tokens(paren.first(f.n)?[1] ?? ""), all: wordsOf(f).filter { seen.insert($0).inserted })
         }
         static func find(_ words: String) -> (food: Item, sure: Bool)? {
             let raw = tokens(words), want = raw.filter { w in !skip.contains(w) && !w.allSatisfy(\.isNumber) }
-            guard !want.isEmpty else { return nil }
+            guard !want.isEmpty, !want.allSatisfy(notFood.contains) else { return nil }
             let isRaw = raw.contains { ["crudo", "cruda", "crudos", "crudas"].contains($0) }
+            if want.count == 1, !isRaw, let id = usual.first(where: { sameWord($0.key, want[0]) })?.value, let f = byId[id] { return (f, true) }
             var best: (Item, Int)?, top = 0.0
             for x in index {
                 let hit = want.filter { has(x.all, $0) }.count
-                if hit == 0 { continue }
+                if hit == 0 || (hit < want.count && !has(x.all, want[0])) { continue }
                 let inName = want.filter { has(x.name, $0) }.count, first = near(x.name[0], want[0]) ? 1 : 0
                 let rawFood = has(x.name, "crudo") || has(x.name, "cruda")
                 var score = Double(1000 * hit + 60 * inName + 40 * first - 4 * x.name.count)
                 if rawFood != isRaw && rawFood { score -= 30 }
-                score -= Double(x.at) / 1000
+                if !x.brand.isEmpty, !want.contains(where: { has(x.brand, $0) }) { score -= 50 }
+                score -= Double(x.at) / 10
                 if score > top { top = score; best = (x.f, hit) }
             }
             guard let b = best, b.1 * 2 >= want.count else { return nil }
@@ -201,6 +212,7 @@ extension Food {
             }
             // Por cantidad: "3 huevos", "2 rebanadas de pan"
             if let o = own, o.word != "taza", o.word != "cucharada" { out.grams = r1(n * o.g); if u != nil { out.qty = n } }
+            else if n < 20, let g = one[food.id], a.unit == nil || a.unit?.grams == 0 { out.grams = r1(n * g); out.about = true }
             else if a.unit == nil && n >= 20 { out.grams = r1(n); out.about = true }        // "150 arroz": serán gramos
             return out
         }
