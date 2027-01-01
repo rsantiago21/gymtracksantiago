@@ -1,0 +1,546 @@
+Attributes: Application, 0x114592f80, pid: 32515, label: 'GymTrack'
+Element subtree:
+ →Application, 0x114592f80, pid: 32515, label: 'GymTrack'
+    Window (Main), 0x1145930c0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x114593200, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x114593340, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x114593480, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1145935c0, {{0.0, 0.0}, {402.0, 874.0}}
+              StaticText, 0x114593700, {{16.0, 75.3}, {40.0, 19.3}}, label: 'GYM'
+              StaticText, 0x114593840, {{56.0, 75.3}, {60.3, 19.3}}, label: 'TRACK'
+              StaticText, 0x114593980, {{327.3, 73.0}, {48.7, 24.0}}, label: 'Tiempo de entreno'
+              Other, 0x114593ac0, {{140.3, 108.0}, {121.3, 227.0}}, label: 'Silueta de frente'
+              Button, 0x114593c00, {{12.0, 110.3}, {124.0, 88.0}}, label: 'Sigue: Peso muerto rumano 3 series'
+                StaticText, 0x114593d40, {{12.0, 112.2}, {38.0, 17.0}}, label: 'Sigue'
+                StaticText, 0x114593e80, {{12.0, 132.2}, {123.0, 45.7}}, label: 'Peso muerto rumano'
+                StaticText, 0x11453cc80, {{12.0, 180.8}, {48.0, 15.7}}, label: '3 series'
+              Button, 0x11464c000, {{12.0, 244.3}, {124.0, 88.0}}, label: 'Ejercicio'
+                Image, 0x11464c140, {{15.3, 264.7}, {22.0, 22.0}}, identifier: 'plus', label: 'Agregar'
+                StaticText, 0x11464c280, {{12.0, 293.7}, {72.3, 20.3}}, label: 'Ejercicio'
+              Button, 0x11464c3c0, {{266.0, 110.3}, {124.0, 88.0}}, label: 'La última vez: 95 × 7 kg · hace 2 días'
+                StaticText, 0x11464c500, {{301.7, 117.0}, {88.3, 17.0}}, label: 'La última vez'
+                StaticText, 0x11464c640, {{295.3, 137.0}, {94.7, 36.0}}, label: '95 × 7'
+                StaticText, 0x11464c780, {{295.3, 176.0}, {94.7, 15.7}}, label: 'kg · hace 2 días'
+              Button, 0x11464c8c0, {{266.0, 244.3}, {124.0, 88.0}}, label: 'Terminar', Selected
+                Image, 0x11464ca00, {{357.0, 261.3}, {28.7, 28.7}}, identifier: 'checkmark', label: 'Seleccionado', Selected
+                StaticText, 0x11464cb40, {{314.0, 297.3}, {76.0, 20.3}}, label: 'Terminar'
+              StaticText, 0x11464cc80, {{86.3, 346.2}, {102.7, 15.7}}, label: 'Ahora: Sentadilla'
+              Button, 0x11464cdc0, {{201.0, 339.0}, {54.0, 30.0}}, label: 'Frente', Selected
+              Button, 0x11464cf00, {{257.0, 339.0}, {56.7, 30.0}}, label: 'Espalda'
+              Button, 0x11464d040, {{0.0, 874.0}, {402.0, 66.0}}, label: 'Subir el panel'
+                Image, 0x11464d180, {{103.3, 907.0}, {11.7, 6.7}}, identifier: 'chevron.up', label: 'Subir'
+                StaticText, 0x11464d2c0, {{133.2, 894.0}, {77.0, 18.0}}, label: 'Tu entreno'
+                StaticText, 0x11464d400, {{133.2, 913.0}, {173.7, 13.3}}, label: 'Deslizá hacia arriba para ver más'
+              ScrollView, 0x11464d540, {{0.0, 940.0}, {402.0, 0.0}}
+                Other, 0x11464d680, {{0.0, 940.0}, {402.0, 4479.7}}
+                  TextField, 0x11464d7c0, {{28.0, 952.0}, {346.0, 22.0}}, placeholderValue: 'Título del entreno', value: Pierna + Cuerpo co...
+                  StaticText, 0x11464d900, {{16.0, 1003.0}, {176.3, 15.7}}, label: '11 ejercicios · 1 serie · 665 kg'
+                  StaticText, 0x11464da40, {{343.7, 1000.0}, {42.3, 21.7}}, label: 'Tiempo de entreno'
+                  Button, 0x11464db80, {{28.0, 1047.7}, {222.0, 44.0}}, label: 'Sentadilla, Piernas · anterior: hace 2 días'
+                    Image, 0x11464dcc0, {{28.0, 1055.0}, {44.0, 29.3}}
+                    StaticText, 0x11464de00, {{82.0, 1051.3}, {78.7, 20.3}}, label: 'Sentadilla'
+                    StaticText, 0x11464df40, {{82.0, 1073.7}, {168.0, 14.3}}, label: 'Piernas · anterior: hace 2 días'
+                  Button, 0x11464e080, {{330.0, 1047.7}, {44.0, 44.0}}, label: 'Opciones de Sentadilla'
+                    Button, 0x11464e1c0, {{330.0, 1047.7}, {44.0, 44.0}}
+                      Image, 0x11464e300, {{330.0, 1047.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x11464e440, {{38.0, 1107.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x11464e580, {{32.0, 1167.7}, {38.0, 44.0}}, label: 'Serie C, Calentamiento. Cambiar tipo'
+                    Button, 0x11464e6c0, {{32.0, 1167.7}, {38.0, 44.0}}
+                      StaticText, 0x11464e800, {{32.0, 1167.7}, {38.0, 44.0}}, label: 'C'
+                  StaticText, 0x11464e940, {{76.0, 1181.8}, {73.0, 15.7}}, label: '47,5 kg × 10'
+                  TextField, 0x11464ea80, {{183.7, 1166.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '47,5', value: 47,5
+                  StaticText, 0x11464ebc0, {{245.7, 1181.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11464ed00, {{260.0, 1166.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '10', value: 10
+                  Button, 0x11464ee40, {{322.0, 1166.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie C como hecha', Selected
+                  Button, 0x11464ef80, {{32.0, 1217.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x11464f0c0, {{32.0, 1217.7}, {38.0, 44.0}}
+                      StaticText, 0x11464f200, {{32.0, 1217.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x11464f340, {{76.0, 1231.8}, {57.0, 15.7}}, label: '95 kg × 7'
+                  TextField, 0x11464f480, {{183.7, 1216.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '95', value: 95
+                  StaticText, 0x11464f5c0, {{245.7, 1231.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11464f700, {{260.0, 1216.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '7', value: 7
+                  Button, 0x11464f840, {{322.0, 1216.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Desmarcar serie 1', Selected
+                  Button, 0x11464f980, {{32.0, 1267.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x11464fac0, {{32.0, 1267.7}, {38.0, 44.0}}
+                      StaticText, 0x11464fc00, {{32.0, 1267.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x11464fd40, {{76.0, 1281.8}, {57.0, 15.7}}, label: '95 kg × 7'
+                  TextField, 0x11464fe80, {{183.7, 1266.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '95', value: 95
+                  StaticText, 0x114650000, {{245.7, 1281.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114650140, {{260.0, 1266.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '7', value: 7
+                  Button, 0x114650280, {{322.0, 1266.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x1146503c0, {{32.0, 1317.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x114650500, {{32.0, 1317.7}, {38.0, 44.0}}
+                      StaticText, 0x114650640, {{32.0, 1317.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x114650780, {{76.0, 1331.8}, {57.7, 15.7}}, label: '95 kg × 5'
+                  TextField, 0x1146508c0, {{183.7, 1316.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '95', value: 95
+                  StaticText, 0x114650a00, {{245.7, 1331.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114650b40, {{260.0, 1316.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '5', value: 5
+                  Button, 0x114650c80, {{322.0, 1316.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x114650dc0, {{28.0, 1371.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x114650f00, {{142.7, 1387.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x114651040, {{28.0, 1371.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114651180, {{28.0, 1453.7}, {222.0, 44.0}}, label: 'Peso muerto rumano, Piernas · anterior: hace 2 días'
+                    Image, 0x1146512c0, {{28.0, 1461.0}, {44.0, 29.3}}
+                    StaticText, 0x114651400, {{82.0, 1457.3}, {165.7, 20.3}}, label: 'Peso muerto rumano'
+                    StaticText, 0x114651540, {{82.0, 1479.7}, {168.0, 14.3}}, label: 'Piernas · anterior: hace 2 días'
+                  Button, 0x114651680, {{330.0, 1453.7}, {44.0, 44.0}}, label: 'Opciones de Peso muerto rumano'
+                    Button, 0x1146517c0, {{330.0, 1453.7}, {44.0, 44.0}}
+                      Image, 0x114651900, {{330.0, 1453.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x114651a40, {{38.0, 1513.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x114651b80, {{32.0, 1573.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x114651cc0, {{32.0, 1573.7}, {38.0, 44.0}}
+                      StaticText, 0x114651e00, {{32.0, 1573.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x114651f40, {{76.0, 1587.8}, {69.0, 15.7}}, label: '82,5 kg × 9'
+                  TextField, 0x114652080, {{183.7, 1572.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '82,5', value: 82,5
+                  StaticText, 0x1146521c0, {{245.7, 1587.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114652300, {{260.0, 1572.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x114652440, {{322.0, 1572.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114652580, {{32.0, 1623.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x1146526c0, {{32.0, 1623.7}, {38.0, 44.0}}
+                      StaticText, 0x114652800, {{32.0, 1623.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114652940, {{76.0, 1637.8}, {69.0, 15.7}}, label: '82,5 kg × 8'
+                  TextField, 0x114652a80, {{183.7, 1622.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '82,5', value: 82,5
+                  StaticText, 0x114652bc0, {{245.7, 1637.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114652d00, {{260.0, 1622.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x114652e40, {{322.0, 1622.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114652f80, {{32.0, 1673.7}, {38.0, 44.0}}, label: 'Serie F, Al fallo. Cambiar tipo'
+                    Button, 0x1146530c0, {{32.0, 1673.7}, {38.0, 44.0}}
+                      StaticText, 0x114653200, {{32.0, 1673.7}, {38.0, 44.0}}, label: 'F'
+                  StaticText, 0x114653340, {{76.0, 1687.8}, {68.7, 15.7}}, label: '82,5 kg × 5'
+                  TextField, 0x114653480, {{183.7, 1672.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '82,5', value: 82,5
+                  StaticText, 0x1146535c0, {{245.7, 1687.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114653700, {{260.0, 1672.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '5', value: 5
+                  Button, 0x114653840, {{322.0, 1672.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie F como hecha', Selected
+                  Button, 0x114653980, {{28.0, 1727.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x114653ac0, {{142.7, 1743.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x114653c00, {{28.0, 1727.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114653d40, {{28.0, 1809.7}, {222.0, 44.0}}, label: 'Prensa de piernas, Piernas · anterior: hace 2 días'
+                    Image, 0x114653e80, {{28.0, 1817.0}, {44.0, 29.3}}
+                    StaticText, 0x114654000, {{82.0, 1813.3}, {142.7, 20.3}}, label: 'Prensa de piernas'
+                    StaticText, 0x114654140, {{82.0, 1835.7}, {168.0, 14.3}}, label: 'Piernas · anterior: hace 2 días'
+                  Button, 0x114654280, {{330.0, 1809.7}, {44.0, 44.0}}, label: 'Opciones de Prensa de piernas'
+                    Button, 0x1146543c0, {{330.0, 1809.7}, {44.0, 44.0}}
+                      Image, 0x114654500, {{330.0, 1809.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x114654640, {{38.0, 1869.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x114654780, {{32.0, 1929.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x1146548c0, {{32.0, 1929.7}, {38.0, 44.0}}
+                      StaticText, 0x114654a00, {{32.0, 1929.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x114654b40, {{76.0, 1943.8}, {72.3, 15.7}}, label: '167,5 kg × 7'
+                  TextField, 0x114654c80, {{183.7, 1928.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '167,5', value: 167,5
+                  StaticText, 0x114654dc0, {{245.7, 1943.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114654f00, {{260.0, 1928.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '7', value: 7
+                  Button, 0x114655040, {{322.0, 1928.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114655180, {{32.0, 1979.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x1146552c0, {{32.0, 1979.7}, {38.0, 44.0}}
+                      StaticText, 0x114655400, {{32.0, 1979.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114655540, {{76.0, 1993.8}, {73.0, 15.7}}, label: '167,5 kg × 6'
+                  TextField, 0x114655680, {{183.7, 1978.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '167,5', value: 167,5
+                  StaticText, 0x1146557c0, {{245.7, 1993.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114655900, {{260.0, 1978.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '6', value: 6
+                  Button, 0x114655a40, {{322.0, 1978.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114655b80, {{32.0, 2029.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x114655cc0, {{32.0, 2029.7}, {38.0, 44.0}}
+                      StaticText, 0x114655e00, {{32.0, 2029.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x114655f40, {{76.0, 2043.8}, {73.0, 15.7}}, label: '167,5 kg × 9'
+                  TextField, 0x114656080, {{183.7, 2028.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '167,5', value: 167,5
+                  StaticText, 0x1146561c0, {{245.7, 2043.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114656300, {{260.0, 2028.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x114656440, {{322.0, 2028.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x114656580, {{28.0, 2083.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x1146566c0, {{142.7, 2099.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x114656800, {{28.0, 2083.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114656940, {{28.0, 2165.7}, {222.0, 44.0}}, label: 'Curl femoral, Piernas · anterior: hace 2 días'
+                    Image, 0x114656a80, {{28.0, 2173.0}, {44.0, 29.3}}
+                    StaticText, 0x114656bc0, {{82.0, 2169.3}, {97.7, 20.3}}, label: 'Curl femoral'
+                    StaticText, 0x114656d00, {{82.0, 2191.7}, {168.0, 14.3}}, label: 'Piernas · anterior: hace 2 días'
+                  Button, 0x114656e40, {{330.0, 2165.7}, {44.0, 44.0}}, label: 'Opciones de Curl femoral'
+                    Button, 0x114656f80, {{330.0, 2165.7}, {44.0, 44.0}}
+                      Image, 0x1146570c0, {{330.0, 2165.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x114657200, {{38.0, 2225.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x114657340, {{32.0, 2285.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x114657480, {{32.0, 2285.7}, {38.0, 44.0}}
+                      StaticText, 0x1146575c0, {{32.0, 2285.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x114657700, {{76.0, 2299.8}, {74.7, 15.7}}, label: '42,5 kg × 10'
+                  TextField, 0x114657840, {{183.7, 2284.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x114657980, {{245.7, 2299.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114657ac0, {{260.0, 2284.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '10', value: 10
+                  Button, 0x114657c00, {{322.0, 2284.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114657d40, {{32.0, 2335.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x114657e80, {{32.0, 2335.7}, {38.0, 44.0}}
+                      StaticText, 0x114658000, {{32.0, 2335.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114658140, {{76.0, 2349.8}, {69.0, 15.7}}, label: '42,5 kg × 9'
+                  TextField, 0x114658280, {{183.7, 2334.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x1146583c0, {{245.7, 2349.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114658500, {{260.0, 2334.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x114658640, {{322.0, 2334.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114658780, {{32.0, 2385.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x1146588c0, {{32.0, 2385.7}, {38.0, 44.0}}
+                      StaticText, 0x114658a00, {{32.0, 2385.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x114658b40, {{76.0, 2399.8}, {69.0, 15.7}}, label: '42,5 kg × 6'
+                  TextField, 0x114658c80, {{183.7, 2384.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x114658dc0, {{245.7, 2399.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114658f00, {{260.0, 2384.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '6', value: 6
+                  Button, 0x114659040, {{322.0, 2384.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x114659180, {{28.0, 2439.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x1146592c0, {{142.7, 2455.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x114659400, {{28.0, 2439.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114659540, {{28.0, 2521.7}, {222.0, 44.0}}, label: 'Elevación de talones, Piernas · anterior: hace 2 días'
+                    Image, 0x114659680, {{28.0, 2529.0}, {44.0, 29.3}}
+                    StaticText, 0x1146597c0, {{82.0, 2525.3}, {162.0, 20.3}}, label: 'Elevación de talones'
+                    StaticText, 0x114659900, {{82.0, 2547.7}, {168.0, 14.3}}, label: 'Piernas · anterior: hace 2 días'
+                  Button, 0x114659a40, {{330.0, 2521.7}, {44.0, 44.0}}, label: 'Opciones de Elevación de talones'
+                    Button, 0x114659b80, {{330.0, 2521.7}, {44.0, 44.0}}
+                      Image, 0x114659cc0, {{330.0, 2521.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x114659e00, {{38.0, 2581.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x114659f40, {{32.0, 2641.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x11465a080, {{32.0, 2641.7}, {38.0, 44.0}}
+                      StaticText, 0x11465a1c0, {{32.0, 2641.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x11465a300, {{76.0, 2655.8}, {67.0, 15.7}}, label: '72,5 kg × 7'
+                  TextField, 0x11465a440, {{183.7, 2640.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '72,5', value: 72,5
+                  StaticText, 0x11465a580, {{245.7, 2655.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465a6c0, {{260.0, 2640.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '7', value: 7
+                  Button, 0x11465a800, {{322.0, 2640.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x11465a940, {{32.0, 2691.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x11465aa80, {{32.0, 2691.7}, {38.0, 44.0}}
+                      StaticText, 0x11465abc0, {{32.0, 2691.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x11465ad00, {{76.0, 2705.8}, {73.7, 15.7}}, label: '72,5 kg × 10'
+                  TextField, 0x11465ae40, {{183.7, 2690.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '72,5', value: 72,5
+                  StaticText, 0x11465af80, {{245.7, 2705.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465b0c0, {{260.0, 2690.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '10', value: 10
+                  Button, 0x11465b200, {{322.0, 2690.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x11465b340, {{32.0, 2741.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x11465b480, {{32.0, 2741.7}, {38.0, 44.0}}
+                      StaticText, 0x11465b5c0, {{32.0, 2741.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x11465b700, {{76.0, 2755.8}, {67.7, 15.7}}, label: '72,5 kg × 5'
+                  TextField, 0x11465b840, {{183.7, 2740.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '72,5', value: 72,5
+                  StaticText, 0x11465b980, {{245.7, 2755.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465bac0, {{260.0, 2740.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '5', value: 5
+                  Button, 0x11465bc00, {{322.0, 2740.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x11465bd40, {{28.0, 2795.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x11465be80, {{142.7, 2811.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x11465c000, {{28.0, 2795.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x11465c140, {{28.0, 2877.7}, {206.7, 44.0}}, label: 'Crunch en polea, Core · anterior: hace 2 días'
+                    Image, 0x11465c280, {{28.0, 2885.0}, {44.0, 29.3}}
+                    StaticText, 0x11465c3c0, {{82.0, 2881.3}, {129.3, 20.3}}, label: 'Crunch en polea'
+                    StaticText, 0x11465c500, {{82.0, 2903.7}, {152.7, 14.3}}, label: 'Core · anterior: hace 2 días'
+                  Button, 0x11465c640, {{330.0, 2877.7}, {44.0, 44.0}}, label: 'Opciones de Crunch en polea'
+                    Button, 0x11465c780, {{330.0, 2877.7}, {44.0, 44.0}}
+                      Image, 0x11465c8c0, {{330.0, 2877.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x11465ca00, {{38.0, 2937.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x11465cb40, {{32.0, 2997.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x11465cc80, {{32.0, 2997.7}, {38.0, 44.0}}
+                      StaticText, 0x11465cdc0, {{32.0, 2997.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x11465cf00, {{76.0, 3011.8}, {69.0, 15.7}}, label: '42,5 kg × 8'
+                  TextField, 0x11465d040, {{183.7, 2996.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x11465d180, {{245.7, 3011.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465d2c0, {{260.0, 2996.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x11465d400, {{322.0, 2996.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x11465d540, {{32.0, 3047.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x11465d680, {{32.0, 3047.7}, {38.0, 44.0}}
+                      StaticText, 0x11465d7c0, {{32.0, 3047.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x11465d900, {{76.0, 3061.8}, {69.0, 15.7}}, label: '42,5 kg × 6'
+                  TextField, 0x11465da40, {{183.7, 3046.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x11465db80, {{245.7, 3061.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465dcc0, {{260.0, 3046.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '6', value: 6
+                  Button, 0x11465de00, {{322.0, 3046.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x11465df40, {{32.0, 3097.7}, {38.0, 44.0}}, label: 'Serie F, Al fallo. Cambiar tipo'
+                    Button, 0x11465e080, {{32.0, 3097.7}, {38.0, 44.0}}
+                      StaticText, 0x11465e1c0, {{32.0, 3097.7}, {38.0, 44.0}}, label: 'F'
+                  StaticText, 0x11465e300, {{76.0, 3111.8}, {69.0, 15.7}}, label: '42,5 kg × 9'
+                  TextField, 0x11465e440, {{183.7, 3096.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x11465e580, {{245.7, 3111.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465e6c0, {{260.0, 3096.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x11465e800, {{322.0, 3096.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie F como hecha', Selected
+                  Button, 0x11465e940, {{28.0, 3151.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x11465ea80, {{142.7, 3167.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x11465ebc0, {{28.0, 3151.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x11465ed00, {{28.0, 3233.7}, {175.3, 44.0}}, label: 'Press de banca, Pecho · anterior: ayer'
+                    Image, 0x11465ee40, {{28.0, 3241.0}, {44.0, 29.3}}
+                    StaticText, 0x11465ef80, {{82.0, 3237.3}, {121.3, 20.3}}, label: 'Press de banca'
+                    StaticText, 0x11465f0c0, {{82.0, 3259.7}, {120.7, 14.3}}, label: 'Pecho · anterior: ayer'
+                  Button, 0x11465f200, {{330.0, 3233.7}, {44.0, 44.0}}, label: 'Opciones de Press de banca'
+                    Button, 0x11465f340, {{330.0, 3233.7}, {44.0, 44.0}}
+                      Image, 0x11465f480, {{330.0, 3233.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x11465f5c0, {{38.0, 3293.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x11465f700, {{32.0, 3353.7}, {38.0, 44.0}}, label: 'Serie C, Calentamiento. Cambiar tipo'
+                    Button, 0x11465f840, {{32.0, 3353.7}, {38.0, 44.0}}
+                      StaticText, 0x11465f980, {{32.0, 3353.7}, {38.0, 44.0}}, label: 'C'
+                  StaticText, 0x11465fac0, {{76.0, 3367.8}, {73.0, 15.7}}, label: '37,5 kg × 10'
+                  TextField, 0x11465fc00, {{183.7, 3352.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '37,5', value: 37,5
+                  StaticText, 0x11465fd40, {{245.7, 3367.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11465fe80, {{260.0, 3352.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '10', value: 10
+                  Button, 0x114660000, {{322.0, 3352.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie C como hecha', Selected
+                  Button, 0x114660140, {{32.0, 3403.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x114660280, {{32.0, 3403.7}, {38.0, 44.0}}
+                      StaticText, 0x1146603c0, {{32.0, 3403.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x114660500, {{76.0, 3417.8}, {68.0, 15.7}}, label: '72,5 kg × 9'
+                  TextField, 0x114660640, {{183.7, 3402.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '72,5', value: 72,5
+                  StaticText, 0x114660780, {{245.7, 3417.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x1146608c0, {{260.0, 3402.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x114660a00, {{322.0, 3402.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114660b40, {{32.0, 3453.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x114660c80, {{32.0, 3453.7}, {38.0, 44.0}}
+                      StaticText, 0x114660dc0, {{32.0, 3453.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114660f00, {{76.0, 3467.8}, {68.0, 15.7}}, label: '72,5 kg × 8'
+                  TextField, 0x114661040, {{183.7, 3452.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '72,5', value: 72,5
+                  StaticText, 0x114661180, {{245.7, 3467.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x1146612c0, {{260.0, 3452.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x114661400, {{322.0, 3452.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114661540, {{32.0, 3503.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x114661680, {{32.0, 3503.7}, {38.0, 44.0}}
+                      StaticText, 0x1146617c0, {{32.0, 3503.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x114661900, {{76.0, 3517.8}, {68.0, 15.7}}, label: '72,5 kg × 9'
+                  TextField, 0x114661a40, {{183.7, 3502.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '72,5', value: 72,5
+                  StaticText, 0x114661b80, {{245.7, 3517.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114661cc0, {{260.0, 3502.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x114661e00, {{322.0, 3502.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x114661f40, {{28.0, 3557.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x114662080, {{142.7, 3573.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x1146621c0, {{28.0, 3557.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114662300, {{28.0, 3639.7}, {224.7, 44.0}}, label: 'Remo con barra, Espalda · anterior: hace 4 días'
+                    Image, 0x114662440, {{28.0, 3647.0}, {44.0, 29.3}}
+                    StaticText, 0x114662580, {{82.0, 3643.3}, {125.3, 20.3}}, label: 'Remo con barra'
+                    StaticText, 0x1146626c0, {{82.0, 3665.7}, {170.7, 14.3}}, label: 'Espalda · anterior: hace 4 días'
+                  Button, 0x114662800, {{330.0, 3639.7}, {44.0, 44.0}}, label: 'Opciones de Remo con barra'
+                    Button, 0x114662940, {{330.0, 3639.7}, {44.0, 44.0}}
+                      Image, 0x114662a80, {{330.0, 3639.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x114662bc0, {{38.0, 3699.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x114662d00, {{32.0, 3759.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x114662e40, {{32.0, 3759.7}, {38.0, 44.0}}
+                      StaticText, 0x114662f80, {{32.0, 3759.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x1146630c0, {{76.0, 3773.8}, {58.0, 15.7}}, label: '65 kg × 8'
+                  TextField, 0x114663200, {{183.7, 3758.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '65', value: 65
+                  StaticText, 0x114663340, {{245.7, 3773.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114663480, {{260.0, 3758.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x1146635c0, {{322.0, 3758.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114663700, {{32.0, 3809.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x114663840, {{32.0, 3809.7}, {38.0, 44.0}}
+                      StaticText, 0x114663980, {{32.0, 3809.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114663ac0, {{76.0, 3823.8}, {58.0, 15.7}}, label: '65 kg × 8'
+                  TextField, 0x114663c00, {{183.7, 3808.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '65', value: 65
+                  StaticText, 0x114663d40, {{245.7, 3823.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114663e80, {{260.0, 3808.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x114664000, {{322.0, 3808.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114664140, {{32.0, 3859.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x114664280, {{32.0, 3859.7}, {38.0, 44.0}}
+                      StaticText, 0x1146643c0, {{32.0, 3859.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x114664500, {{76.0, 3873.8}, {58.0, 15.7}}, label: '65 kg × 6'
+                  TextField, 0x114664640, {{183.7, 3858.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '65', value: 65
+                  StaticText, 0x114664780, {{245.7, 3873.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x1146648c0, {{260.0, 3858.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '6', value: 6
+                  Button, 0x114664a00, {{322.0, 3858.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x114664b40, {{28.0, 3913.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x114664c80, {{142.7, 3929.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x114664dc0, {{28.0, 3913.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114664f00, {{28.0, 3995.7}, {222.0, 44.0}}, label: 'Sentadilla, Piernas · anterior: hace 2 días'
+                    Image, 0x114665040, {{28.0, 4003.0}, {44.0, 29.3}}
+                    StaticText, 0x114665180, {{82.0, 3999.3}, {78.7, 20.3}}, label: 'Sentadilla'
+                    StaticText, 0x1146652c0, {{82.0, 4021.7}, {168.0, 14.3}}, label: 'Piernas · anterior: hace 2 días'
+                  Button, 0x114665400, {{330.0, 3995.7}, {44.0, 44.0}}, label: 'Opciones de Sentadilla'
+                    Button, 0x114665540, {{330.0, 3995.7}, {44.0, 44.0}}
+                      Image, 0x114665680, {{330.0, 3995.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x1146657c0, {{38.0, 4055.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x114665900, {{32.0, 4115.7}, {38.0, 44.0}}, label: 'Serie C, Calentamiento. Cambiar tipo'
+                    Button, 0x114665a40, {{32.0, 4115.7}, {38.0, 44.0}}
+                      StaticText, 0x114665b80, {{32.0, 4115.7}, {38.0, 44.0}}, label: 'C'
+                  StaticText, 0x114665cc0, {{76.0, 4129.8}, {73.0, 15.7}}, label: '47,5 kg × 10'
+                  TextField, 0x114665e00, {{183.7, 4114.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '47,5', value: 47,5
+                  StaticText, 0x114665f40, {{245.7, 4129.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114666080, {{260.0, 4114.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '10', value: 10
+                  Button, 0x1146661c0, {{322.0, 4114.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie C como hecha', Selected
+                  Button, 0x114666300, {{32.0, 4165.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x114666440, {{32.0, 4165.7}, {38.0, 44.0}}
+                      StaticText, 0x114666580, {{32.0, 4165.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x1146666c0, {{76.0, 4179.8}, {57.0, 15.7}}, label: '95 kg × 7'
+                  TextField, 0x114666800, {{183.7, 4164.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '95', value: 95
+                  StaticText, 0x114666940, {{245.7, 4179.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114666a80, {{260.0, 4164.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '7', value: 7
+                  Button, 0x114666bc0, {{322.0, 4164.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114666d00, {{32.0, 4215.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x114666e40, {{32.0, 4215.7}, {38.0, 44.0}}
+                      StaticText, 0x114666f80, {{32.0, 4215.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x1146670c0, {{76.0, 4229.8}, {57.0, 15.7}}, label: '95 kg × 7'
+                  TextField, 0x114667200, {{183.7, 4214.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '95', value: 95
+                  StaticText, 0x114667340, {{245.7, 4229.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114667480, {{260.0, 4214.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '7', value: 7
+                  Button, 0x1146675c0, {{322.0, 4214.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114667700, {{32.0, 4265.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x114667840, {{32.0, 4265.7}, {38.0, 44.0}}
+                      StaticText, 0x114667980, {{32.0, 4265.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x114667ac0, {{76.0, 4279.8}, {57.7, 15.7}}, label: '95 kg × 5'
+                  TextField, 0x114667c00, {{183.7, 4264.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '95', value: 95
+                  StaticText, 0x114667d40, {{245.7, 4279.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114667e80, {{260.0, 4264.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '5', value: 5
+                  Button, 0x114668000, {{322.0, 4264.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x114668140, {{28.0, 4319.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x114668280, {{142.7, 4335.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x1146683c0, {{28.0, 4319.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114668500, {{28.0, 4401.7}, {191.0, 44.0}}, label: 'Press militar, Hombros · anterior: ayer'
+                    Image, 0x114668640, {{28.0, 4409.0}, {44.0, 29.3}}
+                    StaticText, 0x114668780, {{82.0, 4405.3}, {98.7, 20.3}}, label: 'Press militar'
+                    StaticText, 0x1146688c0, {{82.0, 4427.7}, {137.0, 14.3}}, label: 'Hombros · anterior: ayer'
+                  Button, 0x114668a00, {{330.0, 4401.7}, {44.0, 44.0}}, label: 'Opciones de Press militar'
+                    Button, 0x114668b40, {{330.0, 4401.7}, {44.0, 44.0}}
+                      Image, 0x114668c80, {{330.0, 4401.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x114668dc0, {{38.0, 4461.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  StaticText, 0x114668f00, {{38.0, 4516.5}, {243.3, 30.3}}, label: 'Probá 47,5 kg · la vez pasada hiciste todas las reps (3 × 8 con 45 kg).'
+                  Button, 0x114669040, {{302.3, 4509.7}, {61.7, 44.0}}, label: 'Usar'
+                  Button, 0x114669180, {{32.0, 4593.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x1146692c0, {{32.0, 4593.7}, {38.0, 44.0}}
+                      StaticText, 0x114669400, {{32.0, 4593.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x114669540, {{76.0, 4607.8}, {58.0, 15.7}}, label: '45 kg × 8'
+                  TextField, 0x114669680, {{183.7, 4592.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '45', value: 45
+                  StaticText, 0x1146697c0, {{245.7, 4607.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114669900, {{260.0, 4592.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x114669a40, {{322.0, 4592.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114669b80, {{32.0, 4643.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x114669cc0, {{32.0, 4643.7}, {38.0, 44.0}}
+                      StaticText, 0x114669e00, {{32.0, 4643.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114669f40, {{76.0, 4657.8}, {64.0, 15.7}}, label: '45 kg × 10'
+                  TextField, 0x11466a080, {{183.7, 4642.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '45', value: 45
+                  StaticText, 0x11466a1c0, {{245.7, 4657.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11466a300, {{260.0, 4642.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '10', value: 10
+                  Button, 0x11466a440, {{322.0, 4642.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x11466a580, {{32.0, 4693.7}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                    Button, 0x11466a6c0, {{32.0, 4693.7}, {38.0, 44.0}}
+                      StaticText, 0x11466a800, {{32.0, 4693.7}, {38.0, 44.0}}, label: '3'
+                  StaticText, 0x11466a940, {{76.0, 4707.8}, {58.0, 15.7}}, label: '45 kg × 8'
+                  TextField, 0x11466aa80, {{183.7, 4692.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '45', value: 45
+                  StaticText, 0x11466abc0, {{245.7, 4707.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x11466ad00, {{260.0, 4692.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x11466ae40, {{322.0, 4692.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+                  Button, 0x11466af80, {{28.0, 4747.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x11466b0c0, {{142.7, 4763.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x11466b200, {{28.0, 4747.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x11466b340, {{28.0, 4829.7}, {206.7, 44.0}}, label: 'Crunch en polea, Core · anterior: hace 2 días'
+                    Image, 0x11466b480, {{28.0, 4837.0}, {44.0, 29.3}}
+                    StaticText, 0x11466b5c0, {{82.0, 4833.3}, {129.3, 20.3}}, label: 'Crunch en polea'
+                    StaticText, 0x11466b700, {{82.0, 4855.7}, {152.7, 14.3}}, label: 'Core · anterior: hace 2 días'
+                  Button, 0x11466b840, {{330.0, 4829.7}, {44.0, 44.0}}, label: 'Opciones de Crunch en polea'
+                    Button, 0x11466b980, {{330.0, 4829.7}, {44.0, 44.0}}
+                      Image, 0x11466bac0, {{330.0, 4829.7}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'Más'
+                  TextField, 0x11466bc00, {{38.0, 4889.7}, {326.0, 22.0}}, placeholderValue: 'Notas'
+                  Button, 0x11466bd40, {{32.0, 4949.7}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                    Button, 0x11466be80, {{32.0, 4949.7}, {38.0, 44.0}}
+                      StaticText, 0x114670000, {{32.0, 4949.7}, {38.0, 44.0}}, label: '1'
+                  StaticText, 0x114670140, {{76.0, 4963.8}, {69.0, 15.7}}, label: '42,5 kg × 8'
+                  TextField, 0x114670280, {{183.7, 4948.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x1146703c0, {{245.7, 4963.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114670500, {{260.0, 4948.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '8', value: 8
+                  Button, 0x114670640, {{322.0, 4948.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 1 como hecha', Selected
+                  Button, 0x114670780, {{32.0, 4999.7}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                    Button, 0x1146708c0, {{32.0, 4999.7}, {38.0, 44.0}}
+                      StaticText, 0x114670a00, {{32.0, 4999.7}, {38.0, 44.0}}, label: '2'
+                  StaticText, 0x114670b40, {{76.0, 5013.8}, {69.0, 15.7}}, label: '42,5 kg × 6'
+                  TextField, 0x114670c80, {{183.7, 4998.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x114670dc0, {{245.7, 5013.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114670f00, {{260.0, 4998.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '6', value: 6
+                  Button, 0x114671040, {{322.0, 4998.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+                  Button, 0x114671180, {{32.0, 5049.7}, {38.0, 44.0}}, label: 'Serie F, Al fallo. Cambiar tipo'
+                    Button, 0x1146712c0, {{32.0, 5049.7}, {38.0, 44.0}}
+                      StaticText, 0x114671400, {{32.0, 5049.7}, {38.0, 44.0}}, label: 'F'
+                  StaticText, 0x114671540, {{76.0, 5063.8}, {69.0, 15.7}}, label: '42,5 kg × 9'
+                  TextField, 0x114671680, {{183.7, 5048.7}, {56.0, 46.0}}, label: 'Peso', placeholderValue: '42,5', value: 42,5
+                  StaticText, 0x1146717c0, {{245.7, 5063.8}, {8.3, 15.7}}, label: '×'
+                  TextField, 0x114671900, {{260.0, 5048.7}, {56.0, 46.0}}, label: 'Reps', placeholderValue: '9', value: 9
+                  Button, 0x114671a40, {{322.0, 5048.7}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie F como hecha', Selected
+                  Button, 0x114671b80, {{28.0, 5103.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                    Image, 0x114671cc0, {{142.7, 5119.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x114671e00, {{28.0, 5103.7}, {346.0, 44.0}}, label: 'Agregar serie'
+                  Button, 0x114671f40, {{16.0, 5173.7}, {180.0, 44.0}}, label: 'Ejercicio'
+                    Image, 0x114672080, {{65.3, 5189.3}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                    StaticText, 0x1146721c0, {{16.0, 5173.7}, {180.0, 44.0}}, label: 'Ejercicio'
+                  Button, 0x114672300, {{206.0, 5173.7}, {180.0, 44.0}}, label: 'Por músculo'
+                    Image, 0x114672440, {{242.3, 5187.3}, {10.3, 17.0}}, identifier: 'figure.arms.open', label: 'figure.arms.open'
+                    StaticText, 0x114672580, {{206.0, 5173.7}, {180.0, 44.0}}, label: 'Por músculo'
+                  Button, 0x1146726c0, {{16.0, 5227.7}, {180.0, 44.0}}, label: 'Cargar rutina'
+                    Image, 0x114672800, {{47.0, 5244.0}, {15.7, 11.3}}, identifier: 'list.bullet', label: 'Lista'
+                    StaticText, 0x114672940, {{16.0, 5227.7}, {180.0, 44.0}}, label: 'Cargar rutina'
+                  Button, 0x114672a80, {{206.0, 5227.7}, {180.0, 44.0}}, label: 'Ordenar'
+                    Image, 0x114672bc0, {{253.7, 5242.3}, {18.0, 14.7}}, identifier: 'arrow.up.arrow.down', label: 'Ordenar'
+                    StaticText, 0x114672d00, {{206.0, 5227.7}, {180.0, 44.0}}, label: 'Ordenar'
+                  Button, 0x114672e40, {{16.0, 5287.7}, {370.0, 50.0}}, label: 'Terminar entreno'
+                    Image, 0x114672f80, {{121.3, 5305.7}, {15.0, 14.7}}, identifier: 'checkmark', label: 'Seleccionado', Selected
+                    StaticText, 0x1146730c0, {{16.0, 5287.7}, {370.0, 50.0}}, label: 'Terminar entreno'
+                  Button, 0x114673200, {{16.0, 5347.7}, {370.0, 44.0}}, label: 'Descartar'
+                    Image, 0x114673340, {{155.7, 5363.3}, {12.3, 12.3}}, identifier: 'xmark', label: 'Cerrar'
+                    StaticText, 0x114673480, {{16.0, 5347.7}, {370.0, 44.0}}, label: 'Descartar'
+              Button, 0x1146735c0, {{19.5, 394.2}, {54.0, 45.0}}, label: 'Quitar 15 segundos'
+              Button, 0x114673700, {{81.0, 393.0}, {165.7, 47.0}}, label: 'Descanso, 0:43'
+                StaticText, 0x114673840, {{137.0, 393.0}, {53.7, 13.3}}, label: 'Descanso'
+                StaticText, 0x114673980, {{131.3, 406.3}, {65.0, 33.7}}, label: '0:43'
+              Button, 0x114673ac0, {{254.2, 394.2}, {54.0, 45.0}}, label: 'Sumar 15 segundos'
+              Button, 0x114673c00, {{315.2, 394.2}, {67.3, 45.0}}, label: 'Saltar el descanso'
+              Button, 0x114673d40, {{22.0, 467.7}, {46.0, 30.7}}, label: 'Cómo se hace'
+                Image, 0x114673e80, {{22.0, 467.7}, {46.0, 30.7}}
+              StaticText, 0x114678000, {{78.0, 458.0}, {78.7, 20.3}}, label: 'Sentadilla'
+              StaticText, 0x114678140, {{78.0, 479.3}, {68.7, 14.3}}, label: 'Serie 3 de 4'
+              StaticText, 0x114678280, {{78.0, 494.7}, {167.7, 13.3}}, label: 'Anterior: 95 kg × 7 · hace 2 días'
+              Button, 0x1146783c0, {{282.0, 461.0}, {44.0, 44.0}}, identifier: 'pause.fill', label: 'Pausar entreno'
+              Button, 0x114678500, {{336.0, 461.0}, {44.0, 44.0}}, identifier: 'xmark', label: 'Descartar entreno'
+              Button, 0x114678640, {{26.0, 518.0}, {38.0, 44.0}}, label: 'Serie C, Calentamiento. Cambiar tipo'
+                Button, 0x114678780, {{26.0, 518.0}, {38.0, 44.0}}
+                  StaticText, 0x1146788c0, {{26.0, 518.0}, {38.0, 44.0}}, label: 'C'
+              TextField, 0x114678a00, {{77.0, 529.0}, {86.3, 22.0}}, label: 'Peso', placeholderValue: '47,5', value: 47,5
+              StaticText, 0x114678b40, {{166.2, 533.3}, {12.7, 13.3}}, label: 'Peso', value: 47,5
+              StaticText, 0x114678c80, {{191.8, 532.2}, {8.3, 15.7}}, label: '×'
+              TextField, 0x114678dc0, {{213.3, 529.0}, {75.3, 22.0}}, label: 'Reps', placeholderValue: '10', value: 10
+              StaticText, 0x114678f00, {{291.7, 533.3}, {23.3, 13.3}}, label: 'Reps', value: 10
+              Button, 0x114679040, {{328.0, 517.0}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie C como hecha', Selected
+              Button, 0x114679180, {{26.0, 568.0}, {38.0, 44.0}}, label: 'Serie 1, Normal. Cambiar tipo'
+                Button, 0x1146792c0, {{26.0, 568.0}, {38.0, 44.0}}
+                  StaticText, 0x114679400, {{26.0, 568.0}, {38.0, 44.0}}, label: '1'
+              TextField, 0x114679540, {{77.0, 579.0}, {86.3, 22.0}}, label: 'Peso', placeholderValue: '95', value: 95
+              StaticText, 0x114679680, {{166.2, 583.3}, {12.7, 13.3}}, label: 'Peso', value: 95
+              StaticText, 0x1146797c0, {{191.8, 582.2}, {8.3, 15.7}}, label: '×'
+              TextField, 0x114679900, {{213.3, 579.0}, {75.3, 22.0}}, label: 'Reps', placeholderValue: '7', value: 7
+              StaticText, 0x114679a40, {{291.7, 583.3}, {23.3, 13.3}}, label: 'Reps', value: 7
+              Button, 0x114679b80, {{328.0, 567.0}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Desmarcar serie 1', Selected
+              Button, 0x114679cc0, {{26.0, 618.0}, {38.0, 44.0}}, label: 'Serie 2, Normal. Cambiar tipo'
+                Button, 0x114679e00, {{26.0, 618.0}, {38.0, 44.0}}
+                  StaticText, 0x114679f40, {{26.0, 618.0}, {38.0, 44.0}}, label: '2'
+              TextField, 0x11467a080, {{77.0, 629.0}, {86.3, 22.0}}, label: 'Peso', placeholderValue: '95', value: 95
+              StaticText, 0x11467a1c0, {{166.2, 633.3}, {12.7, 13.3}}, label: 'Peso', value: 95
+              StaticText, 0x11467a300, {{191.8, 632.2}, {8.3, 15.7}}, label: '×'
+              TextField, 0x11467a440, {{213.3, 629.0}, {75.3, 22.0}}, label: 'Reps', placeholderValue: '7', value: 7
+              StaticText, 0x11467a580, {{291.7, 633.3}, {23.3, 13.3}}, label: 'Reps', value: 7
+              Button, 0x11467a6c0, {{328.0, 617.0}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 2 como hecha', Selected
+              Button, 0x11467a800, {{26.0, 668.0}, {38.0, 44.0}}, label: 'Serie 3, Normal. Cambiar tipo'
+                Button, 0x11467a940, {{26.0, 668.0}, {38.0, 44.0}}
+                  StaticText, 0x11467aa80, {{26.0, 668.0}, {38.0, 44.0}}, label: '3'
+              TextField, 0x11467abc0, {{77.0, 679.0}, {86.3, 22.0}}, label: 'Peso', placeholderValue: '95', value: 95
+              StaticText, 0x11467ad00, {{166.2, 683.3}, {12.7, 13.3}}, label: 'Peso', value: 95
+              StaticText, 0x11467ae40, {{191.8, 682.2}, {8.3, 15.7}}, label: '×'
+              TextField, 0x11467af80, {{213.3, 679.0}, {75.3, 22.0}}, label: 'Reps', placeholderValue: '5', value: 5
+              StaticText, 0x11467b0c0, {{291.7, 683.3}, {23.3, 13.3}}, label: 'Reps', value: 5
+              Button, 0x11467b200, {{328.0, 667.0}, {48.0, 46.0}}, identifier: 'checkmark', label: 'Marcar serie 3 como hecha', Selected
+              Button, 0x11467b340, {{22.0, 722.0}, {175.0, 44.0}}, label: 'Agregar serie'
+                Image, 0x11467b480, {{80.7, 737.7}, {12.7, 12.7}}, identifier: 'plus', label: 'Agregar'
+                StaticText, 0x11467b5c0, {{22.0, 722.0}, {175.0, 44.0}}, label: 'Serie'
+              Button, 0x11467b700, {{205.0, 722.0}, {175.0, 44.0}}, label: 'Ver entreno'
+                Image, 0x11467b840, {{239.0, 738.3}, {15.7, 11.3}}, identifier: 'list.bullet', label: 'Lista'
+                StaticText, 0x11467b980, {{205.0, 722.0}, {175.0, 44.0}}, label: 'Ver entreno'
+              Button, 0x11467bac0, {{20.0, 786.0}, {72.3, 56.0}}, label: 'Inicio'
+                Image, 0x11467bc00, {{45.0, 796.0}, {22.3, 19.7}}, identifier: 'house', label: 'Casa'
+                StaticText, 0x11467bd40, {{41.7, 819.8}, {29.0, 13.3}}, label: 'Inicio'
+              Button, 0x11467be80, {{92.3, 786.0}, {72.3, 56.0}}, label: 'Entrenar', Selected
+                Image, 0x114684000, {{118.7, 796.0}, {19.7, 19.7}}, identifier: 'plus.circle', label: 'Agregar'
+                StaticText, 0x114684140, {{104.4, 819.8}, {48.3, 13.3}}, label: 'Entrenar'
+              Button, 0x114684280, {{164.7, 786.0}, {72.7, 56.0}}, label: 'Progreso'
+                Image, 0x1146843c0, {{191.0, 797.3}, {20.0, 17.3}}, identifier: 'chart.line.uptrend.xyaxis', label: 'Gráfica De Líneas'
+                StaticText, 0x114684500, {{176.7, 819.8}, {48.7, 13.3}}, label: 'Progreso'
+              Button, 0x114684640, {{237.3, 786.0}, {72.3, 56.0}}, label: 'Rutinas'
+                Image, 0x114684780, {{264.7, 797.3}, {17.3, 17.3}}, identifier: 'square.grid.2x2', label: 'Visualización En Cuadrícula'
+                StaticText, 0x1146848c0, {{253.2, 819.8}, {40.3, 13.3}}, label: 'Rutinas'
+              Button, 0x114684a00, {{309.7, 786.0}, {72.3, 56.0}}, label: 'Más'
+                Image, 0x114684b40, {{337.0, 804.0}, {17.3, 3.7}}, identifier: 'ellipsis', label: 'Más'
+                StaticText, 0x114684c80, {{334.6, 819.8}, {22.3, 13.3}}, label: 'Más'
+              Button, 0x114684dc0, {{16.0, 317.0}, {56.0, 56.0}}, identifier: 'star', label: 'Coach'
+              Button, 0x114684f00, {{330.0, 317.0}, {56.0, 56.0}}, identifier: 'plus.forwardslash.minus', label: 'Calculadora'
+Path to element:
+ →Application, 0x114592f80, pid: 32515, label: 'GymTrack'
+Query chain:
+ →Find: Target Application 'com.rsantiago21.gymtrack.nativo'
+  Output: {
+    Application, 0x114685040, pid: 32515, label: 'GymTrack'
+  }
