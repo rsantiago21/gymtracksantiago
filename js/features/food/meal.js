@@ -288,7 +288,7 @@ export function openMeal(opts = {}) {
 
   function resultsHtml() {
     const q = query.trim();
-    const local = searchFoods(q, 8);
+    const local = searchFoods(q);
     const row = f => `
       <button type="button" class="fm-quick" data-pick="${esc(f.id)}">
         <span><b>${esc(f.n)}</b><small>${fmtNum(f.p)} g proteína · ${fmtNum(f.kcal)} kcal por 100 g</small></span>

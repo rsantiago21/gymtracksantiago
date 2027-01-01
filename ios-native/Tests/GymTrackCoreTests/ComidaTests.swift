@@ -18,6 +18,7 @@ final class ComidaTests: XCTestCase {
         XCTAssertEqual(Food.foods.count, list.count)
         for (f, w) in zip(Food.foods, list) {
             XCTAssertEqual(f.id, w["id"].string); XCTAssertEqual(f.n, w["n"].string)
+            XCTAssertEqual(f.src, w["src"].string, f.id); XCTAssertEqual(f.note, w["note"].string, f.id)
             for m in w["macros"].array! {
                 let r = f.macros(m[0].number!)
                 XCTAssertEqual([r.protein, r.carbs, r.fat, r.kcal], [m[1].number!, m[2].number!, m[3].number!, m[4].number!], "\(f.id) \(m[0].number!)")

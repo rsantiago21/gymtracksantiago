@@ -134,6 +134,8 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
   Con series hechas pregunta si se quedan con el anterior.
 - **Corregir** un entreno guardado (`WorkoutFix`, `Corregir.swift`; `workout-fix.js`): cambia en la cuenta solo las filas tocadas.
 - **Copia de seguridad** (`Backup`, `Zip`; `backup.js`): un .zip con fotos y comida, el mismo en las dos apps. `Datos/copia-web.zip` lo hizo la web.
+- **Alimentos**: la lista se cambia en `js/features/food/foods.js` y se pasa al iPhone con `node ios-native/Tests/GymTrackCoreTests/Datos/comida.mjs`
+  (escribe `Comida/FoodsData.swift` y lo que revisa `ComidaTests`). Cada número sale de una tabla o etiqueta que se abrió; la fuente va en `src`.
 - **Entrenos en Salud** (`GymHealth`): al terminar, sin calorías inventadas. Solo los que se terminan en el teléfono, desde ahora.
 - **Falta ver en un iPhone:** los pitidos con música y con el teléfono bloqueado, el entreno en Salud, guardar la copia en Archivos.
 

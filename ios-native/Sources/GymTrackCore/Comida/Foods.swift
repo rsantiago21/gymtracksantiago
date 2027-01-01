@@ -43,25 +43,54 @@ public enum Food {
     public struct Macros: Hashable, Sendable { public var protein, carbs, fat, kcal: Double }
     public struct Unit: Hashable, Sendable {
         public var g: Double, one: String
-        public var many: String { one + "s" }
-        public var short: String { one == "cucharada" ? "cda." : one }
+        public var many: String { Food.plural(one) }
+        public var short: String { ["cucharada": "cda.", "rebanada": "reb."][one] ?? one }
     }
 
-    public static let foods: [Item] = raw.map {
-        Item(id: $0.id, n: $0.n, p: $0.p, c: $0.c, f: $0.f, kcal: $0.kcal, u: $0.u.isEmpty ? nil : Portion($0.u, $0.g), note: $0.note.isEmpty ? nil : $0.note)
+    // La lista viene de la web: FoodsData.swift.
+    private struct Indexed { var item: Item, hay: String, words: [String] }
+    private static let list: [Indexed] = table.split(separator: "\n").map { line in
+        let c = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        func n(_ i: Int) -> Double { Double(c[i]) ?? 0 }
+        func s(_ i: Int) -> String? { c[i].isEmpty ? nil : c[i] }
+        let item = Item(id: c[0], n: c[1], p: n(3), c: n(4), f: n(5), kcal: n(6), u: s(7).map { Portion($0, n(8)) },
+                        note: s(9), src: Int(c[10]).map { sources[$0] })
+        let hay = searchKey(c[1] + " " + c[2])
+        return Indexed(item: item, hay: hay, words: hay.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) && $0 != "%" }.map(String.init))
     }
+    public static let foods: [Item] = list.map(\.item)
     public static let byId: [String: Item] = Dictionary(foods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    private static let hay: [(item: Item, name: String, text: String)] = zip(foods, raw).map { ($0, searchKey($0.n), searchKey($0.n + " " + $1.k)) }
 
     static func words(_ q: String) -> [String] { searchKey(q).split(whereSeparator: \.isWhitespace).map(String.init) }
+    static func plural(_ w: String) -> String {
+        if w.hasSuffix("ón") { return String(w.dropLast(2)) + "ones" }
+        if w.hasSuffix("z") { return String(w.dropLast()) + "ces" }
+        return w + (w.last.map { "aeiouáéóc".contains($0) } == true ? "s" : "es")
+    }
+    // Palabras que no ayudan a buscar: "leche con chocolate" = "leche chocolate"
+    private static let skip: Set<String> = ["de", "del", "con", "sin", "y", "en", "al", "la", "el"]
+    // "huevos" también encuentra "huevo", y "panes", "pan"
+    private static func forms(_ w: String) -> [String] {
+        var out = [w]
+        if w.count > 3, w.hasSuffix("s") { out.append(String(w.dropLast())) }
+        if w.count > 4, w.hasSuffix("es") { out.append(String(w.dropLast(2))) }
+        return out
+    }
 
-    // Todas las palabras, sin tildes. Primero los que empiezan con lo escrito.
-    public static func search(_ query: String, limit: Int = 8) -> [Item] {
-        let w = words(query)
-        guard let first = w.first else { return [] }
-        let hits = hay.filter { h in w.allSatisfy { h.text.contains($0) } }
-        let sorted = hits.filter { $0.name.hasPrefix(first) } + hits.filter { !$0.name.hasPrefix(first) }
-        return sorted.prefix(limit).map(\.item)
+    // Por todas las palabras, sin tildes y por el comienzo de cada una; si así no hay nada, en cualquier parte.
+    // Primero lo que se llama como lo escrito ("papa" antes que "papaya"), después lo que empieza así.
+    public static func search(_ query: String, limit: Int = 20) -> [Item] {
+        let all = words(query), useful = all.filter { !skip.contains($0) }
+        let want = (useful.isEmpty ? all : useful).map(forms)
+        guard let first = want.first else { return [] }
+        var hits = list.filter { e in want.allSatisfy { f in f.contains { w in e.words.contains { $0.hasPrefix(w) } } } }
+        if hits.isEmpty { hits = list.filter { e in want.allSatisfy { f in f.contains { e.hay.contains($0) } } } }
+        func rank(_ e: Indexed) -> Int {
+            let name = e.words.first ?? ""
+            return first.contains(name) ? 0 : first.contains { name.hasPrefix($0) } ? 1 : 2
+        }
+        let ranked = hits.map { ($0.item, rank($0)) }
+        return (0...2).flatMap { r in ranked.filter { $0.1 == r }.map(\.0) }.prefix(limit).map { $0 }
     }
 
     // ---------- Números ----------
