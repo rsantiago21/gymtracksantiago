@@ -1,6 +1,8 @@
 # Arma las dos apps de iPhone en una Mac de GitHub (sin firmar) y las deja en
 # la página "app-iphone" de Releases. El instalador de Windows las baja de ahí,
 # las firma con el Apple ID de cada PC y las instala: así ninguna PC necesita Xcode.
+# Antes de publicar, usa la app nativa en un iPhone simulado como una persona (Recorrido.swift):
+# si algo no anda, el teléfono se queda con la versión anterior, que sigue renovándose.
 # En una PR solo arma y revisa (no publica).
 name: iPhone app lista (para el instalador de Windows)
 
@@ -41,7 +43,7 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 75
     permissions:
-      contents: write   # solo para subir los .ipa a Releases (en main)
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Bajar xtool
@@ -66,10 +68,67 @@ jobs:
           } > lista/version.txt
           cat lista/version.txt
           ls -l lista
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-iphone-lista
+          path: lista
+          if-no-files-found: ignore
+          retention-days: 7
+
+  probar:
+    if: github.event_name != 'pull_request'
+    # Igual que "iphone-simulado" en ios-build.yml, con todos los recorridos.
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar para el iPhone simulado
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"; xcodebuild -version
+          set -o pipefail
+          ./scripts/copy-icon.sh
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ci/sim-project.rb
+          xcodebuild build -project sim/Sim.xcodeproj -scheme GymTrackSim -destination 'generic/platform=iOS Simulator' \
+            ARCHS="$(uname -m)" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- > build-sim.log 2>&1 \
+            || { grep -E "error:|rror " build-sim.log | sort -u | head -80; tail -30 build-sim.log; exit 1; }
+      - name: Prender el iPhone simulado
+        run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas inicio
+      - name: Usar la app como una persona
+        timeout-minutes: 60
+        env:
+          REPETIR: '1'      # una prueba que falla se corre una vez más: el simulador a veces tarda
+        run: ./ci/recorrido.sh capturas
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: recorridos
+          path: ios-native/capturas
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publicar:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [armar, probar]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # solo para subir los .ipa a Releases
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-iphone-lista
+          path: lista
       - name: Publicar en Releases (app-iphone)
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if ! gh release view app-iphone >/dev/null 2>&1; then
             gh release create app-iphone --prerelease --title "GymTrack para iPhone (app lista, sin firmar)" \
@@ -78,10 +137,3 @@ jobs:
           # Primero las apps y al final version.txt, que dice cuál es la versión nueva.
           for f in lista/*.ipa; do gh release upload app-iphone "$f" --clobber; done
           gh release upload app-iphone lista/version.txt --clobber
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: app-iphone-lista
-          path: lista
-          if-no-files-found: ignore
-          retention-days: 7
