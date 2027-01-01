@@ -172,7 +172,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         runLoop?.cancel(); runLoop = nil
         guard let r = engine else { return }
         let needs = r.workout != nil || r.track != nil
-        if needs, !Demo.on { CueAudio.shared.hold(on) }
+        if needs, !Demo.on { CueAudio.shared.hold(on, for: "ruta") }
         guard on, needs else { return }
         runLoop = Task { [weak self] in
             while !Task.isCancelled {

@@ -18,7 +18,7 @@ struct GymTrackNativeApp: App {
                 .task { if Demo.on { DemoScreens.open(Demo.screen) } }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await Store.shared.refresh() } }
+            if phase == .active { Firma.check(); Task { await Store.shared.refreshIfOld() } }
         }
     }
 }
@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Lo que se estaba grabando si iOS cerró la app.
         RouteSession.shared.restore()
         WorkoutSession.shared.restore()
-        ApneaRunner.shared.keepAlive = { CueAudio.shared.hold($0) }
+        ApneaRunner.shared.keepAlive = { CueAudio.shared.hold($0, for: "apnea") }
         ApneaRunner.shared.restore()
         WidgetSync.start()
         return true

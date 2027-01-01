@@ -41,7 +41,7 @@ struct FullSwitch: View {
     var body: some View {
         switch full {
         case .rutas: RutasScreen().themed()
-        case .apnea: ApneaScreen().themed()
+        case .apnea: ApneaScreen().toasts().themed()
         }
     }
 }

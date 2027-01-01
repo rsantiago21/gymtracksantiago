@@ -68,7 +68,8 @@ struct Shell: View {
                         .zIndex(7)
                 }
                 EntrenoHost().zIndex(8)
-                if let t = router.toast { toast(t).padding(.top, g.safeAreaInsets.top + 8).zIndex(9) }
+                // Con una ventana encima, el aviso se ve en esa ventana.
+                if let t = router.toast, router.sheet == nil, router.full == nil { ToastPill(text: t).padding(.top, g.safeAreaInsets.top + 8).zIndex(9) }
             }
             .frame(height: full, alignment: .top)
             .ignoresSafeArea()
@@ -79,9 +80,10 @@ struct Shell: View {
         .animation(.easeOut(duration: 0.2), value: router.toast)
         .sheet(item: $router.sheet) { SheetSwitch(sheet: $0) }
         .fullScreenCover(item: $router.full) { FullSwitch(full: $0) }
-        .task { Firma.check(); if !Demo.on { await store.refresh() } }
+        .task { if !Demo.on { await store.refresh() } }
         .task {
             await intro.play()
+            Firma.check()
             await RouteSession.shared.askPermission()        // la ubicación, apenas se abre la app
         }
         // El mapa de Rutas se prepara desde Entrenar, para que abra sin esperar.
@@ -238,12 +240,6 @@ struct Shell: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
-    }
-    private func toast(_ t: String) -> some View {
-        Text(t).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-            .padding(.horizontal, 18).padding(.vertical, 12).glass(Capsule())
-            .padding(.horizontal, 24).transition(.move(edge: .top).combined(with: .opacity))
-            .onTapGesture { router.toast = nil }
     }
 }
 

@@ -40,7 +40,8 @@ final class Router: ObservableObject {
     func say(_ text: String) {
         toast = text
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            // Los largos quedan más tiempo, para alcanzar a leerlos.
+            try? await Task.sleep(nanoseconds: UInt64(max(2.6, Double(text.count) * 0.06) * 1_000_000_000))
             if self?.toast == text { self?.toast = nil }
         }
     }

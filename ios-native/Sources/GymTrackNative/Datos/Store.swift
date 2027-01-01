@@ -115,6 +115,11 @@ final class Store: ObservableObject {
 
     private struct Cache: Codable { var db: Database; var settings: JSON; var savedAt: Date; var owner: String? }
 
+    // Al volver a la app: lo pendiente sube siempre, pero bajar todo el historial otra
+    // vez solo si pasaron 2 minutos (pasar un momento a Spotify no lo baja de nuevo).
+    func refreshIfOld() async {
+        if let last = lastSync, lastError == nil, abs(last.timeIntervalSinceNow) < 120, !remote.exercises.isEmpty { await flush() } else { await refresh() }
+    }
     // written: se acaba de guardar algo directo en Supabase y tiene que verse.
     func refresh(written: Bool = false) async {
         guard !Demo.on, session != nil else { return }

@@ -12,6 +12,7 @@
 //    (Ajustes, "Sonido con pantalla bloqueada").
 import AVFoundation
 import Foundation
+import UIKit
 
 final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = CueAudio()
@@ -28,6 +29,7 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     private var releaseWork: DispatchWorkItem?
     private var ducking = false
     private var holder: AVAudioPlayer?       // el silencio de hold()
+    private var holders = Set<String>()      // quién lo pidió: el descanso no apaga el de una carrera
 
     // Los tres pitidos del fin de descanso, los mismos de la web.
     static let restTones: [Tone] = [.init(delay: 0, frequency: 880, length: 0.18), .init(delay: 0.25, frequency: 880, length: 0.18),
@@ -36,6 +38,8 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     override init() {
         super.init()
         synth.delegate = self
+        // Si iOS no avisó que la llamada terminó, se retoma al volver a la app.
+        NotificationCenter.default.addObserver(self, selector: #selector(onActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(onInterruption(_:)),
             name: AVAudioSession.interruptionNotification, object: session
@@ -48,22 +52,30 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     // ---- Seguir despierta con la pantalla bloqueada ----
-    func hold(_ on: Bool) {
+    func hold(_ on: Bool, for who: String) {
         DispatchQueue.main.async {
-            if !on {
+            if on { self.holders.insert(who) } else { self.holders.remove(who) }
+            if self.holders.isEmpty {
                 guard let h = self.holder else { return }
                 self.holder = nil
                 h.stop()
                 if !self.ducking { self.release() }
                 return
             }
-            guard self.holder == nil else { return }
+            guard on else { return }
+            self.keepAwake()
+        }
+    }
+    // Pone el silencio si alguien lo necesita y no está sonando.
+    private func keepAwake() {
+        guard !holders.isEmpty else { return }
+        if holder == nil {
             let (wav, _) = Self.makeWAV(tones: [Tone(delay: 0, frequency: 0, length: 1)], volume: 0)
             guard let p = try? AVAudioPlayer(data: wav) else { return }
             p.numberOfLoops = -1
-            self.holder = p
-            if !self.ducking { self.startHolder() }
-        }
+            holder = p
+        } else if holder?.isPlaying == true { return }
+        if !ducking { startHolder() }
     }
     private func startHolder() {
         try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -160,10 +172,13 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0, seconds), execute: work)
     }
 
+    @objc private func onActive() { DispatchQueue.main.async { self.keepAwake() } }
     @objc private func onInterruption(_ note: Notification) {
-        // Llamada u otra app: soltar todo, sin intentar retomar (el aviso del iPhone queda).
-        guard (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else { return }
+        // Llamada u otra app: soltar todo. Al terminar vuelve solo el silencio, para que
+        // una carrera o una apnea sigan avisando con la pantalla bloqueada.
+        let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
         DispatchQueue.main.async {
+            guard began else { self.keepAwake(); return }
             self.releaseWork?.cancel()
             self.player?.stop()
             self.player = nil

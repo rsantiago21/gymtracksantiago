@@ -84,14 +84,14 @@ final class RestTimer: ObservableObject {
     }
     private func disarm() {
         task?.cancel(); task = nil
-        CueAudio.shared.hold(false)
+        CueAudio.shared.hold(false, for: "descanso")
         Notices.shared.cancel(group: group)
     }
     private func arm(_ s: State) {
         task?.cancel()
         guard s.pausedLeft == nil else { disarm(); return }
         schedule(s)
-        CueAudio.shared.hold(settings.lockAlarm && s.endAt > Date())
+        CueAudio.shared.hold(settings.lockAlarm && s.endAt > Date(), for: "descanso")
         task = Task { [weak self] in
             let wait = s.endAt.timeIntervalSinceNow
             // Reloj continuo: el normal se detiene con el teléfono dormido y avisaría tarde.
@@ -99,7 +99,7 @@ final class RestTimer: ObservableObject {
             guard !Task.isCancelled, let self else { return }
             // Si despertó tarde (pantalla bloqueada), ya avisó el iPhone.
             if Date().timeIntervalSince(s.endAt) < 2 { self.finished(s) }
-            CueAudio.shared.hold(false)
+            CueAudio.shared.hold(false, for: "descanso")
             self.onChange()
             // "¡Vamos!" queda unos segundos y se va.
             try? await Task.sleep(nanoseconds: 6_000_000_000)
