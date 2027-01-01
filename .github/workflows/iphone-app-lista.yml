@@ -78,9 +78,11 @@ jobs:
 
   probar:
     if: github.event_name != 'pull_request'
-    # Igual que "iphone-simulado" en ios-build.yml, con todos los recorridos.
+    # Igual que "iphone-simulado" en ios-build.yml, con los recorridos de lo que más se
+    # usa (unos 15 minutos). Los de la pantalla bloqueada, el GPS y los widgets tardan y dependen
+    # del simulador: esos se corren a mano desde ios-build.yml.
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 75
     permissions:
       contents: read
     defaults:
@@ -101,10 +103,10 @@ jobs:
       - name: Prender el iPhone simulado
         run: ./ci/capturas.sh build-sim/Build/Products/Debug-iphonesimulator/GymTrackSim.app capturas inicio
       - name: Usar la app como una persona
-        timeout-minutes: 60
+        timeout-minutes: 45
         env:
           REPETIR: '1'      # una prueba que falla se corre una vez más: el simulador a veces tarda
-        run: ./ci/recorrido.sh capturas
+        run: ./ci/recorrido.sh capturas testEntreno testContar testCambiar testCorregir testRutina testEscribir testComida testApnea testAjustes testMenus testCopia testRutaGuardada
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

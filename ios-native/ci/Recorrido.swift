@@ -113,8 +113,8 @@ final class Recorrido: XCTestCase {
         type("12", "Reps", clear: true); app.staticTexts["Corregir entreno"].firstMatch.tap(); sleep(1); shot("corregido")
         for _ in 0..<5 where find("Guardar cambios", wait: 1) == nil { app.swipeUp() }
         tap("Guardar cambios"); sleep(2); shot("guardado")
-        for _ in 0..<4 where find("50 kg × 12", wait: 1) == nil { app.swipeDown() }
-        see("50 kg × 12"); shot("quedo")
+        for _ in 0..<4 where find("kg × 12", wait: 1) == nil { app.swipeDown() }
+        see("kg × 12"); shot("quedo")                    // el peso de ejemplo cambia según el día
     }
     // La copia de seguridad: arma el archivo y abre la hoja de compartir.
     func testCopia() {
