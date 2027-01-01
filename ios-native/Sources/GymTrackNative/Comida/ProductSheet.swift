@@ -110,7 +110,8 @@ private struct ProductBody: View {
             // El que se escribe sube, y el que sigue queda a la vista sobre el teclado.
             .onChange(of: focus) { _, f in if let f { withAnimation { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.3)) } } }
             }
-            if focus == nil { footer(r) } else if let t = problem(r) { trouble(t).padding(.vertical, 8).padding(.horizontal, 16) }
+            // Escribiendo no se avisa a cada tecla (taparía el cuadro que sigue): solo después de tocar Guardar.
+            if focus == nil { footer(r) } else if tried, let t = problem(r) { trouble(t).padding(.vertical, 8).padding(.horizontal, 16) }
         }
         .background(pal.bg.ignoresSafeArea())
         .interactiveDismissDisabled(changed)
