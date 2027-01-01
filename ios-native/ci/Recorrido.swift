@@ -206,8 +206,8 @@ final class Recorrido: XCTestCase {
     // Un entreno escrito se vuelve rutina: se revisa, se crea y se abre con sus series.
     func testEscribir() {
         open("rutinas")
-        tap("Nueva rutina"); app.swipeUp(); sleep(1)
-        tap("Escribir el entreno"); shot("cuadro")
+        tap("Nueva rutina"); sleep(1)
+        tap("Escribir el entreno"); sleep(1); shot("cuadro")
         type("5 rondas por tiempo:\n10 burpees con salto\n15 hang power clean 40 kg\n20 sentadillas\ncorrer 400 m\n12 cosas raras", "con tus palabras"); shot("escrito")
         tap("Pasar a la rutina"); sleep(2); shot("leido")
         see("Falta elegir 1"); see("Burpee con Salto")

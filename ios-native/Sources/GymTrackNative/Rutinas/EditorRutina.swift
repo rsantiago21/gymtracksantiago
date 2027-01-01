@@ -38,6 +38,7 @@ private struct RoutineEditorBody: View {
     @State private var asked: [Int: String] = [:]
     @State private var readMessage = ""
     @State private var showNote = false
+    @State private var goTo: String?                     // fila que tiene que quedar arriba
 
     private enum Picking: Identifiable {
         case add, loose(Int), swap(Exercise)
@@ -48,16 +49,26 @@ private struct RoutineEditorBody: View {
     var body: some View {
         VStack(spacing: 0) {
             RutEditorBar(title: draft.id == nil ? "Nueva rutina" : "Editar rutina", action: draft.id == nil ? "Crear" : "Guardar", busy: saving, cancel: cancel, done: save)
-            List {
-                nameAndDays
-                exerciseRows
-                planRows
-                saveRow
+            ScrollViewReader { proxy in
+                List {
+                    nameAndDays
+                    exerciseRows
+                    planRows
+                    saveRow
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+                .environment(\.defaultMinListRowHeight, 10)
+                .onChange(of: goTo) { _, id in
+                    guard let id else { return }
+                    Task {
+                        try? await Task.sleep(nanoseconds: 450_000_000)      // que termine de moverse el teclado
+                        withAnimation { proxy.scrollTo(id, anchor: .top) }
+                        goTo = nil
+                    }
+                }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .environment(\.defaultMinListRowHeight, 10)
         }
         .background(pal.bg.ignoresSafeArea())
         .disabled(saving)
@@ -133,6 +144,7 @@ private struct RoutineEditorBody: View {
         readMessage = [n == 0 ? "" : "\(n) \(n == 1 ? "ejercicio agregado. Revisalo" : "ejercicios agregados. Revisalos") antes de \(draft.id == nil ? "crear la rutina" : "guardar").",
                        lost == 0 ? "" : (lost == 1 ? "Falta elegir 1" : "Faltan elegir \(lost)") + (r.failed ? " (el coach no contestó)." : ".")]
             .filter { !$0.isEmpty }.joined(separator: " ")
+        goTo = "leido"
         Haptics.success()
     }
     private func picked(_ list: [Exercise], _ p: Picking) {
@@ -194,7 +206,7 @@ private struct RoutineEditorBody: View {
         }
         .padding(.top, 8).editorRow()
         if !readMessage.isEmpty {
-            Text(readMessage).font(.footnote.weight(.semibold)).foregroundStyle(pal.accent).fixedSize(horizontal: false, vertical: true).editorRow()
+            Text(readMessage).font(.footnote.weight(.semibold)).foregroundStyle(pal.accent).fixedSize(horizontal: false, vertical: true).editorRow().id("leido")
         }
         ForEach(draft.exercises) { e in
             RoutineExerciseRow(number: (draft.exercises.firstIndex(of: e) ?? 0) + 1, name: store.name(e), type: e.type, byPlan: draft.planOn && e.type != "time" && draft.follows(e),
@@ -224,7 +236,8 @@ private struct RoutineEditorBody: View {
         }
         Button { Keyboard.close(); picking = .add } label: { Label("Agregar ejercicios", systemImage: "plus") }
             .buttonStyle(.secondary).editorRow()
-        WorkoutTextBox { r in withAnimation { apply(r) } }.editorRow()
+        // Con el teclado abierto, el cuadro y su botón quedan arriba de él.
+        WorkoutTextBox(onWrite: { goTo = "texto" }) { r in withAnimation { apply(r) } }.editorRow().id("texto")
         if showNote {
             VStack(alignment: .leading, spacing: 6) {
                 label("Cómo se hace")

@@ -7,8 +7,9 @@ struct WorkoutTextBox: View {
     @Environment(\.pal) private var pal
     private static let key = "gymtrack_entreno_texto"      // lo escrito no se pierde si se cierra la ventana
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+    let onWrite: () -> Void
     let onResult: (RoutineTextResult) -> Void
-    init(onResult: @escaping (RoutineTextResult) -> Void) { self.onResult = onResult }
+    init(onWrite: @escaping () -> Void, onResult: @escaping (RoutineTextResult) -> Void) { self.onWrite = onWrite; self.onResult = onResult }
 
     @AppStorage(WorkoutTextBox.key) private var text = ""
     @State private var open = false
@@ -25,7 +26,7 @@ struct WorkoutTextBox: View {
             if open {
                 TextEditor(text: $text)
                     .font(.body).focused($writing).autocorrectionDisabled().scrollContentBackground(.hidden)
-                    .padding(8).frame(height: 150)
+                    .padding(8).frame(height: 165)
                     .background(alignment: .topLeading) {
                         if text.isEmpty {
                             Text("5 rondas:\n10 burpees con salto\n15 wall balls 9 kg\ncorrer 400 m").foregroundStyle(pal.muted.opacity(0.7))
@@ -35,6 +36,7 @@ struct WorkoutTextBox: View {
                     .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(writing ? pal.accent : pal.line, lineWidth: 1))
                     .accessibilityLabel("El entreno, con tus palabras")
+                    .onChange(of: writing) { _, on in if on { onWrite() } }
                     .onChange(of: text) { _, t in if t.count > 2000 { text = String(t.prefix(2000)) } }
                 Button(action: read) {
                     if reading { HStack(spacing: 8) { ProgressView().tint(pal.onAccent); Text("Leyendo…") } } else { Text("Pasar a la rutina") }
