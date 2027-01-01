@@ -40,6 +40,9 @@ const routineSets = {
   10: { ex: { 1: { sets: 4, reps: '8-10', n: 'press de banca' }, 4: { sets: 3, sec: '30-45', n: 'plancha' }, 5: { sets: 2, n: 'bicicleta' },
     3: { reps: '12', n: 'dominadas' }, 99: { sets: 5, n: 'sentadilla' }, 6000: { sets: 1, n: 'remo' } } },
   11: { ex: { 6: { sets: 40, reps: '10-8', n: 'remo' }, remo: { sets: '1', reps: '6', n: 'remo' }, 4: { sec: '60', n: 'plancha' } } },
+  13: { ex: { 1: { sets: 3, list: [21, 15, 9], reps: '9-21', w: 43, n: 'press de banca' }, 3: { sets: 5, reps: '1', tip: '20 m', n: 'dominadas' },
+    4: { sets: 2, sec: '20', tip: 'por lado', n: 'plancha' }, 5: { sets: 5, tip: '400 m', n: 'bicicleta' }, 5000: { w: 62.25, n: 'sentadilla' },
+    6000: { sets: 3, reps: '8-10', w: 20, tip: 'por brazo', n: 'remo' } }, note: 'Por tiempo' },
   1: { ex: { 4: { sets: 3, sec: '30', n: 'plancha' }, 1: { sets: 9, reps: '9', n: 'press de banca' } } },
 };
 state.db.exercises = exercises; state.db.workouts = workouts;
@@ -55,13 +58,14 @@ for (const units of ['kg', 'lb']) {
   }
   for (const n of names) out.max.push({ units, name: n, max: plan.estimateMax(n) });
 }
-for (const id of [1, 2, 10, 11, 12]) for (const n of names) {
+state.settings.units = 'kg';
+for (const id of [1, 2, 10, 11, 12, 13]) for (const n of names) {
   const g = sets.goalFor({ id }, n);
   const day = state.settings.routinePlans[id] ? null : sets.goalLabel({ id }, n);
   out.sets.push({ id, name: n, goal: g, text: g ? sets.goalText(g.target) : '', label: day });
 }
 for (const v of ['10/8/6', '82,5', '70/75,5/80.25', 'a/ -5/0/12x', '', '1,2,3', '3.5.1/ 9 ', '.5', '-']) out.lists.push({ v, list: plan.parseList(v) });
-for (const v of ['8-10', '10-8', '8-', '8,', '8.10', '-9', '1234-5678', '8 10 12', '', '0-5', '0', 'abc', '12 ', '20', '21', ' 4']) out.ranges.push({ v, typed: sets.typeRange(v), text: sets.rangeText(v), sets: sets.cleanSets(v) });
+for (const v of ['8-10', '10-8', '8-', '8,', '8.10', '-9', '1234-5678', '8 10 12', '', '0-5', '0', 'abc', '12 ', '20', '21', ' 4', '21-15-9', '21,15,9,', '5-4-3-2-1', '10-0-8']) out.ranges.push({ v, typed: sets.typeRange(v), text: sets.rangeText(v), list: sets.repsList(v), sets: sets.cleanSets(v) });
 
 // ---------- Ciclos listos, días de la semana, los demás ejercicios y cardio ----------
 const base = { enabled: true, startDate: '2027-01-11', cycleDays: 7, refs: { sentadilla: 100 }, only: ['sentadilla'] };

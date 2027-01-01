@@ -33,6 +33,7 @@ public struct RoutineDraft: Equatable, Sendable {
     public var name = ""
     public var days: Set<String> = []                // "monday"...
     public var exercises: [Exercise] = []
+    public var note = ""                             // cómo se hace: "AMRAP 12 min"
     private var goals: [String: RoutineSets.Entry] = [:]   // por nombre, así quitar y volver a poner no lo pierde
     public var planOn = false
     public var planStart = Dates.iso()
@@ -48,7 +49,7 @@ public struct RoutineDraft: Equatable, Sendable {
 
     public init() { id = nil; saved = nil }
     public init(_ r: Routine, settings: Settings, index: ExerciseIndex, catalog: [Exercise]) {
-        id = r.id; name = r.name; days = Set(r.days); exercises = index.exercises(of: r)
+        id = r.id; name = r.name; days = Set(r.days); exercises = index.exercises(of: r); note = RoutineSets.note(r, settings: settings)
         for e in exercises { goals[RoutinePlan.key(e.name)] = RoutineSets.entry(for: e, routineId: r.id, settings: settings, exercises: catalog) }
         let plan = RoutinePlan.saved(for: r.id, settings: settings)
         saved = plan
@@ -65,6 +66,18 @@ public struct RoutineDraft: Equatable, Sendable {
     // Agrega al final los que no estén.
     public mutating func add(_ list: [Exercise]) {
         for e in list where !exercises.contains(where: { $0.id == e.id || $0.name.lowercased() == e.name.lowercased() }) { exercises.append(e) }
+    }
+    // Otro ejercicio en el mismo lugar, con las mismas series y reps.
+    public mutating func swap(_ old: Exercise, for list: [Exercise]) {
+        guard let i = exercises.firstIndex(where: { $0.id == old.id }) else { return }
+        let others = exercises.filter { $0.id != old.id }, new = list.filter { n in !others.contains { $0.id == n.id || $0.name.lowercased() == n.name.lowercased() } }
+        guard let first = new.first else { return }
+        setGoal(first, goal(old))
+        exercises.replaceSubrange(i...i, with: new)
+    }
+    // Uno que se acaba de crear en la cuenta: el mismo, ya con su id.
+    public mutating func replace(_ id: Int, with e: Exercise) {
+        if let i = exercises.firstIndex(where: { $0.id == id }) { exercises[i] = e }
     }
     public mutating func move(from: Int, to: Int) {          // to: posición antes de sacarlo, como onMove
         guard exercises.indices.contains(from) else { return }
@@ -136,13 +149,21 @@ public struct RoutineDraft: Equatable, Sendable {
             let g = goal(e)
             var o: [String: JSON] = [:]
             if let s = RoutineSets.cleanSets(g.sets) { o["sets"] = JSON(s) }
-            let reps = RoutineSets.rangeText(g.reps), sec = RoutineSets.rangeText(g.sec)
-            if !reps.isEmpty { o["reps"] = .string(reps) }
+            let reps = RoutineSets.rangeText(g.reps), sec = RoutineSets.rangeText(g.sec), tip = g.tip.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let l = RoutineSets.repsList(g.reps) {
+                // reps lleva el rango, para las versiones que no leen la lista
+                o["list"] = .array(l.map { JSON($0) }); o["reps"] = .string("\(l.min()!)-\(l.max()!)")
+                if o["sets"] == nil { o["sets"] = JSON(l.count) }
+            } else if !reps.isEmpty { o["reps"] = .string(reps) }
             if !sec.isEmpty { o["sec"] = .string(sec) }
+            if !tip.isEmpty { o["tip"] = .string(tip) }
+            if let w = g.w, w > 0 { o["w"] = .number(Units.round(w, 2)) }
             guard !o.isEmpty else { continue }
             o["n"] = .string(e.name.lowercased())
             ex[String(e.id)] = .object(o)
         }
+        let how = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !how.isEmpty { return ["ex": .object(ex), "note": .string(how)] }
         return ex.isEmpty ? .null : ["ex": .object(ex)]
     }
     // Pone las series y el plan en los ajustes, ya con el id de la rutina:

@@ -334,6 +334,36 @@ final class Store: ObservableObject {
         await reload()
         return target
     }
+    // Ejercicios de CrossFit que todavía no están: se crean juntos en la cuenta, con sus
+    // porcentajes. Entran todos o ninguno.
+    func addMoves(_ moves: [CrossfitMove]) async throws -> [Exercise] {
+        let user = try requireUser()
+        guard !moves.isEmpty else { return [] }
+        var ids: [Int] = []
+        if Demo.on {
+            let top = remote.exercises.map(\.id).max() ?? 0
+            ids = moves.indices.map { top + 1 + $0 }
+        } else {
+            do {
+                for m in moves {
+                    let row = ExerciseWrite(userId: user, name: m.name, muscleGroup: m.group, radarGroup: m.radar, type: m.type, notes: "")
+                    let made: [Id] = try await api.insert("exercises", rows: [row])
+                    guard let new = made.first else { throw APIError(message: "Supabase no devolvió el ejercicio") }
+                    ids.append(new.id)
+                    try await writeAnatomy(new.id, m.rows(new.id))
+                    try await writeMeta(new.id, m.meta(new.id))
+                }
+            } catch {
+                for id in ids { try? await api.delete("exercises", query: eq("id", id)) }
+                throw error
+            }
+        }
+        let made = zip(moves, ids).map { m, id in Exercise(id: id, userId: user, name: m.name, muscleGroup: m.group, radarGroup: m.radar, type: m.type) }
+        remote.exercises += made
+        for (m, id) in zip(moves, ids) { remote.anatomy += m.rows(id); remote.meta.append(m.meta(id)) }
+        persistRemote()
+        return made
+    }
     private struct AnatomyWrite: Encodable { let exerciseId: Int; let muscleText, zoneId, role: String; let estimatePercent: Double }
     private func writeAnatomy(_ id: Int, _ rows: [AnatomyRow]) async throws {
         try await api.delete("exercise_anatomy", query: eq("exercise_id", id))

@@ -137,6 +137,17 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
 - **Entrenos en Salud** (`GymHealth`): al terminar, sin calorías inventadas. Solo los que se terminan en el teléfono, desde ahora.
 - **Falta ver en un iPhone:** los pitidos con música y con el teléfono bloqueado, el entreno en Salud, guardar la copia en Archivos.
 
+## Escribir el entreno (31 dic), igual que la web
+- En Nueva rutina, «Escribir el entreno» pasa un texto a la lista (`RoutineText.swift` = `routine-text.js`). Las tablas de palabras y
+  los 87 ejercicios de CrossFit salen de la web: después de cambiarlas, `node ios-native/scripts/crossfit.mjs` y
+  `node ios-native/Tests/GymTrackCoreTests/Datos/texto.mjs`.
+- En `settings.routineSets` hay claves nuevas: `list` (21-15-9), `w` (kg), `tip` («400 m») y `note` («AMRAP 12 min»). `reps` sigue
+  llevando el rango para las versiones viejas.
+- El coach solo se usa si algo no quedó claro, con la misma `ai-chat`. Sus nombres se revisan contra la lista.
+- Los ejercicios de CrossFit que falten en el catálogo se crean en la cuenta al guardar la rutina (`Store.addMoves`). Con
+  `sql/2026-12-31-crossfit.sql` quedan en el catálogo general. Los porcentajes son estimados.
+- Sin probar: el coach de verdad y la cuenta real.
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

@@ -154,11 +154,17 @@ final class WorkoutSession: ObservableObject {
         switch plan {
         case .blank: return []
         case .routines(let list):
-            return current(list).flatMap { r in exercises(r).compactMap { ex -> DraftBlock? in
-                let planned = RoutineReader.planned(ex, in: r, db: store.db, settings: store.settings)
-                if planned?.isRest == true { return nil }       // el ciclo dice que hoy no toca
-                return DraftBlock.make(ex, last: last(ex), planned: planned, prefill: prefill)
-            } }
+            return current(list).flatMap { r -> [DraftBlock] in
+                var note = RoutineSets.note(r, settings: store.settings)        // "AMRAP 12 min": arriba del primero
+                return exercises(r).compactMap { ex -> DraftBlock? in
+                    let planned = RoutineReader.planned(ex, in: r, db: store.db, settings: store.settings)
+                    if planned?.isRest == true { return nil }       // el ciclo dice que hoy no toca
+                    var b = DraftBlock.make(ex, last: last(ex), planned: planned, prefill: prefill)
+                    if !note.isEmpty, planned?.byHand != false { b.planInfo = [note, b.planInfo ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") }
+                    note = ""
+                    return b
+                }
+            }
         case .workout(let w):
             // Las mismas series con sus pesos y reps, sin marcar.
             return w.ex.compactMap { b in

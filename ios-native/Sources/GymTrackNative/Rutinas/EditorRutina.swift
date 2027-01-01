@@ -19,7 +19,7 @@ private struct RoutineEditorBody: View {
     @ObservedObject private var store = Store.shared
     @State private var original: RoutineDraft
     @State private var draft: RoutineDraft
-    @State private var picking = false
+    @State private var picking: Picking?
     @State private var asking = false
     @State private var saving = false
     @State private var problem: String?
@@ -33,7 +33,17 @@ private struct RoutineEditorBody: View {
         _draft = State(initialValue: d)
     }
 
-    private var dirty: Bool { draft != original }
+    // Un entreno escrito: lo que no se reconoció y lo que conviene mirar (id del ejercicio → lo escrito)
+    @State private var loose: [RoutineTextItem] = []
+    @State private var asked: [Int: String] = [:]
+    @State private var readMessage = ""
+    @State private var showNote = false
+
+    private enum Picking: Identifiable {
+        case add, loose(Int), swap(Exercise)
+        var id: String { switch self { case .add: "add"; case .loose(let i): "loose\(i)"; case .swap(let e): "swap\(e.id)" } }
+    }
+    private var dirty: Bool { draft != original || !loose.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -58,15 +68,15 @@ private struct RoutineEditorBody: View {
             Button("Seguir editando", role: .cancel) {}
         } message: { Text("Lo que cambiaste en esta rutina no se guardó.") }
         .notice($problem)
-        .sheet(isPresented: $picking) {
-            ExercisePickerSheet(already: draft.exercises.map(\.id)) { list in withAnimation { draft.add(list) } }
+        .sheet(item: $picking) { p in
+            ExercisePickerSheet(already: draft.exercises.map(\.id)) { list in withAnimation { picked(list, p) } }
         }
         .sheet(item: $info) { ExerciseInfoSheet(exercise: $0) }
-        .onAppear(perform: estimate)
+        .onAppear { estimate(); if !draft.note.isEmpty { showNote = true } }
         .task {
             guard Demo.on, Demo.screen == "rutinas-elegir" else { return }
             try? await Task.sleep(nanoseconds: 700_000_000)
-            picking = true
+            picking = .add
         }
         .onChange(of: draft.exercises) { _, _ in estimate() }
     }
@@ -83,14 +93,17 @@ private struct RoutineEditorBody: View {
     private func save() {
         guard !saving else { return }
         Keyboard.close()
+        if let l = loose.first { problem = "Elegí qué ejercicio es «\(l.text)», o quitalo."; return }
         if let p = draft.problem { problem = p; return }
         saving = true
-        let d = draft
         Task {
             do {
+                try await createMissing()
+                let d = draft
                 let id = try await store.saveRoutine(id: d.id, name: d.cleanName, scheduledDay: d.scheduledDay, exerciseIds: d.exercises.map(\.id))
                 let workouts = store.db.workouts, units = store.units
                 store.setSettings { d.write(to: &$0, routineId: id, workouts: workouts, units: units) }
+                WorkoutTextBox.forget()
                 Haptics.success()
                 Router.shared.say(d.id == nil ? "Rutina creada" : "Rutina guardada")
                 dismiss()
@@ -99,6 +112,45 @@ private struct RoutineEditorBody: View {
             }
             saving = false
         }
+    }
+
+    // ---------- Un entreno escrito ----------
+    // Lo escrito llega a la misma lista de siempre, para revisarlo antes de crear la rutina.
+    private func apply(_ r: RoutineTextResult) {
+        for x in r.items {
+            guard let name = x.name, let e = store.index.find(name) ?? CrossfitMove.named(name)?.draft else { loose.append(x); continue }
+            draft.add([e])
+            let mine = draft.exercises.first { $0.name.lowercased() == e.name.lowercased() } ?? e
+            draft.setGoal(mine, x.goal)
+            asked[mine.id] = !x.sure || x.look ? x.text : nil
+        }
+        if draft.cleanName.isEmpty { draft.name = r.title }
+        if !r.note.isEmpty {
+            if !draft.note.contains(r.note) { draft.note = String([draft.note, r.note].filter { !$0.isEmpty }.joined(separator: " · ").prefix(120)) }
+            showNote = true
+        }
+        let lost = r.items.filter { $0.name == nil }.count, n = r.items.count - lost
+        readMessage = [n == 0 ? "" : "\(n) \(n == 1 ? "ejercicio agregado. Revisalo" : "ejercicios agregados. Revisalos") antes de \(draft.id == nil ? "crear la rutina" : "guardar").",
+                       lost == 0 ? "" : (lost == 1 ? "Falta elegir 1" : "Faltan elegir \(lost)") + (r.failed ? " (el coach no contestó)." : ".")]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        Haptics.success()
+    }
+    private func picked(_ list: [Exercise], _ p: Picking) {
+        guard let first = list.first else { return }
+        switch p {
+        case .add: draft.add(list)
+        case .loose(let i):
+            guard loose.indices.contains(i) else { return }
+            draft.setGoal(first, loose.remove(at: i).goal)
+            draft.add(list); readMessage = ""
+        case .swap(let old): draft.swap(old, for: list); asked[old.id] = nil
+        }
+    }
+    // Los de CrossFit que no están en el catálogo se crean en la cuenta al guardar.
+    private func createMissing() async throws {
+        for e in draft.exercises where e.id < 0 { if let have = store.index.find(e.name) { draft.replace(e.id, with: have) } }
+        let new = draft.exercises.filter { $0.id < 0 }
+        for (e, made) in zip(new, try await store.addMoves(new.compactMap { CrossfitMove.named($0.name) })) { draft.replace(e.id, with: made) }
     }
 
     // ---------- Nombre y días ----------
@@ -141,18 +193,45 @@ private struct RoutineEditorBody: View {
             if draft.exercises.isEmpty { hint("Todavía no hay ejercicios. Tocá «Agregar ejercicios» para elegirlos.") }
         }
         .padding(.top, 8).editorRow()
+        if !readMessage.isEmpty {
+            Text(readMessage).font(.footnote.weight(.semibold)).foregroundStyle(pal.accent).fixedSize(horizontal: false, vertical: true).editorRow()
+        }
         ForEach(draft.exercises) { e in
             RoutineExerciseRow(number: (draft.exercises.firstIndex(of: e) ?? 0) + 1, name: store.name(e), type: e.type, byPlan: draft.planOn && e.type != "time" && draft.follows(e),
                                goal: Binding(get: { draft.goal(e) }, set: { draft.setGoal(e, $0) }),
+                               units: store.units, asked: asked[e.id],
                                open: { Keyboard.close(); info = e },
-                               remove: { withAnimation { draft.exercises.removeAll { $0.id == e.id } } })
+                               swap: { Keyboard.close(); picking = .swap(e) },
+                               remove: { withAnimation { asked[e.id] = nil; draft.exercises.removeAll { $0.id == e.id } } })
                 .editorRow()
         }
         .onMove { from, to in
             if let i = from.first { draft.move(from: i, to: to); Haptics.tap() }
         }
-        Button { Keyboard.close(); picking = true } label: { Label("Agregar ejercicios", systemImage: "plus") }
+        ForEach(Array(loose.enumerated()), id: \.offset) { i, x in
+            HStack(spacing: 8) {
+                Text("¿Qué ejercicio es «\(x.text)»?").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SmallButton("Elegir") { Keyboard.close(); picking = .loose(i) }
+                Button { withAnimation { _ = loose.remove(at: i); readMessage = "" } } label: {
+                    Image(systemName: "xmark").font(.footnote.bold()).foregroundStyle(pal.danger).frame(width: 36, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Quitar \(x.text)")
+            }
+            .padding(.leading, 12).padding(.trailing, 2).padding(.vertical, 5)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.accent.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+            .editorRow()
+        }
+        Button { Keyboard.close(); picking = .add } label: { Label("Agregar ejercicios", systemImage: "plus") }
             .buttonStyle(.secondary).editorRow()
+        WorkoutTextBox { r in withAnimation { apply(r) } }.editorRow()
+        if showNote {
+            VStack(alignment: .leading, spacing: 6) {
+                label("Cómo se hace")
+                TextField("Ej. AMRAP 12 min", text: Binding(get: { draft.note }, set: { draft.note = String($0.prefix(120)) })).submitLabel(.done).box()
+            }
+            .editorRow()
+        }
     }
     private func hint(_ t: LocalizedStringKey) -> some View { Text(t).font(.caption).foregroundStyle(pal.muted).fixedSize(horizontal: false, vertical: true) }
 
@@ -193,21 +272,63 @@ private struct RoutineExerciseRow: View {
     let name: String, type: String
     let byPlan: Bool
     @Binding var goal: RoutineSets.Entry
+    let units: Units
+    let asked: String?                      // lo que decía el entreno escrito, si conviene mirarlo
     let open: () -> Void
+    let swap: () -> Void
     let remove: () -> Void
+    // Siguen a la vista aunque se borre lo que tenían
+    @State private var hasWeight = false
+    @State private var hasTip = false
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 6) {
             if typeSize >= .xxLarge {
                 VStack(alignment: .leading, spacing: 4) { HStack(spacing: 8) { title; close }; boxes }
             } else {
                 HStack(spacing: 8) { title; boxes; close }
             }
+            more
         }
+        .onAppear(perform: look).onChange(of: goal) { _, _ in look() }
         .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 7)
         .background(pal.panel2, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(pal.line, lineWidth: 1))
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12))
+    }
+    private func look() {
+        if goal.w != nil { hasWeight = true }
+        if !goal.tip.isEmpty { hasTip = true }
+    }
+    // El peso y el detalle ("400 m") que trajo un entreno escrito.
+    @ViewBuilder private var more: some View {
+        if !byPlan && (hasWeight || hasTip) {
+            HStack(spacing: 8) {
+                if hasWeight {
+                    Text("Peso").font(.footnote).foregroundStyle(pal.muted)
+                    NumberField(placeholder: "–", value: Binding(get: { goal.w.map(units.fineValue) }, set: { v in goal.w = v.flatMap { $0 > 0 ? units.toKg($0) : nil } }), width: 72)
+                        .accessibilityLabel("Peso de \(name)")
+                    Text(units.label).font(.footnote).foregroundStyle(pal.muted)
+                }
+                if hasTip {
+                    TextField("Ej. 400 m", text: Binding(get: { goal.tip }, set: { goal.tip = String($0.prefix(60)) }))
+                        .font(.subheadline.weight(.semibold)).submitLabel(.done).autocorrectionDisabled()
+                        .padding(.horizontal, 10).frame(minHeight: 44)
+                        .background(pal.bg, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(pal.line, lineWidth: 1))
+                        .accessibilityLabel("Detalle de \(name)")
+                }
+                if hasWeight && !hasTip { Spacer(minLength: 0) }
+            }
+            .padding(.leading, 30).padding(.trailing, 8)
+        }
+        if let asked {
+            HStack(spacing: 8) {
+                Text("«\(asked)»").font(.footnote).foregroundStyle(pal.muted).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                SmallButton("Cambiar", action: swap).accessibilityLabel("Cambiar \(name)")
+            }
+            .padding(.leading, 30).padding(.trailing, 8)
+        }
     }
     private var title: some View {
         HStack(spacing: 8) {
@@ -220,7 +341,9 @@ private struct RoutineExerciseRow: View {
         }
     }
     @ViewBuilder private var boxes: some View {
-        if type == "cardio" {
+        if type == "cardio" && hasTip {
+            GoalBox(label: "Series", spoken: "Series de \(name)", isSets: true, text: $goal.sets)
+        } else if type == "cardio" {
             Text("Cardio").font(.caption).foregroundStyle(pal.muted)
         } else if byPlan {
             Text("Por ciclo").font(.caption.weight(.semibold)).foregroundStyle(pal.muted)
@@ -258,7 +381,7 @@ private struct GoalBox: View {
                 .multilineTextAlignment(.center).font(.body.weight(.semibold).monospacedDigit())
                 .minimumScaleFactor(0.7)
                 .focused($focused)
-                .frame(width: isSets ? 44 : 62, height: 44)
+                .frame(width: isSets ? 44 : text.count > 5 ? 84 : 62, height: 44)
                 .background(pal.bg, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(focused ? pal.accent : pal.line, lineWidth: 1))
                 .accessibilityLabel(spoken)
@@ -269,7 +392,7 @@ private struct GoalBox: View {
         }
         .onChange(of: focused) { _, on in
             guard !on else { return }
-            let done = isSets ? RoutineSets.cleanSets(text).map(String.init) ?? "" : RoutineSets.rangeText(text)
+            let done = isSets ? RoutineSets.cleanSets(text).map(String.init) ?? "" : RoutineSets.finish(text, list: label == "Reps")
             if done != text { text = done }
         }
     }
