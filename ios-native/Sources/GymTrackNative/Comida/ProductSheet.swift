@@ -155,7 +155,7 @@ private struct ProductBody: View {
     // ---------- Partes ----------
     private var header: some View {
         ZStack {
-            Text(edit.old == nil ? "Producto nuevo" : "Editar producto").font(.headline)
+            Text(edit.old == nil ? "Producto nuevo" : "Editar producto").font(.headline).onTapGesture { focus = nil }
             HStack {
                 Button("Cancelar") { focus = nil; if changed { askLeave = true } else { dismiss() } }.foregroundStyle(pal.muted)
                 Spacer()
