@@ -64,8 +64,12 @@ final class MealNotices: ObservableObject {
         Intro.shared.skip()
         // No se tapa una apnea en curso, ni se pierde lo que ya estaba anotando.
         guard ApneaRunner.shared.run == nil, food.adding == 0 else { return }
-        food.pendingAdd = FoodAdd(day: Dates.iso(date), start: meal)
-        if food.dayOpen == 0 { WidgetSync.show { router.sheet = .comida } }
+        Task {
+            // Si el toque abrió la app, espera a que esté a la vista.
+            for _ in 0..<50 where UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 100_000_000) }
+            food.pendingAdd = FoodAdd(day: Dates.iso(date), start: meal)
+            if food.dayOpen == 0 { WidgetSync.show { router.sheet = .comida } }
+        }
     }
 }
 
@@ -105,6 +109,7 @@ struct RemindersSheet: View {
     @ObservedObject private var notices = MealNotices.shared
     @ObservedObject private var food = FoodStore.shared
     @State private var allowed: Bool?
+    @State private var asking = false                                // con la pregunta del iPhone a la vista
 
     var body: some View {
         SheetPage("Recordatorios") {
@@ -115,7 +120,7 @@ struct RemindersSheet: View {
                 .tint(pal.heat).frame(minHeight: 44)
             }
             if notices.config.on {
-                if allowed == false {
+                if allowed == false, !asking {
                     Card {
                         AjustesLabel(title: "Los avisos están apagados", note: "Sin permiso, el iPhone no te puede recordar")
                         Button("Permitir avisos", action: allow).buttonStyle(.secondary)
@@ -155,7 +160,9 @@ struct RemindersSheet: View {
     }
     private func turn(_ on: Bool) {
         notices.change { $0.on = on }
-        if on { Task { if Demo.notices { allowed = await Notices.shared.askPermission() } } }
+        guard on, Demo.notices else { return }
+        asking = true
+        Task { allowed = await Notices.shared.askPermission(); asking = false }
     }
     private func allow() {
         Task {
