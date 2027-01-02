@@ -9,6 +9,7 @@ import { $ } from '../core/utils.js';
 import { nav } from '../core/nav.js';
 import { icon } from '../core/icons.js';
 import { speak, stopSpeaking } from '../core/cue-audio.js';
+import { voiceOn as appVoice, setVoice } from '../core/voice.js';
 
 const DONE_KEY = 'gymtrack_tourDone';
 const VOICE_KEY = 'gymtrack_tourVoice';
@@ -88,6 +89,7 @@ export function maybeStartTour() {
 export function startTour() {
   if (el) return;
   try { voiceOn = localStorage.getItem(VOICE_KEY) !== '0'; } catch { voiceOn = true; }
+  if (!appVoice()) voiceOn = false;     // silenciada en Ajustes
   $('#moreSheet')?.classList.add('hidden');
   $('#modal')?.classList.add('hidden');
   i = 0;
@@ -120,6 +122,7 @@ export function startTour() {
   el.querySelector('.tour-voice').onclick = () => {
     voiceOn = !voiceOn;
     try { localStorage.setItem(VOICE_KEY, voiceOn ? '1' : '0'); } catch {}
+    if (voiceOn) setVoice(true);
     paintVoice();
     if (voiceOn) say(); else stopSpeaking();
   };

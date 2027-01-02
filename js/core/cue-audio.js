@@ -19,6 +19,7 @@
 // sin pausarla nunca (ver ios/Sources/GymTrack/CueAudio.swift).
 // =========================================================
 import { IS_NATIVE, nativeFire } from './native.js';
+import { state } from './state.js';
 
 let ctx = null;
 let suspendTimer = null;
@@ -137,10 +138,11 @@ export function clearCues() {
   timeline = [];
 }
 
-// Voz en español. Solo con la app a la vista.
+// Voz en español. Solo con la app a la vista y si no está silenciada
+// (js/core/voice.js). Los pitidos no dependen de esto.
 export function speak(text) {
   try {
-    if (document.hidden) return;
+    if (document.hidden || state.settings?.voiceCues === false) return;
     if (IS_NATIVE) { nativeFire('speak', { text, lang: 'es-ES', rate: 1.05 }); return; }
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;

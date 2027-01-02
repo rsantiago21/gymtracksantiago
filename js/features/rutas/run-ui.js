@@ -8,6 +8,7 @@
 import { esc } from '../../core/utils.js';
 import { state } from '../../core/state.js';
 import { playTones, speak, unlockCues } from '../../core/cue-audio.js';
+import { voiceOn, setVoice, voiceButton, bindVoiceButton } from '../../core/voice.js';
 import { distM, fmtDuration, fmtKm, fmtPaceOrSpeed, usesPace } from './geo.js';
 import {
   READY_RUNS, MAX_REPS, NAME_MAX, ownRuns, findRun, putRun, dropRun, runDetail, autoName, goalText, isOpen, fmtMeters, saySecs, stepSay, stepTitle,
@@ -19,6 +20,10 @@ const KEY = 'gymtrack_correr';
 const BASE = { id: '', track: false, lap: 400, auto: true, voice: true, km: true };
 export function prefs() { try { return { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...BASE }; } }
 function setPrefs(o) { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...o })); } catch {} }
+// Habla si la voz está encendida en la app y al correr (js/core/voice.js).
+const voiceHere = () => voiceOn() && prefs().voice;
+const setVoiceHere = on => { setVoice(on); if (on) setPrefs({ voice: true }); };
+export const voiceHtml = () => voiceButton(voiceHere());
 const chosen = () => { const id = prefs().id; return id ? findRun(id, state.settings) : null; };
 async function saveOwn() {
   const { saveSettings } = await import('../../core/theme.js');
@@ -70,7 +75,7 @@ function pickSheet(sheets, done) {
     ${own.length ? `<h4 class="rt-h4">Mías</h4>${own.map(w => row(w, true)).join('')}` : ''}
     <button type="button" class="secondary rt-wide" id="rtRunNew">Crear una</button>
     <h4 class="rt-h4">Listas para usar</h4>${READY_RUNS.map(w => row(w)).join('')}
-    <label class="rt-check"><input type="checkbox" id="rtRunVoice" ${p.voice ? 'checked' : ''}> Voz al correr</label>
+    <label class="rt-check"><input type="checkbox" id="rtRunVoice" ${voiceHere() ? 'checked' : ''}> Voz al correr</label>
     <label class="rt-check"><input type="checkbox" id="rtRunKm" ${p.km ? 'checked' : ''}> Avisar cada kilómetro</label>
     <button type="button" class="secondary rt-wide" data-close>Cerrar</button>`, el => {
     el.querySelectorAll('[data-run]').forEach(b => b.onclick = () => { setPrefs({ id: b.dataset.run }); closeSheet(); done(); });
@@ -79,7 +84,7 @@ function pickSheet(sheets, done) {
       editSheet(sheets, mine ? w : { ...w, id: '', name: '' }, done);
     });
     el.querySelector('#rtRunNew').onclick = () => editSheet(sheets, { id: '', name: '', warm: { s: 600 }, reps: 6, work: { m: 400 }, rest: { s: 90 }, cool: { s: 300 } }, done);
-    el.querySelector('#rtRunVoice').onchange = e => setPrefs({ voice: e.target.checked });
+    el.querySelector('#rtRunVoice').onchange = e => { if (e.target.checked) setVoiceHere(true); else setPrefs({ voice: false }); };
     el.querySelector('#rtRunKm').onchange = e => setPrefs({ km: e.target.checked });
   });
 }
@@ -201,7 +206,7 @@ function tell(events) {
   }[e.t]();
   playTones(tones, 0.5);
   if (e.t !== 'tick') navigator.vibrate?.(e.t === 'step' ? [120, 60, 120] : 80);
-  if (p.voice && text) speak(text);
+  if (text && voiceHere()) speak(text);
 }
 
 // El paso de ahora, cuánto falta y qué sigue.
@@ -210,7 +215,7 @@ export const stepHtml = () => '<div class="rt-step" id="rtStep"><div><b id="rtSt
 export function trackHtml(rec, back) {
   const cell = (label, id, v = '–') => `<div><small>${label}</small><b id="${id}">${v}</b></div>`;
   return `<div class="rt-pista">
-    <div class="rt-pista-top">${back}<span class="rt-state" id="rtState"></span></div>
+    <div class="rt-pista-top">${back}<span class="rt-state" id="rtState"></span>${voiceHtml()}</div>
     ${rec.engine.workout ? stepHtml() : '<div class="rt-pista-lap"><small>Esta vuelta</small><strong id="rtLapNow">0:00</strong></div>'}
     <div class="rt-pista-grid">${cell('Vueltas', 'rtLaps', '0')}${cell('Última vuelta', 'rtLapLast')}${cell('Distancia', 'rtDist', '0 m')}
       <div id="rtPaceBox"><small id="rtPaceLbl">${usesPace('correr') ? 'Ritmo' : 'Velocidad'}</small><b id="rtPace">–</b></div>${cell('Tiempo total', 'rtTime', '0:00')}</div>
@@ -220,6 +225,7 @@ export function trackHtml(rec, back) {
   </div>`;
 }
 export function bindRun(root, rec, { confirmSheet }) {
+  bindVoiceButton(root, voiceHere, setVoiceHere);
   const s = root.querySelector('#rtStepSkip');
   if (s) s.onclick = () => {
     if (rec.state !== 'recording' || !rec.engine.step) return;

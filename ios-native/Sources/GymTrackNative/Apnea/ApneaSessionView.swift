@@ -30,6 +30,8 @@ struct ApneaSessionView: View {
                 Text(roundText).font(.subheadline.weight(.semibold)).foregroundStyle(pal.muted)
             }
             .padding(.top, 12)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) { VoiceButton(place: .apnea) }
             if run.table != nil { ApneaRoundDots(run: run) }
             Spacer(minLength: 4)
             // El reloj se dibuja con la hora real; pausado queda quieto.

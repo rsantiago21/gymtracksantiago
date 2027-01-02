@@ -14,6 +14,7 @@ import {
   getApnea, addRecord, addSession, deleteItem, savePrefs, savePlanDays, currentRecord, bestRecord
 } from './data.js';
 import { WEEK_DAYS, spreadDays, planStatus, nextTable } from './plan.js';
+import { voiceOn, setVoice, voiceButton, bindVoiceButton } from '../../core/voice.js';
 import { startSessionAudio, stopSessionAudio, speak, previewCue, lockMode } from './audio.js';
 
 const TYPE_LABEL = { co2: 'Tabla CO2', o2: 'Tabla O2', record: 'Prueba de récord' };
@@ -610,7 +611,7 @@ function openCues(back) {
       </div>
       <small class="muted" id="apneaMarkMsg"></small>` : ''}
     </div>
-    <div class="glass apnea-plan">${toggle('voice', 'Avisos de voz')}</div>
+    <div class="glass apnea-plan"><label class="apnea-check"><input type="checkbox" id="apneaVoice" ${voiceHere() ? 'checked' : ''}> Avisos de voz</label></div>
     <p class="muted apnea-run-tip">${LOCK_NOTE[lockMode()]}</p>`;
   const again = () => keepScroll(() => openCues(back));
   // Al encender un aviso se oye cómo suena.
@@ -643,6 +644,7 @@ function openCues(back) {
       savePrefs({ [inp.dataset.cue]: inp.checked });
     };
   });
+  body().querySelector('#apneaVoice').onchange = e => { if (e.target.checked) setVoiceHere(true); else savePrefs({ voice: false }); };
   const input = body().querySelector('#apneaMark');
   if (input) input.onkeydown = (e) => { if (e.key === 'Enter') addMark(); };
 }
@@ -720,7 +722,6 @@ function beginRunner(cfg) {
     pausedAt: null,
     done: false,
     prefs: getApnea().prefs,
-    voice: getApnea().prefs.voice,
     say: [],
     timer: null,
     wake: null
@@ -754,11 +755,19 @@ function armCues(startOffset = 0) {
     .map(c => ({ at: now + c.at * 1000, type: c.type }));
 }
 
+// La voz suena si está encendida en la app y en los avisos de apnea. El
+// parlante de la sesión la calla en toda la app; al volverla, habla acá.
+const voiceHere = () => voiceOn() && getApnea().prefs.voice;
+function setVoiceHere(on) {
+  setVoice(on);
+  if (on && !getApnea().prefs.voice) savePrefs({ voice: true });
+}
+
 // La frase de cada aviso, si la voz está encendida.
 function sayCues() {
   while (runner.say.length && runner.say[0].at <= Date.now()) {
     const c = runner.say.shift();
-    if (!runner.voice || Date.now() - c.at > 1500) continue;
+    if (!voiceHere() || Date.now() - c.at > 1500) continue;
     const ph = runner.phases[runner.idx], p = runner.prefs;
     speak(c.type === 'before' ? `${p.cueBefore} segundos${ph?.kind === 'prep' ? '. Prepárate' : ''}`
       : c.type === 'half' ? (ph?.kind === 'open' ? 'Mitad de tu récord' : 'Mitad')
@@ -805,7 +814,7 @@ function announcePhase() {
   const ph = runner.phases[runner.idx];
   if (!ph) return;
   if (navigator.vibrate) try { navigator.vibrate(ph.kind === 'hold' || ph.kind === 'open' ? [300] : [120, 80, 120]); } catch {}
-  if (!runner.voice) return;
+  if (!voiceHere()) return;
   if (ph.kind === 'open') speak(runner.warm ? 'Aguanta. Tu máximo' : 'Aguanta');
   else if (ph.kind === 'hold') speak(runner.type === 'record' ? 'Aguanta suave' : 'Aguanta');
   else if (ph.kind === 'prep') speak(runner.type === 'record' ? 'Respira tranquilo' : 'Relájate');
@@ -870,12 +879,12 @@ async function finishRunner(stopped) {
     if (stopped || !(sec >= 5)) { renderMenu(); return; }
     const prevBest = bestRecord();
     const rec = await addRecord({ sec, contraction: r.contraction });
-    if (r.voice) speak(spokenTime(sec));
+    if (voiceHere()) speak(spokenTime(sec));
     renderRecordResult(rec, prevBest);
   } else {
     const ph = r.phases[r.idx];
     if (stopped && ph?.kind === 'hold') completePhase(ph, phaseElapsed());
-    if (!stopped && r.voice) speak('Terminaste. Respira normal');
+    if (!stopped && voiceHere()) speak('Terminaste. Respira normal');
     if (stopped) stopSessionAudio();
     const doneRounds = r.results.filter(x => x.held > 0);
     let saved = null;
@@ -900,7 +909,7 @@ function renderRunner() {
   body().onclick = null;
   body().innerHTML = `
     <div class="apnea-run">
-      <div class="apnea-run-round" id="arRound"></div>
+      <div class="apnea-run-head"><div class="apnea-run-round" id="arRound"></div>${voiceButton(voiceHere())}</div>
       <div class="apnea-ring">
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <circle cx="60" cy="60" r="54" class="apnea-ring-bg"/>
@@ -916,6 +925,7 @@ function renderRunner() {
       <div class="apnea-run-actions" id="arActions"></div>
       <p class="apnea-run-tip muted">${RUN_TIP[lockMode()]}</p>
     </div>`;
+  bindVoiceButton(body(), voiceHere, setVoiceHere);
   body().querySelector('#arActions').onclick = (e) => {
     const b = e.target.closest('[data-r]');
     if (!b) return;

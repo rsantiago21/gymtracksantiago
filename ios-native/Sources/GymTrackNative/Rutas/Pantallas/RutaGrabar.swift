@@ -142,7 +142,7 @@ struct RutaGrabando: View {
         VStack(spacing: 14) {
             HStack {
                 Button { leave = true } label: { MapPill(title: "GymTrack", symbol: "chevron.left") }.buttonStyle(.plain).accessibilityLabel("Volver a GymTrack")
-                Spacer(); state
+                Spacer(); state; VoiceButton(place: .run)
             }
             PistaNumeros()
             HStack(spacing: 10) { pauseButton; finishButton }
@@ -164,7 +164,7 @@ struct RutaGrabando: View {
                 .padding(.horizontal, 12).padding(.top, 6)
                 Spacer()
                 Panel {
-                    HStack { GpsState(); Spacer(); state }
+                    HStack { GpsState(); Spacer(); state; if route.run != nil { VoiceButton(place: .run) } }
                     PasoCarrera()
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         cell("Tiempo") { RouteClockText() }

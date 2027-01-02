@@ -111,6 +111,7 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         DispatchQueue.main.async {
+            guard MainActor.assumeIsolated({ Voice.on }) else { return }   // silenciada en Ajustes
             self.beginDuck()
             if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
             let utterance = AVSpeechUtterance(string: clean)

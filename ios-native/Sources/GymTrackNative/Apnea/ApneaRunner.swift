@@ -22,7 +22,7 @@ final class ApneaRunner: ObservableObject {
     private var loop: Task<Void, Never>?
     private static let file = "apnea-sesion.json", group = "apnea"
 
-    private var voice: Bool { ApneaStore.shared.data.prefs.voice }
+    private var voice: Bool { Voice.apnea }
     private var visible: Bool { UIApplication.shared.applicationState != .background }
     // Durante la sesión la app sigue despierta con el teléfono bloqueado (un
     // silencio mezclado con la música, que no la pausa: CueAudio.shared.hold), para
