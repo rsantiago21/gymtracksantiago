@@ -12,6 +12,14 @@ final class Recorrido: XCTestCase {
         test = String(name.split(separator: " ").last?.dropLast() ?? "x")
         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
     }
+    // Si una prueba falla grabando, la ruta queda en curso (así tiene que ser): se descarta, para que no fallen las que siguen.
+    override func tearDown() {
+        guard (testRun?.failureCount ?? 0) > 0, ["Ruta", "Correr"].contains(where: test.contains) else { return }
+        open("entrenar", env: ["GYMTRACK_GPS": "1"])
+        guard tap("Ruta en curso", optional: true, wait: 3) else { return }
+        sleep(2)
+        for b in ["Terminar", "Descartar ruta", "Descartar"] { tap(b, exact: b != "Descartar ruta", optional: true) }
+    }
     func open(_ screen: String = "", env: [String: String] = [:]) {
         app.launchEnvironment = ["GYMTRACK_DEMO": "1", "GYMTRACK_PANTALLA": screen].merging(env) { $1 }
         app.launch()
@@ -363,7 +371,7 @@ final class Recorrido: XCTestCase {
                 XCTAssertGreaterThanOrEqual(b.frame.minX, -1, b.label); XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1, b.label)
             }
         }
-        type("3060", "Peso total", clear: true); see("El máximo es 500 kg"); see("Por lado: 12 × 20"); inside("tope")
+        type("3060", "Peso total", clear: true); closeKeyboard("Calculadora"); see("El máximo es 500 kg"); see("Por lado: 12 × 20"); inside("tope")
         tap("Borrar", exact: true)
         for _ in 0..<17 { find("Sumar disco de 1,25", exact: true)?.tap() }
         see("Ya no caben más discos"); inside("lleno")
@@ -420,7 +428,7 @@ final class Recorrido: XCTestCase {
         e.tap(); sleep(5)
     }
     func allowAsked() {
-        for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir", "Always Allow", "Permitir siempre"] where phone.buttons[b].exists { phone.buttons[b].tap(); sleep(1) }
+        for b in ["Allow While Using App", "Allow", "Permitir al usarse la app", "Permitir", "Always Allow", "Permitir siempre"] where phone.buttons[b].exists && phone.buttons[b].isHittable { phone.buttons[b].tap(); sleep(1) }
     }
     func testBloqueoARuta() {
         open("entrenar", env: ["GYMTRACK_GPS": "1"])
