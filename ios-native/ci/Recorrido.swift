@@ -396,8 +396,12 @@ final class Recorrido: XCTestCase {
     // Las dos voces grabadas: se elige en Ajustes y habla esa, no la del iPhone.
     func testVoz() {
         open("ajustes", env: ["GYMTRACK_VOZ": "1"])
-        bring("Hombre"); tap("Hombre", exact: true); shot("hombre"); see("Voz grabada, hombre"); sleep(4)
-        tap("Mujer", exact: true); see("Voz grabada, mujer"); shot("mujer"); sleep(3)
+        // El primer Hombre / Mujer es el de la silueta.
+        func who(_ t: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", t)).element(boundBy: 1) }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        for _ in 0..<12 where who("Hombre").frame.midY > app.frame.height * 0.8 { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2) }
+        who("Hombre").tap(); see("Voz grabada, hombre"); shot("hombre"); sleep(4)
+        who("Mujer").tap(); see("Voz grabada, mujer"); shot("mujer"); sleep(3)
         open("apnea-sesion", env: ["GYMTRACK_VOZ": "1"]); sleep(2); tap("Tuve que respirar", optional: true); see("Voz grabada", wait: 15); shot("apnea")
     }
     func testMenus() {
