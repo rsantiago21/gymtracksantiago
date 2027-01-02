@@ -164,6 +164,15 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
 - **Coach:** termina con `[META cut 500 15]`; la app lo quita y muestra una tarjeta con «Aplicar» y «Deshacer». Nada cambia sin el toque. `ai-chat` no cambió.
 - Sin probar: las respuestas del coach de verdad.
 
+## Recordatorios de comida (2 ene), solo en el iPhone
+- Comida › «Recordatorios de comida» (también en Ajustes): un interruptor general, y la hora y el interruptor de cada comida. Vienen apagados.
+  Las comidas son las del plan, si hay; si no, las cuatro de siempre. Se guardan en el teléfono (`UserDefaults`), no en la cuenta ni en la copia.
+- `Food.Reminders` (Core, `RecordatoriosTests`) dice qué avisos van; `MealNotices` los pone con `Notices.fix`. Uno por comida y por día de la
+  semana, que se repite solo: no hace falta servidor, internet ni abrir la app. Si la comida ya se anotó, el de ese día pasa a la otra semana.
+- Tocar el aviso abre «Añadir comida» en esa comida y en el día del aviso. No tapa una apnea ni una comida a medio anotar.
+- La web no los tiene: necesitaría el servidor de avisos (`push`), y lo que se anota allá no se ve en el teléfono.
+- `testRecordatorio` (con `GYMTRACK_AVISOS=1`) los recibe de verdad en el iPhone simulado. **Falta ver en un iPhone.**
+
 ## Se sabe y queda así
 - Si iOS cierra la app a la fuerza grabando, la ruta vuelve en pausa.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.

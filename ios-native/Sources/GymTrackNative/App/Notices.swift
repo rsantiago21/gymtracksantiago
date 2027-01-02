@@ -1,4 +1,4 @@
-// Avisos con la pantalla bloqueada (fin del descanso, apnea, ruta). No
+// Avisos con la pantalla bloqueada (fin del descanso, apnea, ruta, comida). No
 // necesitan servidor ni internet, y su sonido no pausa la música.
 import Foundation
 import GymTrackShared
@@ -40,7 +40,7 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
 
     @discardableResult
     func askPermission() async -> Bool {
-        if Demo.on { return false }
+        if !Demo.notices { return false }
         return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
     }
     func allowed() async -> Bool { await center.notificationSettings().authorizationStatus == .authorized }
@@ -62,6 +62,22 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
             }
         }
     }
+    // Avisos a una hora fija, que siguen puestos aunque no se abra la app. all: todos los
+    // que puede tener el grupo (los que sobran se quitan); seen: los ya mostrados que se borran.
+    struct Fixed { var id: String; var title: String; var body: String; var info: [String: String]; var when: DateComponents; var repeats: Bool }
+    func fix(group: String, _ items: [Fixed], all: [String], seen: [String]) {
+        run {
+            func full(_ id: String) -> String { "gymtrack.\(group).\(id)" }
+            let keep = Set(items.map(\.id))
+            self.center.removePendingNotificationRequests(withIdentifiers: all.filter { !keep.contains($0) }.map(full))
+            self.center.removeDeliveredNotifications(withIdentifiers: seen.map(full))
+            for i in items {
+                let c = UNMutableNotificationContent()
+                c.title = i.title; c.body = i.body; c.sound = .default; c.userInfo = i.info; c.threadIdentifier = group
+                self.center.add(UNNotificationRequest(identifier: full(i.id), content: c, trigger: UNCalendarNotificationTrigger(dateMatching: i.when, repeats: i.repeats)))
+            }
+        }
+    }
     func cancel(group: String) { run { self.clear(group) } }
     private func clear(_ group: String) {
         let ids = (0..<60).map { "gymtrack.\(group).\($0)" }
@@ -69,14 +85,19 @@ final class Notices: NSObject, UNUserNotificationCenterDelegate {
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
-    // Con la app abierta no se muestra: la propia app ya pita o habla.
+    // Con la app abierta no se muestra: la propia app ya pita o habla. El de la comida sí, menos en plena apnea.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([]) }
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        guard notification.request.content.threadIdentifier == MealNotices.group else { done([]); return }
+        Task { @MainActor in done(ApneaRunner.shared.run == nil ? [.banner, .list, .sound] : [.list]) }
+    }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
-        let id = response.actionIdentifier
+        let id = response.actionIdentifier, date = response.notification.date
+        let meal = id == UNNotificationDefaultActionIdentifier ? response.notification.request.content.userInfo[MealNotices.mealKey] as? String : nil
         Task { @MainActor in
+            if let meal { MealNotices.shared.open(meal, at: date) }
             let actions = LockScreenActions.shared
             switch id {
             case "ruta.pausar": await actions.pauseRoute()

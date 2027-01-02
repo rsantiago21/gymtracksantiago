@@ -14,6 +14,7 @@ struct AjustesSheet: View {
                     BodySettings()
                     TrainingSettings()
 
+                    FoodSettings()
                     AjustesGroup("Salud") {
                         HealthFoodToggle()
                         AjustesLine()
@@ -209,6 +210,12 @@ private struct TrainingSettings: View {
             if !ok, let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
         }
     }
+}
+
+// ---------- Comida ----------
+private struct FoodSettings: View {
+    @State private var open = false
+    var body: some View { AjustesGroup("Comida") { RemindersRow(open: $open) } }
 }
 
 // ---------- Datos ----------
