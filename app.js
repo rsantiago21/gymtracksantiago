@@ -31,6 +31,7 @@ import { initCoach } from './js/features/coach.js';
 import { renderDashboard } from './js/features/dashboard.js';
 import { initProgress, renderProgress } from './js/features/progress/index.js';
 import { initPWAInstall } from './js/core/pwa-install.js';
+import { warmVoice } from './js/core/cue-audio.js';
 import {
   registerServiceWorker, initOffline, flushQueue, overlayPending,
   saveSnapshot, loadSnapshot, isNetworkError, withTimeout
@@ -318,6 +319,7 @@ function renderAll() {
       nav(lastPage === 'workout' ? 'workout' : 'dashboard');
       finishInit();
       flushQueue();
+      setTimeout(warmVoice, 6000);
     } else {
       // Sin sesión: no hay splash que proteger, aplicamos tema ya
       // para que el login se vea con el tema guardado del usuario.

@@ -183,3 +183,10 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
 - Hablan: el descanso, la serie por tiempo, Apnea, Correr y el tutorial. **Ajustes › Voz** (`voiceCues`, va con la cuenta) la apaga en toda la app;
   el freno está en `CueAudio.speak`. Apnea y Correr tienen además su interruptor propio, y un parlante (`VoiceButton`) en la sesión y grabando.
 - Los pitidos y la vibración no dependen de la voz. El descanso y la serie por tiempo, que con voz no pitan, sin voz dan los tres pitidos.
+- **Voces grabadas** (él eligió dos, mujer y hombre; `settings.voiceWho`, Ajustes › Quién habla, «mujer» si nunca la cambió). Son 681 pedazos por voz en
+  `assets/voz` (un `.bin` con los MP3 y su índice), los mismos en las dos apps; `copy-icon.sh` los copia acá. `VoicePieces` arma la frase
+  (igual que `js/core/voice-pieces.js`), `VoiceClips` la junta en un audio y `CueAudio` la toca después de los pitidos, sin pausar la música.
+  Un ejercicio creado por la persona no está grabado: no se nombra. Si falta algo más, habla la voz del iPhone. La app vieja (`ios/`) usa siempre esa.
+- **Frase nueva:** agregarla en `scripts/voz/lista.mjs`, grabar (`grabar.py`) y juntar (`empaquetar.py`) con las dos voces, subir el número del archivo en
+  `voice-clips.js` y `VoiceClips.swift`, y correr `Datos/voz.mjs`, que falla si a alguna frase le falta un pedazo.
+- **Falta oírlas en un iPhone de verdad**, con música y con la pantalla bloqueada.

@@ -191,6 +191,13 @@ private struct TrainingSettings: View {
                 if on { CueAudio.shared.speak("Descanso terminado", language: "es-ES", rate: 1.05) }
                 else { CueAudio.shared.stopSpeaking(); CueAudio.shared.playTones([.init(delay: 0, frequency: 880, length: 0.18), .init(delay: 0.25, frequency: 880, length: 0.18), .init(delay: 0.5, frequency: 1320, length: 0.18)], volume: 0.35) }
             }
+            if store.settings.voiceCues {
+                HStack {
+                    AjustesLabel(title: "Quién habla", note: "Voces hechas con IA. Tocá una para oírla")
+                    Spacer(minLength: 8)
+                    Segments(options: [(VoiceClips.Who.mujer, "Mujer"), (.hombre, "Hombre")], selection: Binding(get: { Voice.who }, set: { Voice.setWho($0) })).frame(width: 170)
+                }
+            }
             AjustesLine()
             AjustesSwitch(title: "Entreno en la pantalla bloqueada", note: "El ejercicio, el descanso y sus botones, sin abrir la app", key: "activeNotice", initial: true)
             if let allowed, !allowed {

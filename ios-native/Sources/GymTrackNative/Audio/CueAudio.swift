@@ -27,6 +27,11 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
     private let synth = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
     private var releaseWork: DispatchWorkItem?
+    private let clips = VoiceClips()
+    private let clipsQueue = DispatchQueue(label: "gymtrack.voz", qos: .userInitiated)
+    private var voicePlayer: AVAudioPlayer?
+    private var turn = 0                     // la última frase pedida; las anteriores se sueltan
+    private var tonesEnd = Date.distantPast  // la voz espera a que terminen los pitidos
     private var ducking = false
     private var holder: AVAudioPlayer?       // el silencio de hold()
     private var holders = Set<String>()      // quién lo pidió: el descanso no apaga el de una carrera
@@ -102,31 +107,67 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
             } catch {
                 self.player = nil
             }
+            self.tonesEnd = Date().addingTimeInterval(duration)
             self.endDuck(after: duration + 0.35)
         }
     }
 
     // ---- Voz ----
+    // Las frases grabadas (VoiceClips); si a una le falta algo, la voz del iPhone.
     func speak(_ text: String, language: String, rate: Double) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         DispatchQueue.main.async {
             guard MainActor.assumeIsolated({ Voice.on }) else { return }   // silenciada en Ajustes
+            let who = MainActor.assumeIsolated { Voice.who }
+            self.turn += 1
+            let turn = self.turn
+            self.hush()
             self.beginDuck()
-            if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
-            let utterance = AVSpeechUtterance(string: clean)
-            utterance.voice = AVSpeechSynthesisVoice(language: language)
-                ?? AVSpeechSynthesisVoice(language: "es-MX")
-            utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate,
-                                 AVSpeechUtteranceDefaultSpeechRate * Float(rate))
-            utterance.volume = 1
-            self.synth.speak(utterance)
+            self.clipsQueue.async {
+                let wav = self.clips.samples(clean, who).map { Self.wav($0, rate: VoiceClips.rate) }
+                DispatchQueue.main.async {
+                    guard turn == self.turn else { return }
+                    if let wav, self.play(wav) { self.tell("Voz grabada, \(who.rawValue)"); return }
+                    self.tell("Voz del iPhone")
+                    self.speakPhone(clean, language: language, rate: rate)
+                }
+            }
         }
+    }
+    private func play(_ wav: Data) -> Bool {
+        guard let p = try? AVAudioPlayer(data: wav), p.prepareToPlay() else { return false }
+        beginDuck()
+        let wait = max(0, tonesEnd.timeIntervalSinceNow + 0.05)
+        guard wait > 0 ? p.play(atTime: p.deviceCurrentTime + wait) : p.play() else { return false }
+        voicePlayer = p
+        endDuck(after: wait + p.duration + 0.25)
+        return true
+    }
+    private func speakPhone(_ text: String, language: String, rate: Double) {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
+            ?? AVSpeechSynthesisVoice(language: "es-MX")
+        utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate,
+                             AVSpeechUtteranceDefaultSpeechRate * Float(rate))
+        utterance.volume = 1
+        synth.speak(utterance)
+    }
+    // En las pruebas no se oye nada: se escribe en la pantalla qué voz habló (Recorrido.swift).
+    private func tell(_ what: String) {
+        guard ProcessInfo.processInfo.environment["GYMTRACK_VOZ"] != nil else { return }
+        MainActor.assumeIsolated { Router.shared.say(what) }
+    }
+    private func hush() {
+        voicePlayer?.stop()
+        voicePlayer = nil
+        if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
     }
 
     func stopSpeaking() {
         DispatchQueue.main.async {
-            if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
+            self.turn += 1
+            self.hush()
             self.endDuck(after: 0.2)
         }
     }
@@ -159,11 +200,12 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
         releaseWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if self.synth.isSpeaking || (self.player?.isPlaying ?? false) {
+            if self.synth.isSpeaking || (self.player?.isPlaying ?? false) || (self.voicePlayer?.isPlaying ?? false) {
                 self.endDuck(after: 0.3)   // todavía suena algo: esperar un poco más
                 return
             }
             self.player = nil
+            self.voicePlayer = nil
             self.ducking = false
             self.holder?.pause()               // apagar la sesión es lo que devuelve el volumen a la música
             self.release()
@@ -183,6 +225,8 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
             self.releaseWork?.cancel()
             self.player?.stop()
             self.player = nil
+            self.turn += 1
+            self.hush()
             self.holder?.stop()
             self.holder = nil
             self.ducking = false
@@ -208,6 +252,9 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
                 samples[index] += Float(sin(2 * .pi * tone.frequency * t) * volume * env)
             }
         }
+        return (wav(samples, rate: rate), duration)
+    }
+    static func wav(_ samples: [Float], rate: Double) -> Data {
         var data = Data()
         func append<T: FixedWidthInteger>(_ value: T) {
             var v = value.littleEndian
@@ -223,6 +270,6 @@ final class CueAudio: NSObject, AVSpeechSynthesizerDelegate {
             let clipped = max(-1, min(1, s))
             append(Int16(clipped * Float(Int16.max)))
         }
-        return (data, duration)
+        return data
     }
 }

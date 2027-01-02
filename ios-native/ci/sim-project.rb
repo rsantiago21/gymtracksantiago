@@ -37,10 +37,10 @@ end
 app = make.call(:application, 'GymTrackSim', 'GymTrackNative', 'com.rsantiago21.gymtrack.nativo', 'Info.plist', 'GymTrack.entitlements')
 ext = make.call(:app_extension, 'GymTrackWidgetsSim', 'GymTrackWidgets', 'com.rsantiago21.gymtrack.nativo.GymTrackWidgets', 'Widgets-Info.plist', 'Widgets.entitlements')
 # Los mismos recursos que copia xtool a la raíz de la app.
-%w[ejercicios Arranque/Assets.car].each do |f|
+%w[ejercicios voz Arranque/Assets.car].each do |f|
   next unless File.exist?(File.join(root, f))
   ref = proj.main_group.new_reference("../#{f}")
-  ref.last_known_file_type = f == 'ejercicios' ? 'folder' : 'file'
+  ref.last_known_file_type = %w[ejercicios voz].include?(f) ? 'folder' : 'file'
   app.resources_build_phase.add_file_reference(ref)
 end
 # La lista de botones de la pantalla bloqueada: la misma que copia xtool, no la
