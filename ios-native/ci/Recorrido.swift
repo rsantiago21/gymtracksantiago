@@ -292,6 +292,7 @@ final class Recorrido: XCTestCase {
         tap("Avisos"); sleep(1); see("Antes de aguantar"); shot("avisos"); tap("Cerrar"); sleep(1)
         tap("Empezar", optional: true); sleep(4); see("Relajación"); shot("relajacion")
         tap("Empezar la tabla ya"); sleep(2); see("Ronda 1"); shot("sesion")
+        tap("Apagar la voz"); shot("sin-voz"); tap("Encender la voz")
         tap("Pausa", optional: true); shot("pausa")
     }
     // Los cuatro botones de Apnea, entrando como una persona: desde Entrenar.
@@ -468,6 +469,7 @@ final class Recorrido: XCTestCase {
         type("Martes", "Nombre"); closeKeyboard("Crear carrera"); tap("Guardar y usar"); sleep(1); see("Martes"); shot("elegida")
         app.switches["Pista, sin mapa"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1); shot("pista"); see("400 m")
         tap("Empezar", exact: true); sleep(4); see("Calentar"); shot("calentar")
+        tap("Apagar la voz"); shot("sin-voz"); tap("Encender la voz")
         tap("Siguiente"); shot("preguntar"); tap("Pasar", exact: true); see("Rápido 1 de 6"); sleep(7); shot("rapido")
         tap("Vuelta", exact: true); see("Descanso"); shot("descanso")
         XCUIDevice.shared.press(.home); sleep(6); shot("isla"); app.activate(); sleep(2); see("Descanso")

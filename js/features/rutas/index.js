@@ -834,6 +834,7 @@ async function showRecord() {
         <span class="rt-acc" id="rtAcc">Buscando GPS…</span>
         <span class="rt-chip">${esc(sportOf(rec.sport).label)}</span>
         <span class="rt-state" id="rtState"></span>
+        ${rec.engine ? run.voiceHtml() : ''}
       </div>
       ${rec.engine?.workout ? run.stepHtml() : ''}
       <div class="rt-live-grid">

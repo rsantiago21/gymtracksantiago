@@ -101,7 +101,12 @@ struct ApneaCuesSheet: View {
                     .buttonStyle(.secondary).disabled(new < 5 || p.cueMarks.contains(new)).opacity(new < 5 || p.cueMarks.contains(new) ? 0.4 : 1)
                 }
             }
-            Card { toggle("Avisos de voz", \.voice, nil) }
+            Card {
+                Toggle("Avisos de voz", isOn: Binding(get: { Voice.apnea }, set: { v in
+                    if v { Voice.setApnea(true) } else { store.update { $0.prefs.voice = false } }
+                }))
+                .tint(pal.accent).frame(minHeight: 44)
+            }
             Text("También suenan con la pantalla bloqueada, sin pausar tu música.")
                 .font(.footnote).foregroundStyle(pal.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }

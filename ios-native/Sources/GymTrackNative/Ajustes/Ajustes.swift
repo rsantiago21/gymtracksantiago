@@ -186,9 +186,9 @@ private struct TrainingSettings: View {
             AjustesLine()
             AjustesSwitch(title: "Mantener pantalla encendida", key: "keepAwake", initial: false)
             AjustesLine()
-            AjustesSwitch(title: "Avisos de voz", note: "Al terminar el descanso dice \"Descanso terminado\". Apagado: pitidos. No pausa tu música", key: "voiceCues", initial: true) { on in
+            AjustesSwitch(title: "Voz", note: "En el descanso, la apnea, correr y el tutorial. Apagada: quedan los pitidos y la vibración", key: "voiceCues", initial: true) { on in
                 if on { CueAudio.shared.speak("Descanso terminado", language: "es-ES", rate: 1.05) }
-                else { CueAudio.shared.playTones([.init(delay: 0, frequency: 880, length: 0.18), .init(delay: 0.25, frequency: 880, length: 0.18), .init(delay: 0.5, frequency: 1320, length: 0.18)], volume: 0.35) }
+                else { CueAudio.shared.stopSpeaking(); CueAudio.shared.playTones([.init(delay: 0, frequency: 880, length: 0.18), .init(delay: 0.25, frequency: 880, length: 0.18), .init(delay: 0.5, frequency: 1320, length: 0.18)], volume: 0.35) }
             }
             AjustesLine()
             AjustesSwitch(title: "Entreno en la pantalla bloqueada", note: "El ejercicio, el descanso y sus botones, sin abrir la app", key: "activeNotice", initial: true)

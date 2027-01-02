@@ -27,6 +27,13 @@ final class TourGate: ObservableObject {
         guard !Task.isCancelled, Self.shouldShow, !showing, free else { return }
         showing = true
     }
+    // Silenciada en Ajustes, el tutorial empieza sin voz; encenderla acá la enciende en la app.
+    var speaks: Bool { voice && Voice.on }
+    func toggleVoice() {
+        let v = !speaks
+        voice = v
+        if v { Voice.set(true) } else { CueAudio.shared.stopSpeaking() }
+    }
     func replay() {
         let r = Router.shared
         guard !WorkoutSession.shared.isActive else { r.sheet = nil; r.say("Terminá el entreno para ver el tutorial"); return }
@@ -134,14 +141,14 @@ struct TourView: View {
                 Text("\(index + 1) de \(TourStep.all.count)").font(.caption.weight(.semibold)).foregroundStyle(pal.muted)
                 Spacer()
                 Button {
-                    gate.voice.toggle()
-                    if gate.voice { say() } else { CueAudio.shared.stopSpeaking() }
+                    gate.toggleVoice()
+                    say()
                 } label: {
-                    Label(gate.voice ? "Voz" : "Sin voz", systemImage: gate.voice ? "speaker.wave.2" : "speaker.slash")
+                    Label(gate.speaks ? "Voz" : "Sin voz", systemImage: gate.speaks ? "speaker.wave.2" : "speaker.slash")
                         .font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(gate.voice ? pal.accent : pal.muted)
-                .accessibilityLabel(gate.voice ? "Apagar la voz" : "Encender la voz")
+                .buttonStyle(.plain).foregroundStyle(gate.speaks ? pal.accent : pal.muted)
+                .accessibilityLabel(gate.speaks ? "Apagar la voz" : "Encender la voz")
             }
             Text(step.title).font(.title3.bold())
             Text(step.text).font(.subheadline).foregroundStyle(pal.text.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
@@ -171,7 +178,7 @@ struct TourView: View {
         if index > 0 { say() }
     }
     private func say() {
-        guard gate.voice, !Demo.on else { return }
+        guard gate.speaks, !Demo.on else { return }
         CueAudio.shared.speak("\(step.title). \(step.text)", language: "es-ES", rate: 1.05)
     }
 

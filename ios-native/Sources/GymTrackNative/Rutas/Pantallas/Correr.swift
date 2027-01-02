@@ -74,10 +74,11 @@ private struct PistaSheet: View {
 
 // Los avisos al correr (acá y en Ajustes).
 struct CorrerAvisos: View {
+    @ObservedObject private var store = Store.shared      // la voz de Ajustes
     @ObservedObject private var prefs = RutasPrefs.shared
     @Environment(\.pal) private var pal
     var body: some View {
-        Toggle(isOn: $prefs.runVoice) { AjustesLabel(title: "Voz al correr", note: "Dice cada paso y cada vuelta. Baja la música un momento, no la pausa.") }.tint(pal.heat).frame(minHeight: 44)
+        Toggle(isOn: Binding(get: { Voice.run }, set: { v in if v { Voice.setRun(true) } else { prefs.runVoice = false } })) { AjustesLabel(title: "Voz al correr", note: "Dice cada paso y cada vuelta. Baja la música un momento, no la pausa.") }.tint(pal.heat).frame(minHeight: 44)
         Toggle(isOn: $prefs.runKm) { AjustesLabel(title: "Avisar cada kilómetro", note: "En la carrera libre o con una sola meta") }.tint(pal.heat).frame(minHeight: 44)
     }
 }

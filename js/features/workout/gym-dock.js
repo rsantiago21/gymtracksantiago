@@ -31,6 +31,7 @@ import {
   lockAlarmEnabled, askNotificationsOnce
 } from './rest-alarm.js';
 import { unlockCues, playTones, speak } from '../../core/cue-audio.js';
+import { voiceOn as voiceEnabled, setVoice } from '../../core/voice.js';
 import { schedulePush, cancelPush } from '../../core/push.js';
 import { startHold, holdAt, heldSeconds, holdTones, DEFAULT_SECONDS } from '../../core/hold.js';
 import { IS_NATIVE, nativeFire } from '../../core/native.js';
@@ -717,8 +718,7 @@ export function setWorkoutPref(key, on) {
     else clearActiveNotice();
     queueRefresh();
   } else if (key === 'voice') {
-    state.settings.voiceCues = !!on;
-    saveLocalSettings(); saveSettings();
+    setVoice(on);
     if (on) { unlockCues(); speak('Descanso terminado'); }
     else { unlockCues(); playTones(REST_TONES); }
   } else if (key === 'awake') {
@@ -1128,9 +1128,6 @@ function openRestPicker() {
 // se mezclan con la música en vez de pausarla (core/cue-audio.js). En un
 // iPhone viejo sin esa opción no hay pitido (pausaría la música).
 const REST_TONES = [{ d: 0, f: 880, len: 0.18 }, { d: 0.25, f: 880, len: 0.18 }, { d: 0.5, f: 1320, len: 0.18 }];
-
-// Voz por defecto; se apaga en Más › Ajustes.
-function voiceEnabled() { return state.settings.voiceCues !== false; }
 
 function unlockAudio() { unlockCues(); }
 

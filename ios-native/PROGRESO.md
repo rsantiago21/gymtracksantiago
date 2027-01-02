@@ -169,3 +169,8 @@ cambia una, cambia la otra. Pruebas en `IdeasTests`.
 - Cerrar sesión la cierra en todos los aparatos, igual que la web.
 - «Repetir» un entreno abre las series sin marcar (la web las marca).
 - La comida y las fotos de progreso viven en cada aparato, igual que en la web.
+
+## Voz (2 ene), igual que la web
+- Hablan: el descanso, la serie por tiempo, Apnea, Correr y el tutorial. **Ajustes › Voz** (`voiceCues`, va con la cuenta) la apaga en toda la app;
+  el freno está en `CueAudio.speak`. Apnea y Correr tienen además su interruptor propio, y un parlante (`VoiceButton`) en la sesión y grabando.
+- Los pitidos y la vibración no dependen de la voz. El descanso y la serie por tiempo, que con voz no pitan, sin voz dan los tres pitidos.

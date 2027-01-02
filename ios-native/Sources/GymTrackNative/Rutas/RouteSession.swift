@@ -210,7 +210,7 @@ final class RouteSession: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
         CueAudio.shared.playTones(tones, volume: 0.6)
         if e != .tick { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
-        if p.runVoice, !text.isEmpty { CueAudio.shared.speak(text, language: "es-ES", rate: 1.05) }
+        if Voice.run, !text.isEmpty { CueAudio.shared.speak(text, language: "es-ES", rate: 1.05) }
     }
     @discardableResult
     func addPoint(_ type: WaypointType, name: String, note: String, photo: UIImage?) -> Bool {
