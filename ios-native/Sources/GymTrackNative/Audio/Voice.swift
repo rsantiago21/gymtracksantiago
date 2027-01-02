@@ -12,6 +12,12 @@ enum Voice {
         if !on { CueAudio.shared.stopSpeaking() }
         if on != Self.on { Store.shared.setSettings { $0["voiceCues"] = .bool(on) } }
     }
+    // Quién habla. Se oye al elegirla.
+    static var who: VoiceClips.Who { VoiceClips.Who(rawValue: Store.shared.settings.voiceWho) ?? .mujer }
+    static func setWho(_ w: VoiceClips.Who) {
+        Store.shared.setSettings { $0["voiceWho"] = .string(w.rawValue) }
+        CueAudio.shared.speak("Descanso terminado. Siguiente serie", language: "es-ES", rate: 1.05)
+    }
     // Con el interruptor propio de cada pantalla. Encender la voz ahí la enciende en la app.
     static var apnea: Bool { on && ApneaStore.shared.data.prefs.voice }
     static func setApnea(_ v: Bool) {

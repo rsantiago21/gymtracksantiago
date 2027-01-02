@@ -18,7 +18,7 @@
 //    mientras la app está abriendo (o al volver después de un rato sin nada
 //    en curso); nunca a mitad de uso (ver js/core/offline.js).
 // =========================================================
-const VERSION = 'gt-2027-01-02-voz';
+const VERSION = 'gt-2027-01-02-voces';
 const SHELL_CACHE = 'gt-shell-' + VERSION;
 const RUNTIME_CACHE = 'gt-runtime-v1';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -49,6 +49,8 @@ const SHELL = [
   'js/core/body-metrics.js',
   'js/core/cue-audio.js',
   'js/core/voice.js',
+  'js/core/voice-clips.js',
+  'js/core/voice-pieces.js',
   'js/core/hold.js',
   'js/core/warmup.js',
   'js/core/swap.js',
@@ -266,6 +268,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(versionFirst(req, { fallback: 'index.html' }));
     return;
   }
+  // Las voces grabadas pesan varios MB y llevan el número de versión en el nombre:
+  // se bajan una sola vez, aunque cambie la versión de la app.
+  if (url.pathname.includes('/assets/voz/')) {
+    event.respondWith(cacheFirst(req, RUNTIME_CACHE));
+    return;
+  }
   if (url.pathname.includes('/assets/ejercicios/')) {
     event.respondWith(staleWhileRevalidate(req, RUNTIME_CACHE));
     return;
@@ -307,6 +315,15 @@ async function networkFirst(req, { fallback } = {}) {
     || (fallback && await caches.match(fallback));
   if (cached) return cached;
   return network;   // nada guardado: esperar a la red de todos modos
+}
+
+async function cacheFirst(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) cache.put(req, res.clone()).catch(() => {});
+  return res;
 }
 
 async function staleWhileRevalidate(req, cacheName) {

@@ -393,6 +393,13 @@ final class Recorrido: XCTestCase {
         tap("Fucsia"); shot("fucsia")
         app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow); shot("abajo")
     }
+    // Las dos voces grabadas: se elige en Ajustes y habla esa, no la del iPhone.
+    func testVoz() {
+        open("ajustes", env: ["GYMTRACK_VOZ": "1"])
+        bring("Hombre"); tap("Hombre", exact: true); shot("hombre"); see("Voz grabada, hombre"); sleep(4)
+        tap("Mujer", exact: true); see("Voz grabada, mujer"); shot("mujer"); sleep(3)
+        open("apnea-sesion", env: ["GYMTRACK_VOZ": "1"]); sleep(2); tap("Tuve que respirar", optional: true); see("Voz grabada", wait: 15); shot("apnea")
+    }
     func testMenus() {
         open("inicio")
         app.swipeUp(); shot("panel-inicio")

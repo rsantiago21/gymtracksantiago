@@ -12,6 +12,7 @@ iconPath: AppIcon.png
 resources:
   - AppIntents/Metadata.appintents
   - ejercicios
+  - voz
   # Fondo negro y logo mientras abre (ver Arranque/LEEME.md).
   - Arranque/Assets.car
 extensions:

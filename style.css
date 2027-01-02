@@ -2933,6 +2933,7 @@ body.has-dock #workoutLog{padding-bottom:calc(var(--dock-h) + 64px)}
 .apnea-run{display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:6px;--ap-color:var(--blue)}
 .apnea-run[data-kind="hold"]{--ap-color:var(--accent)}
 .apnea-run.paused{--ap-color:var(--muted)}
+.settings-row[hidden]{display:none}
 .apnea-run-head{position:relative;width:100%;min-height:44px;display:flex;align-items:center;justify-content:center}
 .apnea-run-head .voice-btn{position:absolute;right:0;top:0}
 .voice-btn{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;display:inline-grid;place-items:center;background:transparent;color:var(--muted);cursor:pointer}

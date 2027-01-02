@@ -8,7 +8,8 @@ import { state } from './state.js';
 import { applyTheme, applyAccent, saveSettings } from './theme.js';
 import { renderAccentTiles } from './accent-tiles.js';
 import { modal } from './ui.js';
-import { webOrigin } from './native.js';
+import { webOrigin, IS_NATIVE } from './native.js';
+import { voiceOn, voiceWho, setVoiceWho } from './voice.js';
 
 let _onPageChange = null;
 
@@ -230,6 +231,10 @@ function renderSettingsPanel() {
       <h3>Durante el entreno</h3>
       <label class="settings-switch"><span><b>Mantener pantalla encendida</b></span><input type="checkbox" role="switch" data-wpref="awake"></label>
       <label class="settings-switch"><span><b>Voz</b><small>En el descanso, la apnea, correr y el tutorial. Apagada: quedan los pitidos y la vibración</small></span><input type="checkbox" role="switch" data-wpref="voice"></label>
+      <div class="settings-row" id="voiceWhoRow" hidden>
+        <div><b>Quién habla</b><small>Voces hechas con IA. Tocá una para oírla</small></div>
+        <div class="units-toggle"><button type="button" data-who="mujer">Mujer</button><button type="button" data-who="hombre">Hombre</button></div>
+      </div>
       <label class="settings-switch"><span><b>Sonido continuo con pantalla bloqueada</b><small>Para descanso y apnea. Más exacto que la notificación, pero pausa tu música y puede cortar una llamada</small></span><input type="checkbox" role="switch" data-wpref="lockAlarm"></label>
       <label class="settings-switch"><span><b>Aviso de entreno en curso</b><small>Notificación al salir de la app y número en el ícono</small></span><input type="checkbox" role="switch" data-wpref="activeNotice"></label>
     </div>
@@ -328,9 +333,21 @@ function renderSettingsPanel() {
     const prefs = m.workoutPrefs();
     $$('#moreBody [data-wpref]').forEach(inp => {
       inp.checked = !!prefs[inp.dataset.wpref];
-      inp.onchange = () => m.setWorkoutPref(inp.dataset.wpref, inp.checked);
+      inp.onchange = () => { m.setWorkoutPref(inp.dataset.wpref, inp.checked); paintWho(); };
     });
   });
+  // Mujer u hombre. En la app de iPhone vieja (ios/) habla la voz del teléfono.
+  const paintWho = () => {
+    const row = $('#voiceWhoRow');
+    if (!row) return;
+    row.hidden = IS_NATIVE || !voiceOn();
+    row.querySelectorAll('[data-who]').forEach(b => {
+      b.classList.toggle('active', b.dataset.who === voiceWho());
+      b.setAttribute('aria-pressed', String(b.dataset.who === voiceWho()));
+      b.onclick = () => { setVoiceWho(b.dataset.who); paintWho(); };
+    });
+  };
+  paintWho();
 
   // Copia de seguridad de lo que vive solo en este teléfono
   import('../features/backup.js').then(m => {

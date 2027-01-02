@@ -8,7 +8,7 @@
 import { $ } from '../core/utils.js';
 import { nav } from '../core/nav.js';
 import { icon } from '../core/icons.js';
-import { speak, stopSpeaking } from '../core/cue-audio.js';
+import { speak, stopSpeaking, unlockCues } from '../core/cue-audio.js';
 import { voiceOn as appVoice, setVoice } from '../core/voice.js';
 
 const DONE_KEY = 'gymtrack_tourDone';
@@ -145,7 +145,9 @@ function paintVoice() {
 
 function say() {
   const s = STEPS[i];
-  if (voiceOn && s) speak(`${s.title}. ${s.text}`);
+  if (!voiceOn || !s) return;
+  unlockCues();
+  speak(`${s.title}. ${s.text}`);
 }
 
 function go(n) {

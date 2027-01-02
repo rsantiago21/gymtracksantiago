@@ -314,6 +314,7 @@ public enum SetText {
 // Ajustes del entreno (mismas claves que la web).
 public extension Settings {
     var voiceCues: Bool { raw["voiceCues"].bool != false }                 // encendido por defecto
+    var voiceWho: String { raw["voiceWho"].string == "hombre" ? "hombre" : "mujer" }   // las voces grabadas
     var keepAwake: Bool { raw["keepAwake"].bool == true }
     var lockAlarm: Bool { raw["lockAlarmOn"].bool == true }                // sonido con la pantalla bloqueada
     var activeNotice: Bool { raw["activeNotice"].bool != false }

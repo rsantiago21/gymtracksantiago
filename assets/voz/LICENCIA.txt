@@ -1,0 +1,5 @@
+Las voces de GymTrack están hechas con inteligencia artificial. No son de una persona real.
+Modelo: Supertonic 3, de Supertone Inc. (voces F3 y M1), licencia OpenRAIL-M. El código del modelo es MIT.
+https://github.com/supertone-inc/supertonic · https://huggingface.co/Supertone/supertonic-3
+Se pueden usar en la app; la licencia pide decir que el contenido lo hizo una máquina (Ajustes › Quién habla) y no usarlo para engañar ni dañar.
+Se graban con ios-native/scripts/voz.

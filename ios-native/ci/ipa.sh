@@ -3,7 +3,7 @@
 set -uo pipefail
 d=$(mktemp -d); unzip -q "$1" -d "$d"; app=$(ls -d "$d"/Payload/*.app); fail=0
 find "$app" -maxdepth 3 -not -path '*/ejercicios/*' | sed "s#$app##"
-for f in Metadata.appintents/extract.actionsdata ejercicios PlugIns Assets.car; do [ -e "$app/$f" ] || { echo "FALTA $f"; fail=1; }; done
+for f in Metadata.appintents/extract.actionsdata ejercicios voz/mujer-1.bin voz/hombre-1.bin PlugIns Assets.car; do [ -e "$app/$f" ] || { echo "FALTA $f"; fail=1; }; done
 echo "Dibujos de ejercicios: $(find "$app/ejercicios" -type f | wc -l)"
 ext=$(ls -d "$app"/PlugIns/*.appex | head -1); [ -e "$ext/Metadata.appintents" ] || { echo "FALTA Metadata.appintents en la extensión"; fail=1; }
 # La carpeta que comparten la app y los widgets: las dos tienen que pedir el mismo grupo.

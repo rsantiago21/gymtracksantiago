@@ -23,6 +23,8 @@ cp -R "$REPO/js" ./Web/js
 cp -R "$REPO/assets" ./Web/assets
 # Las imágenes de arranque son solo para la versión de Safari.
 rm -rf ./Web/assets/splash
+# Las voces grabadas: en esta app habla la voz del teléfono.
+rm -rf ./Web/assets/voz
 
 # Ícono de la app
 cp "$REPO/assets/icons/icon-maskable-512.png" ./AppIcon.png

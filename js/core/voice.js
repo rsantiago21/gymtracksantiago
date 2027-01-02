@@ -8,7 +8,7 @@
 // =========================================================
 import { state } from './state.js';
 import { icon } from './icons.js';
-import { stopSpeaking } from './cue-audio.js';
+import { speak, stopSpeaking, unlockCues, voiceWho } from './cue-audio.js';
 
 export function voiceOn() { return state.settings.voiceCues !== false; }
 
@@ -18,6 +18,15 @@ export function setVoice(on) {
   state.settings.voiceCues = !!on;
   import('./theme.js').then(m => m.saveSettings()).catch(() => {});
 }
+
+// Quién habla: 'mujer' o 'hombre'. Se oye al elegirla.
+export function setVoiceWho(who) {
+  state.settings.voiceWho = who === 'hombre' ? 'hombre' : 'mujer';
+  unlockCues();
+  speak('Descanso terminado. Siguiente serie');
+  import('./theme.js').then(m => m.saveSettings()).catch(() => {});
+}
+export { voiceWho };
 
 // El parlante de las pantallas que hablan: un toque la calla, otro la vuelve.
 export function voiceButton(on) {
