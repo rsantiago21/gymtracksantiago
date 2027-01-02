@@ -23,7 +23,7 @@ export function setVoice(on) {
 export function setVoiceWho(who) {
   state.settings.voiceWho = who === 'hombre' ? 'hombre' : 'mujer';
   unlockCues();
-  speak('Descanso terminado. Siguiente serie');
+  speak('Descanso terminado. Siguiente serie', { calm: true });
   import('./theme.js').then(m => m.saveSettings()).catch(() => {});
 }
 export { voiceWho };

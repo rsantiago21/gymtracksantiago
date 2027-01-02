@@ -10,7 +10,8 @@ import { voicePieces } from './voice-pieces.js';
 
 // Al cambiar un archivo, cambiarle el número (y en VoiceClips.swift).
 const FILES = { mujer: 'mujer-1', hombre: 'hombre-1' };
-const WAIT_MS = 1500;      // si la voz no llegó a tiempo, el aviso no espera
+const WAIT_MS = 1500;      // un aviso no espera más a que se baje la voz
+const LONG_MS = 20000;     // lo que no tiene apuro (elegir la voz, el tutorial), sí
 const packs = {};          // voz → promesa de { clips, data }
 const decoded = new Map(); // "voz|clave" → AudioBuffer
 
@@ -24,8 +25,8 @@ export function loadVoice(who) {
 }
 
 // Los pedazos de una frase, listos para sonar; null si no están o no llegaron.
-export async function voiceBuffers(ctx, text, who) {
-  const pack = await Promise.race([loadVoice(who), new Promise(r => setTimeout(r, WAIT_MS, null))]);
+export async function voiceBuffers(ctx, text, who, calm) {
+  const pack = await Promise.race([loadVoice(who), new Promise(r => setTimeout(r, calm ? LONG_MS : WAIT_MS, null))]);
   const keys = pack && voicePieces(text, k => Object.hasOwn(pack.clips, k));
   if (!keys) return null;
   return Promise.all(keys.map(async k => {

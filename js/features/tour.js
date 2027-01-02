@@ -147,7 +147,7 @@ function say() {
   const s = STEPS[i];
   if (!voiceOn || !s) return;
   unlockCues();
-  speak(`${s.title}. ${s.text}`);
+  speak(`${s.title}. ${s.text}`, { calm: true });
 }
 
 function go(n) {

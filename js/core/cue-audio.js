@@ -153,19 +153,19 @@ export function warmVoice() { if (!IS_NATIVE && voiceWanted() && beepsAllowed())
 export function voiceWho() { return state.settings?.voiceWho === 'hombre' ? 'hombre' : 'mujer'; }
 
 // Solo con la app a la vista y si no está silenciada (js/core/voice.js). Los
-// pitidos no dependen de esto.
-export function speak(text) {
+// pitidos no dependen de esto. calm: puede esperar a que se baje la voz.
+export function speak(text, { calm = false } = {}) {
   if (document.hidden || !voiceWanted()) return;
   stopSpeaking();
   const turn = voiceTurn;
   if (IS_NATIVE) { speakPhone(text); return; }
-  playVoice(text, turn).catch(() => false).then(ok => { if (!ok && turn === voiceTurn && !document.hidden) speakPhone(text); });
+  playVoice(text, turn, calm).catch(() => false).then(ok => { if (!ok && turn === voiceTurn && !document.hidden) speakPhone(text); });
 }
 
-async function playVoice(text, turn) {
+async function playVoice(text, turn, calm) {
   const c = beepsAllowed() && getCtx();
   if (!c) return false;
-  const parts = await voiceBuffers(c, text, voiceWho());
+  const parts = await voiceBuffers(c, text, voiceWho(), calm);
   if (!parts) return false;
   if (turn !== voiceTurn) return true;
   useCueSession();
