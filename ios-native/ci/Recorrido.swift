@@ -241,6 +241,30 @@ final class Recorrido: XCTestCase {
         app.typeText("150"); shot("peso")
         tap("Guardar", exact: true); sleep(2); shot("guardada"); see("150 g")
     }
+    // Los recordatorios: encenderlos, recibir el de la merienda con la app cerrada y añadirla desde ahí.
+    // El almuerzo de los datos de mentira ya está anotado: su aviso, un minuto antes, no tiene que salir.
+    func testRecordatorio() {
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        open("comida", env: ["GYMTRACK_AVISOS": "1"])
+        bring("Recordatorios de comida"); tap("Recordatorios de comida"); sleep(1); shot("apagados")
+        let all = app.switches.matching(NSPredicate(format: "label CONTAINS 'Recordarme'")).firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        all.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let yes = phone.buttons.matching(NSPredicate(format: "label ==[c] 'Allow' OR label ==[c] 'Permitir'")).firstMatch
+        if yes.waitForExistence(timeout: 10) { shot("permiso"); yes.tap() }
+        sleep(2); see("Merienda"); shot("encendidos")
+        XCUIDevice.shared.press(.home)
+        func notice(_ meal: String) -> XCUIElement { phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "tu \(meal)")).firstMatch }
+        let end = Date().addingTimeInterval(140)
+        var lunch = false
+        while Date() < end, !notice("merienda").exists { if notice("almuerzo").exists { lunch = true }; usleep(400_000) }
+        shot("aviso")
+        XCTAssertFalse(lunch, "Avisó el almuerzo, que ya estaba anotado")
+        guard notice("merienda").exists else { XCTFail("No llegó el aviso de la merienda"); return }
+        notice("merienda").tap(); sleep(4); shot("anadir"); see("Merienda")
+        type("arroz", "Buscar"); tap("Arroz blanco, cocido"); app.typeText("150")
+        tap("Guardar", exact: true); sleep(2); shot("guardada"); see("150 g")
+    }
     // El plan de comida entero: preguntas, cambiar un plato, anotarlo, y pegar un texto.
     func testPlanComida() {
         open("comida-plan-nuevo")

@@ -70,7 +70,7 @@ enum WidgetSync {
         return true
     }
     // Cierra lo que haya encima y después abre.
-    private static func show(_ go: @escaping @MainActor () -> Void) {
+    static func show(_ go: @escaping @MainActor () -> Void) {
         Router.shared.sheet = nil; Router.shared.full = nil; WorkoutSession.shared.sheet = nil
         Task { @MainActor in
             await WorkoutSession.waitClosed()

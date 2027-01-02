@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         ApneaRunner.shared.keepAlive = { CueAudio.shared.hold($0, for: "apnea") }
         ApneaRunner.shared.restore()
         WidgetSync.start()
+        Task { @MainActor in MealNotices.shared.start() }
         return true
     }
 }

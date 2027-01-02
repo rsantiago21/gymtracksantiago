@@ -231,6 +231,7 @@ private struct DayView: View {
     @State private var adding: FoodAdd?
     @State private var showGoals = false
     @State private var showPlan = false
+    @State private var showReminders = false
 
     var body: some View {
         let day = store.day(date)
@@ -245,7 +246,10 @@ private struct DayView: View {
             }
             AddFoodButton { adding = FoodAdd(day: date) }
             FoodErrorLine()
-            if date == Dates.iso() { PlanCard(open: $showPlan) }
+            if date == Dates.iso() {
+                PlanCard(open: $showPlan)
+                Card { RemindersRow(open: $showReminders) }
+            }
             if day.meals.isEmpty { EmptyNote(date == Dates.iso() ? "Todavía no anotaste nada hoy." : "No anotaste nada este día.") }
             ForEach(day.meals) { m in
                 MealCard(meal: m, copy: date == Dates.iso() ? nil : { adding = FoodAdd(start: m.name, items: m.items.map(\.what)) }) {
@@ -257,6 +261,16 @@ private struct DayView: View {
         .sheet(item: $adding) { AddFoodSheet($0) }
         .sheet(isPresented: $showGoals) { FoodGoalsSheet() }
         .task { await start() }
+        .onAppear { store.dayOpen += 1 }
+        .onDisappear { store.dayOpen -= 1 }
+        // Se tocó un recordatorio con esta ventana ya abierta.
+        .onChange(of: store.pendingAdd?.id) { _, id in
+            guard id != nil, let ask = store.pendingAdd else { return }
+            store.pendingAdd = nil
+            let busy = showGoals || showPlan || showReminders
+            showGoals = false; showPlan = false; showReminders = false
+            Task { if busy { try? await Task.sleep(nanoseconds: 700_000_000) }; date = ask.day; adding = ask }
+        }
     }
 
     // Lo que pidió el botón de la silueta, o la foto de prueba.
@@ -265,8 +279,9 @@ private struct DayView: View {
         store.pendingAdd = nil
         guard ask != nil || Demo.on else { return }
         try? await Task.sleep(nanoseconds: 450_000_000)                      // que termine de subir esta ventana
-        if let ask { adding = ask; return }
+        if let ask { date = ask.day; adding = ask; return }
         if Demo.screen == "comida-objetivos" { showGoals = true }
+        if Demo.screen == "comida-recordatorios" { showReminders = true }
         if Demo.screen.hasPrefix("comida-plan") {
             if Demo.screen != "comida-plan-nuevo" { store.setPlan(Food.MealPlan()) }
             showPlan = true

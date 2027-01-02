@@ -16,6 +16,8 @@ final class FoodStore: ObservableObject {
     @Published private(set) var error: String?
     // Lo pide el botón "Añadir comida" de la silueta; ComidaSheet lo abre.
     @Published var pendingAdd: FoodAdd?
+    // Cuántas ventanas de añadir y del día hay abiertas: las mira el aviso de comida al tocarlo.
+    var adding = 0, dayOpen = 0
 
     private(set) var user: String?
     private(set) var readable = false                 // el archivo se pudo leer: recién ahí se puede escribir

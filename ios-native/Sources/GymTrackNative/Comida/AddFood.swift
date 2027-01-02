@@ -159,6 +159,8 @@ private struct AddFoodBody: View {
         }
         .background(pal.bg.ignoresSafeArea())
         .interactiveDismissDisabled(m.draft.dirty)
+        .onAppear { FoodStore.shared.adding += 1 }
+        .onDisappear { FoodStore.shared.adding -= 1 }
         .task {                                             // foto de prueba: recién elegido, con el teclado
             guard Demo.screen == "comida-teclado", let f = Food.byId["tortilla-maiz"] else { return }
             try? await Task.sleep(nanoseconds: 900_000_000)
