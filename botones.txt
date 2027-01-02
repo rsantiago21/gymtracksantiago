@@ -1,0 +1,306 @@
+Timestamp               Ty Process[PID:TID]
+2027-01-02 09:21:06.308 E  linkd[3696:16b39] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:21:06.317 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2027-01-02 09:21:06.502 E  linkd[3696:16b39] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:21:06.503 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for FinishSetIntent
+2027-01-02 09:26:36.554 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:36.560 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:36.879 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:36.881 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:38.088 E  linkd[3696:1ecc4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:38.089 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:38.555 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:38.557 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:41.244 E  linkd[3696:1ecc4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:41.246 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:41.426 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:41.426 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:46.409 E  linkd[3696:1ecc4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:46.409 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:46.648 E  linkd[3696:1ecc4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:46.649 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:47.665 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:47.667 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:47.817 E  linkd[3696:1ecc4] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:47.817 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:53.343 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:53.344 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:53.466 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:53.466 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:57.505 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:57.505 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:26:57.714 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:26:57.714 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:03.337 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:03.338 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:03.691 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:03.691 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:08.491 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:08.492 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:08.828 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:08.829 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:11.752 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:11.752 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:27:11.817 E  linkd[3696:1f33f] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:11.818 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:27:15.656 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:15.657 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:15.915 E  linkd[3696:1f33f] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:15.915 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:27:20.874 E  linkd[3696:193c8] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:20.875 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:27:21.220 E  linkd[3696:1f33f] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:27:21.221 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:28:39.372 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:39.378 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:40.105 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:40.107 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:40.609 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:40.610 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:40.984 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:40.985 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:43.525 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:43.526 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:43.659 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:43.660 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:48.602 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:48.604 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:48.850 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:48.851 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:53.635 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:53.636 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:53.807 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:53.808 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:58.633 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:58.633 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:28:58.773 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:28:58.773 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:03.683 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:03.684 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:03.829 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:03.830 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:08.686 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:08.687 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:08.943 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:08.943 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:13.757 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:13.758 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:13.928 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:13.936 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:18.738 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:18.739 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:18.922 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:18.922 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:24.138 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:24.139 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:24.400 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:24.401 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:29.020 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:29.021 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:29.369 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:29.370 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:34.237 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:34.240 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:34.581 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:34.581 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:40.173 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:40.173 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:40.314 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:40.314 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:46.020 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:46.021 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:46.258 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:46.259 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:51.693 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:51.695 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:52.244 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:52.244 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:56.436 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:56.439 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:29:58.507 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:29:58.508 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:02.202 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:02.203 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:02.517 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:02.518 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:07.161 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:07.161 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:07.363 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:07.363 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:12.303 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:12.304 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:12.557 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:12.563 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:15.868 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:15.869 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:30:16.053 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:16.054 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:30:19.621 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:19.622 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:19.908 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:19.909 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:25.395 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:25.397 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:25.649 E  linkd[3696:2140a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:25.649 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:30.379 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:30.380 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:30.662 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:30.663 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for PauseRouteIntent
+2027-01-02 09:30:32.117 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:32.120 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:30:32.639 E  linkd[3696:1fa4a] [com.apple.appintents:General] Failed to generate bundleIdentity:
+ -Not a platform binary, checking teamId...
+ -Unable to get teamId from com.rsantiago21.gymtrack.nativo.GymTrackWidgets PID [19856]
+2027-01-02 09:30:32.640 Df GymTrackWidgetsSim[19856:efd4] [com.apple.appintents:Metadata] Failed to fetch metadata for ResumeRouteIntent
+2027-01-02 09:31:26.603 Df log[58218:0] [com.apple.log:] log run noninteractively, parent: 3537 (launchd_sim), args: 'log' 'show' '--last' '12m' '--style' 'compact' '--info' '--debug' '--predicate' 'eventMessage CONTAINS "RouteIntent" OR eventMessage CONTAINS "SetIntent" OR eventMessage CONTAINS "RestIntent" OR
