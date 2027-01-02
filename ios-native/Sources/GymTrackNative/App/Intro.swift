@@ -48,7 +48,8 @@ final class Intro: ObservableObject {
         build = 0; ui = 0; playing = true
         // Que la pantalla ya esté a la vista: lo primero que dibuja iOS al abrir se salta cuadros.
         for _ in 0..<30 where UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 50_000_000) }
-        try? await Task.sleep(nanoseconds: 150_000_000)
+        // En la prueba espera más: el iPhone simulado avisa que abrió cuando la animación ya pasó.
+        try? await Task.sleep(nanoseconds: Demo.on ? 6_000_000_000 : 150_000_000)
         guard mine == turn, playing else { return }
         withAnimation(.linear(duration: IntroMotion.total)) { build = 1 }
         try? await Task.sleep(nanoseconds: UInt64(IntroMotion.uiAt * 1_000_000_000))
